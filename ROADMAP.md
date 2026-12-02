@@ -6,7 +6,7 @@ owner asked for on 22 November 2026, from the move to effect-tea 0.9.0 on 26 Nov
 steps on the root and on the inputs, and what waited for that release, from a review of the structure on that
 same day, for which the owner set every rule of the project aside, and from the move to effect-tea 0.10.0 on 27
 November 2026, which acted on what waited for the runtime. The move to 0.11.0 on 28 November 2026 changed how a
-child is declared, and nothing that a view draws. Steps 1 and 4 waited under "Any time" and "Waiting for
+child is declared, and nothing that a view draws. Steps 1 and 3 waited under "Any time" and "Waiting for
 the owner", until the owner took them up on 26 November 2026.
 
 That last review found one thing, which steps done acted on. The app has three boundaries where one thing
@@ -26,7 +26,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 **Model and effort.** Opus 5.5, `high`: two state machines lose a field, with their properties.
 
-**Depends on** the owner's phone, for the trial. It comes before step 3, which sees the field.
+**Depends on** the owner's phone, for the trial. It comes before step 2, which sees the field.
 
 **Why.** A text field is uncontrolled, by the `views` skill: its text is `defaultValue`, and a new `key` replaces
 it, which makes the field anew at every clearing and every scan. The choice was made when the runtime drew no
@@ -52,32 +52,7 @@ and `nameKey` and `replacements` go, from `AddProducts` and `EditProduct`.
 nowhere under `src/app`, the skill describes the controlled field, and the owner has typed into both pages' fields
 on the phone.
 
-### 2. Design: the app in the user's language
-
-**Model and effort.** Fable 5.2, `high`: a design, whose steps are then written here, each with its own model.
-
-**Depends on** no other step. The owner is asked first: which languages.
-
-**Why.** The texts are English, literals in the views (about 65), in the crash screen, and one in the domain
-(`'Undefined name'`, `fromSnapshot`). The dates, the order of a date's digits and the language Open Food Facts is
-asked in follow the device. The models hold tags and values, never text, so the views are the only place the texts
-are. The crash screen's detail is the cause's text, and is not translated.
-
-**How.** The design decides:
-
-- where the language comes from. A view is pure and cannot read it: it is a fact of the platform, read by a
-  service and kept in the state. Android recreates the activity when the language changes, and the JavaScript keeps
-  running;
-- where the texts live, and how a view gets them;
-- counts and plurals;
-- `Day.format`, which reads the runtime's locale inside a view today;
-- the domain's `'Undefined name'`;
-- how a test tells that a language lacks a text.
-
-**Done when** `docs/localization.md` holds the decisions and the facts they rely on, checked; the steps that
-implement it are written here; the owner has read it.
-
-### 3. The app on effect-tea 0.10.0, seen on the emulator
+### 2. The app on effect-tea 0.10.0, seen on the emulator
 
 **Model and effort.** Opus 5.5, `medium`.
 
@@ -124,11 +99,11 @@ at:
 **Done when** each item above was seen on the emulator, on a debug build and on a release, and what was found is
 fixed, or written here as a step; `docs/motion.md` and `docs/testing.md` say what was seen, and when.
 
-### 4. Home's scroll, seen on a phone
+### 3. Home's scroll, seen on a phone
 
 **Model and effort.** Opus 5.5, `medium`: a measurement, and no change to the code.
 
-**Depends on** step 3, for its release build and a scroll already seen on the emulator, and on the owner's phone.
+**Depends on** step 2, for its release build and a scroll already seen on the emulator, and on the owner's phone.
 
 **Why.** Every scroll event is a message through `update`, the root's `makeModel` and React; the twenty steps of
 `collapse` soften it. The runtime says what a step at each event costs, and that such a value is sent once, as its
@@ -160,6 +135,36 @@ None of these waits for the steps above, nor holds them up.
   cache and its own timeout. Done when the job is green on a push, which is the owner's to make or to allow, and
   the layers of `docs/testing.md` and the `android-release` skill say what CI builds.
 
+## Parked
+
+Set aside by the owner on 2 December 2026, for now. A parked step waits for the owner to take it up, and
+is then written back under "Next, in order".
+
+### Design: the app in the user's language
+
+**Model and effort.** Fable 5.2, `high`: a design, whose steps are then written here, each with its own model.
+
+**Depends on** no other step. The owner is asked first: which languages.
+
+**Why.** The texts are English, literals in the views (about 65), in the crash screen, and one in the domain
+(`'Undefined name'`, `fromSnapshot`). The dates, the order of a date's digits and the language Open Food Facts is
+asked in follow the device. The models hold tags and values, never text, so the views are the only place the texts
+are. The crash screen's detail is the cause's text, and is not translated.
+
+**How.** The design decides:
+
+- where the language comes from. A view is pure and cannot read it: it is a fact of the platform, read by a
+  service and kept in the state. Android recreates the activity when the language changes, and the JavaScript keeps
+  running;
+- where the texts live, and how a view gets them;
+- counts and plurals;
+- `Day.format`, which reads the runtime's locale inside a view today;
+- the domain's `'Undefined name'`;
+- how a test tells that a language lacks a text.
+
+**Done when** `docs/localization.md` holds the decisions and the facts they rely on, checked; the steps that
+implement it are written here; the owner has read it.
+
 ## Waiting for effect-tea
 
 Nothing waits. What the moves to 0.9.0 and to 0.10.0 found that the runtime could take up is closed: 0.10.0 took up
@@ -190,7 +195,7 @@ The answers, so that they are not asked again:
   must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
   used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
   asks of a comment. It is the owner's voice, so nothing changes it without the owner.
-- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 3): the
+- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 2): the
   keypad of a date takes no key until the order of its digits is read; the disc of a product entering the fridge
   is colored by the day it was added on, where it followed the clock during its flight.
 - **What the move to 0.10.0 changed for the user**, decided in passing too: on Home, with the menu open over a
