@@ -3,7 +3,8 @@
 > **Written for the web build.** This design predates the move to React Native (2026-10-29). What it decides of
 > the program, its states, messages and services stands; what it says of the view (snabbdom, `styles.css`, the
 > WebView, Capacitor, the browser) describes the web build, and is drawn again on React Native as the `views`
-> skill says.
+> skill says. A text field is controlled since 2 December 2026 (the `views` skill): `inputKey`, and the field drawn
+> anew to empty or focus it, go, and a clearing keeps the field's focus.
 
 Designed on 2026-10-28, not implemented yet: this document is the plan, to be turned into code and then pruned to
 the design, the facts verified and the decisions, as `edit-product.md` was. The code it touches is Home's child

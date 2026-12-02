@@ -130,7 +130,8 @@ On the first step of the page that adds products, after a scan:
    "Add without date". The app bar's close button and the back button leave the page as always. `Cancel` stops
    the lookup: the name stays empty, with no supporting text, and the step works again. The lookup gives up after
    5 seconds (step 4).
-2. **Known product**: the field is drawn anew with the product's name and focused; the supporting text says
+2. **Known product**: the field shows the product's name, without the focus, which the field lost while
+   disabled; the supporting text says
    `From Open Food Facts`, where "Open Food Facts" links to the product's page
    (`https://world.openfoodfacts.org/product/<normalized code>`). The text stays until the name is edited,
    cleared or replaced by another scan.

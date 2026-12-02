@@ -56,7 +56,6 @@ type World = Readonly<{
 const world: fc.Arbitrary<World> = fc.tuple(
   fc.record({
     maybeName: maybe(fc.oneof(fc.string(), fc.stringMatching(/^\d{8,13}$/))),
-    replacements: fc.nat(),
     camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
     lookup,
     maybeNow: maybe(zoned),

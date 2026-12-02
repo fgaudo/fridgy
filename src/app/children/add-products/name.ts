@@ -108,7 +108,7 @@ export const subscriptions = (state: State): ReadonlyArray<Key> =>
   state.phase._tag === 'LookingUp' ? [LookupKey.Lookup({ barcode: state.phase.barcode })] : []
 
 /**
- * A barcode read: the name is emptied, drawn anew, and the lookup's until it answers. Nothing is added under it
+ * A barcode read: the name is emptied, and the lookup's until it answers. Nothing is added under it
  * before the user has seen the answer.
  */
 export const lookingUp = (state: State, barcode: string): Tea.Step<State, Command, Event, Tell> => ({
@@ -116,7 +116,6 @@ export const lookingUp = (state: State, barcode: string): Tea.Step<State, Comman
     ...state,
     phase: { _tag: 'LookingUp', barcode },
     maybeName: Opt.none(),
-    replacements: state.replacements + 1,
     lookup: { _tag: 'Idle' },
   },
 })
@@ -132,17 +131,16 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
       ? { state }
       : { state: { ...state, maybeName: Opt.some(value), lookup: { _tag: 'Idle' } } },
 
-  // The field is drawn anew, empty: the user owns its text until the program replaces it.
   NameCleared: () => (state) =>
     state.phase._tag === 'Naming' && hasName(state)
       ? {
-        state: { ...state, maybeName: Opt.none(), replacements: state.replacements + 1, lookup: { _tag: 'Idle' } },
+        state: { ...state, maybeName: Opt.none(), lookup: { _tag: 'Idle' } },
       }
       : Tea.reject,
 
   LinkPressed: ({ url }) => (state) => ({ state, commands: [Command.OpenLink({ url })] }),
 
-  // A product found names it, drawn anew and focused; otherwise the name stays empty, for the user to type.
+  // A product found names it; otherwise the name stays empty, for the user to type.
   LookedUp: ({ barcode, outcome }) => (state) => {
     if (state.phase._tag !== 'LookingUp' || state.phase.barcode !== barcode) {
       return Tea.defect(
@@ -155,7 +153,6 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
         Found: ({ name, url }): State => ({
           ...naming,
           maybeName: Opt.some(name),
-          replacements: state.replacements + 1,
           lookup: { _tag: 'Found', url },
         }),
         NotFound: (): State => ({ ...naming, lookup: { _tag: 'NotFound', barcode } }),

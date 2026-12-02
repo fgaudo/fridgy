@@ -161,7 +161,7 @@ describe('EditProduct update', () => {
     })
   })
 
-  test('NameCleared empties the name, drawing the field anew, and is rejected with no name or off the form', () => {
+  test('NameCleared empties the name, and is rejected with no name or off the form', () => {
     assertProperty([state], (before) => {
       const form = before.own.form
       return form._tag === 'Editing' && form.fields.name !== ''
@@ -169,7 +169,7 @@ describe('EditProduct update', () => {
           rejected: false,
           after: withOwn(before, {
             ...before.own,
-            form: { ...form, fields: { ...form.fields, name: '', replacements: form.fields.replacements + 1 } },
+            form: { ...form, fields: { ...form.fields, name: '' } },
           }),
           commands: [],
           events: [],
@@ -232,7 +232,7 @@ describe('EditProduct update', () => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
         return Equal.equals(after.own, {
           ...before.own,
-          form: { _tag: 'Editing', fields: { now, name: before.own.original.name, replacements: 0 } },
+          form: { _tag: 'Editing', fields: { now, name: before.own.original.name } },
         })
           && Equal.equals(dateOf(after), { ...dateOf(before), page: { maybeNow: Opt.some(now), isLocked: false } })
       })
@@ -403,7 +403,7 @@ describe('the model', () => {
       const model = makeModel(s)
       const fields = Opt.getOrThrow(fieldsOf(s))
       const date = dateOf(s)
-      return model._tag !== 'Loading' && model.name === fields.name && model.nameKey === fields.replacements
+      return model._tag !== 'Loading' && model.name === fields.name
         && Equal.equals(model.expiration, Expiration.program.makeModel(date))
         && Equal.equals(
           model.snackbar,
@@ -454,7 +454,7 @@ describe('the model', () => {
         id,
         original,
         keyboardInset: 0,
-        form: { _tag: 'Editing', fields: { now, name, replacements: 0 } },
+        form: { _tag: 'Editing', fields: { now, name } },
       }, {
         Expiration: {
           maybeStored: Opt.some(original),

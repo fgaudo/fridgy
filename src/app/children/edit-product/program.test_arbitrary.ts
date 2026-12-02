@@ -39,10 +39,9 @@ const dated: fc.Arbitrary<Dated> = expirationState
 
 // The name is often the stored one, at times with other spacing, empty, or anything typed.
 const fieldsOf = (original: Product.Product, now: DateTime.Zoned): fc.Arbitrary<Fields> =>
-  fc.tuple(fc.nat({ max: 3 }), fc.string(), fc.nat()).map(([kind, typed, replacements]) => ({
+  fc.tuple(fc.nat({ max: 3 }), fc.string()).map(([kind, typed]) => ({
     now,
     name: kind === 0 ? original.name : kind === 1 ? ` ${original.name}  ` : kind === 2 ? '' : typed,
-    replacements,
   }))
 
 /** A snackbar telling of a failure while the form is there: none, or one standing. */
@@ -75,7 +74,7 @@ export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, keyboardInset).c
         id,
         original,
         keyboardInset,
-        form: { _tag: 'Editing', fields: { now, name: original.name, replacements: 0 } },
+        form: { _tag: 'Editing', fields: { now, name: original.name } },
       }, { Expiration: expiration }),
     )
     : fc.tuple(fieldsOf(original, now), failing).map(([fields, snackbar]) =>

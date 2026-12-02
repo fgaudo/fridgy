@@ -250,10 +250,9 @@ const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>)
 )
 
 /**
- * Material's outlined text field of the name, drawn anew when the name is replaced (a scan, a clearing). From then on
- * the user owns its text, which the field sends as it changes. Focused whenever it is drawn anew and editable: as the
- * step opens, after a product found and a clearing. It stays editable while a product is added: a disabled field
- * would close the keyboard.
+ * Material's outlined text field of the name, which shows the model's name and sends what is typed. Focused as the
+ * step opens, unless it opens on a scan's lookup. It stays editable while a product is added: a disabled field would
+ * close the keyboard.
  */
 const nameField = (shown: NameShown, activity: NameActivity, dispatch: Tea.Dispatch<Message>) => {
   const isEditing = activity._tag !== 'LookingUp'
@@ -269,12 +268,12 @@ const nameField = (shown: NameShown, activity: NameActivity, dispatch: Tea.Dispa
     ? held
     : { _tag: 'Off' }
   return (
-    <Box key={`name-${shown.nameKey}`}>
+    <Box>
       <Box style={[styles.field, { borderColor: isEditing ? color.outline : color.disabledContainer }]}>
         <Text style={[styles.label, { color: isEditing ? color.onSurfaceVariant : color.disabledContent }]}>Name</Text>
         <TextInput
           accessibilityLabel='Name'
-          defaultValue={shown.name}
+          value={shown.name}
           editable={isEditing}
           autoFocus={isEditing}
           enterKeyHint='done'

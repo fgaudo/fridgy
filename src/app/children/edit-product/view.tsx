@@ -119,23 +119,19 @@ const saveButton = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispat
 }
 
 /**
- * Material's outlined text field of the name, drawn anew when it is cleared. From then on the user owns its text, and
- * the field sends it as it changes. Not focused when the page opens: the keyboard would cover the keypad, and the
- * user may have come for the date.
+ * Material's outlined text field of the name, which shows the model's name and sends what is typed. Not focused when
+ * the page opens: the keyboard would cover the keypad, and the user may have come for the date.
  */
 const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   const { on } = handlers(dispatch)
   const isEditing = activity._tag === 'Editing'
   const maybeClearName = isEditing ? activity.controls.maybeClearName : Opt.none()
   return (
-    <Box
-      key={`name-${shown.nameKey}`}
-      style={[styles.field, { borderColor: isEditing ? color.outline : color.disabledContainer }]}
-    >
+    <Box style={[styles.field, { borderColor: isEditing ? color.outline : color.disabledContainer }]}>
       <Text style={[styles.label, { color: isEditing ? color.onSurfaceVariant : color.disabledContent }]}>Name</Text>
       <TextInput
         accessibilityLabel='Name'
-        defaultValue={shown.name}
+        value={shown.name}
         editable={isEditing}
         enterKeyHint='done'
         cursorColor={color.primary}

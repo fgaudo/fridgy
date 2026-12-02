@@ -46,8 +46,6 @@ export type State = Readonly<{
   phase: Phase
   /** The name, as typed. */
   maybeName: Opt.Option<string>
-  /** Bumped each time the program replaces the name (a scan, a clearing, a product found): the field is drawn anew. */
-  replacements: number
   camera: Scanner.Camera
   lookup: Name.Lookup
   /** The current time, in the device's zone, once the clock has ticked: the product is created then. */
@@ -102,10 +100,8 @@ type PageShown = Readonly<{ keyboardInset: number }>
 /** The first step, drawn in every phase: under the scanner, and under the second step. */
 export type NameShown = Readonly<{
   supporting: Name.Supporting
-  /** The name field's text: what it starts from as it is drawn. */
+  /** The name field's text. */
   name: string
-  /** Changes when the name is replaced by a scan, a clearing or a product found, not by typing. */
-  nameKey: number
   /** Over every step, and over the scanner. */
   snackbar: SnackbarShown
 }>
@@ -245,7 +241,6 @@ export const program = withChildren(children).make({
     state: {
       phase: { _tag: 'Naming' },
       maybeName: Opt.none(),
-      replacements: 0,
       camera: 'Checking',
       lookup: { _tag: 'Idle' },
       maybeNow: Opt.none(),
@@ -322,7 +317,6 @@ export const program = withChildren(children).make({
     const nameShown: NameShown = {
       supporting: Name.supportingOf(state),
       name,
-      nameKey: state.replacements,
       snackbar: children.Snackbar(),
     }
     const maybeAdd = (step: Step) => Submission.maybeAddOf(state, step, children.Expiration.output())

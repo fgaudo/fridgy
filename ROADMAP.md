@@ -6,8 +6,8 @@ owner asked for on 22 November 2026, from the move to effect-tea 0.9.0 on 26 Nov
 steps on the root and on the inputs, and what waited for that release, from a review of the structure on that
 same day, for which the owner set every rule of the project aside, and from the move to effect-tea 0.10.0 on 27
 November 2026, which acted on what waited for the runtime. The move to 0.11.0 on 28 November 2026 changed how a
-child is declared, and nothing that a view draws. Steps 1 and 3 waited under "Any time" and "Waiting for
-the owner", until the owner took them up on 26 November 2026.
+child is declared, and nothing that a view draws. Some steps waited under "Any time" and "Waiting for the
+owner", until the owner took them up on 26 November 2026.
 
 That last review found one thing, which steps done acted on. The app has three boundaries where one thing
 is put in another's place. A program says what it asks of the world as data, its commands and the keys of its
@@ -22,42 +22,12 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### 1. The name's field, controlled
-
-**Model and effort.** Opus 5.5, `high`: two state machines lose a field, with their properties.
-
-**Depends on** the owner's phone, for the trial. It comes before step 2, which sees the field.
-
-**Why.** A text field is uncontrolled, by the `views` skill: its text is `defaultValue`, and a new `key` replaces
-it, which makes the field anew at every clearing and every scan. The choice was made when the runtime drew no
-controlled element on React Native. Its bridge now draws a controlled `TextInput`, and promises nothing of what it
-shows until its native view takes the model's value. A controlled field would let a locked state take a key back,
-and `nameKey` and `replacements` go, from `AddProducts` and `EditProduct`.
-
-**How.** A trial first, and the change only if it passes.
-
-1. **The trial.** In a change that is not committed, the name's field of `AddProducts` alone is drawn controlled
-   (`value` where `defaultValue` is), on a release build, on the owner's phone. The owner types: fast, with the
-   keyboard's corrections and suggestions, by swiping, with a long press for an accent, with the delete key held;
-   then clears, and scans. Looked for: a key lost, a key shown and taken back, a cursor that moves, a word whose
-   composition breaks. The emulator's keyboard and `adb shell input text` compose nothing, and prove nothing here.
-2. **Passed:** both pages draw the field as the guide says ("What an element gives"; "A controlled element" in
-   "Writing a bridge", which says what React Native leaves out). `replacements` and `nameKey` go from the states,
-   the models, the tests and the arbitraries. The `views` skill says how a field is drawn, and no longer keys one
-   by `nameKey`.
-3. **Failed:** the code stays. The `views` skill says what was seen, on which phone and keyboard, and when, so
-   that the question is not asked again.
-
-**Done when** the trial failed and the skill says so; or `defaultValue`, `nameKey` and `replacements` are found
-nowhere under `src/app`, the skill describes the controlled field, and the owner has typed into both pages' fields
-on the phone.
-
-### 2. The app on effect-tea 0.10.0, seen on the emulator
+### 1. The app on effect-tea 0.10.0, seen on the emulator
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 1, which changes what it looks at. It comes last of the steps that change a view, as the
-owner decided on 26 November 2026: the views are seen once, as the steps before it leave them.
+**Depends on** nothing left. It comes last of the steps that change a view, as the owner decided on 26 November
+2026: the views are seen once, as the steps before it leave them.
 
 **Why.** The moves to 0.9.0 and to 0.10.0 changed every program and every view, and were checked by the tests,
 the typecheck, Metro's bundle and Hermes' bytecode alone. No test sees what a view draws, nor what the platform
@@ -69,8 +39,10 @@ at:
 - **Home's scroll.** The heights, the offset and the end of a scroll are messages that the view fills, where they
   were inputs: the bar collapses and snaps, the add button shrinks while the list scrolls, a change of the font
   size or of the screen draws the list anew at its top, and Home comes back from a page where it rested.
-- **The name's field**, in both pages, as step 1 left it: typing, clearing, a scan that replaces it, a key typed
-  just before "Add" and "Save".
+- **The name's field**, in both pages, controlled since 2 December 2026 and typed into on the owner's phone (the
+  `views` skill): typing, a clearing that keeps the keyboard up, a scan that replaces the name, a key typed just
+  before "Add" and "Save". After a product found the field is no longer focused, where its key made it anew and
+  focused it before: the owner judges whether the keyboard should come up there.
 - **The date**, drawn by one view for both pages (`src/app/programs/expiration/view.tsx`): the segments, the
   field, the strip and the keypad lay out in each page's column as before. Its keys take nothing until the order
   is read, a moment after the date is first shown: nothing should be seen of it. On `EditProduct` the date is
@@ -99,11 +71,11 @@ at:
 **Done when** each item above was seen on the emulator, on a debug build and on a release, and what was found is
 fixed, or written here as a step; `docs/motion.md` and `docs/testing.md` say what was seen, and when.
 
-### 3. Home's scroll, seen on a phone
+### 2. Home's scroll, seen on a phone
 
 **Model and effort.** Opus 5.5, `medium`: a measurement, and no change to the code.
 
-**Depends on** step 2, for its release build and a scroll already seen on the emulator, and on the owner's phone.
+**Depends on** step 1, for its release build and a scroll already seen on the emulator, and on the owner's phone.
 
 **Why.** Every scroll event is a message through `update`, the root's `makeModel` and React; the twenty steps of
 `collapse` soften it. The runtime says what a step at each event costs, and that such a value is sent once, as its
@@ -195,7 +167,7 @@ The answers, so that they are not asked again:
   must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
   used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
   asks of a comment. It is the owner's voice, so nothing changes it without the owner.
-- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 2): the
+- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 1): the
   keypad of a date takes no key until the order of its digits is read; the disc of a product entering the fridge
   is colored by the day it was added on, where it followed the clock during its flight.
 - **What the move to 0.10.0 changed for the user**, decided in passing too: on Home, with the menu open over a

@@ -35,22 +35,26 @@ when nothing is named). The model holds exactly what the view draws: a field no 
   without its value:
   `onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}`. The view
   copies the value as the element gives it: it combines none, compares none and converts none.
-- A text field the user types into is uncontrolled: its text is `defaultValue`, read only when the field is
-  created, and the field sends its text from `onChangeText`, filling the model's `nameTyped`. A `value` written on
-  every frame would take back the keys typed since that frame: React Native's field tells the program of a key
-  after it has shown it, and effect-tea's bridge promises nothing of what a controlled `TextInput` shows until its
-  native view takes the value of its model. To replace the text (a
-  clearing, a scan), the model gives the field a new `key`. A field the program types into (the date the keypad
-  fills) is no field: a `Text` in a field's frame.
+- A text field the user types into is controlled, as the guide draws one ("A controlled element", in "Writing a
+  bridge"): its `value` is the model's text, and `onChangeText` fills the model's `nameTyped`. The program clears
+  or replaces the text (a clearing, a scan) in its state alone: the field keeps its focus, and the keyboard stays
+  up. React Native's field tells the program of a key after it has shown it, and effect-tea's bridge promises
+  nothing of what a controlled `TextInput` shows until its native view takes the model's value: a key the state
+  rejects may show until then. A field is locked by the shape of the state, as the guide says. Tried on a release,
+  on a Galaxy S21 (Android 15, Gboard), on 2 December 2026: fast typing, the keyboard's corrections and
+  suggestions, swiping, an accent by a long press, the delete key held, a clearing and a scan, with no key lost,
+  none taken back, and the cursor where it was. The emulator's keyboard and `adb shell input text` compose
+  nothing, and prove nothing of this. A field the program types into (the date the keypad fills) is no field: a
+  `Text` in a field's frame.
 - A parent's view hands each child's view its own dispatch, `Tea.forwardTo(dispatch, '<Child>')` (with its id
   for a child by id), and the child's model whole; it never reads the model's fields. The child draws its pieces
   where the parent leaves room (Products' list in Home, its subtitle and selection bar in Home's top app bar; the
   date's controls in a step of AddProducts), or its whole screen (the root draws the page shown). A child without
   a view (the snackbar) is drawn by its parent's view from its model, which the parent's model holds.
-- An element keyed by what it shows (a snackbar, by its `id`; a field, by `nameKey`) is drawn anew when that
-  changes. The root keys each page by its name and its instance, which each visit has anew: React reuses an element
-  of the same type in the same place, and a page drawn in another's, or in an earlier visit's, would keep its
-  native views, and the text of their fields. `AddProducts` keys its date by its instance likewise.
+- An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each
+  page by its name and its instance, which each visit has anew: React reuses an element of the same type in the
+  same place, and a page drawn in another's, or in an earlier visit's, would keep its native views, and their
+  focus. `AddProducts` keys its date by its instance likewise.
 - A page draws itself whole: a `SafeAreaView` with the surface's color, keeping clear of the system bars (the app
   is drawn edge to edge), and a frame inside it, from which an absolute position is measured (a menu, a snackbar):
   an absolute position ignores the padding of its parent.

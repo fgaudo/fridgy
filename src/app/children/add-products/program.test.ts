@@ -241,7 +241,7 @@ describe('AddProducts update', () => {
     })
   })
 
-  test('NameCleared empties the name, drawing the field anew, drops the lookup\'s answer, and is rejected with no name to clear', () => {
+  test('NameCleared empties the name, drops the lookup\'s answer, and is rejected with no name to clear', () => {
     assertProperty(
       [state],
       (before) =>
@@ -252,7 +252,6 @@ describe('AddProducts update', () => {
               ...before,
               own: withOwn(before, {
                 maybeName: Opt.none(),
-                replacements: before.own.replacements + 1,
                 lookup: { _tag: 'Idle' },
               }),
             },
@@ -288,7 +287,7 @@ describe('AddProducts update', () => {
   })
 
   // Scanning again is how a failed lookup is retried. The answer of an earlier lookup is gone with it.
-  test('Scanned empties the name, drawing the field anew, closes the scanner with a vibration, and waits for the lookup of the barcode', () => {
+  test('Scanned empties the name, closes the scanner with a vibration, and waits for the lookup of the barcode', () => {
     assertProperty([scanning, fc.oneof(fc.string(), barcode)], (before, scanned) => {
       fc.pre(readsCamera(before))
       const { after, commands, events } = step(Msg.Scanned({ barcode: scanned }), before)
@@ -297,7 +296,6 @@ describe('AddProducts update', () => {
         withOwn(before, {
           phase: { _tag: 'LookingUp', barcode: scanned },
           maybeName: Opt.none(),
-          replacements: before.own.replacements + 1,
           lookup: { _tag: 'Idle' },
         }),
       )
@@ -319,7 +317,7 @@ describe('AddProducts update', () => {
       return { own: after.own, quiet: commands.length === 0 && events.length === 0 }
     }
 
-    test('a product found names it, drawing the field anew, and says where the name came from, back on the first step', () => {
+    test('a product found names it, and says where the name came from, back on the first step', () => {
       assertProperty([lookingUp, fc.string({ minLength: 1 }), fc.webUrl()], (before, name, url) => {
         const code = before.own.phase._tag === 'LookingUp' ? before.own.phase.barcode : ''
         const { own, quiet } = lookedUp(
@@ -331,7 +329,6 @@ describe('AddProducts update', () => {
           withOwn(before, {
             phase: { _tag: 'Naming' },
             maybeName: Opt.some(name),
-            replacements: before.own.replacements + 1,
             lookup: { _tag: 'Found', url },
           }),
         )
@@ -586,7 +583,6 @@ describe('AddProducts update', () => {
             keyboardInset: s.own.keyboardInset,
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
             name: nameOf(s),
-            nameKey: s.own.replacements,
             snackbar: Snackbar.makeModel(snackbarOf(s).state),
             close: Msg.Closed(),
             cancelLookup: Msg.LookupCancelled(),
@@ -600,11 +596,10 @@ describe('AddProducts update', () => {
       assertProperty([state], (s) => makeModel(s).keyboardInset === s.own.keyboardInset)
     })
 
-    test('every state shows the name, drawn anew with each replacement, and the snackbar standing; the scanner the camera', () => {
+    test('every state shows the name and the snackbar standing; the scanner the camera', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
         return model.name === nameOf(s)
-          && model.nameKey === s.own.replacements
           && Equal.equals(model.snackbar, Snackbar.makeModel(snackbarOf(s).state))
           && (model._tag !== 'Scanning' || model.camera === s.own.camera)
           && (model._tag !== 'Dating' || model.name === nameOf(s))

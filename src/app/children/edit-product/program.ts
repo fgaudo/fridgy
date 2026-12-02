@@ -26,8 +26,6 @@ export type Fields = Readonly<{
   now: DateTime.Zoned
   /** The name as typed; whether it is a name is decided when saving. */
   name: string
-  /** How many times the name's field was drawn anew: with each clearing. */
-  replacements: number
 }>
 
 export type Form = Data.TaggedEnum<{
@@ -111,8 +109,6 @@ type PageShown = Readonly<{ keyboardInset: number }>
 /** What is drawn in every state but `Loading`: the fields, and the snackbar over them. */
 export type FieldsShown = Readonly<{
   name: string
-  /** Changes when the name is cleared, not by typing. */
-  nameKey: number
   /** The date's segments, field, strip and keypad. */
   expiration: Expiration.Model
   /** Whether saving leaves the product without an expiration: the date concludes on none. */
@@ -258,18 +254,9 @@ export const program = withChildren(children).make({
           ? { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, name: value })) } }
           : Tea.reject,
 
-      // The field is drawn anew, empty: the user owns its text until the program replaces it.
       NameCleared: (): Transition =>
         state.form._tag === 'Editing' && state.form.fields.name !== ''
-          ? {
-            state: {
-              ...state,
-              form: withFields(
-                state.form,
-                (fields) => ({ ...fields, name: '', replacements: fields.replacements + 1 }),
-              ),
-            },
-          }
+          ? { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, name: '' })) } }
           : Tea.reject,
 
       SaveStarted: (): Transition => {
@@ -291,7 +278,7 @@ export const program = withChildren(children).make({
 
       TimeChanged: ({ now }): Step =>
         state.form._tag === 'Loading'
-          ? { state: { ...state, form: Form.Editing({ fields: { now, name: state.original.name, replacements: 0 } }) } }
+          ? { state: { ...state, form: Form.Editing({ fields: { now, name: state.original.name } }) } }
           : { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, now })) } },
 
       KeyboardMoved: ({ inset }): Step => ({ state: { ...state, keyboardInset: inset } }),
@@ -350,7 +337,6 @@ export const program = withChildren(children).make({
     const shown = {
       keyboardInset,
       name: fields.name,
-      nameKey: fields.replacements,
       expiration,
       withoutDate: output._tag === 'Never',
       snackbar: children.Snackbar(),

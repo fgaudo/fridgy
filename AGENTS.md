@@ -62,7 +62,7 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   event raised for one are rejected, never a defect.
 - **One global state, no local view state, no mutable singletons.** Effects only in commands and subscriptions:
   `update`, `makeModel` and views are pure. A view is a function of its model, never a React component with
-  state or hooks; what the platform holds itself (a text field's text) is left to it, as the `views` skill says.
+  state or hooks; what the platform holds itself (a list's scroll, a field's focus) is left to it.
 - **A service says in its type how its data ends.** One value is an `Effect<A, E>`; values over time are a
   `Source<A, Done, E>` (`libs/source`), `Done` being `never` for one that never ends. Only on-going observation
   is a `Source`; a one-off read is an `Effect`.
