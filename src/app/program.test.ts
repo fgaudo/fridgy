@@ -11,7 +11,6 @@ import * as TestClock from 'effect/testing/TestClock'
 import { isValidElement, type ReactNode } from 'react'
 import { nthId } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
-import type { DateOrder } from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import * as Home from './children/home/program.ts'
@@ -36,6 +35,7 @@ import {
   instanceShown,
   listenedIn,
   loadEditPage,
+  nextOrder,
   onHome,
   openAbout,
   openAddProducts,
@@ -43,7 +43,6 @@ import {
   orderShown,
   pendingWork,
   perform,
-  pickOrder,
   rehearsed,
   requestDate,
   requestInfo,
@@ -119,15 +118,13 @@ const deletionShown = (model: Model) =>
     ({ products: { list } }) => list._tag === 'Available' ? Opt.some(list.deletion._tag) : Opt.none(),
   )
 
-/** The days the date's digits name, as the strip under the field offers them. */
+/** The days the date's digits name, as the line under the display spells them or offers them. */
 const daysNamed = (model: Model) =>
   Opt.match(expirationShown(model), {
     onNone: () => [],
-    onSome: ({ strip }) => strip._tag === 'Naming' ? strip.choices.map(({ date }) => date) : [],
+    onSome: ({ line }) =>
+      line._tag === 'Naming' ? [line.date] : line._tag === 'Choosing' ? line.choices.map(({ date }) => date) : [],
   })
-
-/** The order other than `inUse` that a test picks: whichever is not in use. */
-const otherThan = (inUse: Opt.Option<DateOrder>): DateOrder => Opt.contains(inUse, 'MDY') ? 'DMY' : 'MDY'
 
 /** Adds Milk, which never expires, from the first step, and leaves the page: Home lists it, under the first id. */
 const addMilk = Effect.fnUntraced(function*(user: User) {
@@ -343,21 +340,19 @@ describe('Navigation', () => {
       { maybeTime: Opt.some(DateTime.makeUnsafe('2026-10-30T09:00:00Z')) },
     ))
 
-  // A pick applies at once, and is kept there.
-  test('the order picked for the date is kept, and the digits are read in it', () =>
+  // A change applies at once, and is kept there.
+  test('the order the date\'s key changes to is kept, and the digits are read in it', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(requestDate)
       yield* hearOrder(user, 'DMY')
-      const picked = otherThan(orderShown(yield* user.model))
-      yield* user.send(pickOrder(picked))
-      expect(orderShown(yield* user.model)).toEqual(Opt.some(picked))
-      expect(yield* user.run(isKeepOrder)).toMatchObject({ command: { command: { order: picked } } })
-      // December 31 in the order picked: 1231 month first, 3112 day first. Read in the other, they name a 31st month.
-      const digits = picked === 'MDY' ? '1231' : '3112'
-      yield* perform(user, Arr.map([...digits], (digit) => typeDigit(digit as Expiration.Digit)))
+      yield* user.send(nextOrder)
+      expect(orderShown(yield* user.model)).toEqual(Opt.some('MDY'))
+      expect(yield* user.run(isKeepOrder)).toMatchObject({ command: { command: { order: 'MDY' } } })
+      // December 31, month first. Read day first, the digits name a 31st month.
+      yield* perform(user, Arr.map([...'1231'], (digit) => typeDigit(digit as Expiration.Digit)))
       const named = daysNamed(yield* user.model).map(Day.toParts)
       expect(named.some(({ month, day }) => month === 12 && day === 31)).toBe(true)
     })))
@@ -417,7 +412,7 @@ describe('Navigation', () => {
       expect(yield* shown(user)).toBe('Home')
     })))
 
-  test('a product whose expiration is cleared is saved never expiring, under its name', () =>
+  test('a product whose expiration is cleared, the backspace held, is saved never expiring, under its name', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
       yield* user.send(tapFirstProduct)
@@ -520,11 +515,10 @@ describe('Visits', () => {
       yield* addMilk(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
-      const picked = otherThan(orderShown(yield* user.model))
-      yield* user.send(pickOrder(picked))
+      yield* user.send(nextOrder)
       yield* back(user)
       // The order is written all the same.
-      expect(yield* pendingWork(user)).toMatchObject([{ command: { command: { _tag: 'KeepOrder', order: picked } } }])
+      expect(yield* pendingWork(user)).toMatchObject([{ command: { command: { _tag: 'KeepOrder', order: 'MDY' } } }])
       yield* user.send(tapFirstProduct)
       const started = yield* user.model
       yield* user.runAll
@@ -564,7 +558,7 @@ describe('Visits', () => {
       yield* addMilk(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
-      yield* user.send(pickOrder(otherThan(orderShown(yield* user.model))))
+      yield* user.send(nextOrder)
       yield* back(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)

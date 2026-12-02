@@ -1,8 +1,9 @@
 # Design: the date entry, redrawn
 
 Decided with the owner on 3 December 2026, from mockups at 320×640dp, 384×777dp and 412×843dp between the system
-bars. Not implemented yet: `ROADMAP.md` has the step. It changes the second step of `add-products` and the page
-that edits a product, which both draw the date's program, `src/app/programs/expiration/`. What
+bars, and implemented the same day. It changes the second step of `add-products` and the page that edits a
+product, which both draw the date's program, `src/app/programs/expiration/`: its view gives three pieces, the
+display (with "Expires on"), the line under it and the keypad, which each page places. What
 [`edit-product.md`](edit-product.md) decides of the program, its states and its rules stands, but for what this
 document changes.
 
@@ -45,8 +46,14 @@ Pairs of a label and a value, aligned on their left edge, the whole block center
 ### The display
 
 The digits as typed, one line: what was typed in `onSurface`, the parts still missing as their placeholders in a
-dimmer tone (`15 / MM / YY`), in the order in use. The placeholders tell the order: no other control on the page
-does.
+dimmer tone (`outline`: `15 / MM / YY`), in the order in use. The placeholders tell the order: no other control on
+the page does.
+
+- **The digits are never grouped.** A part is missing while its first digit, at two digits a part, is not typed:
+  `1` shows `1 / MM / YY`, `151` shows `151 / YY`. A day or a month may be one digit, so slashes put between the
+  digits would read them one way (`15/1`), and a part begun is not shown missing. Past six digits nothing is.
+- **Text, not a control.** The display and the line keep their colors while the page's form is locked (a product
+  added, saved): only what takes a press is drawn disabled, so nothing flashes for the frame or two of an add.
 
 - **A fixed size, 40sp**, scaled by the user's font size, shrunk only to fit the line (React Native's
   `adjustsFontSizeToFit`, one line), as a calculator's display does. Never grown to fill the width: a size that
@@ -54,7 +61,8 @@ does.
   would ignore the user's font size.
 - **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration";
   under it the line "Type a new date to change it", no chips. Digits on their own read two ways (`03/02/2027`).
-  The first key turns the display into digits, as on the page that adds products.
+  The first key turns the display into digits, as on the page that adds products: a digit starts a new date, and
+  the backspace, pressed or held, removes the date, whose digits were never seen.
 - **Add products never spells out the digits typed.** A day and a month may be one digit, and the year is
   optional: `15` is the 15th or the 1st of May, `1512` still takes a year. And the display shows what the keys
   typed: a backspace must erase a digit that is seen. The spelled day is the line or the chip under the display.
@@ -72,7 +80,8 @@ does.
   phone. A larger key is the one use of the room that helps.
 - **The keypad**: `1` to `9`; bottom row, the order's key, `0`, the backspace.
   - **The order's key** is labelled with the order in use as placeholders (`DD/MM/YY`), in `secondaryContainer`,
-    a function key as on a calculator. A press reads the digits in the next order, `DMY`, `MDY`, `YMD` and round,
+    a function key as on a calculator. The label keeps its 14sp whatever the font size: at 200% it would not fit
+    the key, and the display shows the same placeholders, which grow. A press reads the digits in the next order, `DMY`, `MDY`, `YMD` and round,
     and keeps it, as the segmented button did. It replaces the segmented button: the order is chosen once (its
     default is the device's locale, `src/infrastructure/storage/date-order.ts`), and the button took a row of every
     date entry.
@@ -81,6 +90,8 @@ does.
     what is seen.
   - **The backspace** erases the last digit; held, it clears them all. The clear key is gone: the order's key took
     its place.
+- **The line under the display** is as tall as a chip (32dp), whatever it shows: the cluster, centered, does not
+  move as the chips come and go.
 - **The button** is docked under the keypad, on the panel's color, as today. With the keyboard open (Edit's name),
   the column scrolls under it, the panel's color continuing.
 
@@ -92,6 +103,13 @@ does.
   today.
 - **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app anyway and nothing is
   checked): the content at most 480dp wide, centered; the panel's color reaches both edges.
+
+## Seen
+
+On 3 December 2026, on a release in the emulator (API 37): both pages on the reference (keys at 57dp, nothing
+scrolls), on the AVD's own screen (411×842dp between the bars, keys at 80dp), at 200% (the column scrolls, the
+button stays docked, with the keyboard open on Edit's name too), in both themes, a change of theme keeping the
+page. Not yet on the owner's phone: `ROADMAP.md` has the step.
 
 ## Ruled out
 

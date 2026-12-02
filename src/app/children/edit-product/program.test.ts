@@ -119,8 +119,12 @@ describe('EditProduct update', () => {
     fc.assert(fc.property(state, fc.string({ minLength: 1 }), anyDay, (before, more, date) => {
       const model = makeModel(before)
       const text = `${Opt.match(fieldsOf(before), { onNone: () => '', onSome: ({ name }) => name })}${more}`
-      const shownDays = model._tag !== 'Loading' && model.expiration.strip._tag === 'Naming'
-        ? model.expiration.strip.choices.map((choice) => choice.date)
+      const shownDays = model._tag !== 'Loading' && model.expiration.line._tag === 'Choosing'
+        ? model.expiration.line.choices.map((choice) => choice.date)
+        : []
+      // The order's key reads the digits in the next order, and no other.
+      const next = model._tag !== 'Loading' && model.expiration.order._tag === 'Known'
+        ? [DateOrder.next(model.expiration.order.order)]
         : []
       const candidates = [
         Msg.NameTyped({ value: text }),
@@ -131,7 +135,7 @@ describe('EditProduct update', () => {
         toDate(DateMsg.DigitErased()),
         toDate(DateMsg.DateCleared()),
         ...[date, ...shownDays].map((day) => toDate(DateMsg.DateChosen({ date: day }))),
-        ...DateOrder.all.map((order) => toDate(DateMsg.OrderPicked({ order }))),
+        ...next.map((order) => toDate(DateMsg.OrderPicked({ order }))),
       ]
       expect(dispatchViolations(program.update, {
         state: before,

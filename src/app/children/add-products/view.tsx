@@ -15,12 +15,16 @@ import type { NameTyped, Supporting } from './name.ts'
 import type { DateShown, Failure, Message, Model, NameShown, SnackbarShown } from './program.ts'
 
 // The page's bottom is held clear of the keyboard or of the navigation bar, whichever reaches further up: the
-// keyboard's inset is the window's own, and covers the bar. The other edges only keep clear of their bar.
-const edges = { top: 'additive', right: 'additive', bottom: 'maximum', left: 'additive' } as const
+// keyboard's inset is the window's own, and covers the bar. It is drawn in the date's panel's color while the panel
+// is shown. The other edges only keep clear of their bar, on the surface's color.
+const bottomEdge = { top: 'off', right: 'off', bottom: 'maximum', left: 'off' } as const
+
+const otherEdges = { top: 'additive', right: 'additive', bottom: 'off', left: 'additive' } as const
 
 const styles = StyleSheet.create({
   // Edge to edge: the page keeps clear of the system bars, and draws its surface under them.
-  page: { flex: 1, backgroundColor: color.surface },
+  page: { flex: 1 },
+  surface: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside what the page keeps clear of.
   frame: { flex: 1 },
   layer: StyleSheet.absoluteFill,
@@ -30,7 +34,21 @@ const styles = StyleSheet.create({
   title: { ...type.titleLargeEmphasized, flex: 1, paddingHorizontal: 4, color: color.onSurface },
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   column: { flexGrow: 1, gap: 12, paddingHorizontal: 24, paddingTop: 8 },
-  dateColumn: { flexGrow: 1, gap: 8, paddingHorizontal: 24 },
+  dateColumn: { flexGrow: 1 },
+  // The cluster, centered optically: between the bottom of the title's line, 18dp over the bar's edge, and the
+  // panel (`docs/date-entry.md`).
+  room: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 34,
+  },
+  cluster: { maxWidth: '100%', alignItems: 'flex-start' },
+  heading: { maxWidth: '100%', marginBottom: 16 },
+  headingLabel: { ...type.labelMedium, color: color.onSurfaceVariant },
+  headingName: { ...type.headlineSmall, color: color.onSurface },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -55,7 +73,7 @@ const styles = StyleSheet.create({
   supporting: { ...type.bodySmall, minHeight: 16, paddingHorizontal: 16, color: color.onSurfaceVariant },
   link: { color: color.primary, textDecorationLine: 'underline' },
   // The FAB's margin is Material's, and leaves its shadow inside the scroll, which clips what it holds.
-  room: { flex: 1, minHeight: 80 },
+  fridgeRoom: { flex: 1, minHeight: 80 },
   scanFab: {
     position: 'absolute',
     right: 0,
@@ -66,7 +84,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dock: { gap: 12, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16 },
+  // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
+  dock: { paddingHorizontal: 24, paddingBottom: 16, backgroundColor: color.surfaceContainer },
+  docked: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   // The dock, inside the column: its padding and gap already give the sides and 12dp of the top.
   nameDock: { gap: 12, paddingTop: 4, paddingBottom: 16 },
   filledButton: {
@@ -84,11 +104,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   buttonLabel: { ...type.labelLarge },
-  heading: { paddingHorizontal: 16, paddingBottom: 8 },
-  headingLabel: { ...type.labelMedium, color: color.onSurfaceVariant },
-  // On one line: a long name scrolls sideways within the heading's edges, as in a field, rather than taking a second
-  // line, which the reference screen has no room for.
-  headingName: { ...type.titleLarge, color: color.onSurface },
   scanner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 32 },
   scannerText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
   viewfinder: {
@@ -351,7 +366,7 @@ const nameStep = (
       {appBar('Add products', 'close', 'Close', close, dispatch)}
       <ScrollView keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
         {nameField(shown, activity, dispatch)}
-        <Box style={styles.room}>
+        <Box style={styles.fridgeRoom}>
           {Fridge.view(fridge, Tea.forwardTo(dispatch, 'Fridge'))}
           {scanFab(scan, dispatch)}
         </Box>
@@ -371,9 +386,14 @@ const nameStep = (
   )
 }
 
-/** The second step, laid out as a dialer: the fields read from the top, the keypad and the button at the bottom. */
+/**
+ * The second step (`docs/date-entry.md`): the product and its date centered in the room under the app bar, the
+ * keypad's panel at the bottom, and "Add" docked under it.
+ */
 const dateStep = (shown: DateShown, activity: DateActivity, dispatch: Tea.Dispatch<Message>) => {
   const controls = activity._tag === 'Editing' ? Opt.some(activity.controls) : Opt.none()
+  const { model, instance } = shown.expiration
+  const toDate = Tea.forwardTo(dispatch, { _tag: 'Expiration', instance })
   // The surface and the controls are siblings. An exit inside another exit holds back every change above them
   // until both end: the page's room for a keyboard rising as the name step comes back.
   return (
@@ -382,29 +402,32 @@ const dateStep = (shown: DateShown, activity: DateActivity, dispatch: Tea.Dispat
       <Animated.View key='dating' {...sharedAxis.controls} style={styles.layer}>
         {appBar('Add products', 'arrow_back', 'Back', control(Opt.map(controls, ({ back }) => back)), dispatch)}
         <ScrollView contentContainerStyle={styles.dateColumn}>
-          <Box style={styles.heading}>
-            <Text style={styles.headingLabel}>Product</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <Text accessibilityRole='header' style={styles.headingName}>{shown.name}</Text>
-            </ScrollView>
-          </Box>
           {/* By the instance of the date: a tap of a frame drawn for an earlier visit of the step is rejected. */}
-          <Fragment key={shown.expiration.instance}>
-            {Expiration.view(
-              shown.expiration.model,
-              Tea.forwardTo(dispatch, { _tag: 'Expiration', instance: shown.expiration.instance }),
-            )}
+          <Fragment key={instance}>
+            <Box style={styles.room}>
+              <Box style={styles.cluster}>
+                <Box style={styles.heading}>
+                  <Text style={styles.headingLabel}>Product</Text>
+                  <Text accessibilityRole='header' numberOfLines={1} style={styles.headingName}>{shown.name}</Text>
+                </Box>
+                {Expiration.display(model, toDate)}
+              </Box>
+              {Expiration.line(model, toDate)}
+            </Box>
+            {Expiration.keypad(model, toDate)}
           </Fragment>
         </ScrollView>
         <Box style={styles.dock}>
-          {button(
-            'Add',
-            activity._tag === 'Adding'
-              ? { _tag: 'Running' }
-              : control(Opt.flatMap(controls, ({ maybeAdd }) => maybeAdd)),
-            'Filled',
-            dispatch,
-          )}
+          <Box style={styles.docked}>
+            {button(
+              'Add',
+              activity._tag === 'Adding'
+                ? { _tag: 'Running' }
+                : control(Opt.flatMap(controls, ({ maybeAdd }) => maybeAdd)),
+              'Filled',
+              dispatch,
+            )}
+          </Box>
         </Box>
       </Animated.View>
     </>
@@ -502,17 +525,25 @@ export const view: View<Model, Message> = (model, dispatch) => {
         Dating: (date) => ({ ...nothing, dating: dateStep(date, { _tag: 'Adding' }, dispatch) }),
       }),
   })
+  const step = model._tag === 'Dating' || (model._tag === 'Adding' && model.step._tag === 'Dating')
+    ? 'Dating'
+    : 'Naming'
   return (
-    <SafeAreaView edges={edges} style={[styles.page, { paddingBottom: model.keyboardInset }]}>
-      <Box style={styles.frame}>
-        {layer('naming', layers.naming)}
-        {layer('dating', layers.dating)}
-        {layer('scanner', layers.scanner)}
-        {snackbar(
-          model.snackbar,
-          model._tag === 'Dating' || (model._tag === 'Adding' && model.step._tag === 'Dating') ? 'Dating' : 'Naming',
-        )}
-      </Box>
+    <SafeAreaView
+      edges={bottomEdge}
+      style={[styles.page, {
+        paddingBottom: model.keyboardInset,
+        backgroundColor: step === 'Dating' ? color.surfaceContainer : color.surface,
+      }]}
+    >
+      <SafeAreaView edges={otherEdges} style={styles.surface}>
+        <Box style={styles.frame}>
+          {layer('naming', layers.naming)}
+          {layer('dating', layers.dating)}
+          {layer('scanner', layers.scanner)}
+          {snackbar(model.snackbar, step)}
+        </Box>
+      </SafeAreaView>
     </SafeAreaView>
   )
 }

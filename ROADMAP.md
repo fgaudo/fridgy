@@ -22,33 +22,28 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### 1. The date entry, redrawn
+### 1. The date entry, seen on the owner's phone
 
-**Model and effort.** Opus 5.5, `high`: a program's rule changes (`OrderPicked`), and two pages' layouts with it.
+**Model and effort.** Opus 5.5, `medium`: a look, and what it finds.
 
 **Depends on** nothing. It comes before step 2, which sees the views as the steps before it leave them.
 
-**Why.** The two pages that take a date looked cramped on the reference and adrift on a common phone. The owner
-decided a new layout on 3 December 2026: [`docs/date-entry.md`](docs/date-entry.md), its decisions, its reasons and
-what was ruled out.
+**Why.** The date entry was redrawn on 3 December 2026 as [`docs/date-entry.md`](docs/date-entry.md) says, and seen
+in the emulator ("Seen" there), not on a phone. A release with it was installed on the owner's phone the same day,
+over the one before, its products kept.
 
-**How.** As `docs/date-entry.md` says, in the date's program (`src/app/programs/expiration/`) and in the two pages'
-views:
+**How.** The owner looks at both pages on the phone, in both themes. To judge, each found while implementing:
 
-- The date's view gives its pieces apart, the cluster's part and the keypad, for each page to place the keypad on
-  its panel. A try on 2 December 2026 did it this way: `fields` and `keypad` exported in place of `view`, and the
-  date's test drawing both (`[fields(model, dispatch), keypad(model, dispatch)]`) where it drew `view`.
-- The model, not the view, decides what the display and the line under it show: digits and placeholders, or the
-  stored date spelled out; the hint, the one day, the chips or the error. Each case is a tag, with its property in
-  `program.test.ts`.
-- `OrderPicked` clears typed digits; the order's key holds the next order's message. The segmented button, the
-  `OrderChoice`s and the clear key go; the backspace's long press clears.
-- Seen on the owner's phone and on the emulator at the reference and at 200% (the `android-release` skill), both
-  pages, both themes.
+- **The cluster moves sideways as digits are typed.** It is centered, as decided, and its width is the display's,
+  which changes with every digit (`15 / MM / YY`, `3112 / YY`, `311200`): "Product" and the name move with it. To
+  keep it still, the block could be as wide as the widest the display gets, or the labels centered too.
+- **The placeholders count two digits a part.** In `MDY`, `15` shows `15 / DD / YY`, though the digits are read as
+  January 5 or the 15th: the line under the display says which.
+- **The backspace held clears without vibrating.** `docs/haptics.md` gives a long press `LongPress`; on a key,
+  whether it should is the owner's to decide.
 
-**Done when** both pages match `docs/date-entry.md` on the reference, the owner's phone and a 412×843dp screen; the
-documents of its "Rules that change" are brought up to date, `date-entry.md` says it is implemented, and step 2's
-"The date" item describes the new view.
+**Done when** the owner has looked, what was found is fixed or written here as a step, and the phone is added to
+"Seen" in `docs/date-entry.md`.
 
 ### 2. The app on effect-tea 0.10.0, seen on the emulator
 
@@ -71,9 +66,10 @@ at:
   `views` skill): typing, a clearing that keeps the keyboard up, a scan that replaces the name, a key typed just
   before "Add" and "Save". After a product found the field is no longer focused, where its key made it anew and
   focused it before: the owner judges whether the keyboard should come up there.
-- **The date**, drawn by one view for both pages (`src/app/programs/expiration/view.tsx`): the segments, the
-  field, the strip and the keypad lay out in each page's column as before. Its keys take nothing until the order
-  is read, a moment after the date is first shown: nothing should be seen of it. On `EditProduct` the date is
+- **The date**, drawn in three pieces by one view for both pages (`src/app/programs/expiration/view.tsx`): the
+  display with "Expires on", the line under it and the keypad, which each page places as `docs/date-entry.md`
+  says, the keypad on a panel whose color reaches under the navigation bar. Its keys take nothing until the order
+  is read, a moment after the date is first shown: nothing should be seen of it, the display and the line blank. On `EditProduct` the date is
   there from the page's start, and reads the order while the page waits for the clock: the fields come at the
   first tick. On `AddProducts` it is drawn under the number of its instance: the second step, dismissed and shown
   again, starts with no digits, and a product added from it leaves none for the next.

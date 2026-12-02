@@ -2,7 +2,7 @@ import * as Arr from 'effect/Array'
 import * as Iterable from 'effect/Iterable'
 import * as Opt from 'effect/Option'
 import * as Order from 'effect/Order'
-import type { DateOrder } from './date-order.ts'
+import { type DateOrder, type Field, fieldsIn } from './date-order.ts'
 import * as Day from './day.ts'
 
 /** The most digits a date can be typed with: `DDMMYYYY`. */
@@ -40,14 +40,6 @@ const nearestFirst = (today: Day.Day): Order.Order<Day.Day> =>
     Order.mapInput(Order.Number, (date: Day.Day) => Math.abs(Day.daysBetween(today, date))),
     Order.flip(Day.Order),
   )
-
-type Field = 'day' | 'month' | 'year'
-
-const fieldsIn: Readonly<Record<DateOrder, ReadonlyArray<Field>>> = {
-  DMY: ['day', 'month', 'year'],
-  MDY: ['month', 'day', 'year'],
-  YMD: ['year', 'month', 'day'],
-}
 
 /** The digits cut into the fields, each as long as given, in the order they are typed in. */
 const fieldsOf = (digits: string, order: DateOrder, lengths: Readonly<Record<Field, number>>) => {

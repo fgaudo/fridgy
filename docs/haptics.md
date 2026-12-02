@@ -33,7 +33,7 @@ when saved is a `Reject`: the save did not happen.
 
 ## What does not, and why
 
-- **Taps.** A tap on a button, a row, a segment or a day of the strip is answered by the state layer's ripple; a
+- **Taps.** A tap on a button, a row or a day's chip is answered by the state layer's ripple; a
   tap that selects a row, once something is selected, too. Android vibrates on a long press, not on a tap.
 - **The keypad's keys.** A key click should last 10 to 20 ms: the plugin's lightest impact lasts 50 ms, which is
   buzzy at typing speed.

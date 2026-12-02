@@ -257,18 +257,11 @@ export const typeDigit = (digit: Expiration.Digit) =>
     Opt.flatMap(maybeKeys, ({ maybeTypeDigit }) => Opt.map(maybeTypeDigit, (keys) => keys[digit]))
   )
 
-/** The keypad's clear key, while there are digits. */
+/** The keypad's backspace, held, while there is a date to clear. */
 export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ maybeClearDate }) => maybeClearDate))
 
-/** A segment of the segmented button: an order other than the one in use, once it is known. */
-export const pickOrder = (picked: DateOrder) =>
-  onExpiration(({ order }) =>
-    order._tag === 'Known'
-      ? Arr.findFirst(order.choices, ({ order }) => order === picked).pipe(
-        Opt.flatMap(({ choice }) => choice._tag === 'Offered' ? choice.maybePick : Opt.none()),
-      )
-      : Opt.none()
-  )
+/** The order's key, which reads the digits in the next order, once the order is known. */
+export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? order.maybeNext : Opt.none())
 
 /** The expiration's model, on either page that shows it. */
 export const expirationShown = ({ page }: Model): Opt.Option<Expiration.Model> =>

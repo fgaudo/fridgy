@@ -10,18 +10,34 @@ import { color, elevation, icon, motion, shape, type } from '#styles'
 import type { Failure, FieldsShown, Message, Model } from './program.ts'
 
 // The page's bottom is held clear of the keyboard or of the navigation bar, whichever reaches further up: the
-// keyboard's inset is the window's own, and covers the bar. The other edges only keep clear of their bar.
-const edges = { top: 'additive', right: 'additive', bottom: 'maximum', left: 'additive' } as const
+// keyboard's inset is the window's own, and covers the bar. It is drawn in the date's panel's color while the panel
+// is shown. The other edges only keep clear of their bar, on the surface's color.
+const bottomEdge = { top: 'off', right: 'off', bottom: 'maximum', left: 'off' } as const
+
+const otherEdges = { top: 'additive', right: 'additive', bottom: 'off', left: 'additive' } as const
 
 const styles = StyleSheet.create({
   // Edge to edge: the page keeps clear of the system bars, and draws its surface under them.
-  page: { flex: 1, backgroundColor: color.surface },
+  page: { flex: 1 },
+  surface: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside what the page keeps clear of.
   frame: { flex: 1 },
   bar: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   title: { ...type.titleLargeEmphasized, flex: 1, paddingHorizontal: 4, color: color.onSurface },
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  column: { flexGrow: 1, gap: 8, paddingHorizontal: 24, paddingTop: 8 },
+  column: { flexGrow: 1 },
+  name: { width: '100%', maxWidth: 480 + 2 * 24, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8 },
+  // The date, centered optically: between the bottom of the title's line, 18dp over the bar's edge, and the panel
+  // (`docs/date-entry.md`).
+  room: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 34,
+  },
+  cluster: { maxWidth: '100%', alignItems: 'flex-start' },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -43,8 +59,9 @@ const styles = StyleSheet.create({
   },
   input: { ...type.bodyLarge, paddingVertical: 0, paddingRight: 40, color: color.onSurface },
   clearName: { position: 'absolute', right: 4 },
-  // 8dp over "Save", not AddProducts' 16: the name field takes them, and the page must fit the reference screen.
-  dock: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
+  // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
+  dock: { paddingHorizontal: 24, paddingBottom: 16, backgroundColor: color.surfaceContainer },
+  docked: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   save: {
     minHeight: 56,
     borderRadius: shape.full,
@@ -158,16 +175,26 @@ const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatc
 }
 
 /**
- * The fields read from the top, the keypad at the bottom of their column, where the thumb rests, and "Save" docked
- * under it. The column scrolls when the screen is shorter (the keyboard open, a large font): "Save" stays in sight.
+ * The name at the top, the date centered under it, the keypad's panel at the bottom, where the thumb rests, and
+ * "Save" docked under it (`docs/date-entry.md`). The column scrolls when the screen is shorter (the keyboard open, a
+ * large font): "Save" stays in sight.
  */
-const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => [
-  <ScrollView key='fields' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
-    {nameField(shown, activity, dispatch)}
-    {Expiration.view(shown.expiration, Tea.forwardTo(dispatch, 'Expiration'))}
-  </ScrollView>,
-  <Box key='dock' style={styles.dock}>{saveButton(shown, activity, dispatch)}</Box>,
-]
+const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => {
+  const toDate = Tea.forwardTo(dispatch, 'Expiration')
+  return [
+    <ScrollView key='fields' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
+      <Box style={styles.name}>{nameField(shown, activity, dispatch)}</Box>
+      <Box style={styles.room}>
+        <Box style={styles.cluster}>{Expiration.display(shown.expiration, toDate)}</Box>
+        {Expiration.line(shown.expiration, toDate)}
+      </Box>
+      {Expiration.keypad(shown.expiration, toDate)}
+    </ScrollView>,
+    <Box key='dock' style={styles.dock}>
+      <Box style={styles.docked}>{saveButton(shown, activity, dispatch)}</Box>
+    </Box>,
+  ]
+}
 
 const failureTexts: Readonly<Record<Failure, string>> = {
   SaveFailed: 'Couldn\'t save the product',
@@ -194,26 +221,34 @@ const snackbar = (shown: FieldsShown['snackbar']) =>
 
 /** Material's full-screen dialog, as a page over the one that opened it. */
 export const view: View<Model, Message> = (model, dispatch) => (
-  <SafeAreaView edges={edges} style={[styles.page, { paddingBottom: model.keyboardInset }]}>
-    <Box style={styles.frame}>
-      {Match.valueTags(model, {
-        Loading: ({ close }) => [appBar(Opt.some(close), dispatch)],
-        Editing: (editing) => [
-          appBar(Opt.some(editing.close), dispatch),
-          ...fields(editing, { _tag: 'Editing', controls: editing }, dispatch),
-          snackbar(editing.snackbar),
-        ],
-        Saving: (saving) => [
-          appBar(Opt.none(), dispatch),
-          ...fields(saving, { _tag: 'Saving' }, dispatch),
-          snackbar(saving.snackbar),
-        ],
-        Gone: (gone) => [
-          appBar(Opt.some(gone.close), dispatch),
-          ...fields(gone, { _tag: 'Gone' }, dispatch),
-          snackbar(gone.snackbar),
-        ],
-      })}
-    </Box>
+  <SafeAreaView
+    edges={bottomEdge}
+    style={[styles.page, {
+      paddingBottom: model.keyboardInset,
+      backgroundColor: model._tag === 'Loading' ? color.surface : color.surfaceContainer,
+    }]}
+  >
+    <SafeAreaView edges={otherEdges} style={styles.surface}>
+      <Box style={styles.frame}>
+        {Match.valueTags(model, {
+          Loading: ({ close }) => [appBar(Opt.some(close), dispatch)],
+          Editing: (editing) => [
+            appBar(Opt.some(editing.close), dispatch),
+            ...fields(editing, { _tag: 'Editing', controls: editing }, dispatch),
+            snackbar(editing.snackbar),
+          ],
+          Saving: (saving) => [
+            appBar(Opt.none(), dispatch),
+            ...fields(saving, { _tag: 'Saving' }, dispatch),
+            snackbar(saving.snackbar),
+          ],
+          Gone: (gone) => [
+            appBar(Opt.some(gone.close), dispatch),
+            ...fields(gone, { _tag: 'Gone' }, dispatch),
+            snackbar(gone.snackbar),
+          ],
+        })}
+      </Box>
+    </SafeAreaView>
   </SafeAreaView>
 )

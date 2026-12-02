@@ -15,15 +15,15 @@ elements. `Root` draws the app with the bridge's `Draw`, inside an error boundar
 ## The model decides, the view draws
 
 A view matches the model's tags and formats its values; it never decides. Before writing a condition in a view,
-ask whether it reads a tag the model gives (`model.strip._tag === 'NamingNothing'`: drawing) or computes one from
+ask whether it reads a tag the model gives (`model.line._tag === 'NamingNothing'`: drawing) or computes one from
 data (`model.digits === ''`, `choices.length === 0`, `text.trim().length > 0`, a fallback such as "the name, or
 else the id": deciding). A decision moves to `makeModel`, as a case named for what the screen shows
-(`Hint | Naming | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
-never as a boolean tag, and gets a property in `program.test.ts` ("the model", e.g. "shows the digits as typed; the
-strip the hint while they name no day yet, the days they name with the one named, or that no more digits can name
-one"). What stays in the view: texts, formatting (`formatDay`), styles
-and layout, and matching two tags to one look (the date field, disabled while submitting and in the error's colors
-when nothing is named). The model holds exactly what the view draws: a field no view reads is removed.
+(`Hint | Naming | Choosing | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
+never as a boolean tag, and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
+hint while they name no day yet, the one day they name, the days to pick among with the one named, or that no more
+digits can name one"). What stays in the view: texts, formatting (`formatDay`), styles
+and layout, and matching two tags to one look (a date's chip, disabled while the form is locked and in the
+secondary container when chosen). The model holds exactly what the view draws: a field no view reads is removed.
 
 ## Messages
 
@@ -44,12 +44,12 @@ when nothing is named). The model holds exactly what the view draws: a field no 
   on a Galaxy S21 (Android 15, Gboard), on 2 December 2026: fast typing, the keyboard's corrections and
   suggestions, swiping, an accent by a long press, the delete key held, a clearing and a scan, with no key lost,
   none taken back, and the cursor where it was. The emulator's keyboard and `adb shell input text` compose
-  nothing, and prove nothing of this. A field the program types into (the date the keypad fills) is no field: a
-  `Text` in a field's frame.
+  nothing, and prove nothing of this. What the program types into (the date the keypad fills) is no field: a
+  display, a `Text`.
 - A parent's view hands each child's view its own dispatch, `Tea.forwardTo(dispatch, '<Child>')` (with its id
   for a child by id), and the child's model whole; it never reads the model's fields. The child draws its pieces
   where the parent leaves room (Products' list in Home, its subtitle and selection bar in Home's top app bar; the
-  date's controls in a step of AddProducts), or its whole screen (the root draws the page shown). A child without
+  date's display, the line under it and its keypad, in each page that types a date), or its whole screen (the root draws the page shown). A child without
   a view (the snackbar) is drawn by its parent's view from its model, which the parent's model holds.
 - An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each
   page by its name and its instance, which each visit has anew: React reuses an element of the same type in the
@@ -99,14 +99,17 @@ a few seconds (a deletion) gets a snackbar with its action, never a dialog; what
 snackbar without an action, drawn by the page, never Android's toast; a choice among a few values is a segmented
 button or a row of filter chips, the one taken drawn selected, and the action that commits a step is a filled
 button where the thumb rests, whose label says what it does ("Add without date"), never a chip nor a key of the
-keypad, which types the date and nothing else. An empty state is an icon on a 96dp disc in a role's container
+keypad, which types the date's digits and picks the order they are read in, and nothing else. An empty state is an icon on a 96dp disc in a role's container
 colors (`primaryContainer` for what is merely missing, `errorContainer` for what could not be read), a
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
 `surfaceContainer` once the page scrolls under it, with the emphasized title. A page that is opened over another
 has a small bar, 64dp. A page is laid out for the reference screen, 320dp wide and 640dp between the system bars
 (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
-a large font makes it. Everything is in `src/styles.ts` (`#styles`):
+a large font makes it. The height a screen has beyond the reference goes first to an element that grows up to a
+maximum (the date's keys, 56dp to 80dp), then to the room around a block centered in it: never to a gap, and
+nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content is at most
+480dp wide, centered, and what is drawn edge to edge (a panel's color) still reaches both edges. Everything is in `src/styles.ts` (`#styles`):
 
 - colors are Material's roles (`color.primaryContainer`), Android's color resources of both schemes
   (`palette.generated.xml` in `values/` and `values-night/`), which Android picks by the system's theme, named by

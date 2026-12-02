@@ -146,8 +146,12 @@ describe('AddProducts update', () => {
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string(), anyDay, (before, inputValue, date) => {
       const model = makeModel(before)
-      const named = model._tag === 'Dating' && model.expiration.model.strip._tag === 'Naming'
-        ? model.expiration.model.strip.choices.map((choice) => choice.date)
+      const named = model._tag === 'Dating' && model.expiration.model.line._tag === 'Choosing'
+        ? model.expiration.model.line.choices.map((choice) => choice.date)
+        : []
+      // The order's key reads the digits in the next order, and no other.
+      const next = model._tag === 'Dating' && model.expiration.model.order._tag === 'Known'
+        ? [DateOrder.next(model.expiration.model.order.order)]
         : []
       // The view sends the date's messages by the instance it draws: a candidate names the one that is there, and
       // there is none of a date that is not.
@@ -170,7 +174,7 @@ describe('AddProducts update', () => {
               ...digits.map((digit) => ({ _tag: 'DigitTyped', digit } as const)),
               // The days the digits name, and any other.
               ...[date, ...named].map((day) => ({ _tag: 'DateChosen', date: day } as const)),
-              ...DateOrder.all.map((order) => ({ _tag: 'OrderPicked', order } as const)),
+              ...next.map((order) => ({ _tag: 'OrderPicked', order } as const)),
             ].map(toDateThere),
         }),
       ]

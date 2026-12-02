@@ -21,11 +21,13 @@ import * as DigitDateEntry from '#libs/dates/digit-date-entry.ts'
 import * as DigitDates from '#libs/dates/digit-dates.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { fromStream } from '#libs/source/source.ts'
+import type { View } from '#libs/tea-react/tea-react.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { concludingNever, concludingOn, digit, external, message, state, undecided } from './program.test_arbitrary.ts'
 import {
   type Command,
+  type DateChoice,
   type Digit,
   type Event,
   type Message,
@@ -34,7 +36,7 @@ import {
   program,
   type State,
 } from './program.ts'
-import { view } from './view.tsx'
+import { display, keypad, line } from './view.tsx'
 
 const Msg = Data.taggedEnum<Message>()
 const Cmd = Data.taggedEnum<Command>()
@@ -45,19 +47,25 @@ const { outcome, rejects, step } = outcomesOf(program.update)
 
 const { makeModel } = program
 
+/** The date's pieces, which its pages place apart. */
+const view: View<Model, Message> = (model, dispatch) => [
+  display(model, dispatch),
+  line(model, dispatch),
+  keypad(model, dispatch),
+]
+
 const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 const storedDate = (s: State) => Opt.flatMap(s.maybeStored, (stored) => stored.maybeExpirationDate)
 
-/** The entry the field shows: the stored date's digits in the order in use, until a key is pressed. */
-const entryShown = (s: State): DigitDateEntry.Entry =>
-  s.date._tag === 'Typed' ? s.date.entry : {
-    digits: Opt.match(Opt.all([storedDate(s), s.maybeOrder]), {
-      onNone: () => '',
-      onSome: ([date, order]) => DigitDates.digitsOf(date, order),
-    }),
-    maybeChosenDate: Opt.none(),
-  }
+/** The digits typed: none while the stored date is kept. */
+const entryShown = (s: State): DigitDateEntry.Entry => s.date._tag === 'Typed' ? s.date.entry : DigitDateEntry.empty
+
+/** The stored date, kept untouched. */
+const keptDate = (s: State) => s.date._tag === 'Kept' ? storedDate(s) : Opt.none()
+
+/** Whether the date shows the stored product's own, untouched. */
+const isKept = (s: State) => s.date._tag === 'Kept' && Opt.isSome(s.maybeStored)
 
 /** The days a product may expire on: one to be, from today; a stored one, as the domain lets it be edited. */
 const allows = (s: State, now: DateTime.Zoned) =>
@@ -116,7 +124,8 @@ describe('Expiration update', () => {
         Msg.DigitErased(),
         Msg.DateCleared(),
         ...[date, ...offeredDates(before)].map((day) => Msg.DateChosen({ date: day })),
-        ...DateOrder.all.map((order) => Msg.OrderPicked({ order })),
+        // The order's key reads the digits in the next order, and no other.
+        ...Opt.toArray(Opt.map(before.maybeOrder, (order) => Msg.OrderPicked({ order: DateOrder.next(order) }))),
       ]
       expect(dispatchViolations(program.update, {
         state: before,
@@ -140,7 +149,7 @@ describe('Expiration update', () => {
   })
 
   describe('the keypad', () => {
-    test('types a digit after those shown, up to the longest date, and forgets the day picked', () => {
+    test('types a digit after those typed, up to the longest date, and forgets the day picked', () => {
       assertProperty([taking, digit], (before, typed) => {
         const shown = entryShown(before).digits
         return shown.length >= DigitDates.MAX_DIGITS
@@ -154,8 +163,9 @@ describe('Expiration update', () => {
       })
     })
 
-    test('erases the last digit shown and forgets the day picked, or is rejected when there is no digit', () => {
+    test('erases the last digit typed and forgets the day picked, or is rejected when there is nothing to erase', () => {
       assertProperty([taking], (before) => {
+        fc.pre(Opt.isNone(keptDate(before)))
         const shown = entryShown(before).digits
         return shown === ''
           ? rejects(Msg.DigitErased(), before)
@@ -166,23 +176,25 @@ describe('Expiration update', () => {
       })
     })
 
-    test('clears every digit shown and forgets the day picked, or is rejected when there is no digit', () => {
-      assertProperty([taking], (before) =>
-        entryShown(before).digits === ''
+    test('held, clears every digit typed and forgets the day picked, or is rejected when there is nothing to clear', () => {
+      assertProperty([taking], (before) => {
+        fc.pre(Opt.isNone(keptDate(before)))
+        return entryShown(before).digits === ''
           ? rejects(Msg.DateCleared(), before)
-          : Equal.equals(step(Msg.DateCleared(), before).after, withEntry(before, DigitDateEntry.empty)))
+          : Equal.equals(step(Msg.DateCleared(), before).after, withEntry(before, DigitDateEntry.empty))
+      })
     })
 
-    // A stored date is a date's longest: its digits take no more.
-    test('a digit on the untouched stored date is rejected; the backspace erases its last digit', () => {
+    // The stored date is seen whole, spelled out: no digit of it is there to erase.
+    test('on the untouched stored date, a digit starts a new date, and the backspace, pressed or held, removes the date', () => {
       assertProperty([taking, digit], (before, typed) => {
-        fc.pre(before.date._tag === 'Kept' && Opt.isSome(storedDate(before)))
-        const shown = entryShown(before).digits
-        return shown.length === DigitDates.MAX_DIGITS && rejects(Msg.DigitTyped({ digit: typed }), before)
-          && Equal.equals(
-            step(Msg.DigitErased(), before).after,
-            withEntry(before, { digits: shown.slice(0, -1), maybeChosenDate: Opt.none() }),
-          )
+        fc.pre(Opt.isSome(keptDate(before)))
+        return Equal.equals(
+          step(Msg.DigitTyped({ digit: typed }), before).after,
+          withEntry(before, { digits: typed, maybeChosenDate: Opt.none() }),
+        )
+          && Equal.equals(step(Msg.DigitErased(), before).after, withEntry(before, DigitDateEntry.empty))
+          && Equal.equals(step(Msg.DateCleared(), before).after, withEntry(before, DigitDateEntry.empty))
       })
     })
 
@@ -217,13 +229,18 @@ describe('Expiration update', () => {
     })
   })
 
-  // The pick applies at once, and is kept in the setting, which reports it back.
-  test('OrderPicked takes another order than the one in use and keeps it, while the date takes input, and is rejected otherwise', () => {
+  // The pick applies at once, and is kept in the setting, which reports it back. Typed digits read in another order
+  // could name another day unnoticed.
+  test('OrderPicked takes another order than the one in use and keeps it, clearing the digits typed, while the date takes input, and is rejected otherwise', () => {
     assertProperty([state, order], (before, picked) =>
       takesInput(before) && !Opt.contains(before.maybeOrder, picked)
         ? Equal.equals(step(Msg.OrderPicked({ order: picked }), before), {
           rejected: false,
-          after: { ...before, maybeOrder: Opt.some(picked) },
+          after: {
+            ...before,
+            maybeOrder: Opt.some(picked),
+            date: before.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : before.date,
+          },
           commands: [Cmd.KeepOrder({ order: picked })],
           events: [],
         })
@@ -353,7 +370,9 @@ describe('the date order', () => {
 test('the arbitrary states cover every case', () => {
   const states = fc.sample(state, 2_000)
   const models = states.map(makeModel)
-  const choices = models.flatMap((model) => model.strip._tag === 'Naming' ? model.strip.choices : [])
+  const choices = models.flatMap((model) => model.line._tag === 'Choosing' ? model.line.choices : [])
+  const lines = new Set(models.map((model) => model.line._tag))
+  const displays = new Set(models.map((model) => model.display._tag))
   expect(states.some((s) => Opt.isNone(s.maybeStored))).toBe(true)
   expect(states.some((s) => Opt.isSome(storedDate(s)))).toBe(true)
   expect(states.some((s) => Opt.isSome(s.maybeStored) && Opt.isNone(storedDate(s)))).toBe(true)
@@ -364,8 +383,10 @@ test('the arbitrary states cover every case', () => {
   expect(states.some((s) => s.date._tag === 'Kept' && Opt.isSome(storedDate(s)) && takesInput(s))).toBe(true)
   expect(states.some((s) => s.date._tag === 'Typed' && Opt.isSome(s.maybeStored))).toBe(true)
   expect(states.some((s) => s.date._tag === 'Typed' && Opt.isNone(s.maybeStored))).toBe(true)
-  expect(models.some((model) => model.strip._tag === 'Hint')).toBe(true)
-  expect(models.some((model) => model.strip._tag === 'NamingNothing')).toBe(true)
+  expect([...lines].sort()).toEqual(['Blank', 'Choosing', 'Hint', 'Naming', 'NamingNothing', 'TypeToChange'])
+  expect([...displays].sort()).toEqual(['Blank', 'Digits', 'NoExpiration', 'Stored'])
+  expect(models.some((model) => model.display._tag === 'Digits' && model.display.typed === '')).toBe(true)
+  expect(models.some((model) => model.display._tag === 'Digits' && model.display.missing.length === 0)).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Chosen')).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Offered' && Opt.isSome(choice.choice.maybeChoose)))
     .toBe(true)
@@ -386,66 +407,75 @@ describe('the model', () => {
     }))
   })
 
-  // The row of the segments stays empty until then: nothing moves as the order arrives.
-  test('shows the order unknown until it is, then the order in use with the others to pick, exactly while update accepts them', () => {
+  test('shows the order unknown until it is, then the order in use and, exactly while update accepts it, the next', () => {
     assertProperty([state], (s) =>
       Equal.equals(
         makeModel(s).order,
         Opt.match(s.maybeOrder, {
           onNone: () => ({ _tag: 'Unknown' }),
-          onSome: (current) => ({
-            _tag: 'Known',
-            order: current,
-            choices: DateOrder.all.map((order) => ({
-              order,
-              choice: order === current
-                ? { _tag: 'Current' }
-                : {
-                  _tag: 'Offered',
-                  maybePick: rejects(Msg.OrderPicked({ order }), s) ? Opt.none() : Opt.some(Msg.OrderPicked({ order })),
-                },
-            })),
-          }),
+          onSome: (current) => {
+            const next = Msg.OrderPicked({ order: DateOrder.next(current) })
+            return { _tag: 'Known', order: current, maybeNext: rejects(next, s) ? Opt.none() : Opt.some(next) }
+          },
         }),
       ))
   })
 
-  // The digits of the stored date name its day alone, which is the day named.
-  test('shows the untouched stored date as its digits in the order in use, its one chip chosen, once the time and the order are known', () => {
-    assertProperty([state, order], (s, other) => {
-      fc.pre(s.date._tag === 'Kept' && Opt.isSome(s.maybeOrder) && Opt.isSome(s.page.maybeNow))
-      const shownIn = (s: State) => {
-        const model = makeModel(s)
-        return Opt.match(Opt.all([storedDate(s), s.maybeOrder]), {
-          onNone: () => model.digits === '' && model.strip._tag === 'Hint',
-          onSome: ([date, order]) =>
-            model.digits === DigitDates.digitsOf(date, order)
-            && Equal.equals(model.strip, { _tag: 'Naming', choices: [{ date, choice: { _tag: 'Chosen' } }] }),
-        })
-      }
-      return shownIn(s) && shownIn({ ...s, maybeOrder: Opt.some(other) })
+  // Its digits would read two ways, and the order may not be known yet.
+  test('shows the untouched stored date spelled out, or that there is none, and that a new date changes it, whatever the order', () => {
+    assertProperty([state], (s) => {
+      fc.pre(isKept(s))
+      const model = makeModel(s)
+      return Equal.equals(
+        model.display,
+        Opt.match(storedDate(s), {
+          onNone: () => ({ _tag: 'NoExpiration' }),
+          onSome: (date) => ({ _tag: 'Stored', date }),
+        }),
+      ) && model.line._tag === 'TypeToChange'
     })
   })
 
-  test('shows no digits and the hint until the order is known', () => {
+  test('shows nothing on the display and under it until the order is known, but the untouched stored date', () => {
     assertProperty([state], (s) => {
-      fc.pre(Opt.isNone(s.maybeOrder))
+      fc.pre(Opt.isNone(s.maybeOrder) && !isKept(s))
       const model = makeModel(s)
-      return model.digits === '' && model.strip._tag === 'Hint'
+      return model.display._tag === 'Blank' && model.line._tag === 'Blank'
+    })
+  })
+
+  // A day or a month may be one digit: a part begun is not shown missing.
+  test('shows the digits as typed and the parts of the date whose first digit, two a part, is not typed yet', () => {
+    assertProperty([state], (s) => {
+      fc.pre(!isKept(s))
+      const { display } = makeModel(s)
+      const typed = entryShown(s).digits
+      return Opt.match(s.maybeOrder, {
+        onNone: () => true,
+        onSome: (order) =>
+          Equal.equals(display, {
+            _tag: 'Digits',
+            typed,
+            missing: DateOrder.fieldsIn[order].filter((_, index) => 2 * index >= typed.length),
+          }),
+      })
     })
   })
 
   // The days can be picked only while the date takes input.
-  test('shows the digits as typed; the strip the hint while they name no day yet, the days they name with the one named, or that no more digits can name one', () => {
+  test('shows under the digits the hint while they name no day yet, the one day they name, the days to pick among with the one named, or that no more digits can name one', () => {
     assertProperty([state], (s) => {
-      fc.pre(s.date._tag === 'Typed')
-      const model = makeModel(s)
+      fc.pre(!isKept(s) && Opt.isSome(s.maybeOrder))
       const offered = offeredDates(s)
-      const entry = entryShown(s)
-      const expected = offered.length === 0
-        ? entry.digits === '' || canCompleteDate(s) ? { _tag: 'Hint' } : { _tag: 'NamingNothing' }
+      const [first] = offered
+      const expected = first === undefined
+        ? entryShown(s).digits === '' || canCompleteDate(s)
+          ? { _tag: 'Hint', order: Opt.getOrThrow(s.maybeOrder) }
+          : { _tag: 'NamingNothing' }
+        : offered.length === 1
+        ? { _tag: 'Naming', date: first }
         : {
-          _tag: 'Naming',
+          _tag: 'Choosing',
           choices: offered.map((date) => ({
             date,
             choice: Opt.contains(namedDate(s), date)
@@ -453,7 +483,7 @@ describe('the model', () => {
               : { _tag: 'Offered', maybeChoose: takesInput(s) ? Opt.some(Msg.DateChosen({ date })) : Opt.none() },
           })),
         }
-      return model.digits === entry.digits && Equal.equals(model.strip, expected)
+      return Equal.equals(makeModel(s).line, expected)
     })
   })
 
@@ -464,13 +494,16 @@ describe('the model', () => {
       const entry = entryShown(s)
       const where = <A>(maybe: Opt.Option<A>, msg: Message) =>
         Opt.isSome(s.maybeOrder) ? Opt.map(maybe, () => msg) : Opt.none()
+      // The untouched stored date is removed whole.
+      const removing = (key: (entry: DigitDateEntry.Entry) => Opt.Option<DigitDateEntry.Entry>) =>
+        Opt.isSome(keptDate(s)) ? Opt.some(DigitDateEntry.empty) : key(entry)
       return Opt.exists(maybeKeys, (keys) =>
         Equal.equals(
           Opt.map(keys.maybeTypeDigit, (type) => type[typed]),
           where(DigitDateEntry.typeDigit(typed)(entry), Msg.DigitTyped({ digit: typed })),
         )
-        && Equal.equals(keys.maybeEraseDigit, where(DigitDateEntry.eraseDigit(entry), Msg.DigitErased()))
-        && Equal.equals(keys.maybeClearDate, where(DigitDateEntry.clear(entry), Msg.DateCleared())))
+        && Equal.equals(keys.maybeEraseDigit, where(removing(DigitDateEntry.eraseDigit), Msg.DigitErased()))
+        && Equal.equals(keys.maybeClearDate, where(removing(DigitDateEntry.clear), Msg.DateCleared())))
     })
   })
 
@@ -494,23 +527,17 @@ describe('the model', () => {
     const typed = (digits: string, from: State = opened): State =>
       withEntry(from, { digits, maybeChosenDate: Opt.none() })
     const toBe: State = { ...opened, maybeStored: Opt.none() }
-    const strip = (s: State) => makeModel(s).strip
+    const strip = (s: State) => makeModel(s).line
 
     // A day typed with its year may be past: a typo corrected, or a product bought past its date.
     test('offers a stored product a day between the creation day and today, and never a day before the creation day', () => {
-      expect(strip(typed('22102026'))).toEqual({
-        _tag: 'Naming',
-        choices: [{ date: day('2026-10-22'), choice: { _tag: 'Chosen' } }],
-      })
+      expect(strip(typed('22102026'))).toEqual({ _tag: 'Naming', date: day('2026-10-22') })
       expect(strip(typed('20102026'))._tag).toBe('Naming')
       expect(strip(typed('19102026'))).toEqual({ _tag: 'NamingNothing' })
     })
 
     test('offers a product to be today and the days after, and never a day before today', () => {
-      expect(strip(typed('28102026', toBe))).toEqual({
-        _tag: 'Naming',
-        choices: [{ date: day('2026-10-28'), choice: { _tag: 'Chosen' } }],
-      })
+      expect(strip(typed('28102026', toBe))).toEqual({ _tag: 'Naming', date: day('2026-10-28') })
       expect(strip(typed('27102026', toBe))).toEqual({ _tag: 'NamingNothing' })
       expect(program.output(typed('28102026', toBe))).toEqual(Out.On({ day: day('2026-10-28') }))
     })
@@ -518,16 +545,49 @@ describe('the model', () => {
     // Typing a date with its year, the fifth to the seventh digit name no day: a year of one or three digits, or
     // one of two already past.
     test('shows the hint while more digits can name a day, and that the digits name none once none can', () => {
-      expect(strip(typed('06112'))).toEqual({ _tag: 'Hint' })
-      expect(strip(typed('061120'))).toEqual({ _tag: 'Hint' })
-      expect(strip(typed('0611202'))).toEqual({ _tag: 'Hint' })
+      expect(strip(typed('06112'))).toEqual({ _tag: 'Hint', order: 'DMY' })
+      expect(strip(typed('061120'))).toEqual({ _tag: 'Hint', order: 'DMY' })
+      expect(strip(typed('0611202'))).toEqual({ _tag: 'Hint', order: 'DMY' })
       expect(strip(typed('0611201'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })
     })
 
-    test('rewrites the untouched stored date in another order, and leaves typed digits as typed', () => {
-      expect(makeModel({ ...opened, maybeOrder: Opt.some('MDY') }).digits).toBe('11052026')
-      expect(makeModel({ ...typed('0511'), maybeOrder: Opt.some('MDY') }).digits).toBe('0511')
+    // Today is 28 October 2026: `1` names November 1 alone; `11` November 11, or January 1.
+    test('spells out the one day the digits name, and offers the days to pick when they name several', () => {
+      const offered = (date: Day.Day): DateChoice => ({
+        date,
+        choice: { _tag: 'Offered', maybeChoose: Opt.some(Msg.DateChosen({ date })) },
+      })
+      expect(strip(typed('1'))).toEqual({ _tag: 'Naming', date: day('2026-11-01') })
+      expect(strip(typed('11'))).toEqual({
+        _tag: 'Choosing',
+        choices: [offered(day('2026-11-11')), offered(day('2027-01-01'))],
+      })
+    })
+
+    test('spells the untouched stored date out in any order, and shows typed digits with the parts not reached', () => {
+      const shown = (s: State) => makeModel(s).display
+      expect(shown(opened)).toEqual({ _tag: 'Stored', date: day('2026-11-05') })
+      expect(shown({ ...opened, maybeOrder: Opt.some('MDY') })).toEqual({ _tag: 'Stored', date: day('2026-11-05') })
+      expect(shown(typed(''))).toEqual({ _tag: 'Digits', typed: '', missing: ['day', 'month', 'year'] })
+      expect(shown(typed('0'))).toEqual({ _tag: 'Digits', typed: '0', missing: ['month', 'year'] })
+      expect(shown(typed('051'))).toEqual({ _tag: 'Digits', typed: '051', missing: ['year'] })
+      expect(shown({ ...typed('0511'), maybeOrder: Opt.some('YMD') })).toEqual({
+        _tag: 'Digits',
+        typed: '0511',
+        missing: ['day'],
+      })
+      expect(shown(typed('0511202'))).toEqual({ _tag: 'Digits', typed: '0511202', missing: [] })
+    })
+
+    test('another order clears the digits typed, and keeps the untouched stored date', () => {
+      const picked = (s: State) => step(Msg.OrderPicked({ order: 'MDY' }), s).after
+      expect(makeModel(picked(typed('0511'))).display).toEqual({
+        _tag: 'Digits',
+        typed: '',
+        missing: ['month', 'day', 'year'],
+      })
+      expect(program.output(picked(opened))).toEqual(Out.On({ day: day('2026-11-05') }))
     })
 
     test('concludes on the stored date while untouched, whatever the order, and never once its digits are cleared', () => {
