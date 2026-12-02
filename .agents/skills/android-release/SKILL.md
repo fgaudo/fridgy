@@ -24,7 +24,11 @@ cd android && ./gradlew bundleRelease
 
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`, signed with React Native's public debug key;
 the release, an unsigned AAB in `android/app/build/outputs/bundle/release/`, minified by R8. Gradle runs on
-Android Studio's JDK (`JAVA_HOME` set to its `jbr`) and installs the NDK the native modules need on the first build.
+`JAVA_HOME`'s JDK, a 21 (Android Studio's `jbr`, or a distribution's), and installs the NDK the native modules need
+on the first build. Without Android Studio, the SDK comes from its command-line tools: `android sdk install`
+(`sdkmanager` is deprecated; `--no-metrics` keeps it from reporting usage to Google) takes `platform-tools`,
+`emulator`, `platforms/android-37.0`, `build-tools/37.0.0` and the AVD's image,
+`system-images/android-37.0/google_apis_playstore/x86_64`.
 `-PreactNativeArchitectures=x86_64` builds for the emulator only, in a fraction of the time. The native modules
 (op-sqlite, the safe area, the SVG of Home's rings) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
 repository's root. The app's own, the camera that reads barcodes (CameraX and zxing-cpp, in

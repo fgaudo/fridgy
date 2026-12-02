@@ -35,8 +35,8 @@ leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md), the policy t
 
 ## Getting started
 
-Requirements: [Bun](https://bun.com), Node.js 22.11 or later and Android Studio with an Android SDK; Gradle installs
-the NDK the native modules need. Node is a tool of React Native's build, as the JDK is: its command line, Metro, the
+Requirements: [Bun](https://bun.com), Node.js 22.11 or later, a JDK 21 and the Android SDK (`ANDROID_HOME`), from
+Android Studio or from its command-line tools; Gradle installs the NDK the native modules need. Node is a tool of React Native's build, as the JDK is: its command line, Metro, the
 autolinking and the codegen, which Gradle runs, are supported on Node only. Everything of the project's own (the
 tests, the scripts, the packages) runs on Bun.
 
@@ -61,7 +61,7 @@ cd android && ./gradlew assembleDebug
 
 builds `android/app/build/outputs/apk/debug/app-debug.apk`, which `adb install` puts on a phone or an emulator.
 Every build carries its JavaScript bundle, compiled to Hermes bytecode: the app runs without Metro's server.
-Gradle runs on Android Studio's JDK (`JAVA_HOME` set to its `jbr`). Add `-PreactNativeArchitectures=x86_64` to build
+Gradle runs on `JAVA_HOME`'s JDK (Android Studio's `jbr` is one). Add `-PreactNativeArchitectures=x86_64` to build
 for the emulator only, in a fraction of the time.
 
 The app needs Android 10 (API 29). Its pages are laid out for a screen 320dp wide with 640dp between the system
