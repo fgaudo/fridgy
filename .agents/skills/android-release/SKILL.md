@@ -74,6 +74,9 @@ action stays docked under it, in sight ("Add" of the second step, "Save"). The f
 nothing: its two buttons scroll with the name, which a short screen with the keyboard open would otherwise hide.
 The manifest declares the width (`<supports-screens android:requiresSmallestWidthDp="320" />`), which only the Play
 Store reads, to hide the app from narrower devices: an APK installs anywhere, and today no phone is narrower. The
+activity is held upright (`android:screenOrientation="portrait"`): the pages are a column. From Android 16, an app
+that targets API 36 or later turns anyway on a screen 600dp wide or more (a tablet, an unfolded phone), where it is
+not checked. The
 sizes move only as the versions above do: checked in the emulator first, with `README.md`, `AGENTS.md`, the `views`
 skill and this file.
 
