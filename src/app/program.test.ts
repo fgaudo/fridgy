@@ -3,9 +3,11 @@ import * as Tea from '@fgaudo/effect-tea'
 import type { Driver } from '@fgaudo/effect-tea/testing'
 import * as Arr from 'effect/Array'
 import * as DateTime from 'effect/DateTime'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Opt from 'effect/Option'
 import * as Schema from 'effect/Schema'
+import * as TestClock from 'effect/testing/TestClock'
 import { isValidElement, type ReactNode } from 'react'
 import { nthId } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
@@ -323,19 +325,23 @@ describe('Navigation', () => {
 
   // The name stays once its product is added: a second package of it is one tap.
   test('a product is added again from the first step by a second tap, created at the time the page knows then', () =>
-    rehearsed(Effect.fnUntraced(function*(user) {
-      yield* perform(user, [openAddProducts, typeName('Milk')])
-      yield* checkCamera(user)
-      yield* hearTime(user, 'AddProducts › clock')
-      yield* user.send(addProduct)
-      const first = productAdded(yield* user.run(isAdd))
-      // A moment later, as a user taps it again.
-      yield* hearTime(user, 'AddProducts › clock')
-      yield* user.send(addProduct)
-      const second = productAdded(yield* user.run(isAdd))
-      expect([nameOf(first), nameOf(second)]).toEqual(['Milk', 'Milk'])
-      expect(DateTime.isLessThan(first.creationDate, second.creationDate)).toBe(true)
-    })))
+    rehearsed(
+      Effect.fnUntraced(function*(user) {
+        yield* perform(user, [openAddProducts, typeName('Milk')])
+        yield* checkCamera(user)
+        yield* hearTime(user, 'AddProducts › clock')
+        yield* user.send(addProduct)
+        const first = productAdded(yield* user.run(isAdd))
+        // A moment later, as a user taps it again.
+        yield* TestClock.adjust(Duration.seconds(1))
+        yield* hearTime(user, 'AddProducts › clock')
+        yield* user.send(addProduct)
+        const second = productAdded(yield* user.run(isAdd))
+        expect([nameOf(first), nameOf(second)]).toEqual(['Milk', 'Milk'])
+        expect(DateTime.isLessThan(first.creationDate, second.creationDate)).toBe(true)
+      }),
+      { maybeTime: Opt.some(DateTime.makeUnsafe('2026-10-30T09:00:00Z')) },
+    ))
 
   // A pick applies at once, and is kept there.
   test('the order picked for the date is kept, and the digits are read in it', () =>
