@@ -43,8 +43,7 @@ export type User = Rehearsal<
   Message,
   Command,
   never,
-  Tea.CommandServicesOf<typeof program>,
-  Tea.SubscriptionServicesOf<typeof program>
+  Tea.CommandServicesOf<typeof program>
 >
 
 /** A message of the shown page, when its model holds it, as the root receives it. */
@@ -91,8 +90,23 @@ export const listenedIn = (state: State) => Arr.map(program.subscriptions(state)
 
 // A key is selected by its path among those of the current state: the test fails when none, or more than one, is
 // under it.
-/** The next message of the subscription that `path` names, heard as it sends it. */
-export const hearNext = (user: User, path: string) => user.hearNext((key) => keyPath(key) === path)
+/**
+ * The first message of the subscription that `path` names, started on the current state over the test's layer, heard
+ * as the root hears it. The stores send what they hold as they start, so this is what the running app would hear.
+ */
+export const hearFirst = Effect.fnUntraced(function*(user: User, path: string) {
+  const keys = Arr.filter(program.subscriptions(yield* user.state), (key) => keyPath(key) === path)
+  if (!Arr.isReadonlyArrayNonEmpty(keys) || keys.length > 1) {
+    return yield* Effect.die(new Error(`${keys.length} keys under ${path}`))
+  }
+  const subscription: Tea.Subscription<Message, Deps> = program.listen(keys[0])
+  const sent = yield* Channel.runHead(subscription)
+  if (Opt.isNone(sent)) {
+    return yield* Effect.die(new Error(`${path} ended without a message`))
+  }
+  yield* user.hear((key) => keyPath(key) === path, sent.value)
+  return sent.value
+})
 
 /** `message`, as the subscription that `path` names would send it: the subscription does not run. */
 export const hear = (user: User, path: string, message: Message) => user.hear((key) => keyPath(key) === path, message)
@@ -231,8 +245,8 @@ export const typeDay = Effect.fnUntraced(function*(user: User, day: Day.Day) {
 
 /** The page that edits a product shows its fields once it knows the time and the order of a date's digits. */
 export const loadEditPage = Effect.fnUntraced(function*(user: User) {
-  yield* hearNext(user, 'EditProduct › clock')
-  yield* hearNext(user, 'EditProduct › Expiration › date-order')
+  yield* hearFirst(user, 'EditProduct › clock')
+  yield* hearFirst(user, 'EditProduct › Expiration › date-order')
 })
 
 /** What the name field gives as the user types `name`, while it takes input. */

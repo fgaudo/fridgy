@@ -25,7 +25,7 @@ import {
   deleteSelected,
   expirationShown,
   hear,
-  hearNext,
+  hearFirst,
   instanceShown,
   listenedIn,
   loadEditPage,
@@ -103,30 +103,30 @@ const addMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Milk')])
   yield* checkCamera(user)
   // The page adds a product only once it knows the time.
-  yield* hearNext(user, 'AddProducts › clock')
+  yield* hearFirst(user, 'AddProducts › clock')
   yield* user.send(addProduct)
   yield* user.run(isAdd)
   yield* back(user)
-  yield* hearNext(user, 'Home › Products › changes')
+  yield* hearFirst(user, 'Home › Products › changes')
 })
 
 /** Adds Salt, which never expires, then Milk, which expires at the end of 2099: Milk is listed first. */
 const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Salt')])
   yield* checkCamera(user)
-  yield* hearNext(user, 'AddProducts › clock')
+  yield* hearFirst(user, 'AddProducts › clock')
   yield* user.send(addProduct)
   yield* user.run(isAdd)
   yield* perform(user, [typeName('Milk'), requestDate])
   // The date reads its order as the second step is shown.
-  yield* hearNext(user, 'AddProducts › Expiration › date-order')
+  yield* hearFirst(user, 'AddProducts › Expiration › date-order')
   yield* typeDay(user, day('2099-12-31'))
   yield* user.send(addProduct)
   yield* user.run(isAdd)
   yield* back(user)
-  yield* hearNext(user, 'Home › Products › changes')
+  yield* hearFirst(user, 'Home › Products › changes')
   // The list is drawn once the time is known: Milk expires.
-  yield* hearNext(user, 'Home › Products › clock')
+  yield* hearFirst(user, 'Home › Products › clock')
 })
 
 describe('Navigation', () => {
@@ -247,11 +247,11 @@ describe('Navigation', () => {
           outcome: { _tag: 'Found', name: 'Milk', url: 'https://world.openfoodfacts.org/product/4006381333931' },
         },
       })
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       yield* user.send(addProduct)
       yield* user.run(isAdd)
       yield* back(user)
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
     })))
 
@@ -266,12 +266,12 @@ describe('Navigation', () => {
         instance: yield* instanceShown(user),
         message: { _tag: 'LookedUp', barcode: '4006381333931', outcome: { _tag: 'NotFound' } },
       })
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       expect(addProduct(yield* user.model)).toEqual(Opt.none())
       yield* perform(user, [typeName('Milk'), addProduct])
       yield* user.run(isAdd)
       yield* back(user)
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
     })))
 
@@ -281,7 +281,7 @@ describe('Navigation', () => {
       const looksUp = Effect.map(user.state, (state) => listenedIn(state).includes('AddProducts › Lookup'))
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       yield* scan(user, '4006381333931')
       expect(yield* looksUp).toBe(true)
       expect(addProduct(yield* user.model)).toEqual(Opt.none())
@@ -291,7 +291,7 @@ describe('Navigation', () => {
       yield* perform(user, [typeName('Milk'), addProduct])
       yield* user.run(isAdd)
       yield* back(user)
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
     })))
 
@@ -300,15 +300,15 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       yield* user.send(addProduct)
       yield* user.run(isAdd)
       // A moment later, as a user taps it again: the second is created at the clock's time.
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       yield* user.send(addProduct)
       yield* user.run(isAdd)
       yield* back(user)
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk', 'Milk']))
     })))
 
@@ -318,14 +318,14 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       yield* user.send(requestDate)
-      yield* hearNext(user, 'AddProducts › Expiration › date-order')
+      yield* hearFirst(user, 'AddProducts › Expiration › date-order')
       const picked = otherThan(orderShown(yield* user.model))
       yield* user.send(pickOrder(picked))
       expect(orderShown(yield* user.model)).toEqual(Opt.some(picked))
       yield* user.run((command) => tagPath(command) === 'AddProducts › Expiration › KeepOrder')
-      expect(yield* hearNext(user, 'AddProducts › Expiration › date-order')).toMatchObject({
+      expect(yield* hearFirst(user, 'AddProducts › Expiration › date-order')).toMatchObject({
         message: { message: { _tag: 'OrderChanged', order: picked } },
       })
       // December 31 in the order picked: 1231 month first, 3112 day first. Read in the other, they name a 31st month.
@@ -339,13 +339,13 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
-      yield* hearNext(user, 'AddProducts › clock')
+      yield* hearFirst(user, 'AddProducts › clock')
       yield* user.send(addProduct)
       yield* user.run(isAdd)
       yield* perform(user, [clearName, typeName('Bread'), addProduct])
       yield* user.run(isAdd)
       yield* back(user)
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk', 'Bread']))
     })))
 
@@ -391,7 +391,7 @@ describe('Navigation', () => {
       yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
       yield* user.run(isSave)
       expect(yield* shown(user)).toBe('Home')
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(Opt.map(yield* listed(user), Arr.map(({ id, name }) => [id, name]))).toEqual(
         Opt.map(before, Arr.map(({ id, name }) => [id, name === 'Milk' ? 'Oat milk' : name])),
       )
@@ -404,7 +404,7 @@ describe('Navigation', () => {
       yield* loadEditPage(user)
       yield* perform(user, [clearDate, saveProduct])
       yield* user.run(isSave)
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(Opt.map(yield* listed(user), Arr.map(({ name, expires }) => [name, expires]))).toEqual(
         Opt.some([['Salt', false], ['Milk', false]]),
       )
@@ -479,7 +479,7 @@ describe('Navigation', () => {
       yield* addMilk(user)
       yield* perform(user, [selectFirstProduct, deleteSelected])
       yield* user.run((command) => tagPath(command) === 'Home › Products › Delete')
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some([]))
       // The snackbar's time counts from when the clock says it was told.
       expect(yield* standing).toBe(false)
@@ -488,7 +488,7 @@ describe('Navigation', () => {
       yield* user.send(undoDeletion)
       expect(yield* standing).toBe(false)
       yield* user.run((command) => tagPath(command) === 'Home › Products › Restore')
-      yield* hearNext(user, 'Home › Products › changes')
+      yield* hearFirst(user, 'Home › Products › changes')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
     })))
 })
@@ -616,16 +616,16 @@ describe('Days, in a zone far from UTC', () => {
         Effect.fnUntraced(function*(user) {
           yield* perform(user, [openAddProducts, typeName('Milk')])
           yield* checkCamera(user)
-          yield* hearNext(user, 'AddProducts › clock')
+          yield* hearFirst(user, 'AddProducts › clock')
           yield* user.send(requestDate)
-          yield* hearNext(user, 'AddProducts › Expiration › date-order')
+          yield* hearFirst(user, 'AddProducts › Expiration › date-order')
           yield* typeDay(user, october30)
           expect(daysNamed(yield* user.model)).toEqual([october30])
           yield* user.send(addProduct)
           yield* user.run(isAdd)
           yield* back(user)
-          yield* hearNext(user, 'Home › Products › changes')
-          yield* hearNext(user, 'Home › Products › clock')
+          yield* hearFirst(user, 'Home › Products › changes')
+          yield* hearFirst(user, 'Home › Products › clock')
           expect(statuses(yield* user.model)).toEqual(['ExpiringToday'])
         }),
         { zone, maybeTime: Opt.some(time) },
