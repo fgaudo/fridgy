@@ -238,7 +238,7 @@ Declare it in `src/app/program.ts` as a child with `there` (`isShown('<Page>')`,
 with flags), a case of `Page`, its event in `onEvent` (`leave`), its case of the press in `update`, its model and
 its instance in `makeModel` and its view, keyed and sent to by its instance, in `src/app/view.tsx`, and add how a
 user reaches it to `src/app/user.test_support.ts`, where the root's tests pick each message from the shown page's
-model (`rehearse`). A page is shown from Home's event, as `show(page)`. A page that cannot start the same way
+model (`rehearse`), and write what each of its subscriptions would send (`hearTime`, `hearOrder`). A page is shown from Home's event, as `show(page)`. A page that cannot start the same way
 every time declares `flags` (`EditProduct`: the product tapped, and its id), carried by its case of `Page`; what
 it starts from comes in the event that asks for it, never from another program's state. The page answers the back
 button in `external`, as "`program.ts`" says.

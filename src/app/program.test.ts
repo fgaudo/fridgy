@@ -1,17 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
+import type { Driver } from '@fgaudo/effect-tea/testing'
 import * as Arr from 'effect/Array'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Opt from 'effect/Option'
 import * as Schema from 'effect/Schema'
 import { isValidElement, type ReactNode } from 'react'
-import type { ProductId } from '#domain/product.ts'
+import { nthId } from '#domain/product.test_arbitrary.ts'
+import type * as Product from '#domain/product.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import * as Home from './children/home/program.ts'
-import { type Command, type Model, program } from './program.ts'
+import { type Command, type Message, type Model, program } from './program.ts'
 import type * as Expiration from './programs/expiration/program.ts'
 import {
   addProduct,
@@ -23,9 +25,12 @@ import {
   closeAbout,
   closeAddProducts,
   deleteSelected,
+  driven,
   expirationShown,
   hear,
-  hearFirst,
+  hearList,
+  hearOrder,
+  hearTime,
   instanceShown,
   listenedIn,
   loadEditPage,
@@ -44,6 +49,7 @@ import {
   saveProduct,
   scan,
   selectFirstProduct,
+  stored,
   tapFirstProduct,
   typeDay,
   typeDigit,
@@ -60,6 +66,25 @@ const isAdd = (command: Command) => tagPath(command) === 'AddProducts › Add'
 
 const isSave = (command: Command) => tagPath(command) === 'EditProduct › Save'
 
+const isKeepOrder = (command: Command) => tagPath(command).endsWith(' › Expiration › KeepOrder')
+
+/** The product that an `Add` of the page that adds products carries. */
+const productAdded = (command: Command): Product.Product =>
+  Opt.getOrThrowWith(
+    command._tag === 'AddProducts' && command.command._tag === 'Add' ? Opt.some(command.command.product) : Opt.none(),
+    () => new Error(`${tagPath(command)} adds no product`),
+  )
+
+/** A product's name, as the user reads it. */
+const nameOf = (product: Product.Product): string => product.name
+
+/** The id and the product that a `Save` of the page that edits a product carries. */
+const productSaved = (command: Command): Readonly<{ id: Product.ProductId; product: Product.Product }> =>
+  Opt.getOrThrowWith(
+    command._tag === 'EditProduct' && command.command._tag === 'Save' ? Opt.some(command.command) : Opt.none(),
+    () => new Error(`${tagPath(command)} saves no product`),
+  )
+
 /** The page the model draws. */
 const shown = (user: User) => Effect.map(user.model, ({ page }) => page._tag)
 
@@ -67,16 +92,20 @@ const shown = (user: User) => Effect.map(user.model, ({ page }) => page._tag)
 const homeShown = ({ page }: Model): Opt.Option<Home.Model> => page._tag === 'Home' ? Opt.some(page.model) : Opt.none()
 
 /** Home's list, while Home is shown: each valid product's id, name and whether it expires, in order. */
-const listed = (user: User) =>
-  Effect.map(user.model, (model) =>
-    Opt.map(homeShown(model), ({ products: { list } }) =>
-      list._tag === 'Available'
-        ? list.products.flatMap((row): ReadonlyArray<Readonly<{ id: ProductId; name: string; expires: boolean }>> =>
-          row._tag === 'Valid' && row.presence !== 'Leaving'
-            ? [{ id: row.id, name: row.name, expires: row.status._tag !== 'Everlasting' }]
-            : []
-        )
-        : []))
+const rowsOf = (model: Model) =>
+  Opt.map(homeShown(model), ({ products: { list } }) =>
+    list._tag === 'Available'
+      ? list.products.flatMap((
+        row,
+      ): ReadonlyArray<Readonly<{ id: Product.ProductId; name: string; expires: boolean }>> =>
+        row._tag === 'Valid' && row.presence !== 'Leaving'
+          ? [{ id: row.id, name: row.name, expires: row.status._tag !== 'Everlasting' }]
+          : []
+      )
+      : [])
+
+/** Home's list as the user sees it, while Home is shown. */
+const listed = (user: User) => Effect.map(user.model, rowsOf)
 
 /** The names of the valid products in Home's list, while Home is shown. */
 const listedNames = (user: User) => Effect.map(listed(user), Opt.map(Arr.map(({ name }) => name)))
@@ -98,35 +127,39 @@ const daysNamed = (model: Model) =>
 /** The order other than `inUse` that a test picks: whichever is not in use. */
 const otherThan = (inUse: Opt.Option<DateOrder>): DateOrder => Opt.contains(inUse, 'MDY') ? 'DMY' : 'MDY'
 
-/** Adds Milk, which never expires, from the first step, and leaves the page: Home lists it. */
+/** Adds Milk, which never expires, from the first step, and leaves the page: Home lists it, under the first id. */
 const addMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Milk')])
   yield* checkCamera(user)
   // The page adds a product only once it knows the time.
-  yield* hearFirst(user, 'AddProducts › clock')
+  yield* hearTime(user, 'AddProducts › clock')
   yield* user.send(addProduct)
-  yield* user.run(isAdd)
+  const milk = productAdded(yield* user.run(isAdd))
   yield* back(user)
-  yield* hearFirst(user, 'Home › Products › changes')
+  yield* hearList(user, [stored(1, milk)])
+  return milk
 })
 
-/** Adds Salt, which never expires, then Milk, which expires at the end of 2099: Milk is listed first. */
+/**
+ * Adds Salt, which never expires, then Milk, which expires at the end of 2099, under the first and the second id.
+ * Home lists Milk first, as the storage orders them.
+ */
 const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Salt')])
   yield* checkCamera(user)
-  yield* hearFirst(user, 'AddProducts › clock')
+  yield* hearTime(user, 'AddProducts › clock')
   yield* user.send(addProduct)
-  yield* user.run(isAdd)
+  const salt = productAdded(yield* user.run(isAdd))
   yield* perform(user, [typeName('Milk'), requestDate])
   // The date reads its order as the second step is shown.
-  yield* hearFirst(user, 'AddProducts › Expiration › date-order')
+  yield* hearOrder(user, 'DMY')
   yield* typeDay(user, day('2099-12-31'))
   yield* user.send(addProduct)
-  yield* user.run(isAdd)
+  const milk = productAdded(yield* user.run(isAdd))
   yield* back(user)
-  yield* hearFirst(user, 'Home › Products › changes')
+  yield* hearList(user, [stored(2, milk), stored(1, salt)])
   // The list is drawn once the time is known: Milk expires.
-  yield* hearFirst(user, 'Home › Products › clock')
+  yield* hearTime(user, 'Home › Products › clock')
 })
 
 describe('Navigation', () => {
@@ -225,9 +258,11 @@ describe('Navigation', () => {
       yield* checkCamera(user)
     })))
 
-  test('a product added on its page is in the list of Home once the page is left', () =>
+  test('the page adds the product named, which never expires, and Home lists what the storage sends once it is left', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      yield* addMilk(user)
+      const milk = yield* addMilk(user)
+      expect(nameOf(milk)).toBe('Milk')
+      expect(milk.maybeExpirationDate).toEqual(Opt.none())
       expect(yield* shown(user)).toBe('Home')
       expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
     })))
@@ -247,12 +282,9 @@ describe('Navigation', () => {
           outcome: { _tag: 'Found', name: 'Milk', url: 'https://world.openfoodfacts.org/product/4006381333931' },
         },
       })
-      yield* hearFirst(user, 'AddProducts › clock')
+      yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(addProduct)
-      yield* user.run(isAdd)
-      yield* back(user)
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
+      expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
     })))
 
   // The name typed before the scan is gone: nothing is added before the user has seen the answer.
@@ -266,13 +298,10 @@ describe('Navigation', () => {
         instance: yield* instanceShown(user),
         message: { _tag: 'LookedUp', barcode: '4006381333931', outcome: { _tag: 'NotFound' } },
       })
-      yield* hearFirst(user, 'AddProducts › clock')
+      yield* hearTime(user, 'AddProducts › clock')
       expect(addProduct(yield* user.model)).toEqual(Opt.none())
       yield* perform(user, [typeName('Milk'), addProduct])
-      yield* user.run(isAdd)
-      yield* back(user)
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
+      expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
     })))
 
   // The page waits for the lookup: the name it would add may be replaced a moment later.
@@ -281,7 +310,7 @@ describe('Navigation', () => {
       const looksUp = Effect.map(user.state, (state) => listenedIn(state).includes('AddProducts › Lookup'))
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
-      yield* hearFirst(user, 'AddProducts › clock')
+      yield* hearTime(user, 'AddProducts › clock')
       yield* scan(user, '4006381333931')
       expect(yield* looksUp).toBe(true)
       expect(addProduct(yield* user.model)).toEqual(Opt.none())
@@ -289,45 +318,37 @@ describe('Navigation', () => {
       expect(yield* looksUp).toBe(false)
       expect(addProduct(yield* user.model)).toEqual(Opt.none())
       yield* perform(user, [typeName('Milk'), addProduct])
-      yield* user.run(isAdd)
-      yield* back(user)
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
+      expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
     })))
 
   // The name stays once its product is added: a second package of it is one tap.
-  test('a product added twice in a row from the first step is listed twice', () =>
+  test('a product is added again from the first step by a second tap, created at the time the page knows then', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
-      yield* hearFirst(user, 'AddProducts › clock')
+      yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(addProduct)
-      yield* user.run(isAdd)
-      // A moment later, as a user taps it again: the second is created at the clock's time.
-      yield* hearFirst(user, 'AddProducts › clock')
+      const first = productAdded(yield* user.run(isAdd))
+      // A moment later, as a user taps it again.
+      yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(addProduct)
-      yield* user.run(isAdd)
-      yield* back(user)
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(yield* listedNames(user)).toEqual(Opt.some(['Milk', 'Milk']))
+      const second = productAdded(yield* user.run(isAdd))
+      expect([nameOf(first), nameOf(second)]).toEqual(['Milk', 'Milk'])
+      expect(DateTime.isLessThan(first.creationDate, second.creationDate)).toBe(true)
     })))
 
-  // The order is the storage's when the date is shown, the machine's locale's until one is kept: the test picks
-  // whichever is not in use. A pick applies at once, and is kept there.
+  // A pick applies at once, and is kept there.
   test('the order picked for the date is kept, and the digits are read in it', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
-      yield* hearFirst(user, 'AddProducts › clock')
+      yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(requestDate)
-      yield* hearFirst(user, 'AddProducts › Expiration › date-order')
+      yield* hearOrder(user, 'DMY')
       const picked = otherThan(orderShown(yield* user.model))
       yield* user.send(pickOrder(picked))
       expect(orderShown(yield* user.model)).toEqual(Opt.some(picked))
-      yield* user.run((command) => tagPath(command) === 'AddProducts › Expiration › KeepOrder')
-      expect(yield* hearFirst(user, 'AddProducts › Expiration › date-order')).toMatchObject({
-        message: { message: { _tag: 'OrderChanged', order: picked } },
-      })
+      expect(yield* user.run(isKeepOrder)).toMatchObject({ command: { command: { order: picked } } })
       // December 31 in the order picked: 1231 month first, 3112 day first. Read in the other, they name a 31st month.
       const digits = picked === 'MDY' ? '1231' : '3112'
       yield* perform(user, Arr.map([...digits], (digit) => typeDigit(digit as Expiration.Digit)))
@@ -335,18 +356,15 @@ describe('Navigation', () => {
       expect(named.some(({ month, day }) => month === 12 && day === 31)).toBe(true)
     })))
 
-  test('a product named anew, once the name is cleared, is listed with the first', () =>
+  test('a product named anew, once the name is cleared, is added under its new name', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
-      yield* hearFirst(user, 'AddProducts › clock')
+      yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(addProduct)
-      yield* user.run(isAdd)
+      expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
       yield* perform(user, [clearName, typeName('Bread'), addProduct])
-      yield* user.run(isAdd)
-      yield* back(user)
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(yield* listedNames(user)).toEqual(Opt.some(['Milk', 'Bread']))
+      expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Bread')
     })))
 
   // A double tap asks Home again under the page it opened, which changes nothing.
@@ -382,32 +400,25 @@ describe('Navigation', () => {
       yield* loadEditPage(user)
     })))
 
-  test('a product renamed and saved is listed under its new name, with the same id, once the page has left', () =>
+  test('a product renamed is saved under its id with its new name, and the page leaves', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
-      const before = yield* listed(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
       yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
-      yield* user.run(isSave)
+      const { id, product } = productSaved(yield* user.run(isSave))
+      expect([id, nameOf(product)]).toEqual([nthId(2), 'Oat milk'])
       expect(yield* shown(user)).toBe('Home')
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(Opt.map(yield* listed(user), Arr.map(({ id, name }) => [id, name]))).toEqual(
-        Opt.map(before, Arr.map(({ id, name }) => [id, name === 'Milk' ? 'Oat milk' : name])),
-      )
     })))
 
-  test('a product whose expiration is cleared and saved is listed last, never expiring', () =>
+  test('a product whose expiration is cleared is saved never expiring, under its name', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
       yield* perform(user, [clearDate, saveProduct])
-      yield* user.run(isSave)
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(Opt.map(yield* listed(user), Arr.map(({ name, expires }) => [name, expires]))).toEqual(
-        Opt.some([['Salt', false], ['Milk', false]]),
-      )
+      const { id, product } = productSaved(yield* user.run(isSave))
+      expect([id, nameOf(product), product.maybeExpirationDate]).toEqual([nthId(2), 'Milk', Opt.none()])
     })))
 
   test('back from the page that edits a product leaves it, the product as it was', () =>
@@ -470,16 +481,16 @@ describe('Navigation', () => {
       expect(deletionShown(yield* user.model)).toEqual(Opt.some('NothingSelected'))
     })))
 
-  test('a product deleted from the list comes back when the deletion is undone in time', () =>
+  test('a product deleted from the list is restored as it was when the deletion is undone in time', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const standing = Effect.map(
         user.state,
         (state) => listenedIn(state).includes('Home › Products › Snackbar › Standing'),
       )
-      yield* addMilk(user)
+      const milk = yield* addMilk(user)
       yield* perform(user, [selectFirstProduct, deleteSelected])
       yield* user.run((command) => tagPath(command) === 'Home › Products › Delete')
-      yield* hearFirst(user, 'Home › Products › changes')
+      yield* hearList(user, [])
       expect(yield* listedNames(user)).toEqual(Opt.some([]))
       // The snackbar's time counts from when the clock says it was told.
       expect(yield* standing).toBe(false)
@@ -487,9 +498,9 @@ describe('Navigation', () => {
       expect(yield* standing).toBe(true)
       yield* user.send(undoDeletion)
       expect(yield* standing).toBe(false)
-      yield* user.run((command) => tagPath(command) === 'Home › Products › Restore')
-      yield* hearFirst(user, 'Home › Products › changes')
-      expect(yield* listedNames(user)).toEqual(Opt.some(['Milk']))
+      expect(yield* user.run((command) => tagPath(command) === 'Home › Products › Restore')).toMatchObject({
+        command: { command: { products: [milk] } },
+      })
     })))
 })
 
@@ -506,15 +517,13 @@ describe('Visits', () => {
       const picked = otherThan(orderShown(yield* user.model))
       yield* user.send(pickOrder(picked))
       yield* back(user)
-      expect((yield* pendingWork(user)).map(tagPath)).toEqual(['EditProduct › Expiration › KeepOrder'])
+      // The order is written all the same.
+      expect(yield* pendingWork(user)).toMatchObject([{ command: { command: { _tag: 'KeepOrder', order: picked } } }])
       yield* user.send(tapFirstProduct)
       const started = yield* user.model
       yield* user.runAll
       expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderKept'])
       expect(yield* user.model).toEqual(started)
-      // The order was kept all the same: the second visit reads it.
-      yield* loadEditPage(user)
-      expect(orderShown(yield* user.model)).toEqual(Opt.some(picked))
     })))
 
   test('About opened again while its first loads were pending is loaded by its own', () =>
@@ -616,16 +625,16 @@ describe('Days, in a zone far from UTC', () => {
         Effect.fnUntraced(function*(user) {
           yield* perform(user, [openAddProducts, typeName('Milk')])
           yield* checkCamera(user)
-          yield* hearFirst(user, 'AddProducts › clock')
+          yield* hearTime(user, 'AddProducts › clock')
           yield* user.send(requestDate)
-          yield* hearFirst(user, 'AddProducts › Expiration › date-order')
+          yield* hearOrder(user, 'DMY')
           yield* typeDay(user, october30)
           expect(daysNamed(yield* user.model)).toEqual([october30])
           yield* user.send(addProduct)
-          yield* user.run(isAdd)
+          const milk = productAdded(yield* user.run(isAdd))
           yield* back(user)
-          yield* hearFirst(user, 'Home › Products › changes')
-          yield* hearFirst(user, 'Home › Products › clock')
+          yield* hearList(user, [stored(1, milk)])
+          yield* hearTime(user, 'Home › Products › clock')
           expect(statuses(yield* user.model)).toEqual(['ExpiringToday'])
         }),
         { zone, maybeTime: Opt.some(time) },
@@ -724,5 +733,41 @@ describe('Subscriptions', () => {
       yield* back(user)
       expect(deletionShown(yield* user.model)).toEqual(Opt.some('NothingSelected'))
       expect(yield* listensToBack).toBe(false)
+    })))
+})
+
+// The rest of this file hears what each subscription would send. Here the app runs whole, as on the device: its
+// subscriptions read the storage that its commands write, in real time.
+describe('The app, running', () => {
+  /** Home's list, once it shows the products named `names`, in this order. */
+  const listing = (names: ReadonlyArray<string>) => (model: Model) =>
+    Opt.filter(
+      rowsOf(model),
+      (rows) => rows.length === names.length && rows.every(({ name }, index) => name === names[index]),
+    )
+
+  /** Adds Milk from the first step, and closes the page. */
+  const addMilk = Effect.fnUntraced(function*(driver: Driver<Model, Message>) {
+    yield* driver.send(openAddProducts)
+    yield* driver.send(typeName('Milk'))
+    yield* driver.send(addProduct)
+    yield* driver.send(closeAddProducts)
+  })
+
+  test('a product added on its page is listed on Home as the storage reads it back', () =>
+    driven(Effect.fnUntraced(function*(driver) {
+      yield* addMilk(driver)
+      expect(yield* driver.waitFor(listing(['Milk']))).toHaveLength(1)
+    })))
+
+  test('a product renamed on its page is listed on Home under its new name and its id', () =>
+    driven(Effect.fnUntraced(function*(driver) {
+      yield* addMilk(driver)
+      const [before] = yield* driver.waitFor(listing(['Milk']))
+      yield* driver.send(tapFirstProduct)
+      yield* driver.send(typeEditedName('Oat milk'))
+      yield* driver.send(saveProduct)
+      const [after] = yield* driver.waitFor(listing(['Oat milk']))
+      expect(after?.id).toBe(before?.id)
     })))
 })

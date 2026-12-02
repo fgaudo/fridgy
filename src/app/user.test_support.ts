@@ -1,8 +1,9 @@
-// The root's tests act like a user: each message is one the shown page's model
-// holds, never one built by hand. Nothing runs by itself: a command runs,
-// on the app's layer over a database in memory, and a subscription sends, when the test says so.
+// The root's tests act like a user: each message is one the shown page's model holds, never one built by hand.
+// Nothing runs by itself. A command runs when the test says so, on the app's layer over a database in memory. A
+// subscription never runs: the test writes what it sends, which its store's or its program's tests check.
+// `driven` runs the whole app instead, subscriptions included.
 import type * as Tea from '@fgaudo/effect-tea'
-import { type Rehearsal, rehearse } from '@fgaudo/effect-tea/testing'
+import { type Driver, drive, type Rehearsal, rehearse } from '@fgaudo/effect-tea/testing'
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as DateTime from 'effect/DateTime'
@@ -10,13 +11,17 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
 import * as References from 'effect/References'
+import * as Result from 'effect/Result'
 import * as TestClock from 'effect/testing/TestClock'
+import { nthId } from '#domain/product.test_arbitrary.ts'
+import type * as Product from '#domain/product.ts'
 import { BackButton } from '#infrastructure/back-button/back-button.ts'
 import { BarcodeCamera } from '#infrastructure/barcode-camera/barcode-camera.ts'
 import { Haptics } from '#infrastructure/haptics/haptics.ts'
 import { Keyboard } from '#infrastructure/keyboard/keyboard.ts'
 import { Links } from '#infrastructure/links/links.ts'
 import { ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
+import type { StoredProduct } from '#infrastructure/storage/products.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
 import type * as Day from '#libs/dates/day.ts'
@@ -34,7 +39,7 @@ import type * as Expiration from './programs/expiration/program.ts'
 /** The whole state of the app: the root's own, and the pages the library keeps. */
 export type State = Tea.StateOf<typeof program>
 
-/** What the app's commands and subscriptions need: what the test's layer gives. */
+/** What the app's commands and subscriptions need: what the test's layer gives. `drive` runs both. */
 type Deps = Tea.CommandServicesOf<typeof program> | Tea.SubscriptionServicesOf<typeof program>
 
 export type User = Rehearsal<
@@ -90,26 +95,66 @@ export const listenedIn = (state: State) => Arr.map(program.subscriptions(state)
 
 // A key is selected by its path among those of the current state: the test fails when none, or more than one, is
 // under it.
-/**
- * The first message of the subscription that `path` names, started on the current state over the test's layer, heard
- * as the root hears it. The stores send what they hold as they start, so this is what the running app would hear.
- */
-export const hearFirst = Effect.fnUntraced(function*(user: User, path: string) {
-  const keys = Arr.filter(program.subscriptions(yield* user.state), (key) => keyPath(key) === path)
-  if (!Arr.isReadonlyArrayNonEmpty(keys) || keys.length > 1) {
-    return yield* Effect.die(new Error(`${keys.length} keys under ${path}`))
-  }
-  const subscription: Tea.Subscription<Message, Deps> = program.listen(keys[0])
-  const sent = yield* Channel.runHead(subscription)
-  if (Opt.isNone(sent)) {
-    return yield* Effect.die(new Error(`${path} ended without a message`))
-  }
-  yield* user.hear((key) => keyPath(key) === path, sent.value)
-  return sent.value
-})
-
 /** `message`, as the subscription that `path` names would send it: the subscription does not run. */
 export const hear = (user: User, path: string, message: Message) => user.hear((key) => keyPath(key) === path, message)
+
+/** What `wrap` makes of the current model, as the subscription that `path` names would send it. */
+const hearAs = Effect.fnUntraced(function*(user: User, path: string, wrap: Choice) {
+  const message = Opt.getOrThrowWith(wrap(yield* user.model), () => new Error(`${path} is not the shown page's`))
+  yield* user.hear((key) => keyPath(key) === path, message)
+})
+
+/** The clocks of the pages, by their keys: what each sends at `now`. */
+const clocks = {
+  'AddProducts › clock': (now: DateTime.Zoned) => onAddProducts(() => Opt.some({ _tag: 'TimeChanged', now })),
+  'EditProduct › clock': (now: DateTime.Zoned) => onEditProduct(() => Opt.some({ _tag: 'TimeChanged', now })),
+  'Home › Products › clock': (now: DateTime.Zoned) => onProducts(() => Opt.some({ _tag: 'TimeChanged', now })),
+}
+
+/** The time now, in the device's zone, as the clock that `path` names sends it. */
+export const hearTime = Effect.fnUntraced(function*(user: User, path: keyof typeof clocks) {
+  yield* hearAs(user, path, clocks[path](yield* DateTime.nowInCurrentZone))
+})
+
+/**
+ * `message`, to the date of the page shown, wrapped as the root receives it: while the page that edits a product loads
+ * it too, before its fields are shown.
+ */
+const toExpiration = (message: Expiration.Message): Choice => ({ page }) =>
+  page._tag === 'AddProducts' && page.model._tag === 'Dating'
+    ? Opt.some({
+      _tag: 'AddProducts',
+      instance: page.instance,
+      message: { _tag: 'Expiration', instance: page.model.expiration.instance, message },
+    })
+    : page._tag === 'EditProduct'
+    ? Opt.some({ _tag: 'EditProduct', instance: page.instance, message: { _tag: 'Expiration', message } })
+    : Opt.none()
+
+/** `order`, as the storage sends it to the date of the page shown. */
+export const hearOrder = Effect.fnUntraced(function*(user: User, order: DateOrder) {
+  const { page } = yield* user.model
+  yield* hearAs(user, `${page._tag} › Expiration › date-order`, toExpiration({ _tag: 'OrderChanged', order }))
+})
+
+/** `product`, as the storage sends it, under the `n`th id. */
+export const stored = (
+  n: number,
+  { name, creationDate, maybeExpirationDate }: Product.Product,
+): StoredProduct => ({
+  id: nthId(n),
+  maybeName: Opt.some(name),
+  maybeCreationDate: Opt.some(creationDate),
+  maybeExpirationDate: Opt.some(maybeExpirationDate),
+})
+
+/** `products`, in this order, as the storage sends them to Home's list. */
+export const hearList = (user: User, products: ReadonlyArray<StoredProduct>) =>
+  hearAs(
+    user,
+    'Home › Products › changes',
+    onProducts(() => Opt.some({ _tag: 'ListChanged', result: Result.succeed(products) })),
+  )
 
 export const openMenu = onHome(({ menu }) => menu._tag === 'Closed' ? Opt.some(menu.open) : Opt.none())
 
@@ -243,10 +288,10 @@ export const typeDay = Effect.fnUntraced(function*(user: User, day: Day.Day) {
   yield* perform(user, Arr.map([...DigitDates.digitsOf(day, order)], (digit) => typeDigit(digit as Expiration.Digit)))
 })
 
-/** The page that edits a product shows its fields once it knows the time and the order of a date's digits. */
-export const loadEditPage = Effect.fnUntraced(function*(user: User) {
-  yield* hearFirst(user, 'EditProduct › clock')
-  yield* hearFirst(user, 'EditProduct › Expiration › date-order')
+/** The page that edits a product shows its fields once it knows the time and `order`, that of a date's digits. */
+export const loadEditPage = Effect.fnUntraced(function*(user: User, order: DateOrder = 'DMY') {
+  yield* hearTime(user, 'EditProduct › clock')
+  yield* hearOrder(user, order)
 })
 
 /** What the name field gives as the user types `name`, while it takes input. */
@@ -333,6 +378,16 @@ export const rehearsed = <A>(
             ),
         }),
       // Every rehearsal builds a storage, which logs that it is ready: only warnings are worth showing.
+      Effect.provideService(References.MinimumLogLevel, 'Warn'),
+    ),
+  )
+
+/** Runs the whole app from its start, its subscriptions included, on the same device, in UTC. */
+export const driven = <A>(scenario: (driver: Driver<Model, Message>) => Effect.Effect<A, never, Deps>) =>
+  Effect.runPromise(
+    drive(program, scenario).pipe(
+      Effect.provide(layer),
+      Effect.provideService(DateTime.CurrentTimeZone, DateTime.zoneMakeNamedUnsafe('UTC')),
       Effect.provideService(References.MinimumLogLevel, 'Warn'),
     ),
   )

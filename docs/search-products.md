@@ -326,7 +326,8 @@ selection):
 - `home/program.test.ts`: the view test's `askable` gains the search's messages, `withheld` the cases above;
   the "reaches messages that update can reject" test lists them.
 - `src/app/user.test_support.ts`: `openSearch`, `typeQuery(text)`, `clearQuery`, `closeSearch`, and a scenario in
-  the root's tests: search, select a match, delete, undo, close, over the database in memory.
+  the root's tests: search, select a match, delete, undo, close, each list the storage would send heard
+  (`hearList`).
 
 ## Documentation
 

@@ -125,8 +125,9 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   not run them. Branded and domain types have a `*.test_arbitrary.ts` producing only valid values; generators
   are built from them, never from `*Unsafe` constructors.
 - Every program's `program.test.ts` tests it as the guide's "Testing" says, with the helpers of `libs/testing/`;
-  the root's tests act like a user (`src/app/user.test_support.ts`, `rehearse`), over a database in memory. A view
-  is drawn without being rendered (`messagesSentBy`, `libs/tea-react/view.test_support.ts`): `bun test` cannot load
+  the root's tests act like a user (`src/app/user.test_support.ts`). Most use `rehearse`: the commands run over a
+  database in memory, and no subscription runs, so the test writes what each would send. A few use `drive`, which
+  runs the whole app. What a subscription sends is tested with its store or its program. A view is drawn without being rendered (`messagesSentBy`, `libs/tea-react/view.test_support.ts`): `bun test` cannot load
   React Native, whose modules the preload replaces with their names (`libs/testing/preload.test_support.ts`).
 - Each implementation of a service has its own test (`products.test.ts`, `date-order.test.ts`,
   `product-lookup.open-food-facts.test.ts`). What it needs beyond the service comes from the storage's own test
