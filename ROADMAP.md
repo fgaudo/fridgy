@@ -22,11 +22,39 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### 1. The app on effect-tea 0.10.0, seen on the emulator
+### 1. The date entry, redrawn
+
+**Model and effort.** Opus 5.5, `high`: a program's rule changes (`OrderPicked`), and two pages' layouts with it.
+
+**Depends on** nothing. It comes before step 2, which sees the views as the steps before it leave them.
+
+**Why.** The two pages that take a date looked cramped on the reference and adrift on a common phone. The owner
+decided a new layout on 3 December 2026: [`docs/date-entry.md`](docs/date-entry.md), its decisions, its reasons and
+what was ruled out.
+
+**How.** As `docs/date-entry.md` says, in the date's program (`src/app/programs/expiration/`) and in the two pages'
+views:
+
+- The date's view gives its pieces apart, the cluster's part and the keypad, for each page to place the keypad on
+  its panel. A try on 2 December 2026 did it this way: `fields` and `keypad` exported in place of `view`, and the
+  date's test drawing both (`[fields(model, dispatch), keypad(model, dispatch)]`) where it drew `view`.
+- The model, not the view, decides what the display and the line under it show: digits and placeholders, or the
+  stored date spelled out; the hint, the one day, the chips or the error. Each case is a tag, with its property in
+  `program.test.ts`.
+- `OrderPicked` clears typed digits; the order's key holds the next order's message. The segmented button, the
+  `OrderChoice`s and the clear key go; the backspace's long press clears.
+- Seen on the owner's phone and on the emulator at the reference and at 200% (the `android-release` skill), both
+  pages, both themes.
+
+**Done when** both pages match `docs/date-entry.md` on the reference, the owner's phone and a 412×843dp screen; the
+documents of its "Rules that change" are brought up to date, `date-entry.md` says it is implemented, and step 2's
+"The date" item describes the new view.
+
+### 2. The app on effect-tea 0.10.0, seen on the emulator
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** nothing left. It comes last of the steps that change a view, as the owner decided on 26 November
+**Depends on** step 1. It comes last of the steps that change a view, as the owner decided on 26 November
 2026: the views are seen once, as the steps before it leave them.
 
 **Why.** The moves to 0.9.0 and to 0.10.0 changed every program and every view, and were checked by the tests,
@@ -71,11 +99,11 @@ at:
 **Done when** each item above was seen on the emulator, on a debug build and on a release, and what was found is
 fixed, or written here as a step; `docs/motion.md` and `docs/testing.md` say what was seen, and when.
 
-### 2. Home's scroll, seen on a phone
+### 3. Home's scroll, seen on a phone
 
 **Model and effort.** Opus 5.5, `medium`: a measurement, and no change to the code.
 
-**Depends on** step 1, for its release build and a scroll already seen on the emulator, and on the owner's phone.
+**Depends on** step 2, for its release build and a scroll already seen on the emulator, and on the owner's phone.
 
 **Why.** Every scroll event is a message through `update`, the root's `makeModel` and React; the twenty steps of
 `collapse` soften it. The runtime says what a step at each event costs, and that such a value is sent once, as its
@@ -167,7 +195,7 @@ The answers, so that they are not asked again:
   must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
   used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
   asks of a comment. It is the owner's voice, so nothing changes it without the owner.
-- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 1): the
+- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 2): the
   keypad of a date takes no key until the order of its digits is read; the disc of a product entering the fridge
   is colored by the day it was added on, where it followed the clock during its flight.
 - **What the move to 0.10.0 changed for the user**, decided in passing too: on Home, with the menu open over a

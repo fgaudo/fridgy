@@ -4,6 +4,9 @@
 > the program, its states, messages and services stands; what it says of the view (snabbdom, `styles.css`, the
 > WebView, Capacitor, the browser) describes the web build, and is drawn again on React Native as the `views`
 > skill says.
+>
+> **The date's layout is redrawn** by [`date-entry.md`](date-entry.md), decided on 3 December 2026 and not
+> implemented yet: where the two differ, that one decides.
 
 Implemented on 2026-10-28, and seen on Android in the emulator the same day (see "Verified, and not"). The code is
 the page `src/app/children/edit-product/`, the date entry's program
