@@ -35,8 +35,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: shape.extraSmall,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingBottom: 15,
   },
   // Above the text, in the flow: a large font grows the field instead of covering the text. It rises 9dp over the
   // outline, which its surface hides.
@@ -44,12 +42,19 @@ const styles = StyleSheet.create({
     ...type.bodySmall,
     alignSelf: 'flex-start',
     marginTop: -9,
-    marginBottom: 8,
-    marginLeft: -4,
+    marginLeft: 12,
     paddingHorizontal: 4,
     backgroundColor: color.surface,
   },
-  input: { ...type.bodyLarge, paddingVertical: 0, paddingRight: 40, color: color.onSurface },
+  // The outline's padding is the input's: a tap anywhere under the label focuses it.
+  input: {
+    ...type.bodyLarge,
+    paddingTop: 8,
+    paddingBottom: 15,
+    paddingLeft: 16,
+    paddingRight: 40,
+    color: color.onSurface,
+  },
   clearName: { position: 'absolute', right: 4 },
   // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
   // The 16dp above are the dock's: the keypad scrolls away under the keyboard.
