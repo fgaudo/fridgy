@@ -12,7 +12,7 @@ import {
   withTiming,
 } from 'react-native-reanimated'
 import { duration } from '#libs/material/durations.ts'
-import { roles } from './palette.generated.ts'
+import { pressedRoles, roles } from './palette.generated.ts'
 
 export { duration }
 
@@ -24,6 +24,20 @@ export { duration }
 export const color = Object.fromEntries(
   Object.entries(roles).map(([role, resource]) => [role, PlatformColor(`@color/${resource}`)]),
 ) as Readonly<Record<keyof typeof roles, ColorValue>>
+
+/** A pressed state layer, as Android's color resource: Gesture Handler's ripple takes no color that may be null. */
+type StateLayer = ReturnType<typeof PlatformColor>
+
+/**
+ * Material's pressed state layer, by the role of the content it lies under: the color of a button's ripple
+ * (`androidRipple={{ color: pressed.onSurface }}`), the role at 10%.
+ */
+export const pressed = Object.fromEntries(
+  Object.entries(pressedRoles).map(([role, resource]) => [role, PlatformColor(`@color/${resource}`)]),
+) as Readonly<Record<keyof typeof pressedRoles, StateLayer>>
+
+/** An icon button's ripple: Material's state layer is a 40dp circle, centered in the button's 48dp of touch. */
+export const iconRipple = (layer: StateLayer) => ({ color: layer, borderless: true, radius: 20 }) as const
 
 /** Material's type scale, in sp: Android scales it with the user's font size. */
 export const type = StyleSheet.create({
@@ -106,9 +120,6 @@ const snackbar = {
 
 /** The motions of Material's components that more than one page draws (`docs/motion.md`). */
 export const motion = { fullScreenDialog, snackbar } as const
-
-/** Material's state layer: the opacity of a pressed element's overlay. */
-export const pressedOpacity = 0.1
 
 const iconStyle = StyleSheet.create({
   // The font's family is its file's name, in the app's assets (`bun run update-icons`).

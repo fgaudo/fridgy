@@ -1,9 +1,10 @@
 import * as Opt from 'effect/Option'
 import type { ReactElement, ReactNode } from 'react'
-import { View as Box, FlatList, Pressable, StyleSheet, Text } from 'react-native'
+import { View as Box, FlatList, StyleSheet, Text } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, icon, shape, type } from '#styles'
+import { color, icon, iconRipple, pressed, shape, type } from '#styles'
 import type { LicenseCard, Message, Model } from './program.ts'
 
 const styles = StyleSheet.create({
@@ -100,14 +101,15 @@ export const view: View<Model, Message> = (model, dispatch) => {
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
         <Box style={[styles.bar, { backgroundColor: model.isAtTop ? color.surface : color.surfaceContainer }]}>
-          <Pressable
+          <Touchable
             style={styles.iconButton}
             accessibilityRole='button'
             accessibilityLabel='Back'
+            androidRipple={iconRipple(pressed.onSurface)}
             onPress={on(model.back)}
           >
             {icon('arrow_back', color.onSurface)}
-          </Pressable>
+          </Touchable>
           <Text accessibilityRole='header' style={styles.title}>About</Text>
         </Box>
         <FlatList

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { View as Box, Pressable, ScrollView, StyleSheet, Text } from 'react-native'
+import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { color, icon, shape, type } from '#styles'
+import { color, icon, pressed, shape, type } from '#styles'
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
@@ -52,9 +53,14 @@ export const view = (detail: string, restart: () => void): ReactNode => (
       <ScrollView style={styles.detail} contentContainerStyle={styles.detailContent}>
         <Text selectable style={styles.detailText}>{detail}</Text>
       </ScrollView>
-      <Pressable accessibilityRole='button' style={styles.button} onPress={restart}>
+      <Touchable
+        accessibilityRole='button'
+        androidRipple={{ color: pressed.onPrimary }}
+        style={styles.button}
+        onPress={restart}
+      >
         <Text style={styles.label}>Restart Fridgy</Text>
-      </Pressable>
+      </Touchable>
     </Box>
   </SafeAreaView>
 )

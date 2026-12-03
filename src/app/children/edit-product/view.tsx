@@ -1,12 +1,13 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
-import { ActivityIndicator, View as Box, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { ActivityIndicator, View as Box, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, elevation, icon, motion, shape, type } from '#styles'
+import { color, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
 import type { Failure, FieldsShown, Message, Model } from './program.ts'
 
 // The page's bottom is held clear of the keyboard or of the navigation bar, whichever reaches further up: the
@@ -86,15 +87,17 @@ const appBar = (maybeClose: Opt.Option<Message>, dispatch: Tea.Dispatch<Message>
   const { on } = handlers(dispatch)
   return (
     <Box key='bar' style={styles.bar}>
-      <Pressable
+      <Touchable
         accessibilityRole='button'
         accessibilityLabel='Close'
         accessibilityState={{ disabled: Opt.isNone(maybeClose) }}
+        androidRipple={iconRipple(pressed.onSurface)}
+        disabled={Opt.isNone(maybeClose)}
         style={styles.iconButton}
         onPress={Opt.match(maybeClose, { onNone: () => undefined, onSome: on })}
       >
         {icon('close', Opt.isNone(maybeClose) ? color.disabledContent : color.onSurface)}
-      </Pressable>
+      </Touchable>
       <Text accessibilityRole='header' numberOfLines={1} style={styles.title}>Edit product</Text>
     </Box>
   )
@@ -109,9 +112,11 @@ const saveButton = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispat
   const maybeSave = activity._tag === 'Editing' ? activity.controls.maybeSave : Opt.none()
   const isEnabled = Opt.isSome(maybeSave) || activity._tag === 'Saving'
   return (
-    <Pressable
+    <Touchable
       accessibilityRole='button'
       accessibilityState={{ disabled: Opt.isNone(maybeSave), busy: activity._tag === 'Saving' }}
+      androidRipple={{ color: pressed.onPrimary }}
+      disabled={Opt.isNone(maybeSave)}
       style={[styles.save, { backgroundColor: isEnabled ? color.primary : color.disabledContainer }]}
       onPress={Opt.match(maybeSave, { onNone: () => undefined, onSome: on })}
     >
@@ -122,7 +127,7 @@ const saveButton = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispat
             {shown.withoutDate ? 'Save without date' : 'Save'}
           </Text>
         )}
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -151,14 +156,15 @@ const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatc
       {Opt.match(maybeClearName, {
         onNone: () => null,
         onSome: (clear) => (
-          <Pressable
+          <Touchable
             accessibilityRole='button'
             accessibilityLabel='Clear name'
+            androidRipple={iconRipple(pressed.onSurfaceVariant)}
             style={[styles.iconButton, styles.clearName]}
             onPress={on(clear)}
           >
             {icon('cancel', color.onSurfaceVariant)}
-          </Pressable>
+          </Touchable>
         ),
       })}
     </Box>

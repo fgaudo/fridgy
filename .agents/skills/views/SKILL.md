@@ -116,7 +116,8 @@ nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a
   `PlatformColor`. They are generated from the key colors in `scripts/palette.ts`: change those and run
   `bun run update-palette`, never the generated files. What is drawn on a role takes its `on` role
   (`primaryContainer` under `onPrimaryContainer`); dimmed text is `onSurfaceVariant`; a disabled control's content
-  is `disabledContent` and its container `disabledContainer` (on-surface at 38% and 12%, Material's). A view names
+  is `disabledContent` and its container `disabledContainer` (on-surface at 38% and 12%, Material's); a pressed
+  element's ripple is the state layer of its content's role (`pressed.onPrimary`, the role at 10%). A view names
   the role and never a hex or a scheme: a change of the system's theme recreates the activity, which draws the same
   model again in the other scheme;
 - text sizes are the type scale (`type.titleMedium`, `type.bodySmall`, `type.labelLarge`), in sp, which Android
@@ -128,10 +129,12 @@ nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a
 - icons are Material Symbols, drawn by name (`icon('more_vert', color.onSurface)`), 24dp as they come, whatever the
   font, as Android's own: decoration, so the element that holds an icon carries the label
   (`accessibilityLabel='More options'`), and an icon beside a label adds nothing;
-- what can be pressed is a `Pressable` with its role (`accessibilityRole='button'`) and its state
-  (`accessibilityState={{ disabled, selected }}`). Keys typed in a run, with two fingers (the date's keypad), are
-  Gesture Handler's `Touchable`, not `exclusive`: React Native's `Pressable` follows one finger at a time
-  (`docs/date-entry.md`).
+- what can be pressed is Gesture Handler's `Touchable`, with its role (`accessibilityRole='button'`), its state
+  (`accessibilityState={{ disabled, selected }}`), `disabled` while it takes nothing, and a ripple in the state layer
+  of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is `iconRipple(…)`, Material's
+  40dp circle). Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
+  them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
+  `exclusive` (`docs/date-entry.md`).
 
 A look that Material or the app fixes is written once in `src/styles.ts`, never in a component under `src/libs/`,
 which knows nothing of the app. A line of layout stays in the view, written twice where two views draw it (the

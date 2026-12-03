@@ -1,10 +1,11 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Opt from 'effect/Option'
-import { View as Box, Pressable, ScrollView, StyleSheet, Text } from 'react-native'
+import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import Animated, { Easing, FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, elevation, icon, shape, type } from '#styles'
+import { color, duration, easing, elevation, icon, iconRipple, pressed, shape, type } from '#styles'
 import * as Products from './children/products/view.tsx'
 import type { Message, Model } from './program.ts'
 
@@ -78,9 +79,10 @@ const fabShrinking = LinearTransition.duration(duration.short4).easing(easing.em
  */
 const addButton = (model: Model, { on }: Handlers<Message>) => (
   <Animated.View layout={model.fab._tag === 'Icon' ? fabShrinking : fabGrowing} style={styles.fab}>
-    <Pressable
+    <Touchable
       accessibilityRole='button'
       accessibilityLabel='Add products'
+      androidRipple={{ color: pressed.onPrimaryContainer }}
       style={styles.fabContent}
       onPress={on(model.add)}
     >
@@ -90,7 +92,7 @@ const addButton = (model: Model, { on }: Handlers<Message>) => (
           <Text numberOfLines={1} style={styles.fabLabel}>Add products</Text>
         </Animated.View>
       )}
-    </Pressable>
+    </Touchable>
   </Animated.View>
 )
 
@@ -108,12 +110,17 @@ const menuExiting = new Keyframe({
 const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
   menu._tag === 'Open'
     ? [
-      <Pressable key='scrim' accessible={false} style={styles.scrim} onPress={on(menu.close)} />,
+      <Touchable key='scrim' accessible={false} style={styles.scrim} onPress={on(menu.close)} />,
       <Animated.View key='menu' entering={menuEntering} exiting={menuExiting} style={styles.menu}>
-        <Pressable accessibilityRole='menuitem' style={styles.menuItem} onPress={on(menu.requestInfo)}>
+        <Touchable
+          accessibilityRole='menuitem'
+          androidRipple={{ color: pressed.onSurface }}
+          style={styles.menuItem}
+          onPress={on(menu.requestInfo)}
+        >
           {icon('info', color.onSurfaceVariant)}
           <Text style={styles.menuItemText}>About</Text>
-        </Pressable>
+        </Touchable>
       </Animated.View>,
     ]
     : []
@@ -156,14 +163,16 @@ export const view: View<Model, Message> = (model, dispatch) => {
           </Box>
           {selection === undefined
             ? (
-              <Pressable
+              <Touchable
                 accessibilityRole='button'
                 accessibilityLabel='More options'
+                androidRipple={iconRipple(pressed.onSurface)}
+                disabled={model.menu._tag !== 'Closed'}
                 style={styles.iconButton}
                 onPress={model.menu._tag === 'Closed' ? on(model.menu.open) : undefined}
               >
                 {icon('more_vert', color.onSurface)}
-              </Pressable>
+              </Touchable>
             )
             : selection.trailing}
         </Box>

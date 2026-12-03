@@ -156,8 +156,8 @@ is seen.
     on touch, the second. Gesture Handler's `Touchable`, a native button, follows its own finger, once it is not
     `exclusive`. On the emulator, with touches injected through its console, `4` then `5` with the second finger
     down before the first lifted typed `4` alone with React Native's, and `45` with Gesture Handler's. A screen
-    reader's double tap is the keys' `activate` action. The days to pick still act on release, with React Native's
-    `Pressable`: they are not typed in a run.
+    reader's double tap is the keys' `activate` action. The days to pick still act on release, and are exclusive:
+    they are not typed in a run.
 - **The button** is docked under the keypad, on the panel's color, as today. With the keyboard open (Edit's name),
   the column scrolls under it, the panel's color continuing.
 

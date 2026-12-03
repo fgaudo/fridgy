@@ -2,7 +2,8 @@ import type { Dispatch } from '@fgaudo/effect-tea'
 import type * as Data from 'effect/Data'
 import * as Opt from 'effect/Option'
 import { Fragment, type Key, type ReactNode } from 'react'
-import { View as Box, type ColorValue, Pressable, StyleSheet, Text } from 'react-native'
+import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import Animated, {
   type EntryAnimationsValues,
   FadeOut,
@@ -15,7 +16,7 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg'
 import * as Day from '#libs/dates/day.ts'
 import { type Handlers, handlers } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, elevation, icon, motion, shape, type } from '#styles'
+import { color, duration, easing, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
 import type { ProductStatus } from './clock.ts'
 import type { ListModel, Presence, ProductModel, Settling } from './list.ts'
 import type { Message, Model } from './program.ts'
@@ -61,7 +62,7 @@ const styles = StyleSheet.create({
     elevation: elevation.level3,
   },
   snackbarText: { ...type.bodyMedium, flex: 1, paddingVertical: 14, color: color.inverseOnSurface },
-  snackbarAction: { height: 40, paddingHorizontal: 12, justifyContent: 'center' },
+  snackbarAction: { height: 40, paddingHorizontal: 12, justifyContent: 'center', borderRadius: shape.full },
   snackbarActionText: { ...type.labelLarge, color: color.inversePrimary },
   emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
@@ -284,19 +285,12 @@ const item = (
     {...(presence === 'Arriving' ? { entering: rowMotion.arriving } : {})}
     style={[styles.row, presence === 'Leaving' ? styles.rowClosed : undefined]}
   >
-    <Pressable
+    <Touchable
       accessibilityLabel={[headline, supporting, ...Opt.toArray(maybeNote)].join(', ')}
       accessibilityState={{ selected: selection.isSelected }}
-      style={({ pressed }) => [
-        styles.item,
-        {
-          backgroundColor: selection.isSelected
-            ? color.secondaryContainer
-            : pressed
-            ? color.surfaceContainerHighest
-            : color.surface,
-        },
-      ]}
+      androidRipple={{ color: selection.isSelected ? pressed.onSecondaryContainer : pressed.onSurface }}
+      disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
+      style={[styles.item, { backgroundColor: selection.isSelected ? color.secondaryContainer : color.surface }]}
       onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
       onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
     >
@@ -324,7 +318,7 @@ const item = (
           {supporting}
         </Text>
       </Box>
-    </Pressable>
+    </Touchable>
   </Animated.View>
 )
 
@@ -369,15 +363,17 @@ const validItem = (
   )
 
 const iconButton = (name: string, label: string, message: Message | undefined, { on }: Handlers<Message>) => (
-  <Pressable
+  <Touchable
     accessibilityRole='button'
     accessibilityLabel={label}
     accessibilityState={{ disabled: message === undefined }}
+    androidRipple={iconRipple(pressed.onSecondaryContainer)}
+    disabled={message === undefined}
     style={styles.iconButton}
     onPress={message === undefined ? undefined : on(message)}
   >
     {icon(name, message === undefined ? color.disabledContent : color.onSecondaryContainer)}
-  </Pressable>
+  </Touchable>
 )
 
 /** The pieces of the contextual top app bar: its leading and trailing icon buttons, and its title. */
@@ -437,9 +433,14 @@ export const snackbar = (model: Model, dispatch: Dispatch<Message>): ReactNode |
             ? Opt.match(notice.maybeUndo, {
               onNone: () => null,
               onSome: (undo) => (
-                <Pressable accessibilityRole='button' style={styles.snackbarAction} onPress={on(undo)}>
+                <Touchable
+                  accessibilityRole='button'
+                  androidRipple={{ color: pressed.inversePrimary }}
+                  style={styles.snackbarAction}
+                  onPress={on(undo)}
+                >
                   <Text style={styles.snackbarActionText}>Undo</Text>
-                </Pressable>
+                </Touchable>
               ),
             })
             : null}

@@ -2,13 +2,14 @@ import * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
-import { ActivityIndicator, View as Box, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { ActivityIndicator, View as Box, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import Animated, { Keyframe } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import CameraPreview from '#infrastructure/barcode-camera/BarcodeCameraPreviewNativeComponent.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, elevation, icon, motion, shape, type } from '#styles'
+import { color, duration, easing, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
 import * as Fridge from './children/fridge/view.tsx'
 import type { NameTyped, Supporting } from './name.ts'
 import type { Failure, Message, Model, PageShown, SnackbarShown } from './program.ts'
@@ -137,7 +138,7 @@ const control = (maybeMessage: Opt.Option<Message>): Control =>
 
 const heldIf = (isOn: boolean): Control => isOn ? { _tag: 'Held' } : off
 
-const pressed = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
+const press = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
   shown._tag === 'Takes' ? handlers(dispatch).on(shown.message) : undefined
 
 /** What the name's field does: it takes what is typed, waits for the lookup, or is read-only. */
@@ -183,15 +184,17 @@ const appBar = (
   dispatch: Tea.Dispatch<Message>,
 ) => (
   <Box style={styles.bar}>
-    <Pressable
+    <Touchable
       accessibilityRole='button'
       accessibilityLabel={iconTitle}
       accessibilityState={{ disabled: shown._tag !== 'Takes' }}
+      androidRipple={iconRipple(pressed.onSurface)}
+      disabled={shown._tag !== 'Takes'}
       style={styles.iconButton}
-      onPress={pressed(shown, dispatch)}
+      onPress={press(shown, dispatch)}
     >
       {icon(iconName, shown._tag === 'Off' ? color.disabledContent : color.onSurface)}
-    </Pressable>
+    </Touchable>
     <Text accessibilityRole='header' numberOfLines={1} style={styles.title}>{title}</Text>
   </Box>
 )
@@ -221,28 +224,31 @@ const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>)
 const trailing = (field: Field, dispatch: Tea.Dispatch<Message>) =>
   field._tag === 'LookingUp'
     ? (
-      <Pressable
+      <Touchable
         accessibilityRole='button'
         accessibilityLabel='Cancel lookup'
+        androidRipple={iconRipple(pressed.onSurfaceVariant)}
         style={[styles.iconButton, styles.trailing]}
         onPress={handlers(dispatch).on(field.cancel)}
       >
         <ActivityIndicator size={40} color={color.primary} style={styles.spinner} />
         {icon('close', color.onSurfaceVariant, { fontSize: 20, lineHeight: 20 })}
-      </Pressable>
+      </Touchable>
     )
     : field.clear._tag === 'Off'
     ? null
     : (
-      <Pressable
+      <Touchable
         accessibilityRole='button'
         accessibilityLabel='Clear name'
         accessibilityState={{ disabled: field.clear._tag !== 'Takes' }}
+        androidRipple={iconRipple(pressed.onSurfaceVariant)}
+        disabled={field.clear._tag !== 'Takes'}
         style={[styles.iconButton, styles.trailing]}
-        onPress={pressed(field.clear, dispatch)}
+        onPress={press(field.clear, dispatch)}
       >
         {icon('cancel', color.onSurfaceVariant)}
-      </Pressable>
+      </Touchable>
     )
 
 /**
@@ -278,14 +284,16 @@ const nameField = (shown: PageShown, field: Field, dispatch: Tea.Dispatch<Messag
 const addButton = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
   const isOn = shown._tag !== 'Off'
   return (
-    <Pressable
+    <Touchable
       accessibilityRole='button'
       accessibilityState={{ disabled: shown._tag !== 'Takes' }}
+      androidRipple={{ color: pressed.onPrimary }}
+      disabled={shown._tag !== 'Takes'}
       style={[styles.add, { backgroundColor: isOn ? color.primary : color.disabledContainer }]}
-      onPress={pressed(shown, dispatch)}
+      onPress={press(shown, dispatch)}
     >
       <Text style={[styles.buttonLabel, { color: isOn ? color.onPrimary : color.disabledContent }]}>Add</Text>
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -294,16 +302,18 @@ const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
   const isOn = shown._tag !== 'Off'
   const tint = isOn ? color.onTertiaryContainer : color.disabledContent
   return (
-    <Pressable
+    <Touchable
       accessibilityRole='button'
       accessibilityLabel='Scan barcode'
       accessibilityState={{ disabled: shown._tag !== 'Takes' }}
+      androidRipple={{ color: pressed.onTertiaryContainer }}
+      disabled={shown._tag !== 'Takes'}
       style={[styles.scan, { backgroundColor: isOn ? color.tertiaryContainer : color.disabledContainer }]}
-      onPress={pressed(shown, dispatch)}
+      onPress={press(shown, dispatch)}
     >
       {icon('barcode_scanner', tint)}
       <Text style={[styles.buttonLabel, { color: tint }]}>Scan</Text>
-    </Pressable>
+    </Touchable>
   )
 }
 

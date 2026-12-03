@@ -2,12 +2,12 @@ import type * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
-import { View as Box, type ColorValue, Pressable, StyleSheet, Text } from 'react-native'
+import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, icon, shape, type } from '#styles'
+import { color, icon, pressed, shape, type } from '#styles'
 import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
 // No weekday: a date read off a package has none.
@@ -139,11 +139,13 @@ const toggle = (
       ],
     })
   return (
-    <Pressable
+    <Touchable
       key={date}
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
       accessibilityState={{ selected: isChosen, disabled: choose._tag !== 'Takes' }}
+      androidRipple={{ color: isChosen ? pressed.onPrimaryFixed : pressed.onSurface }}
+      disabled={choose._tag !== 'Takes'}
       hitSlop={toggleSlop}
       style={[styles.toggle, { backgroundColor: container, borderColor: isChosen ? container : color.outlineVariant }]}
       onPress={onPress(choose, dispatch)}
@@ -154,7 +156,7 @@ const toggle = (
           ...drawn(part),
         ])}
       </Text>
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -199,13 +201,13 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
     id: string,
     label: ReactNode,
     title: string,
-    look: Readonly<{ container: typeof color.onSurface }>,
+    look: Readonly<{ container: ColorValue; layer: typeof pressed.onSurface }>,
     press: Control,
     hold: Control = off,
   ) => (
-    // Gesture Handler's button, not exclusive, on touch: each key follows its own finger, where React Native's
-    // `Pressable` follows one at a time and lost a key typed as the last one lifted (`docs/date-entry.md`). A screen
-    // reader's double tap is the one action declared, so it needs no reading of the event.
+    // Not exclusive, and taken as the finger lands: each key follows its own finger, where a button that is exclusive
+    // lets one finger press at a time (`docs/date-entry.md`). A screen reader's double tap is the one action declared,
+    // so it needs no reading of the event.
     <Touchable
       key={id}
       exclusive={false}
@@ -214,6 +216,8 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
       accessibilityState={{ disabled: press._tag !== 'Takes' }}
       accessibilityActions={activate}
       onAccessibilityAction={onPress(press, dispatch)}
+      androidRipple={{ color: look.layer }}
+      disabled={press._tag !== 'Takes' && hold._tag !== 'Takes'}
       style={[styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }]}
       onPressIn={onPress(press, dispatch)}
       onLongPress={onPress(hold, dispatch)}
@@ -222,7 +226,7 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
     </Touchable>
   )
   const tintOf = (control: Control) => (isOn(control) ? color.onSurface : color.disabledContent)
-  const tonal = { container: color.surfaceContainerHighest }
+  const tonal = { container: color.surfaceContainerHighest, layer: pressed.onSurface }
   const keyOf = (of: (keys: Keys) => Control) => Opt.match(model.maybeKeys, { onNone: () => off, onSome: of })
   const digitKey = (digit: Digit) => {
     const press = keyOf(({ typeDigit }) => typeDigit[digit])
@@ -240,7 +244,7 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
           {DateOrder.fieldsIn[order].map((field) => placeholders[field]).join('/')}
         </Text>,
         `Date order: ${orderTitles[order]}. Change`,
-        { container: color.secondaryContainer },
+        { container: color.secondaryContainer, layer: pressed.onSecondaryContainer },
         next,
       ),
   })

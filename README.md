@@ -29,7 +29,7 @@ leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md), the policy t
 | Barcodes                   | [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) on CameraX, in a native module of the app                    |
 | Motion                     | [Reanimated](https://docs.swmansion.com/react-native-reanimated/)'s layout animations                            |
 | Keyboard                   | [Keyboard Controller](https://kirillzyusko.github.io/react-native-keyboard-controller/), for the window's inset  |
-| Touch                      | [Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/), for the keys typed with two fingers |
+| Touch                      | [Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/)'s buttons, with Android's own ripple |
 | Bundler                    | Metro, with Babel                                                                                                |
 | Runtime, tests             | [Bun](https://bun.com), with [fast-check](https://fast-check.dev) for property tests                             |
 | Lint                       | [Biome](https://biomejs.dev), and [Oxlint](https://oxc.rs) for uses of deprecated APIs                           |
