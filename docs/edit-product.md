@@ -73,9 +73,8 @@ decided".
    without a year, a day is the next one on or after today, digits alone are a day or a month as the order says
    (`date-entry.md`, "Which days"), and the toggles start from the day nearest today, as `DigitDates.datesOf` reads
    them. The days are the device's.
-5. **Saving.** The button reads "Save without date" while the date is empty on a product that had one, as "Add
-   without date" on the page that adds products: the change is the expiration removed. On a product that never
-   expired it reads "Save", since nothing of its date changes. The
+5. **Saving.** The button reads "Save", whatever the change: the date line says "No expiration" when the date is
+   removed, as "Add" does on the page that adds products. The
    button is enabled only while the fields describe a valid product (`Product.edit` accepts it)
    that differs from the stored one. A tap disables every control, shows the circular indicator in the button
    and writes the product; when the write has completed, the page leaves, and Home shows the product changed,
@@ -177,8 +176,7 @@ form one union: `Loading | Editing | Saving | Gone`.
   is held while saving, so that the platform does not leave the app.
 - **The view** is the app bar and the name field of `add-products`, the latter without the scanner's button and
   the supporting text, the date's pieces (`programs/expiration/view.tsx`: the result and the keypad, placed as
-  `date-entry.md` says), the snackbar and the button, with the
-  button's label following what the date concludes (`withoutDate`) and the controls disabled while `Saving` and
+  `date-entry.md` says), the snackbar and the dock's buttons, the controls disabled while `Saving` and
   `Gone` (the close button stays in `Gone`). `Loading` draws the app bar alone. The root keys the page by its name
   and its instance, rising and sinking as `AddProducts` does. No acknowledgement: the page leaves, and the list shows
   the change.
@@ -259,8 +257,9 @@ on `SettingStore`, and gives the order's `changes` and a `set`, as `ProductStore
   button at the right of the app bar, where Material's full-screen dialog puts its action; a restore button on each
   field. **Decided: the dock**, the same dock as the page that adds products, in reach of the thumb. The app bar
   is out of reach, and the name's trailing button already clears it. "Reset" is tonal, not filled: it only changes
-  the fields. It has no icon. With `restart_alt` it took 116dp on the reference, and "Save without date" wrapped
-  onto two lines. There is no undo and no confirmation, for the reason leaving has none: the edits are short to
+  the fields. It is built as "Scan" is, `restart_alt` and the word. "Save" no longer says "Save without date": that
+  label wrapped beside "Reset" on the reference, and the date line already says "No expiration", as on the page that
+  adds products, which dropped "Add without date" too. Decided with the owner on 3 December 2026. There is no undo and no confirmation, for the reason leaving has none: the edits are short to
   redo. An undo would need the date to give back the digits it forgot.
 - **Dates in the past.** Allowing any day from the creation day on means the chips may offer a day already past,
   which the list will show expired at once. The alternative, only days from today, would forbid correcting a

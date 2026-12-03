@@ -71,13 +71,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
-  // Centered when a large font wraps it.
-  buttonLabel: { ...type.labelLarge, textAlign: 'center' },
-  // Material's medium button, as tall and as round as "Save" beside it.
+  buttonLabel: { ...type.labelLarge },
+  // Material's medium button with a leading icon, as "Scan" is beside "Add".
   reset: {
     minHeight: 56,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
     paddingHorizontal: 24,
     borderRadius: shape.full,
   },
@@ -123,11 +123,8 @@ const appBar = (maybeClose: Opt.Option<Message>, dispatch: Tea.Dispatch<Message>
   )
 }
 
-/**
- * Material's filled button "Save", or "Save without date" on an empty date field. The circular indicator replaces
- * its label while the product is saved.
- */
-const saveButton = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => {
+/** Material's filled button "Save". The circular indicator replaces its label while the product is saved. */
+const saveButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   const { on } = handlers(dispatch)
   const maybeSave = activity._tag === 'Editing' ? activity.controls.maybeSave : Opt.none()
   const isEnabled = Opt.isSome(maybeSave) || activity._tag === 'Saving'
@@ -144,17 +141,14 @@ const saveButton = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispat
         ? <ActivityIndicator accessibilityLabel='Saving the product' color={color.onPrimary} />
         : (
           <Text style={[styles.buttonLabel, { color: isEnabled ? color.onPrimary : color.disabledContent }]}>
-            {shown.withoutDate ? 'Save without date' : 'Save'}
+            Save
           </Text>
         )}
     </Touchable>
   )
 }
 
-/**
- * Material's tonal button "Reset", beside "Save": tonal, as it changes only the fields. No icon: on the reference,
- * one wraps "Save without date" onto two lines.
- */
+/** Material's tonal button "Reset", beside "Save": tonal, as it changes only the fields. */
 const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   const { on } = handlers(dispatch)
   const maybeReset = activity._tag === 'Editing' ? activity.controls.maybeReset : Opt.none()
@@ -171,6 +165,7 @@ const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
       }]}
       onPress={Opt.match(maybeReset, { onNone: () => undefined, onSome: on })}
     >
+      {icon('restart_alt', tint)}
       <Text style={[styles.buttonLabel, { color: tint }]}>Reset</Text>
     </Touchable>
   )
@@ -234,7 +229,7 @@ const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<M
     </ScrollView>,
     <Box key='dock' style={styles.dock}>
       <Box style={styles.docked}>
-        {saveButton(shown, activity, dispatch)}
+        {saveButton(activity, dispatch)}
         {resetButton(activity, dispatch)}
       </Box>
     </Box>,
