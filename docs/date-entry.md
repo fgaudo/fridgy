@@ -46,8 +46,8 @@ on the owner's phone.
 
 ### The date
 
-What the digits mean, on one line across the page: the date alone large (32sp, `headlineLarge`) on a line as tall as a toggle,
-the days proposed as toggles side by side.
+What the digits mean, on one line across the page: the days proposed as toggles side by side, or what would be kept
+when none is, as the chosen toggle alone.
 
 - **Each day proposed is a toggle**, Material's medium outlined toggle button (56dp, `titleMedium`), half the line,
   in Material's connected button group: 2dp apart, the inner corners at 8dp (`shape.small`), the outer ones round,
@@ -123,20 +123,24 @@ the days proposed as toggles side by side.
   nothing. It is disabled only while the date is locked. Disabled at the release that chose it, it cut its ripple
   short as it filled.
 - **No digits read "No expiration"**, on both pages: the product is added, or saved, never expiring, as the
-  untouched date of a product that never had one shows. The order is shown by its key, and how to type a date by the
+  untouched date of a product that never had one shows. It is drawn as the chosen toggle alone, not pressed, since
+  there is nothing to choose: it is what "Add" or "Save" keeps, as a chosen day is, and the line keeps its look
+  when the first digit turns it into a day. Large (32sp, `headlineLarge`), it read as a title, too loud for a value;
+  changed by the owner on 3 December 2026. The order is shown by its key, and how to type a date by the
   hint over the keys. The order's placeholders, `DD / MM / YY`, dimmer, stay while digits name no day yet.
 - **No day possible**: "Not an upcoming date", in the error's color. Typing cannot reach it (see "The digits");
   the time passing can.
-- **One line, always 56dp**: the toggles and the date alone are as tall, so nothing moves as a second day comes or
-  goes. One day takes the first half; "No expiration", the placeholders or the error take the whole line. At a
+- **One line, always 56dp**: the toggles, the placeholders and the error are as tall, so nothing moves as a second
+  day comes or goes. One day takes the first half, and so does "No expiration"; the placeholders, large, or the error
+  take the whole line. At a
   large font the line grows, and the column scrolls.
 - **A toggle is 56dp tall**, Material's medium button, with a small one's 16dp sides: medium's 24dp wrapped
   `Jan 25, 2027` onto two lines on the reference, beside a toggle on one. Chosen by the owner over the small button
   (40dp, `labelLarge`) on 3 December 2026, on the phone: its text reads better. The 16dp it adds came from the dock,
   now Material's bottom app bar's 12dp over and under the buttons, and from the cluster's 16dp over the panel, now
   12dp (`add-products.md`, "On the reference").
-- **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration", in
-  the first place, not a toggle; the digits' line says "Type a new date to change it". The first key starts a new
+- **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration", as
+  the chosen toggle alone, not pressed; the digits' line says "Type a new date to change it". The first key starts a new
   date: a digit begins it, and the backspace, pressed or held, removes the stored date, whose digits were never seen.
 - **Text, not a control**, but for the toggles: the date keeps its colors while it takes no key, so nothing
   flashes for the frame or two of a save. While the page that adds products waits, the date is held: every control

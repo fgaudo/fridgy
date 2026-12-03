@@ -186,8 +186,28 @@ const toggle = (
 }
 
 /**
+ * What "Add" or "Save" would keep when no day is offered, drawn as the chosen toggle alone: the line looks the same
+ * before the first digit and after it. Nothing to choose, so nothing to press.
+ */
+const alone = (text: string, isLocked: boolean) => {
+  const look = lookOf(true, isLocked)
+  return (
+    <Box
+      key='alone'
+      style={[
+        styles.toggle,
+        { borderRadius: roundCorner, backgroundColor: look.container, borderColor: look.container },
+      ]}
+    >
+      <Text style={[styles.toggleText, styles.Added, { color: look.Added }]}>{text}</Text>
+    </Box>
+  )
+}
+
+/**
  * "Expires on" over the date the digits name, across the page: the days to pick among, as toggles; the order's
- * placeholders while they name none yet; the stored date, spelled out; or the error.
+ * placeholders while they name none yet; what would be kept, the stored date or none, as the chosen toggle alone; or
+ * the error.
  */
 export const result: View<Model, Message> = (model, dispatch) => {
   const big = (content: string, tint: typeof color.onSurface) => (
@@ -204,8 +224,8 @@ export const result: View<Model, Message> = (model, dispatch) => {
           Blank: () => big(' ', color.onSurface),
           Placeholder: ({ order }) =>
             big(DateOrder.fieldsIn[order].map((field) => placeholders[field]).join(' / '), color.outline),
-          Stored: ({ date }) => big(formatDay(date), color.onSurface),
-          NoExpiration: () => big('No expiration', color.onSurface),
+          Stored: ({ date }) => alone(formatDay(date), Opt.isNone(model.maybeKeys)),
+          NoExpiration: () => alone('No expiration', Opt.isNone(model.maybeKeys)),
           Choosing: ({ order, choices }) =>
             choices.map((choice, index) =>
               toggle(
