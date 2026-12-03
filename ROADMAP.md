@@ -9,7 +9,13 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-Nothing: the next step is one the owner takes up from below.
+- **The op-sqlite client checked on the emulator.** Opus 5.5, `high`. Depends on nothing. The phone's engine is a
+  client written here (`sqlite.op-sqlite.ts`), whose update hook every list relies on; every test runs on
+  wa-sqlite, and `docs/testing.md` says so. The owner chose on 3 December 2026 a small check over running the
+  stores' whole suites on the emulator, which would need them apart from `bun:test`: the update hook firing on an
+  insert, an update and a delete, and a write read back, on op-sqlite in the emulator. Done when one command runs
+  it on the emulator and fails when the hook stays silent, and `docs/testing.md` says what it covers and when to
+  run it.
 
 ## Any time
 
@@ -52,14 +58,3 @@ are. The crash screen's detail is the cause's text, and is not translated.
 
 **Done when** `docs/localization.md` holds the decisions and the facts they rely on, checked; the steps that
 implement it are written here; the owner has read it.
-
-## Waiting for the owner
-
-- **The storage's checks on op-sqlite.** The phone's engine is a client written here (`sqlite.op-sqlite.ts`), whose
-  update hook every list relies on; every test runs on wa-sqlite, and `docs/testing.md` says so. Running the
-  storage's checks on the emulator (the stores' tests: `products.test.ts`, `date-order.test.ts`, and the lookup's cache's, `product-lookup.open-food-facts.test.ts`) needs them apart from `bun:test`. The engine is the one thing of the storage that has two
-  implementations: these checks are the contract that has two adapters to run on. To weigh: whether that is worth its cost.
-- **How `AGENTS.md` is written.** A review's opinion, of 26 November 2026: its sentences are compressed, and some
-  must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
-  used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
-  asks of a comment. It is the owner's voice, so nothing changes it without the owner.
