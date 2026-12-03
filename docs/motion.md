@@ -287,23 +287,15 @@ The headline, the small title and the color follow the scroll (decision 2), and 
 
 Designed with the owner on 3 December 2026. Implemented in `src/app/programs/expiration/view.tsx`.
 
-### Decisions
+Nothing in the date entry moves or fades: what a key or a tap changes is drawn at once, typing being quick.
 
-1. **A choice fades, and nothing moves.** The date's toggles keep their places (`date-entry.md`): what changes is
-   which one is filled. The chosen toggle's container is a layer of its own, there only while it is chosen, which
-   enters and leaves with a fade: the selection's color changes gradually, and alone. The border and the text are
-   the same whether the toggle is chosen or not.
-2. **What the date shows changes at once**, typing being quick: the stored date spelled out, "No expiration", or
-   the date being typed (the placeholders, the toggles, the error). It used to crossfade when its kind changed.
-   The old kind, leaving on a standard accelerate curve, stayed nearly opaque for most of the 200 ms. So the
-   first key after "No expiration" or a stored date seemed late, and the keys after it did not.
-3. **Not as the page opens.** The root skips a page's own entering motions as the page enters (`src/app/view.tsx`).
-
-### The choreographies
-
-| What                          | Enters                                        | Leaves                                      |
-| ----------------------------- | --------------------------------------------- | ------------------------------------------- |
-| The chosen toggle's container | opacity from 0, `short4`, standard decelerate | opacity to 0, `short4`, standard accelerate |
+- **The kind of what the date shows** (the stored date spelled out, "No expiration", or the date being typed) used
+  to crossfade over 200 ms. The old kind, leaving on a standard accelerate curve, stayed nearly opaque for most of
+  it. So the first key after "No expiration" or a stored date seemed late, and the keys after it did not.
+- **The chosen toggle's container** used to fade in and out, its text the same whether chosen or not. Since the
+  owner asked for a chosen toggle that stands out (3 December 2026), it is filled with orange and its text takes
+  the colors drawn on it (`date-entry.md`). A fade would change the text at once and the fill later: the dark
+  text of the chosen toggle would vanish for a moment on the dark scheme's surface.
 
 ## Verified, and not
 

@@ -44,8 +44,8 @@ width), across the room:
 - **Each day proposed is a toggle**, Material's outlined toggle scaled to the date it holds, spelled out with the
   month's short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
   `2026 Dec 12`. The month's names are those the stored date shows, in the device's language. What was typed is in
-  `onSurface`, what the day adds in `onSurfaceVariant`, part by part, so that the toggle says what was typed and what
-  was not:
+  the darker tone, what the day adds in the lighter one, part by part, so that the toggle says what was typed and
+  what was not:
   - **the day**, digit by digit: its digits typed, as typed (`03` shows `03`, `3` shows `3`), then the digit a day
     begun adds (`1`, then `0`). A day not typed is its number, `3`, all added;
   - **the month**, typed only when its digits were typed whole; inferred or begun, added;
@@ -89,9 +89,17 @@ width), across the room:
   ruled out by the days the page allows, not by the window: the page that edits a product still takes one, to
   correct a typo. Decided with the owner on 3 December 2026. Shown, a year has its four digits, on the toggles as in
   the stored date spelled out in Edit.
-- **The chosen toggle** has the container `surfaceContainerHighest`, its text as when it is not. Measured on both
-  schemes: the digits typed at 9.9:1 at the least on it, those inferred at 4.9:1, on it as on the surface.
-  `secondaryContainer`, tried first, left the inferred digits at 1.4:1 in the dark scheme.
+- **The tones**, measured on both schemes (asked by the owner on 3 December 2026, as the typed and the added digits
+  were hard to tell apart, and the chosen toggle from the others):
+  - **a toggle not chosen** is outlined (`outlineVariant`) on the surface: typed in `onSurface`, added in `outline`,
+    at 4.2:1 on the surface. The two tones are 3.0:1 apart in the light scheme, 3.6:1 in the dark. `onSurfaceVariant`,
+    the first added tone, was 2.0:1 and 1.8:1 from the typed one;
+  - **the chosen toggle** is filled with `primaryFixed`, the same orange in both schemes, so that it stands out on
+    either surface: typed in `onPrimaryFixed` (8.2:1), added in `onSecondaryFixedVariant` (3.6:1), 2.4:1 apart.
+    `onPrimaryFixedVariant` would be the role of the added digits, but is 1.5:1 from the typed ones. The
+    `surfaceContainerHighest` container it had at first was hardly seen in the dark scheme;
+  - **while the date is locked**, both tones are `disabledContent`, and the chosen toggle is filled with
+    `disabledContainer`, as Material draws a disabled control.
 - **No digits read "No expiration"**, on both pages: the product is added, or saved, never expiring, as the
   untouched date of a product that never had one shows. The order is shown by its key, and how to type a date by the
   hint over the keys. The order's placeholders, `DD / MM / YY`, dimmer, stay while digits name no day yet.

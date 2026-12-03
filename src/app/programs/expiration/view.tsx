@@ -2,12 +2,11 @@ import type * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
-import { View as Box, Pressable, StyleSheet, Text } from 'react-native'
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
+import { View as Box, type ColorValue, Pressable, StyleSheet, Text } from 'react-native'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, icon, shape, type } from '#styles'
+import { color, icon, shape, type } from '#styles'
 import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
 // No weekday: a date read off a package has none.
@@ -37,12 +36,6 @@ const orderTitles: Readonly<Record<DateOrder.DateOrder, string>> = {
   YMD: 'year, month, day',
 }
 
-// The chosen toggle's fade (`docs/motion.md`): what leaves keeps its place in the native tree as it fades.
-const fade = {
-  entering: FadeIn.duration(duration.short4).easing(easing.standardDecelerate),
-  exiting: FadeOut.duration(duration.short4).easing(easing.standardAccelerate),
-}
-
 const rows: ReadonlyArray<ReadonlyArray<Digit>> = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']]
 
 const styles = StyleSheet.create({
@@ -54,8 +47,6 @@ const styles = StyleSheet.create({
   // As tall as "Expires on" and two dates, the most offered: nothing moves as a second comes or goes.
   result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 44), gap: 8 },
   dates: { gap: 8 },
-  // The chosen toggle's container, a layer of its own: it fades in and out as the choice moves.
-  fill: { ...StyleSheet.absoluteFill, borderRadius: shape.large, backgroundColor: color.surfaceContainerHighest },
   big: { ...type.headlineLarge, textAlign: 'center' },
   // Material's outlined toggle, scaled to the date it holds. Its touch target is 48dp, by its `hitSlop`.
   toggle: {
@@ -101,9 +92,27 @@ const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
 // Pressed, a toggle's 44dp reach Material's 48dp of touch.
 const toggleSlop = { top: 2, bottom: 2 } as const
 
+type Tint = typeof color.onSurface
+
+/**
+ * A toggle's container, then what was typed and what the day adds. The chosen one is filled with the same orange in
+ * both schemes. Its added digits take the secondary's fixed variant: the primary's is too close to its typed digits.
+ */
+const lookOf = (isChosen: boolean, isLocked: boolean): Readonly<{ container: ColorValue; typed: Tint; added: Tint }> =>
+  isLocked
+    ? {
+      container: isChosen ? color.disabledContainer : 'transparent',
+      typed: color.disabledContent,
+      added: color.disabledContent,
+    }
+    : isChosen
+    ? { container: color.primaryFixed, typed: color.onPrimaryFixed, added: color.onSecondaryFixedVariant }
+    : { container: 'transparent', typed: color.onSurface, added: color.outline }
+
 /**
  * A day offered, as a toggle: spelled out, what was typed in full, what the day adds dimmer. The separators were not
- * typed, so they are added.
+ * typed, so they are added. The chosen one is filled at once: its text changes with the fill, and would vanish on the
+ * dark surface during a fade.
  */
 const toggle = (
   { date, parts, choice }: DateChoice,
@@ -113,14 +122,9 @@ const toggle = (
 ) => {
   const choose: Control = choice._tag === 'Offered' ? choice.choose : { _tag: 'Off' }
   const isChosen = choice._tag === 'Chosen'
-  // The same whether chosen or not: the choice is the container's color alone, which fades. Both read on either
-  // ground, in both schemes: the added digits at 4.9:1 at the least.
-  const typed = isLocked ? color.disabledContent : color.onSurface
-  const added = isLocked ? color.disabledContent : color.onSurfaceVariant
-  const tones: Readonly<Record<Tone, typeof color.onSurface>> = { Typed: typed, Added: added }
-  const piece = (key: string, text: string, tint: typeof color.onSurface) => (
-    <Text key={key} style={{ color: tint }}>{text}</Text>
-  )
+  const { container, typed, added } = lookOf(isChosen, isLocked)
+  const tones: Readonly<Record<Tone, Tint>> = { Typed: typed, Added: added }
+  const piece = (key: string, text: string, tint: Tint) => <Text key={key} style={{ color: tint }}>{text}</Text>
   const drawn = (part: DatePart) =>
     Match.valueTags(part, {
       Day: (day) => [piece('day-typed', day.typed, typed), piece('day-added', day.added, added)],
@@ -138,10 +142,9 @@ const toggle = (
       accessibilityLabel={formatDay(date)}
       accessibilityState={{ selected: isChosen, disabled: choose._tag !== 'Takes' }}
       hitSlop={toggleSlop}
-      style={[styles.toggle, { borderColor: color.outlineVariant }]}
+      style={[styles.toggle, { backgroundColor: container, borderColor: isChosen ? container : color.outlineVariant }]}
       onPress={onPress(choose, dispatch)}
     >
-      {isChosen ? <Animated.View key='fill' {...fade} pointerEvents='none' style={styles.fill} /> : null}
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.big}>
         {parts.map((part, index) => [
           index === 0 ? null : piece(`separator-${index}`, separators[order][index - 1] ?? '', added),
