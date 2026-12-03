@@ -293,10 +293,10 @@ Designed with the owner on 3 December 2026. Implemented in `src/app/programs/exp
    which one is filled. The chosen toggle's container is a layer of its own, there only while it is chosen, which
    enters and leaves with a fade: the selection's color changes gradually, and alone. The border and the text are
    the same whether the toggle is chosen or not.
-2. **What the date shows crossfades when its kind changes**: the stored date spelled out, "No expiration", or the
-   date being typed (the placeholders, the toggles, the error). The area is keyed by that kind, so the first key
-   on Edit fades the stored date out as the placeholders or a toggle fade in, in the same place. Within the date
-   being typed, the toggles come and go with the digits at once, typing being quick.
+2. **What the date shows changes at once**, typing being quick: the stored date spelled out, "No expiration", or
+   the date being typed (the placeholders, the toggles, the error). It used to crossfade when its kind changed.
+   The old kind, leaving on a standard accelerate curve, stayed nearly opaque for most of the 200 ms. So the
+   first key after "No expiration" or a stored date seemed late, and the keys after it did not.
 3. **Not as the page opens.** The root skips a page's own entering motions as the page enters (`src/app/view.tsx`).
 
 ### The choreographies
@@ -304,7 +304,6 @@ Designed with the owner on 3 December 2026. Implemented in `src/app/programs/exp
 | What                          | Enters                                        | Leaves                                      |
 | ----------------------------- | --------------------------------------------- | ------------------------------------------- |
 | The chosen toggle's container | opacity from 0, `short4`, standard decelerate | opacity to 0, `short4`, standard accelerate |
-| What the date shows, by kind  | opacity from 0, `short4`, standard decelerate | opacity to 0, `short4`, standard accelerate |
 
 ## Verified, and not
 

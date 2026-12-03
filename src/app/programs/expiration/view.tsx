@@ -37,7 +37,7 @@ const orderTitles: Readonly<Record<DateOrder.DateOrder, string>> = {
   YMD: 'year, month, day',
 }
 
-// A crossfade (`docs/motion.md`): what leaves keeps its place in the native tree while what comes is drawn there.
+// The chosen toggle's fade (`docs/motion.md`): what leaves keeps its place in the native tree as it fades.
 const fade = {
   entering: FadeIn.duration(duration.short4).easing(easing.standardDecelerate),
   exiting: FadeOut.duration(duration.short4).easing(easing.standardAccelerate),
@@ -165,12 +165,8 @@ export const result: View<Model, Message> = (model, dispatch) => {
   return (
     <Box key='date-result' style={styles.result}>
       <Text style={styles.label}>Expires on</Text>
-      {/* Keyed by what it shows: the stored date, none, or the date being typed, which crossfade. */}
-      <Animated.View
-        key={model.result._tag === 'Stored' ? 'stored' : model.result._tag === 'NoExpiration' ? 'none' : 'typed'}
-        {...fade}
-        style={styles.dates}
-      >
+      {/* Drawn at once: a fade here delayed the first key's date (`docs/motion.md`). */}
+      <Box style={styles.dates}>
         {Match.valueTags(model.result, {
           Blank: () => big(' ', color.onSurface),
           Placeholder: ({ order }) =>
@@ -181,7 +177,7 @@ export const result: View<Model, Message> = (model, dispatch) => {
             choices.map((choice) => toggle(choice, order, Opt.isNone(model.maybeKeys), dispatch)),
           NamingNothing: () => <Text style={styles.error}>Not an upcoming date</Text>,
         })}
-      </Animated.View>
+      </Box>
     </Box>
   )
 }
