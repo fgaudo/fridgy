@@ -63,10 +63,3 @@ implement it are written here; the owner has read it.
   must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
   used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
   asks of a comment. It is the owner's voice, so nothing changes it without the owner.
-- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet: the
-  keypad of a date takes no key until the order of its digits is read; the disc of a product entering the fridge
-  is colored by the day it was added on, where it followed the clock during its flight.
-- **What the move to 0.10.0 changed for the user**, decided in passing too: on Home, with the menu open over a
-  selection, the back button closes the menu first, then clears the selection, where the press went to whichever
-  of the two had opened last. The view opens the menu from the bar that a selection replaces, so no user reaches
-  that state today.
