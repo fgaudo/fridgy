@@ -89,6 +89,8 @@ const isOn = (control: Control) => control._tag !== 'Off'
 const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
   control._tag === 'Takes' ? handlers(dispatch).on(control.message) : undefined
 
+const activate = [{ name: 'activate' }] as const
+
 // Pressed, a toggle's 44dp reach Material's 48dp of touch.
 const toggleSlop = { top: 2, bottom: 2 } as const
 
@@ -205,8 +207,12 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
       accessibilityRole='button'
       accessibilityLabel={title}
       accessibilityState={{ disabled: press._tag !== 'Takes' }}
+      // On touch: a press on release was cancelled by a second finger (`docs/date-entry.md`). A screen reader's
+      // double tap is the one action declared, so it needs no reading of the event.
+      accessibilityActions={activate}
+      onAccessibilityAction={onPress(press, dispatch)}
       style={[styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }]}
-      onPress={onPress(press, dispatch)}
+      onPressIn={onPress(press, dispatch)}
       onLongPress={onPress(hold, dispatch)}
     >
       {label}

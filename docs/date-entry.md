@@ -149,6 +149,12 @@ is seen.
     what is seen.
   - **The backspace** erases the last digit; held, it clears them all. The clear key is gone: the order's key took
     its place.
+  - **A key takes its press as the finger lands**, as a phone's dialer does (decided with the owner on 3 December
+    2026). React Native's `Pressable` acts on release and follows one touch at a time. Typed with two fingers, a
+    second one landing before the first lifted took the touch from the first key, which was cancelled. It then read
+    the first finger's position, outside its own key, and was cancelled too: `45` typed fast gave nothing. On the
+    touch, each key has acted before the next finger lands. A screen reader's double tap is the keys' `activate`
+    action. The days to pick still act on release: they are not typed in a run.
 - **The button** is docked under the keypad, on the panel's color, as today. With the keyboard open (Edit's name),
   the column scrolls under it, the panel's color continuing.
 
