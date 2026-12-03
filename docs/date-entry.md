@@ -168,7 +168,7 @@ is seen.
 
 - **The reference** (320×640dp) does not fit: with the room for two dates and the digits' line, the column scrolls
   about one row of keys (seen in the emulator), and the button stays docked. Set aside by the owner on 3 December
-  2026 while the toggles were tried: `ROADMAP.md` has it.
+  2026 while the toggles were tried.
 - **Below the reference** (the keyboard open, a large font), the column scrolls and the button stays docked, as
   today.
 - **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app anyway and nothing is

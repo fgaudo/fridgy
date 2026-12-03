@@ -1,21 +1,7 @@
 # Roadmap
 
-What is to be done or decided now, and nothing else. A step done is removed, with the reason in the commit: what a
-later step needs to know of it is written on that step. The steps come from a review of the architecture that the
-owner asked for on 22 November 2026, from the move to effect-tea 0.9.0 on 26 November 2026, which closed the
-steps on the root and on the inputs, and what waited for that release, from a review of the structure on that
-same day, for which the owner set every rule of the project aside, and from the move to effect-tea 0.10.0 on 27
-November 2026, which acted on what waited for the runtime. The move to 0.11.0 on 28 November 2026 changed how a
-child is declared, and nothing that a view draws. Some steps waited under "Any time" and "Waiting for the
-owner", until the owner took them up on 26 November 2026. The page that adds products was redrawn on one screen
-on 3 December 2026, its acknowledgement made quicker the same day.
-
-That last review found one thing, which steps done acted on. The app has three boundaries where one thing
-is put in another's place. A program says what it asks of the world as data, its commands and the keys of its
-subscriptions, and `update` is tested with none of it run. The entrypoint, or a test, picks the database's engine,
-the HTTP client and the platform's services. The model stands between a program and its view. A boundary beside
-these three has one side, and is paid for in files and in rules: a port with the one adapter it will ever have, a
-contract for that adapter, a layer in every folder to provide it.
+What is to be done or decided now, and nothing else: no history, no answers already settled. A step done is
+removed, with the reason in the commit: what a later step needs to know of it is written on that step.
 
 Each step names its model and effort, what it depends on, and how to tell that it is done. Every step also ends
 with `bun run typecheck`, `bun run test`, `bun run lint` and `bunx dprint check` passing, and with the documents
@@ -66,26 +52,6 @@ are. The crash screen's detail is the cause's text, and is not translated.
 
 **Done when** `docs/localization.md` holds the decisions and the facts they rely on, checked; the steps that
 implement it are written here; the owner has read it.
-
-## Waiting for effect-tea
-
-Nothing waits. What the moves to 0.9.0 and to 0.10.0 found that the runtime could take up is closed: 0.10.0 took up
-four items of the first move, and the runtime answered the rest on 27 November 2026, none of which changes the
-app. An item found by a later move is written here, with what it would change; it becomes a step when a release
-takes it up, or goes when the runtime rejects it.
-
-The answers, so that they are not asked again:
-
-- **A child that may not be there is read as an `Option`**, and `Opt.all` of its model, its output and its
-  instance is the one read. Where the state says that it is there, the `None` is a defect of the program
-  (`dateShown` of `AddProducts`): a read that the library checked would compile, and die where the `Option` stops
-  the mistake.
-- **A message passed down a chain of children is the program's logic**: a condition that goes up as an output, and
-  a message that goes down in `tell`. A child answers an external message in every state. A `tell` of the step
-  that read the child's output reaches the child in that state, which is what the defects of Home's `external` and
-  of `Selection.backPressed` rest on. The guide promises it since 0.11.0 ("Rejections and defects").
-- **A test wraps a child's message with its instance by hand**: the compiler checks the literal, and the
-  `candidates` of a child that is not there are left out (the `add-program` skill, "Tests").
 
 ## Waiting for the owner
 

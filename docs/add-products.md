@@ -189,7 +189,7 @@ two, a product added with a date and without, the acknowledgement over the whole
 keyboard closed by "Add", the back button leaving during the acknowledgement, a failed add (`bun run
 failing-storage`), and the page that edits a product. Both pages fit the reference with no scroll. Of the 4dp to
 spare, the keys take two thirds, by the rule of `date-entry.md`: two days offered end about 1dp above the panel. Not
-seen: a scan and its lookup, which the emulator's camera cannot read; the owner's phone, `ROADMAP.md`.
+seen: a scan and its lookup, which the emulator's camera cannot read; the owner's phone.
 
 The acknowledgement's choreography was seen the same day on a release, on API 37 and API 29, with and without
 "Remove animations" (`product-flight.md`, "Verified, and not"). No blur: the owner ruled it out before it was tried.
