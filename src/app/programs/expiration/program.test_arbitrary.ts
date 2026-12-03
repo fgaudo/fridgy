@@ -43,9 +43,10 @@ const isAllowed = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zoned
 
 /**
  * Digits as typed: any, those of a day around today or around the stored product's creation, whole or only its
- * first two, three or four, and those of the stored date, in the order in use or another.
+ * first two, three or four, and those of the stored date, in the order in use or another. On a stored product, also
+ * a past day being typed in the order in use, its year begun: a correction, which no day ahead completes.
  */
-const typedDigits = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zoned) => {
+const typedDigits = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zoned, inUse: DateOrder) => {
   const around = (from: DateTime.DateTime) =>
     fc.tuple(fc.integer({ min: -400, max: 400 }), order, fc.constantFrom(2, 3, 4, 6)).map(([days, order, length]) =>
       DigitDates.digitsOf(Day.fromDateTime(DateTime.setZone(DateTime.add(from, { days }), now.zone)), order).slice(
@@ -60,6 +61,11 @@ const typedDigits = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zon
         digits,
         around(now),
         around(stored.creationDate),
+        fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom(3, 4, 5)).map(([at, length]) => {
+          const from = DateTime.toEpochMillis(stored.creationDate)
+          const past = DateTime.makeUnsafe(from + at * Math.max(0, DateTime.toEpochMillis(now) - from))
+          return DigitDates.digitsOf(Day.fromDateTime(DateTime.setZone(past, now.zone)), inUse).slice(0, length)
+        }),
         order.map((order) =>
           Opt.match(stored.maybeExpirationDate, {
             onNone: () => '',
@@ -77,7 +83,7 @@ const typed = (
   now: DateTime.Zoned,
   order: DateOrder,
 ): fc.Arbitrary<DateForm> =>
-  fc.tuple(typedDigits(maybeStored, now), fc.constantFrom('offered', 'other', 'none'), fc.nat(), day).map((
+  fc.tuple(typedDigits(maybeStored, now, order), fc.constantFrom('offered', 'other', 'none'), fc.nat(), day).map((
     [digits, picked, index, other],
   ): DateForm => {
     const offered = DigitDateEntry.readingsOf(
