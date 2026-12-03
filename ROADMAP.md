@@ -12,11 +12,57 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. The tools enforce what the documents say they do
+### 1. Seven rules change
+
+**Model and effort.** Fable 5.2, `high`: rules that constrain each other, and the steps below.
+
+**Depends on** no other step. It changes documents only: the code that follows from a rule is the step that names
+it. Decided by the owner on 4 December 2026, all seven.
+
+**The changes.**
+
+1. **A part for what is drawn once.** Only `view.tsx` holds TSX, a look is written once in `src/styles.ts`, never in a
+   component under `src/libs/`, and the one thing of the app that moves up as it is, is a whole program. A Material
+   component is neither a token nor a program, so it is copied (step 4 lists them). A part of its own
+   (`src/material/`, unless the owner names it otherwise) holds functions that draw one component from their
+   arguments and its handlers, and know no model. "Written twice" is for what may legitimately differ: what
+   Material's spec fixes may not. In `AGENTS.md` ("Shared things move up"), `src/README.md` (the map, "Visibility")
+   and the `views` skill.
+2. **"Never a component, never a hook" is the rule of a `view.tsx`.** It forbids today two things that are no state
+   of the app: a view drawn again only when its model is a new one, which the guide foresees ("Composition", a view
+   memoized on its model and its dispatch), and a widget that keeps what a widget of the platform keeps, as a field
+   its focus. The new part may hold a component that keeps no data of the app and decides nothing: one that could
+   ship in a UI library as it is. In the `views` skill and `AGENTS.md` ("One global state…").
+3. **Who drives a motion is the guide's question.** The `views` skill asks whether the destination is known at the
+   start, and forbids asking whether the platform can do it. The guide, whose advice `AGENTS.md` makes rules, asks
+   whether the program decides by the motion ("Leave to the platform what it keeps by itself", "Move by equal steps
+   an animation that the program decides by"). The skill takes the guide's question. Home's bar stays driven by the
+   program, as measured: `docs/motion.md` says it is kept, not that the rule asks for it, and "How many products
+   Home holds", below, may reopen it.
+4. **"Only what can be tested is supported" names every dimension.** It names the screen and the font. It also
+   names how much data (that same step), an activity recreated while a native resource is open, a screen reader,
+   and a screen wider than a phone. To check first: what Android does with `screenOrientation="portrait"` at the
+   app's target on a screen 600dp wide or more (from Android 16 the lock is ignored there). If the app is shown
+   where the rule says it is not, a step is written here. In `AGENTS.md` and the `android-release` skill.
+5. **A rule a tool enforces has been seen to fail.** "Tooling enforces a lot" claims what step 2 tried. A rule no
+   tool checks says that a review does: "Export only what is used" is one, unless a tool is added for it.
+6. **A design says what is, and git what was.** A document of `docs/` says what is drawn and why, with the facts it
+   relies on and the day each was checked. One whose subject is drawn again is rewritten, not headed by a note, and
+   none tells of an earlier build. "Known gaps" is defined in one sentence. In `AGENTS.md` ("Conventions"); "The
+   documents say what the code does", below, applies it.
+7. **A boolean in a model is a fact the view draws two ways.** The skill's "never as a boolean tag" is for a boolean
+   the view turns back into cases or combines with another, and for a case that carries a message: those are tags.
+   `isSelected` and `isAtTop` stand; `HeldShown` is step 6's.
+
+**Done when** `AGENTS.md`, `README.md`, `src/README.md` and the skills say the seven, and none contradicts another;
+each step below that rests on one says it is decided; the owner has read them.
+
+### 2. The tools enforce what the documents say they do
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** no other step. It comes first: the later steps move code across the boundaries it guards.
+**Depends on** step 1, which says which rules a tool enforces, and gives `src/material/` its boundary. It comes before
+the steps that write code: they move code across the boundaries it guards.
 
 **Why.**
 
@@ -36,7 +82,7 @@ check it again before working, and where a step says "to check", the review did 
 not committed; a test file keeps the boundaries of its part, with what only tests may import; `bun run lint` reports
 nothing; "Tooling enforces a lot" and "Visibility" claim what was tried, and no more.
 
-### 2. The freshness of a product is decided in the domain
+### 3. The freshness of a product is decided in the domain
 
 **Model and effort.** Opus 5.5, `high`.
 
@@ -56,14 +102,13 @@ and tomorrow, which Home words).
 **Done when** the two thresholds (one day, `SOON_DAYS`) are read in one place; the domain's tests hold the properties
 of the classification; `docs/freshness.md` names where it is decided.
 
-### 3. Material's components are drawn in one place
+### 4. Material's components are drawn in one place
 
 **Model and effort.** Opus 5.5, `high`: no page may look different after it.
 
-**Depends on** step 2, for the cases of the product's disc. The owner is asked first: where they live.
-`src/styles.ts` holds tokens, in a `.ts`, and only `view.tsx` files hold TSX. The review's recommendation is a part
-of its own beside it (`src/material/`): functions that take what they draw and its handlers, know no model and hold
-no state. `AGENTS.md`, `src/README.md`, the `views` skill and `biome.json` then say so.
+**Depends on** step 3, for the cases of the product's disc, and on step 1, which gives them their part
+(`src/material/`): functions that take what they draw and its handlers, and know no model. `src/styles.ts` keeps the
+tokens.
 
 **Why.** The `views` skill writes a look that Material or the app fixes once. These are written in each view, and
 some have drifted:
@@ -83,11 +128,11 @@ some have drifted:
 Compose's `TopAppBar`; every program's tests pass unchanged; on the emulator's reference screen, in both themes, no
 page looks different but for that title.
 
-### 4. The colors of the days left
+### 5. The colors of the days left
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
+**Depends on** step 4: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
 soon", and what the app does about Android's dynamic color, which no document mentions.
 
 **Why.**
@@ -104,11 +149,11 @@ than the others, and each arc is 3:1 at least on its track, computed from the ge
 `docs/freshness.md` and the `views` skill say the colors, and the skill what the app does about dynamic color; seen on
 the emulator in both themes.
 
-### 5. The views keep the rules of their own skill
+### 6. The views keep the rules of their own skill
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3.
+**Depends on** step 4.
 
 **Why.**
 
@@ -129,14 +174,15 @@ the emulator in both themes.
 **Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
 wider than a phone.
 
-### 6. The text field's focus, and the colors of a selection
+### 7. The text field's focus, and the colors of a selection
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
+**Depends on** step 4. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
 outline and a label in `primary` when focused, and the platform keeps the focus without drawing it. Either the page
-holds it (the field's focus and blur fill messages of the model), or a widget of step 3's part keeps it as React
-Native's own widgets keep theirs, or it is a deviation the `views` skill states.
+holds it (the field's focus and blur fill messages of the model), or a widget of step 4's part keeps it as React
+Native's own widgets keep theirs, which step 1 allows and the review recommends, or it is a deviation the `views`
+skill states.
 
 **Why.** The field looks the same with and without the keyboard's focus. `AppTheme` sets no `colorAccent` nor
 `colorControlActivated`, so the handles and the highlight of a selection are AppCompat's default, not the theme's (to
@@ -145,11 +191,11 @@ check on a phone). To check too: the field's text runs up to its trailing icon (
 **Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
 both schemes, on a phone.
 
-### 7. What TalkBack can reach
+### 8. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3. Every item is tried with TalkBack, on the emulator or a phone.
+**Depends on** step 4. Every item is tried with TalkBack, on the emulator or a phone.
 
 **Why.**
 
@@ -194,12 +240,12 @@ None of these holds the steps above up. One that waits for a step says so.
   corrected or removed:
   - `README.md`: the status ("in the middle of its move"); "How the code is organized", which gives each program a
     layer and services of its own and says that two programs each own theirs, against `AGENTS.md` and the code; what
-    the entrypoint picks (it names four, and `native.tsx` picks more); Node 22.11, where React Native asks for 22.13; the commands' table,
-    without `bundle` and `failing-storage`.
+    the entrypoint picks (it names four, and `native.tsx` picks more); Node 22.11, where React Native asks for
+    22.13; the commands' table, without `bundle` and `failing-storage`.
   - "Known gaps": `README.md`, `docs/motion.md`, `docs/testing.md` and the `android-release` skill send to it for
     what is missing and for doubts to settle, and it holds two items of neither kind. One says the release ran on
-    the emulator only, where the `views` skill and `docs/motion.md` record a Galaxy S21. Say in one sentence what
-    the section is for, and fix what points to it. A doubt that belongs there: the restore of a backup with
+    the emulator only, where the `views` skill and `docs/motion.md` record a Galaxy S21. Step 1 says what the
+    section is for: fix what points to it. A doubt that belongs there: the restore of a backup with
     op-sqlite's database, which the `android-release` skill has as not verified and `data_extraction_rules.xml` as a
     fact.
   - `docs/motion.md` has "Remove animations" both verified and not yet seen. `docs/date-entry.md` has the date's
@@ -241,10 +287,10 @@ None of these holds the steps above up. One that waits for a step says so.
   and ask the owner whether a product's creation needs the second: EditProduct's clock ticks every 30. Done when a
   tick changes the child's state only as the day or the zone changes, which a property of its tests holds.
 
-- **Names that say what they hold.** Sonnet 5.5, `medium`. Waits for step 2, which rewrites `clock.ts`. `Product` in
+- **Names that say what they hold.** Sonnet 5.5, `medium`. Waits for step 3, which rewrites `clock.ts`. `Product` in
   `products/list.ts` is a stored item, valid or not, beside `Domain.Product`, and its fields already call it `item`:
   `Item`. `Fields` in `edit-product/program.ts` holds `now`, which is no field. `clock.ts` is named again for what
-  step 2 leaves in it. Done when the names, the comments and the docs that cite them agree.
+  step 3 leaves in it. Done when the names, the comments and the docs that cite them agree.
 
 - **Where `digit-date-entry` belongs.** Opus 5.5, `medium`. To check first: the review did not read it.
   `src/libs/dates/digit-date-entry.ts` is said to hold the entry's state machine (`Entry`, `offered`, `choose`), and
@@ -255,7 +301,16 @@ None of these holds the steps above up. One that waits for a step says so.
   every row mounted, each step of the bar's collapse draws every row, and its frames were measured with 26 products
   (`docs/motion.md`). A way to fill the storage of a device is part of the step. Done when `docs/testing.md` and the
   `android-release` skill name the number of products the app is checked with, as they name the screen, with the
-  frames measured at it; if they are lost under a number a fridge may hold, a design step is written here.
+  frames measured at it; if they are lost under a number a fridge may hold, a design step is written here. Step 1
+  lets the bar's fades be a widget's, where the program's draws are what loses them.
+
+- **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Waits for step 1, which allows it.
+  The bridge calls the root's view at every state, and each view calls its children's: a key typed in AddProducts
+  computes the whole tree. A parent's `children.Home()` is the same object while the child keeps its state (the
+  guide, "A child's model is kept"), so a child's view can be skipped. To decide first: whether this belongs to the
+  bridge, `@fgaudo/effect-tea/react` (made in the library, released and upgraded to, never patched from here), or to
+  `src/libs/tea-react`. Done when a state that changes one child draws that child alone, which a test holds, and
+  `messagesSentBy` still sees every view.
 
 - **Design: Android's predictive back, and Home under the page over it.** Fable 5.2, `high`: a design, whose steps
   are then written here. `docs/motion.md` has predictive back under "Later", and the app targets API 37. The root's
@@ -263,8 +318,9 @@ None of these holds the steps above up. One that waits for a step says so.
   Home's state holds where its list rests (`rest`, the offset of `ScrollEnded`), why Home leaves late, and why two
   `LayoutAnimationConfig`s say what plays as it enters. Predictive back shows the page under during the gesture. What
   pulls the other way: the bridge draws the whole tree at every state and memoizes nothing, so a Home drawn under a
-  page is computed at every key typed over it. Done when `docs/motion.md` holds the decisions and the facts they
-  rely on, checked (what Android does with React Native's back handler at this target), and the steps are here.
+  page is computed at every key typed over it, until "A view is drawn again only when its model is a new one",
+  above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
+  React Native's back handler at this target), and the steps are here.
 
 - **What nothing uses.** Opus 5.5, `medium`. Each is checked by a search again before it goes.
   - Exports no other file names: `BackButtonError`, `NOT_FOUND_DAYS` (the lookup's test writes "a week" itself),
