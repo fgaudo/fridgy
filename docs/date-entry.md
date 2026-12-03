@@ -2,7 +2,8 @@
 
 Decided with the owner on 3 December 2026, from mockups at 320×640dp, 384×777dp and 412×843dp between the system
 bars, and implemented the same day; the date shown as toggles, and the digits on the panel, decided with the owner
-the same day on the phone, after the first try (see "Ruled out"). It changes the second step of `add-products` and
+the same day on the phone, after the first try (see "Ruled out"); the toggles spelled out, and digits alone read as
+the part the order writes first, the same day. It changes the second step of `add-products` and
 the page that edits a product, which both draw the date's program, `src/app/programs/expiration/`: its view gives
 two pieces, the result (with "Expires on") and the keypad (with the digits), which each page places. What
 [`edit-product.md`](edit-product.md) decides of the program, its states and its rules stands, but for what this
@@ -42,33 +43,53 @@ Pairs of a label and a value, on the room's left edge, the block centered betwee
 What the digits mean, large (40sp, `adjustsFontSizeToFit` on one line, never grown to fill the width), across the
 room:
 
-- **Each day proposed is a toggle**, Material's outlined toggle scaled to the date it holds, as numbers in the
-  order in use: `12 / 12 / 26`, `01 / 02 / 27`. The digits typed are in `onSurface`, those inferred (a year, a month
-  for a day alone, the rest of a part begun) in `onSurfaceVariant`, so that the toggle says what was typed and what
-  was not. Every part is two digits, the year too; a part typed whole in one digit shows its zero as typed.
+- **Each day proposed is a toggle**, Material's outlined toggle scaled to the date it holds, spelled out with the
+  month's short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
+  `2026 Dec 12`. The month's names are those the stored date shows, in the device's language. What was typed is in
+  `onSurface`, what the day adds in `onSurfaceVariant`, part by part, so that the toggle says what was typed and what
+  was not:
+  - **the day**, digit by digit: its digits typed, as typed (`03` shows `03`, `3` shows `3`), then the digit a day
+    begun adds (`1`, then `0`). A day not typed is its number, `3`, all added;
+  - **the month**, typed only when its digits were typed whole; inferred or begun, added;
+  - **the year**: its century always added; of its last two digits, those typed in the typed tone, the rest added;
+  - **the separators** were not typed, and are added.
+
+  Spelled out, the toggle says which part is the day and which the month: numbers alone (`12 / 12 / 26`) did not.
+  What it loses is which digit of a begun month was typed; the digits as typed stay on the panel. Decided with the
+  owner on 3 December 2026.
 - **Which days** (`DigitDateEntry.offered`, decided with the owner on 3 December 2026):
-  - **two only where the digits read as a day and a month either way, neither with a year**: `12` (the 12th or
-    February 1), `112` (December 1 or February 11). Neither is chosen until a tap picks one, and "Add" waits;
+  - **one or two digits alone are the part the order writes first** of the day and the month, as a date is copied
+    from a label, left to right (`DigitDates.datesOf`). In `DMY`, a day: the next such day on or after today (`1`,
+    January 1, on December 3). In `MDY` and `YMD`, where with no year the month comes before the day, a month: its
+    nearest day on or after today, today in this month, else the 1st of its next (`12` is today, December 3; `5` is
+    May 1). Someone reading `12/03` on an American label types `12` and sees December, not the 12th;
+  - **two only where the digits read as a day and a month either way, neither with a year**: `12` (in `DMY`, the 12th
+    or February 1; in `MDY`, December or January 2), `112` (December 1 or February 11). Neither is chosen until a tap
+    picks one, and "Add" waits;
   - **otherwise the nearest day the digits name, chosen already**, so that the fewest taps add it: `1212` is
-    December 12, not February 1, 2012. A single digit names the next such day of the month (`1`, the 1st);
-  - **then, where the part typed last is a day or a month of one digit, the day that part begins**: the nearest day
-    allowed that the same cut names with that part made two digits, beginning with that digit
-    (`DigitDates.nearestBegun`). On December 3, 2026, `1` offers January 1 and December 10 (`1▒`), `3` December 3
-    and 30, `121` January 12 and December 12 (`12/1▒`). Nothing is added where no day begins so (`4`: no day 40 to
-    49), nor where the part typed last is two digits (`10` is the 10th; `1/0▒` would be another cut). The day named
-    stays first and chosen, so the chosen toggle does not move and "Add" adds it; a tap picks the day begun;
+    December 12, not February 1, 2012;
+  - **then the nearest other day that more digits would name, cut another way** (`DigitDates.nearestBegun`): of the
+    days `nearestCompletion` looks among, the nearest allowed but the one named, leaving out a day where the digits
+    typed fall as in a reading they name already (the same digits, each part typed as long), which is that day with
+    other parts inferred (`4`, the 4th, does not offer January 4), and a day whose year is begun, as a year is
+    offered only typed whole. On December 3, 2026: in `DMY`, `1` offers January 1 and December 10 (`1▒`), `3`
+    December 3 and 30, `10` December 10 and January 1 (`1/0▒`), `121` January 12 and December 12 (`12/1▒`); in
+    `MDY`, `1` offers January 1 and today (month `1▒`), `120` January 20 and today (`12/0▒`), `51` May 1 and May 10;
+    in `YMD`, `26` offers February 6 and today (`26`, the year typed whole). Nothing is added where no other day is
+    (`4`, `1212`; `5` in `MDY`). The day named stays first and chosen, so the chosen toggle does not move and "Add"
+    adds it; a tap picks the day begun;
   - **while they name none, the nearest day ahead that more digits would**, chosen
-    (`DigitDates.nearestCompletion`): `344` shows `03 / 04 / 40`, its `0` inferred, and "Add" adds April 3, 2040;
-    `12124` shows `12 / 12 / 40`.
+    (`DigitDates.nearestCompletion`): `344` shows `3 Apr 2040`, its year begun, and "Add" adds April 3, 2040;
+    `12124` shows `12 Dec 2040`.
   - **No reading has to be offered for its day to be reachable.** Six digits (`DDMMYY`) always read one way, so
     every day allowed can be typed whole; the shorter forms are shortcuts. In 2099, `1201` shows January 12, 2100,
     and February 1, 2101 is typed `010201`.
 - **A year is typed in two digits**, and only so: a date is six digits at most (`DDMMYY`). The two digits name the
   year that ends in them from 50 years before today's year to 49 after it: in 2026, `27` is 2027, `12` is 2012 and
-  `76` is 1976; in 2099, `01` is 2101. The window slides with today, so a year can always be typed, and the year
-  looks the same wherever it is shown, typed or inferred. A past year is ruled out by the days the page allows, not
-  by the window: the page that edits a product still takes one, to correct a typo. Decided with the owner on
-  3 December 2026. The stored date spelled out in Edit keeps its four, as text.
+  `76` is 1976; in 2099, `01` is 2101. The window slides with today, so a year can always be typed. A past year is
+  ruled out by the days the page allows, not by the window: the page that edits a product still takes one, to
+  correct a typo. Decided with the owner on 3 December 2026. Shown, a year has its four digits, on the toggles as in
+  the stored date spelled out in Edit.
 - **The chosen toggle** has the container `surfaceContainerHighest`, its text as when it is not. Measured on both
   schemes: the digits typed at 9.9:1 at the least on it, those inferred at 4.9:1, on it as on the surface.
   `secondaryContainer`, tried first, left the inferred digits at 1.4:1 in the dark scheme.
@@ -137,7 +158,10 @@ On 3 December 2026, on a release in the emulator (API 37). The first display, di
 pages on the reference, on the AVD's own screen (411×842dp between the bars, keys at 80dp), at 200% (the column
 scrolls, the button stays docked, with the keyboard open on Edit's name too), in both themes. The toggles: on the
 reference, one day and two, a digit that leads to no date off. The owner tried the toggles on their phone, and asked
-for the room for two and the digits held back; the result is not yet seen there.
+for the room for two and the digits held back; the result is not yet seen there. The toggles spelled out, the same
+day: on the reference, in the light theme, `1`, `12`, `120` and `121` in `DMY` and in `MDY`, nothing cut, each piece
+in its tone (`Dec 03, 2026`: `Dec 0` typed, `3, 2026` added); `120` in `MDY` at 200% fits, its text made smaller.
+Not yet seen on the owner's phone.
 
 ## Ruled out
 
@@ -160,8 +184,12 @@ for the room for two and the digits held back; the result is not yet seen there.
   dates typed most, which the owner ruled out.
 - **A year of this century** (`2000 + YY`), the first rule: from 2100 on, no date with a year could have been
   typed.
-- **Spelling the date out in Add products**: the toggles show the parts typed apart from those inferred, which a
-  spelled date cannot.
+- **The toggles as numbers** (`12 / 12 / 26`, every part two digits), their first form: numbers alone do not say which
+  part is the day. Spelled out, the toggles still show part by part what was typed (see "The date").
+- **Digits alone as a day in every order**, the first rule: in `MDY`, `12`, copied from `12/03`, showed December 12,
+  only the day lit.
+- **Offering a day begun only in the same cut**, its last part of one digit made two, the first rule: `10` offered
+  nothing, and `1` in `MDY` the 10th to the 19th, which a month alone no longer names.
 
 ## Rules that change
 
@@ -172,7 +200,10 @@ for the room for two and the digits held back; the result is not yet seen there.
 - `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
   `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
 - `src/libs/dates/digit-dates.ts`: a year is two digits, read in a window that slides with today; `MAX_DIGITS` is
-  six.
+  six. Digits alone are a day in `DMY` and a month in `MDY` and `YMD`; `nearestBegun` looks among every cut that more
+  digits would name.
 - `src/libs/dates/digit-date-entry.ts`: `offered` gives each day with how the digits fall in its parts, and the day
   begun after the day named; `named` is the day named, first, no longer the only day offered.
+- `src/app/programs/expiration/`: the model gives each part of a day offered as the view draws it spelled out (the
+  day's digits, the month's tone, the year's century and digits), and the order its separators follow.
 - `edit-product.md`: the date's description ("The page", "The date"), and the clear key.

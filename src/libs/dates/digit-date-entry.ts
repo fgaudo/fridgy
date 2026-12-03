@@ -36,7 +36,7 @@ export type Offered = Data.TaggedEnum<{
   Nothing: object
   /** Two days the digits name either way, as a day and a month with no year: none is named until one is picked. */
   Either: Readonly<{ first: DigitDates.Reading; second: DigitDates.Reading }>
-  /** The day named until another is picked, and the day its last part of one digit begins, to pick. */
+  /** The day named until another is picked, and the nearest other day the digits begin, to pick. */
   One: Readonly<{ named: DigitDates.Reading; maybeBegun: Opt.Option<DigitDates.Reading> }>
 }>
 
@@ -45,9 +45,10 @@ const Offered = Data.taggedEnum<Offered>()
 /**
  * The days the entry offers, read in `order` from `today`, among those `isAllowed`. Two only where the digits read
  * as a day and a month either way, neither with a year (`112`: December 1 or February 11). Otherwise the nearest
- * day the digits name (`DigitDates.datesOf`), then, where its last part is a day or a month of one digit, the
- * nearest day that part begins (`1`: the 1st, then the 10th to the 19th, `DigitDates.nearestBegun`). Naming none,
- * the nearest day ahead that more digits would (`344`: April 3, 2040, `DigitDates.nearestCompletion`).
+ * day the digits name (`DigitDates.datesOf`), then the nearest other day that more digits would, cut another way
+ * (`1`, day first: the 1st, then the 10th to the 19th; `10`: the 10th, then the 1st of a month `0▒`,
+ * `DigitDates.nearestBegun`). Naming none, the nearest day ahead that more digits would (`344`: April 3, 2040,
+ * `DigitDates.nearestCompletion`).
  */
 export const offered = (
   entry: Entry,

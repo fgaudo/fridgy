@@ -37,9 +37,13 @@ const monthsBefore = (date: Day.Day, months: number) => {
 const isInWindow = (year: number, today: Day.Day) =>
   year >= Day.toParts(today).year - 50 && year <= Day.toParts(today).year + 49
 
+/** The part one or two digits typed alone name: of the day and the month, the one the order writes first. */
+const aloneIn = (order: DateOrder): Field => fieldsIn[order].find((field) => field !== 'year') ?? 'day'
+
 /**
- * Every way `date` can be typed in `order`: the day alone, with or without a leading zero, or the day and the
- * month so, then no year or the two last digits of one in today's window, the year where the order puts it.
+ * Every way `date` can be typed in `order`: alone, the day in `DMY` and the month in the others, with or without a
+ * leading zero, or the day and the month so, then no year or the two last digits of one in today's window, the year
+ * where the order puts it.
  */
 const spellings = (date: Day.Day, today: Day.Day, order: DateOrder): ReadonlyArray<string> => {
   const { year, month, day } = Day.toParts(date)
@@ -49,9 +53,17 @@ const spellings = (date: Day.Day, today: Day.Day, order: DateOrder): ReadonlyArr
   // With no year, only the next such day is meant: none in the eight years before is on or after today.
   const earlierYears = Arr.getSomes(Arr.makeBy(8, (back) => monthsBefore(date, 12 * (back + 1))))
   if (isOnOrAfter(date, today) && earlierYears.every((before) => !isOnOrAfter(before, today))) years.push('')
-  // With no month either, only the next such day is meant: none in the two months before is on or after today.
+  // A day alone is only the next such day: none in the two months before is on or after today.
   const earlier = Arr.getSomes(Arr.makeBy(2, (back) => monthsBefore(date, back + 1)))
-  const alone = isOnOrAfter(date, today) && earlier.every((before) => !isOnOrAfter(before, today)) ? both(day) : []
+  const isNextDay = isOnOrAfter(date, today) && earlier.every((before) => !isOnOrAfter(before, today))
+  // A month alone is only its earliest day on or after today: the day before is not, nor the month a year before.
+  const firstOfMonth = Day.makeUnsafe({ year, month, day: 1 })
+  const isNearestOfMonth = isOnOrAfter(date, today)
+    && (day === 1 || !isOnOrAfter(Day.addDays(date, -1), today))
+    && Opt.exists(monthsBefore(firstOfMonth, 11), (after) => isOnOrAfter(today, after))
+  const alone = aloneIn(order) === 'day'
+    ? (isNextDay ? both(day) : [])
+    : (isNearestOfMonth ? both(month) : [])
   return [
     ...alone,
     ...both(day).flatMap((d) =>
@@ -62,12 +74,12 @@ const spellings = (date: Day.Day, today: Day.Day, order: DateOrder): ReadonlyArr
   ]
 }
 
+/** Every string of digits from one to `length` long. */
+const more = (length: number): ReadonlyArray<string> =>
+  length === 0 ? [] : [...'0123456789'].flatMap((digit) => [digit, ...more(length - 1).map((rest) => digit + rest)])
+
 /** How far `date` is from `today`, either way, in days. */
 const distanceFrom = (today: Day.Day) => (date: Day.Day) => Math.abs(Day.daysBetween(today, date))
-
-/** The nearest to `today` first, the later of two as near. */
-const nearestFirst = (today: Day.Day): Order.Order<Day.Day> =>
-  Order.combine(Order.mapInput(Order.Number, distanceFrom(today)), Order.flip(Day.Order))
 
 /** Days on or after `from`: what an `isAllowed` of the module takes, every later day allowed. */
 const onOrAfter = (from: Day.Day) => (date: Day.Day) => isOnOrAfter(date, from)
@@ -113,11 +125,28 @@ describe('datesOf', () => {
     })
   })
 
-  test('names a day alone on the next such day, today included', () => {
+  test('names a day alone, day first, on the next such day, today included', () => {
     const offsets = fc.integer({ min: 0, max: 27 })
-    assertProperty([anyDay, offsets, order], (now, offset, order) => {
+    assertProperty([anyDay, offsets], (now, offset) => {
       const date = Day.addDays(now, offset)
       const typed = String(Day.toParts(date).day)
+      return datesOf(typed, now, 'DMY').some((named) => named === date)
+    })
+  })
+
+  // A date is copied from a label as written: `12` on a label in month and day is December.
+  test('names a month alone, month first, on its nearest day: today in this month, else the 1st of its next', () => {
+    const offsets = fc.integer({ min: 0, max: 11 })
+    assertProperty([anyDay, offsets, fc.constantFrom<DateOrder>('MDY', 'YMD')], (now, offset, order) => {
+      const { year, month } = Day.toParts(now)
+      const date = offset === 0
+        ? now
+        : Day.makeUnsafe({
+          year: year + Math.floor((month - 1 + offset) / 12),
+          month: (month - 1 + offset) % 12 + 1,
+          day: 1,
+        })
+      const typed = String(Day.toParts(date).month)
       return datesOf(typed, now, order).some((named) => named === date)
     })
   })
@@ -194,7 +223,13 @@ describe('datesOf', () => {
 
   test('reads the examples as a person would, the month first', () => {
     sameDays(datesOf('1212', today, 'MDY'), [day('2026-12-12'), day('2012-01-02')])
-    sameDays(datesOf('31', today, 'MDY'), [day('2026-10-31'), day('2027-03-01')])
+    sameDays(datesOf('31', today, 'MDY'), [day('2027-03-01')])
+    sameDays(datesOf('10', today, 'MDY'), [day('2026-10-24')])
+    sameDays(datesOf('12', today, 'MDY'), [day('2026-12-01'), day('2027-01-02')])
+    sameDays(datesOf('1', today, 'MDY'), [day('2027-01-01')])
+    sameDays(datesOf('05', today, 'MDY'), [day('2027-05-01')])
+    sameDays(datesOf('0', today, 'MDY'), [])
+    sameDays(datesOf('13', today, 'MDY'), [day('2027-01-03')])
     sameDays(datesOf('111', today, 'MDY'), [day('2026-11-01'), day('2027-01-11')])
     sameDays(datesOf('0305', today, 'MDY'), [day('2027-03-05')])
     sameDays(datesOf('12227', today, 'MDY'), [day('2027-01-22'), day('2027-12-02')])
@@ -205,7 +240,9 @@ describe('datesOf', () => {
 
   test('reads the examples as a person would, the year first', () => {
     sameDays(datesOf('1212', today, 'YMD'), [day('2026-12-12'), day('2012-01-02')])
-    sameDays(datesOf('31', today, 'YMD'), [day('2026-10-31'), day('2027-03-01')])
+    sameDays(datesOf('31', today, 'YMD'), [day('2027-03-01')])
+    sameDays(datesOf('12', today, 'YMD'), [day('2026-12-01'), day('2027-01-02')])
+    sameDays(datesOf('1', today, 'YMD'), [day('2027-01-01')])
     sameDays(datesOf('111', today, 'YMD'), [day('2026-11-01'), day('2027-01-11')])
     sameDays(datesOf('0305', today, 'YMD'), [day('2027-03-05')])
     sameDays(datesOf('27122', today, 'YMD'), [day('2027-01-22'), day('2027-12-02')])
@@ -216,7 +253,7 @@ describe('datesOf', () => {
 })
 
 describe('readingOf', () => {
-  test('cuts the digits, in the order, into the parts of each day they name, each typed whole, and of no other day', () => {
+  test('cuts the digits, in the order, into the parts of each day they name, each typed whole, a day and a month or the first of them alone, and of no other day', () => {
     assertProperty([digits, anyDay, order, anyDay], (typed, today, order, other) => {
       const named = datesOf(typed, today, order)
       return named.every((date) =>
@@ -225,7 +262,8 @@ describe('readingOf', () => {
           (parts) =>
             fieldsIn[order].map((field) => parts[field].typed).join('') === typed
             && fieldsIn[order].every((field) => parts[field].typed.length === parts[field].length)
-            && parts.day.typed !== '' && (parts.month.typed !== '' || parts.year.typed === ''),
+            && (parts.day.typed !== '' && parts.month.typed !== ''
+              || fieldsIn[order].every((field) => (parts[field].typed !== '') === (field === aloneIn(order)))),
         )
       ) && (named.includes(other) || Opt.isNone(readingOf(typed, other, today, order)))
     })
@@ -245,6 +283,13 @@ describe('readingOf', () => {
     expect(readingOf('1231', day('2026-12-31'), today, 'MDY')).toEqual(
       Opt.some(whole({ day: '31', month: '12', year: '' })),
     )
+    expect(readingOf('12', day('2026-12-03'), today, 'MDY')).toEqual(
+      Opt.some(whole({ day: '', month: '12', year: '' })),
+    )
+    expect(readingOf('1', day('2027-01-01'), today, 'YMD')).toEqual(
+      Opt.some(whole({ day: '', month: '1', year: '' })),
+    )
+    expect(readingOf('15', day('2026-12-15'), today, 'MDY')).toEqual(Opt.none())
     expect(readingOf('270315', day('2027-03-15'), today, 'YMD')).toEqual(
       Opt.some(whole({ day: '15', month: '03', year: '27' })),
     )
@@ -252,10 +297,6 @@ describe('readingOf', () => {
 })
 
 describe('nearestCompletion', () => {
-  /** Every string of digits from one to `length` long. */
-  const more = (length: number): ReadonlyArray<string> =>
-    length === 0 ? [] : [...'0123456789'].flatMap((digit) => [digit, ...more(length - 1).map((rest) => digit + rest)])
-
   test('is the earliest day on or after today, allowed, that digits typed after those typed name', () => {
     const typed = fc.string({ unit: fc.constantFrom(...'0123456789'), minLength: 3, maxLength: MAX_DIGITS })
     fc.assert(
@@ -312,72 +353,119 @@ describe('nearestCompletion', () => {
     expect(dateOf('344')).toEqual(Opt.some(day('2140-04-03')))
     expect(dateOf('01029')).toEqual(Opt.none())
   })
+
+  test('reads the examples as a person would, the month first', () => {
+    const today = day('2026-12-03')
+    const dateOf = (typed: string, order: DateOrder) =>
+      Opt.map(nearestCompletion(typed, today, order, () => true), ({ date }) => date)
+    expect(dateOf('0', 'MDY')).toEqual(Opt.some(day('2027-01-01')))
+    expect(dateOf('1', 'MDY')).toEqual(Opt.some(day('2026-12-03')))
+    expect(dateOf('261', 'YMD')).toEqual(Opt.some(day('2026-12-03')))
+    expect(dateOf('2612', 'YMD')).toEqual(Opt.some(day('2026-12-03')))
+  })
 })
 
 describe('nearestBegun', () => {
-  test('is the nearest day allowed, but the one named, that one more digit names in the same cut, the part typed last a day or a month of one digit made two', () => {
+  /** How the first `count` digits typed fall in `parts`, each part as long. */
+  const typedIn = (parts: Readonly<Record<Field, Part>>, count: number, order: DateOrder) =>
+    fieldsIn[order].reduce(
+      ({ cut, left }, field) => ({
+        cut: { ...cut, [field]: { typed: parts[field].typed.slice(0, left), length: parts[field].length } },
+        left: left - Math.min(left, parts[field].typed.length),
+      }),
+      { cut: parts, left: count },
+    ).cut
+
+  /** Whether the digits typed fall in `parts` as in a day they name: the same digits, each part typed as long. */
+  const fallsAsNamed = (typed: string, now: Day.Day, order: DateOrder) => (parts: Readonly<Record<Field, Part>>) =>
+    datesOf(typed, now, order).some((date) =>
+      Opt.exists(
+        readingOf(typed, date, now, order),
+        (named) =>
+          fieldsIn[order].every((field) =>
+            parts[field].typed === named[field].typed
+            && (parts[field].typed === '' || parts[field].length === named[field].length)
+          ),
+      )
+    )
+
+  const isYearBegun = ({ year }: Readonly<Record<Field, Part>>) => year.typed !== '' && year.typed.length < year.length
+
+  test('is the nearest day ahead, allowed and not the one given, that more digits name, unless the digits typed fall in it as in a day they name, or begin its year', () => {
+    const typed = fc.string({ unit: fc.constantFrom(...'0123456789'), minLength: 3, maxLength: MAX_DIGITS })
+    fc.assert(
+      fc.property(typed, anyDay, anyDay, anyDay, order, (typed, now, from, other, order) => {
+        const allowed = onOrAfter(from)
+        const given = Opt.getOrElse(Arr.head(datesOf(typed, now, order)), () => other)
+        const reached = more(MAX_DIGITS - typed.length).flatMap((after) =>
+          datesOf(typed + after, now, order).filter((date) => {
+            const parts = typedIn(Opt.getOrThrow(readingOf(typed + after, date, now, order)), typed.length, order)
+            return !fallsAsNamed(typed, now, order)(parts) && !isYearBegun(parts)
+          })
+        ).filter((date) => date !== given && isOnOrAfter(date, now) && allowed(date))
+        expect(Opt.map(nearestBegun(typed, given, now, order, allowed), ({ date }) => date)).toEqual(
+          Arr.head(Arr.sort(reached, Day.Order)),
+        )
+      }),
+      { numRuns: 200 },
+    )
+  })
+
+  test('cuts the digits typed into its parts as its day writes them, never as in a day they name, nor in a year begun', () => {
     assertProperty(
       [digits, anyDay, anyDay, order],
-      (typed, now, from, order) =>
-        datesOf(typed, now, order).every((date) => {
-          const parts = Opt.getOrThrow(readingOf(typed, date, now, order))
-          const maybeLast = Arr.findLast(fieldsIn[order], (field) => parts[field].typed !== '')
-          const begun = Opt.filter(maybeLast, (last) => last !== 'year' && parts[last].typed.length === 1)
-          const expected = Opt.flatMap(begun, (last) => {
-            const sameCut = (more: string) => (other: Day.Day) =>
-              Opt.exists(
-                readingOf(typed + more, other, now, order),
-                (after) =>
-                  fieldsIn[order].every((field) =>
-                    after[field].typed === parts[field].typed + (field === last ? more : '')
-                  ),
-              )
-            const candidates = [...'0123456789'].flatMap((more) =>
-              datesOf(typed + more, now, order).filter(sameCut(more))
-            )
-            return Opt.map(
-              Arr.head(
-                Arr.sort(candidates.filter((other) => other !== date && onOrAfter(from)(other)), nearestFirst(now)),
-              ),
-              (other) => ({
-                date: other,
-                parts: { ...parts, [last]: { typed: parts[last].typed, length: 2 } },
-              }),
-            )
-          })
-          return Equal.equals(nearestBegun(typed, date, now, order, onOrAfter(from)), expected)
+      (typed, now, other, order) =>
+        Opt.match(nearestBegun(typed, other, now, order, () => true), {
+          onNone: () => true,
+          onSome: ({ date, parts }) => {
+            const values = Day.toParts(date)
+            return fieldsIn[order].map((field) => parts[field].typed).join('') === typed
+              && fieldsIn[order].every((field) => {
+                const { typed, length } = parts[field]
+                const value = field === 'year' ? values.year % 100 : values[field]
+                return typed.length <= length && String(value).padStart(length, '0').startsWith(typed)
+              })
+              && !fallsAsNamed(typed, now, order)(parts) && !isYearBegun(parts)
+          },
         }),
     )
   })
 
-  test('is none for a day the digits do not name', () => {
-    assertProperty(
-      [digits, anyDay, anyDay, order],
-      (typed, now, other, order) =>
-        datesOf(typed, now, order).includes(other) || Opt.isNone(nearestBegun(typed, other, now, order, () => true)),
-    )
-  })
-
+  // On December 3, 2026, with no day before it allowed.
   test('reads the examples as a person would', () => {
     const today = day('2026-12-03')
     const allowed = onOrAfter(today)
-    const begun = (typed: string, date: string, order: DateOrder) =>
-      Opt.map(nearestBegun(typed, day(date), today, order, allowed), ({ date }) => date)
+    const begun = (typed: string, named: string, order: DateOrder) =>
+      Opt.map(nearestBegun(typed, day(named), today, order, allowed), ({ date }) => date)
+    const partsBegun = (typed: string, named: string, order: DateOrder) =>
+      Opt.map(nearestBegun(typed, day(named), today, order, allowed), ({ parts }) => parts)
     expect(begun('1', '2027-01-01', 'DMY')).toEqual(Opt.some(day('2026-12-10')))
     expect(begun('3', '2026-12-03', 'DMY')).toEqual(Opt.some(day('2026-12-30')))
-    expect(begun('121', '2027-01-12', 'DMY')).toEqual(Opt.some(day('2026-12-12')))
-    expect(begun('41', '2027-01-04', 'DMY')).toEqual(Opt.some(day('2026-12-04')))
-    expect(begun('012', '2027-01-02', 'MDY')).toEqual(Opt.some(day('2027-01-20')))
-    expect(begun('27011', '2027-01-01', 'YMD')).toEqual(Opt.some(day('2027-01-10')))
     expect(begun('4', '2026-12-04', 'DMY')).toEqual(Opt.none())
-    expect(begun('10', '2026-12-10', 'DMY')).toEqual(Opt.none())
+    expect(begun('10', '2026-12-10', 'DMY')).toEqual(Opt.some(day('2027-01-01')))
+    expect(begun('121', '2027-01-12', 'DMY')).toEqual(Opt.some(day('2026-12-12')))
     expect(begun('1212', '2026-12-12', 'DMY')).toEqual(Opt.none())
-    expect(begun('11127', '2027-11-01', 'DMY')).toEqual(Opt.none())
-    expect(Opt.map(nearestBegun('121', day('2027-01-12'), today, 'DMY', allowed), ({ parts }) => parts)).toEqual(
-      Opt.some({ day: { typed: '12', length: 2 }, month: { typed: '1', length: 2 }, year: { typed: '', length: 0 } }),
+    expect(begun('1', '2027-01-01', 'MDY')).toEqual(Opt.some(day('2026-12-03')))
+    expect(begun('5', '2027-05-01', 'MDY')).toEqual(Opt.none())
+    expect(begun('120', '2027-01-20', 'MDY')).toEqual(Opt.some(day('2026-12-03')))
+    expect(begun('1203', '2026-12-03', 'MDY')).toEqual(Opt.none())
+    expect(begun('10', '2027-10-01', 'MDY')).toEqual(Opt.some(day('2027-01-01')))
+    expect(begun('51', '2027-05-01', 'MDY')).toEqual(Opt.some(day('2027-05-10')))
+    expect(begun('1231', '2026-12-31', 'MDY')).toEqual(Opt.none())
+    expect(begun('26', '2027-02-06', 'YMD')).toEqual(Opt.some(day('2026-12-03')))
+    expect(begun('1203', '2026-12-03', 'YMD')).toEqual(Opt.none())
+    const none = { typed: '', length: 0 }
+    expect(partsBegun('10', '2026-12-10', 'DMY')).toEqual(
+      Opt.some({ day: { typed: '1', length: 1 }, month: { typed: '0', length: 2 }, year: none }),
     )
-    expect(Opt.map(nearestBegun('1', day('2027-01-01'), today, 'DMY', allowed), ({ parts }) => parts)).toEqual(
-      Opt.some({ day: { typed: '1', length: 2 }, month: { typed: '', length: 0 }, year: { typed: '', length: 0 } }),
+    expect(partsBegun('1', '2027-01-01', 'MDY')).toEqual(
+      Opt.some({ day: none, month: { typed: '1', length: 2 }, year: none }),
+    )
+    expect(partsBegun('120', '2027-01-20', 'MDY')).toEqual(
+      Opt.some({ day: { typed: '0', length: 2 }, month: { typed: '12', length: 2 }, year: none }),
+    )
+    expect(partsBegun('26', '2027-02-06', 'YMD')).toEqual(
+      Opt.some({ day: { typed: '', length: 1 }, month: { typed: '', length: 2 }, year: { typed: '26', length: 2 } }),
     )
   })
 })
@@ -409,6 +497,18 @@ describe('canComplete', () => {
     )
   })
 
+  // `nearestCompletion` reads every count of digits, where trying every digit after them is too slow below five.
+  test('holds, where no day before today is allowed, exactly when the digits name an allowed day or more digits would', () => {
+    assertProperty(
+      [digits, anyDay, fc.nat({ max: 20_000 }), order],
+      (typed, now, after, order) => {
+        const allowed = onOrAfter(Day.addDays(now, after))
+        return canComplete(typed, now, order, allowed)
+          === (datesOf(typed, now, order).some(allowed) || Opt.isSome(nearestCompletion(typed, now, order, allowed)))
+      },
+    )
+  })
+
   test('holds whenever the digits name an allowed day', () => {
     assertProperty(
       [digits, anyDay, anyDay, order],
@@ -433,6 +533,16 @@ describe('canComplete', () => {
     expect(canComplete('231026', today, 'DMY', allowed)).toBe(false)
     expect(canComplete('2410262', today, 'DMY', allowed)).toBe(false)
     expect(canComplete('2a', today, 'DMY', allowed)).toBe(false)
+  })
+
+  test('reads the examples as a person would, the month first', () => {
+    const allowed = onOrAfter(today)
+    expect(canComplete('0', today, 'MDY', allowed)).toBe(true)
+    expect(canComplete('00', today, 'MDY', allowed)).toBe(false)
+    expect(canComplete('12', today, 'MDY', onOrAfter(day('2027-10-01')))).toBe(true)
+    expect(canComplete('10', today, 'YMD', allowed)).toBe(true)
+    expect(canComplete('4040', today, 'YMD', allowed)).toBe(true)
+    expect(canComplete('4000', today, 'YMD', allowed)).toBe(false)
   })
 
   test('reads the examples as a person would at the turn of a century', () => {

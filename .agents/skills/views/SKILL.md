@@ -21,9 +21,9 @@ else the id": deciding). A decision moves to `makeModel`, as a case named for wh
 (`Placeholder | Choosing | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
 never as a boolean tag, and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
 days they name, the one named chosen, the placeholders while they name none yet, or that no more digits can name
-one"). What stays in the view: texts, formatting (`formatDay`), styles
-and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and in
-the secondary container when chosen). The model holds exactly what the view draws: a field no view reads is removed.
+one"). What stays in the view: texts, formatting (`formatDay`; a month's name, drawn in the tone the model gives),
+styles and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and filled
+when chosen). The model holds exactly what the view draws: a field no view reads is removed.
 
 ## Messages
 

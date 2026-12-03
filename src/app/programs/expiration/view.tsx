@@ -8,10 +8,20 @@ import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
 import { color, duration, easing, icon, shape, type } from '#styles'
-import type { DateChoice, Digit, Message, Model } from './program.ts'
+import type { DateChoice, DatePart, Digit, Message, Model, Tone } from './program.ts'
 
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
+
+// The month's name as the stored date spells it.
+const formatMonth = (date: Day.Day) => Day.format(date, { month: 'short' })
+
+// What comes between the parts of a day proposed: `12 Dec 2026`, `Dec 12, 2026`, `2026 Dec 12`.
+const separators: Readonly<Record<DateOrder.DateOrder, readonly [string, string]>> = {
+  DMY: [' ', ' '],
+  MDY: [' ', ', '],
+  YMD: [' ', ' '],
+}
 
 const placeholders: Readonly<Record<DateOrder.Field, string>> = { day: 'DD', month: 'MM', year: 'YY' }
 
@@ -81,8 +91,16 @@ const styles = StyleSheet.create({
   orderLabel: { ...type.labelLarge },
 })
 
-/** A day offered, as a toggle: its parts typed in full, those its reading adds dimmer. */
-const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch: Tea.Dispatch<Message>) => {
+/**
+ * A day offered, as a toggle: spelled out, what was typed in full, what the day adds dimmer. The separators were not
+ * typed, so they are added.
+ */
+const toggle = (
+  { date, parts, choice }: DateChoice,
+  order: DateOrder.DateOrder,
+  isLocked: boolean,
+  dispatch: Tea.Dispatch<Message>,
+) => {
   const { on } = handlers(dispatch)
   const maybeChoose = choice._tag === 'Offered' ? choice.maybeChoose : Opt.none()
   const isChosen = choice._tag === 'Chosen'
@@ -90,6 +108,20 @@ const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch
   // ground, in both schemes: the added digits at 4.9:1 at the least.
   const typed = isLocked ? color.disabledContent : color.onSurface
   const added = isLocked ? color.disabledContent : color.onSurfaceVariant
+  const tones: Readonly<Record<Tone, typeof color.onSurface>> = { Typed: typed, Added: added }
+  const piece = (key: string, text: string, tint: typeof color.onSurface) => (
+    <Text key={key} style={{ color: tint }}>{text}</Text>
+  )
+  const drawn = (part: DatePart) =>
+    Match.valueTags(part, {
+      Day: (day) => [piece('day-typed', day.typed, typed), piece('day-added', day.added, added)],
+      Month: ({ tone }) => [piece('month', formatMonth(date), tones[tone])],
+      Year: (year) => [
+        piece('year-century', year.century, added),
+        piece('year-typed', year.typed, typed),
+        piece('year-added', year.added, added),
+      ],
+    })
   return (
     <Pressable
       key={date}
@@ -101,13 +133,9 @@ const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch
     >
       {isChosen ? <Animated.View key='fill' {...fade} pointerEvents='none' style={styles.fill} /> : null}
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.big}>
-        {/* A separator takes the tone of the digit after it. */}
         {parts.map((part, index) => [
-          <Text key={`${part.field}-separator`} style={{ color: part.typed === '' ? added : typed }}>
-            {`${index === 0 ? '' : ' / '}`}
-          </Text>,
-          <Text key={`${part.field}-typed`} style={{ color: typed }}>{part.typed}</Text>,
-          <Text key={`${part.field}-added`} style={{ color: added }}>{part.added}</Text>,
+          index === 0 ? null : piece(`separator-${index}`, separators[order][index - 1] ?? '', added),
+          ...drawn(part),
         ])}
       </Text>
     </Pressable>
@@ -139,7 +167,8 @@ export const result: View<Model, Message> = (model, dispatch) => {
             big(DateOrder.fieldsIn[order].map((field) => placeholders[field]).join(' / '), color.outline),
           Stored: ({ date }) => big(formatDay(date), color.onSurface),
           NoExpiration: () => big('No expiration', color.onSurface),
-          Choosing: ({ choices }) => choices.map((choice) => toggle(choice, Opt.isNone(model.maybeKeys), dispatch)),
+          Choosing: ({ order, choices }) =>
+            choices.map((choice) => toggle(choice, order, Opt.isNone(model.maybeKeys), dispatch)),
           NamingNothing: () => <Text style={styles.error}>Not an upcoming date</Text>,
         })}
       </Animated.View>

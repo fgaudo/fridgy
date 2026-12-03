@@ -44,6 +44,26 @@ const nextDayOfMonth = (day: number, today: Day.Day): Opt.Option<Day.Day> => {
   )
 }
 
+// A month with no day is its nearest day on or after today: today, in this month, or else the 1st of its next.
+const nearestDayIn = (month: number, today: Day.Day): Opt.Option<Day.Day> => {
+  const parts = Day.toParts(today)
+  return month === parts.month ? Opt.some(today) : dayOf(parts.year + (month < parts.month ? 1 : 0), month, 1)
+}
+
+/**
+ * The part one or two digits typed alone name: of the day and the month, the one the order writes first, as a date
+ * is copied from a label. The month, where the year is not last: with no year, it is typed before the day.
+ */
+const aloneIn = (order: DateOrder): 'day' | 'month' =>
+  fieldsIn[order].indexOf('day') < fieldsIn[order].indexOf('month') ? 'day' : 'month'
+
+/** The day `value` names typed alone as `field`. */
+const dayAlone = (field: 'day' | 'month', value: number, today: Day.Day): Opt.Option<Day.Day> =>
+  field === 'day' ? nextDayOfMonth(value, today) : nearestDayIn(value, today)
+
+/** The most a value of `field` typed alone can be. */
+const mostOf = (field: 'day' | 'month') => field === 'day' ? 31 : 12
+
 // Of two days as near, the later comes first: an expiration is more often ahead than behind.
 const nearestFirst = (today: Day.Day): Order.Order<Day.Day> =>
   Order.combine(
@@ -75,11 +95,21 @@ const wholeParts = (fields: Readonly<Record<Field, string>>): Readonly<Record<Fi
   year: { typed: fields.year, length: fields.year.length },
 })
 
+const none: Part = { typed: '', length: 0 }
+
+/** `part` in `field`, and no other part. */
+const onlyPart = (field: Field, part: Part): Readonly<Record<Field, Part>> => ({
+  day: none,
+  month: none,
+  year: none,
+  [field]: part,
+})
+
 const readingsOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyArray<Reading> => [
   ...(digits.length === 1 || digits.length === 2
-    ? Opt.toArray(nextDayOfMonth(Number(digits), today)).map((date) => ({
+    ? Opt.toArray(dayAlone(aloneIn(order), Number(digits), today)).map((date) => ({
       date,
-      parts: wholeParts({ day: digits, month: '', year: '' }),
+      parts: onlyPart(aloneIn(order), { typed: digits, length: digits.length }),
     }))
     : []),
   ...[1, 2].flatMap((dayLength) =>
@@ -119,13 +149,15 @@ export const digitsOf = (date: Day.Day, order: DateOrder): string => {
 }
 
 /**
- * The days that `digits`, typed with no separators in `order`, can name: a day of one or two digits alone, or a
- * day and a month of one or two digits each, and no year or two digits (in `today`'s window, `yearOf`), the year
- * last or first as `order` says. With no month or no year, the day is the next one on or after `today`. They come
+ * The days that `digits`, typed with no separators in `order`, can name: one or two digits alone, or a day and a
+ * month of one or two digits each, and no year or two digits (in `today`'s window, `yearOf`), the year last or
+ * first as `order` says. Digits alone are the part `order` writes first of the day and the month: a day in `DMY`,
+ * the next such day on or after `today`; a month in `MDY` and `YMD`, its nearest day on or after `today` (today in
+ * this month, else the 1st). With no year, a day and a month are the next such day on or after `today`. They come
  * the nearest to `today` first, without repeats. A string that is not only digits names none.
  *
  * They are two at most: of the four ways to cut a day and a month, only those that leave the year 0 or 2 digits
- * read, and for a given count of digits, that is two of them at most. A day alone adds one only to one or two
+ * read, and for a given count of digits, that is two of them at most. Digits alone add one only to one or two
  * digits, which a day and a month can cut in one way only.
  */
 export const datesOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyArray<Day.Day> =>
@@ -177,8 +209,11 @@ const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 
 // allowed day ends the search.
 function* completions(digits: string, today: Day.Day, order: DateOrder): Generator<Day.Day> {
   const start = windowStart(today)
+  const alone = aloneIn(order)
   for (const length of [1, 2].filter((length) => length >= digits.length)) {
-    for (const day of valuesAgreeing(31, length, digits, 0)) yield* Opt.toArray(nextDayOfMonth(day, today))
+    for (const value of valuesAgreeing(mostOf(alone), length, digits, 0)) {
+      yield* Opt.toArray(dayAlone(alone, value, today))
+    }
   }
   for (const dayLength of [1, 2]) {
     for (const monthLength of [1, 2]) {
@@ -209,26 +244,24 @@ function* completions(digits: string, today: Day.Day, order: DateOrder): Generat
 }
 
 /**
- * The nearest day on or after `today` among those `isAllowed` that `digits` and more digits typed after them, up to
- * `MAX_DIGITS`, would name (see `datesOf`), and how the digits typed fall in its parts: `344`, typed day first, is
- * April 3, 2040, from 2026. `None` when no day ahead can be reached.
+ * For each way to cut `digits` and more digits typed after them, up to `MAX_DIGITS`, and each day and month they agree
+ * with, the earliest day on or after `today` whose reading `isWanted`, and how the digits typed fall in its parts.
  */
-export const nearestCompletion = (
+const readingsAhead = (
   digits: string,
   today: Day.Day,
   order: DateOrder,
-  isAllowed: (date: Day.Day) => boolean,
-): Opt.Option<Reading> => {
-  if (!/^\d*$/.test(digits) || digits.length >= MAX_DIGITS) return Opt.none()
+  isWanted: (reading: Reading) => boolean,
+): ReadonlyArray<Reading> => {
+  if (!/^\d*$/.test(digits) || digits.length >= MAX_DIGITS) return []
   const found: Array<Reading> = []
-  const none: Part = { typed: '', length: 0 }
   const start = windowStart(today)
   const thisYear = Day.toParts(today).year
-  if (digits.length === 1) {
-    for (const day of valuesAgreeing(31, 2, digits, 0)) {
-      for (const date of Opt.toArray(nextDayOfMonth(day, today))) {
-        found.push({ date, parts: { day: { typed: digits, length: 2 }, month: none, year: none } })
-      }
+  const alone = aloneIn(order)
+  for (const length of [1, 2].filter((length) => length > digits.length)) {
+    const parts = onlyPart(alone, { typed: digits, length })
+    for (const value of valuesAgreeing(mostOf(alone), length, digits, 0)) {
+      for (const date of Opt.toArray(dayAlone(alone, value, today))) found.push({ date, parts })
     }
   }
   for (const dayLength of [1, 2]) {
@@ -250,7 +283,7 @@ export const nearestCompletion = (
               ? nextDayOf(month, day, today)
               : Arr.findFirst(
                 Arr.getSomes(years.map((year) => dayOf(year, month, day))),
-                (date) => isOnOrAfter(date, today) && isAllowed(date),
+                (date) => isOnOrAfter(date, today) && isWanted({ date, parts }),
               )
             for (const date of Opt.toArray(maybeDate)) found.push({ date, parts })
           }
@@ -258,19 +291,33 @@ export const nearestCompletion = (
       }
     }
   }
-  return Arr.head(
-    Arr.sort(
-      found.filter(({ date }) => isAllowed(date)),
-      Order.mapInput(Day.Order, (completion: Reading) => completion.date),
-    ),
-  )
+  return found.filter(isWanted)
 }
 
+/** The earliest of `readings`, the first found of two on the same day. */
+const earliest = (readings: ReadonlyArray<Reading>): Opt.Option<Reading> =>
+  Arr.head(Arr.sort(readings, Order.mapInput(Day.Order, (reading: Reading) => reading.date)))
+
 /**
- * The nearest day `isAllowed`, other than `date`, that `digits` begin where they name `date` (see `readingOf`) and the
- * part they end in is a day or a month of one digit: the same cut, that part made two digits beginning with its own.
- * Parts not typed are inferred as `datesOf` infers them. Typed day first from December 3, 2026, `1` names January 1
- * and begins December 10, and `121` names January 12 and begins December 12. `None` when there is no such day.
+ * The nearest day on or after `today` among those `isAllowed` that `digits` and more digits typed after them, up to
+ * `MAX_DIGITS`, would name (see `datesOf`), and how the digits typed fall in its parts: `344`, typed day first, is
+ * April 3, 2040, from 2026. `None` when no day ahead can be reached.
+ */
+export const nearestCompletion = (
+  digits: string,
+  today: Day.Day,
+  order: DateOrder,
+  isAllowed: (date: Day.Day) => boolean,
+): Opt.Option<Reading> => earliest(readingsAhead(digits, today, order, ({ date }) => isAllowed(date)))
+
+/**
+ * The nearest day on or after `today`, `isAllowed` and other than `date`, that more digits typed after `digits` would
+ * name, as `nearestCompletion` reads them, and how the digits typed fall in its parts. Two readings are left out:
+ * one where the digits typed fall as in a reading they name already (the same digits, each part typed as long), as
+ * it is that day with other parts inferred; and one whose year is begun, as a year is offered only typed whole.
+ * Typed day first from December 3, 2026, `1` names January 1 and begins December 10, `10` names December 10 and
+ * begins January 1 (`1/0▒`), and `4` begins none: January 4 is `4` with another month inferred. `None` when there is
+ * no such day.
  */
 export const nearestBegun = (
   digits: string,
@@ -278,31 +325,27 @@ export const nearestBegun = (
   today: Day.Day,
   order: DateOrder,
   isAllowed: (date: Day.Day) => boolean,
-): Opt.Option<Reading> =>
-  Opt.flatMap(readingOf(digits, date, today, order), (parts) => {
-    const maybeLast = Arr.findLast(fieldsIn[order], (field) => parts[field].typed !== '')
-    if (Opt.isNone(maybeLast) || maybeLast.value === 'year' || parts[maybeLast.value].length !== 1) return Opt.none()
-    const last = maybeLast.value
-    const begun = { ...parts, [last]: { typed: parts[last].typed, length: 2 } }
-    const values = Arr.makeBy(10, (at) => Number(parts[last].typed) * 10 + at)
-      .filter((value) => value <= (last === 'day' ? 31 : 12))
-    const dateWith = (value: number) => {
-      const day = last === 'day' ? value : Number(parts.day.typed)
-      const month = last === 'month' ? value : Number(parts.month.typed)
-      return parts.month.typed === ''
-        ? nextDayOfMonth(day, today)
-        : parts.year.typed === ''
-        ? nextDayOf(month, day, today)
-        : dayOf(yearOf(parts.year.typed, windowStart(today)), month, day)
-    }
-    return Opt.map(
-      Arr.findFirst(
-        Arr.sort(Arr.getSomes(values.map(dateWith)), nearestFirst(today)),
-        (other) => other !== date && isAllowed(other),
-      ),
-      (other) => ({ date: other, parts: begun }),
+): Opt.Option<Reading> => {
+  const named = /^\d*$/.test(digits) ? readingsOf(digits, today, order) : []
+  const fallsAsNamed = (parts: Reading['parts']) =>
+    named.some((reading) =>
+      fieldsIn[order].every((field) =>
+        parts[field].typed === reading.parts[field].typed
+        && (parts[field].typed === '' || parts[field].length === reading.parts[field].length)
+      )
     )
-  })
+  const isYearBegun = ({ year }: Reading['parts']) => year.typed !== '' && year.typed.length < year.length
+  return earliest(
+    readingsAhead(
+      digits,
+      today,
+      order,
+      (reading) =>
+        reading.date !== date && isAllowed(reading.date) && !isYearBegun(reading.parts)
+        && !fallsAsNamed(reading.parts),
+    ),
+  )
+}
 
 /**
  * Whether `digits`, or some more digits typed after them, up to `MAX_DIGITS`, name a day that `isAllowed` (see

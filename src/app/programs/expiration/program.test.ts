@@ -5,6 +5,7 @@ import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
+import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as References from 'effect/References'
 import * as Schema from 'effect/Schema'
@@ -36,6 +37,7 @@ import {
   type Output,
   program,
   type State,
+  type Tone,
 } from './program.ts'
 import { keypad, result } from './view.tsx'
 
@@ -44,12 +46,14 @@ const Cmd = Data.taggedEnum<Command>()
 const Ev = Data.taggedEnum<Event>()
 const Out = Data.taggedEnum<Output>()
 
-const typedPart = (field: DateOrder.Field, digits: string): DatePart => ({ field, typed: digits, added: '' })
+/** A day's number: the digits typed, as typed, then those the day adds. */
+const dayPart = (typed: string, added: string): DatePart => ({ _tag: 'Day', typed, added })
 
-const addedPart = (field: DateOrder.Field, digits: string): DatePart => ({ field, typed: '', added: digits })
+/** A month's name, typed or added. */
+const monthPart = (tone: Tone): DatePart => ({ _tag: 'Month', tone })
 
-/** A part begun: some digits typed, the rest inferred. */
-const begunPart = (field: DateOrder.Field, typed: string, added: string): DatePart => ({ field, typed, added })
+/** A year in four digits: the century, then the digits typed and those the day adds. */
+const yearPart = (century: string, typed: string, added: string): DatePart => ({ _tag: 'Year', century, typed, added })
 
 const { outcome, rejects, step } = outcomesOf(program.update)
 
@@ -407,9 +411,23 @@ test('the arbitrary states cover every case', () => {
   expect(states.some((s) => s.date._tag === 'Typed' && Opt.isNone(s.maybeStored))).toBe(true)
   expect([...typings].sort()).toEqual(['Blank', 'Digits', 'Hint', 'TypeToChange'])
   expect([...results].sort()).toEqual(['Blank', 'Choosing', 'NamingNothing', 'NoExpiration', 'Placeholder', 'Stored'])
-  expect(choices.some(({ parts }) => parts.some((part) => part.typed === ''))).toBe(true)
-  expect(choices.some(({ parts }) => parts.every((part) => part.added === ''))).toBe(true)
-  expect(choices.some(({ parts }) => parts.some((part) => part.typed !== '' && part.added !== ''))).toBe(true)
+  const pieces = choices.flatMap(({ parts }) => parts)
+  // Every piece typed: a day, a month and a year typed whole.
+  expect(
+    choices.some(({ parts }) =>
+      parts.every((part) => part._tag === 'Month' ? part.tone === 'Typed' : part.typed !== '' && part.added === '')
+    ),
+  ).toBe(true)
+  // A day not typed, typed whole and begun; a month typed and added; a year not typed, typed whole and begun.
+  expect(pieces.some((part) => part._tag === 'Day' && part.typed === '')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Day' && part.typed !== '' && part.added === '')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Day' && part.typed !== '' && part.added !== '')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Month' && part.tone === 'Typed')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Month' && part.tone === 'Added')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Year' && part.typed === '')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Year' && part.typed !== '' && part.added === '')).toBe(true)
+  expect(pieces.some((part) => part._tag === 'Year' && part.typed !== '' && part.added !== '')).toBe(true)
+  expect(models.some((model) => model.result._tag === 'Choosing' && model.result.order !== 'DMY')).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Chosen')).toBe(true)
   expect(
     models.some((model) =>
@@ -512,20 +530,37 @@ describe('the model', () => {
     })
   })
 
-  // A part typed whole is shown in two digits; a part begun keeps what was typed, the rest inferred.
-  test('shows each day offered as its day, month and year in the order, two digits each, those typed first', () => {
+  // A part begun keeps what was typed, the rest inferred. A month's name tells nothing of which of its digits were.
+  test('spells each day offered in the order: its day as typed then added, or its number; its month typed only when typed whole; its year in four digits, the century added', () => {
     assertProperty([state], (s) => {
       const { result } = makeModel(s)
       fc.pre(result._tag === 'Choosing')
       const order = Opt.getOrThrow(s.maybeOrder)
-      return result.choices.every(({ date, parts }) => {
-        const values = Day.toParts(date)
-        return parts.every((part, index) => {
-          const field = DateOrder.fieldsIn[order][index]
-          return field === part.field
-            && part.typed + part.added === String(values[field] % 100).padStart(2, '0')
+      const readings = DigitDateEntry.readingsOf(offeredOf(s))
+      return result.order === order && result.choices.length === readings.length
+        && result.choices.every(({ date, parts }, at) => {
+          const values = Day.toParts(date)
+          const reading = readings[at]
+          return reading !== undefined && reading.date === date && parts.length === 3
+            && parts.every((part, index) => {
+              const field = DateOrder.fieldsIn[order][index]
+              const { typed, length } = field === undefined ? { typed: '', length: 0 } : reading.parts[field]
+              const isWhole = typed !== '' && typed.length === length
+              return Match.valueTags(part, {
+                Day: (day) =>
+                  field === 'day' && day.typed === typed && Number(day.typed + day.added) === values.day
+                  && (typed === ''
+                    ? day.added === String(values.day)
+                    : isWhole
+                    ? day.added === ''
+                    : (day.typed + day.added).length === length),
+                Month: ({ tone }) => field === 'month' && tone === (isWhole ? 'Typed' : 'Added'),
+                Year: (year) =>
+                  field === 'year' && year.typed === typed && year.century.length === 2
+                  && year.century + year.typed + year.added === String(values.year).padStart(4, '0'),
+              })
+            })
         })
-      })
     })
   })
 
@@ -583,9 +618,8 @@ describe('the model', () => {
     test('offers a stored product a day between the creation day and today, and never a day before the creation day', () => {
       expect(strip(typed('221026'))).toEqual({
         _tag: 'Choosing',
-        choices: [
-          choice(day('2026-10-22'), [typedPart('day', '22'), typedPart('month', '10'), typedPart('year', '26')]),
-        ],
+        order: 'DMY',
+        choices: [choice(day('2026-10-22'), [dayPart('22', ''), monthPart('Typed'), yearPart('20', '26', '')])],
       })
       expect(strip(typed('201026'))._tag).toBe('Choosing')
       expect(strip(typed('191026'))).toEqual({ _tag: 'NamingNothing' })
@@ -601,9 +635,8 @@ describe('the model', () => {
     test('shows the nearest day ahead while more digits can name one, chosen, and that the digits name none once none can', () => {
       expect(strip(typed('06112'))).toEqual({
         _tag: 'Choosing',
-        choices: [
-          choice(day('2026-11-06'), [typedPart('day', '06'), typedPart('month', '11'), begunPart('year', '2', '6')]),
-        ],
+        order: 'DMY',
+        choices: [choice(day('2026-11-06'), [dayPart('06', ''), monthPart('Typed'), yearPart('20', '2', '6')])],
       })
       expect(program.output(typed('06112'))).toEqual(Out.On({ day: day('2026-11-06') }))
       expect(strip(typed('061120'))).toEqual({ _tag: 'NamingNothing' })
@@ -611,73 +644,84 @@ describe('the model', () => {
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })
     })
 
-    // Today is 28 October 2026: `10` names November 10 alone; `11` November 11, or January 1.
-    test('shows the one day the digits name chosen, and the days to pick when they name several, their parts typed apart', () => {
-      expect(strip(typed('10'))).toEqual({
-        _tag: 'Choosing',
-        choices: [
-          choice(day('2026-11-10'), [typedPart('day', '10'), addedPart('month', '11'), addedPart('year', '26')]),
-        ],
-      })
+    // Today is 28 October 2026: `11` names November 11, or January 1; `0511`, year first, May 11 alone.
+    test('shows the days to pick when the digits name two either way, and the one day they name chosen, spelled out, their parts typed apart', () => {
       expect(strip(typed('11'))).toEqual({
         _tag: 'Choosing',
+        order: 'DMY',
         choices: [
-          choice(day('2026-11-11'), [typedPart('day', '11'), addedPart('month', '11'), addedPart('year', '26')], false),
-          choice(day('2027-01-01'), [typedPart('day', '01'), typedPart('month', '01'), addedPart('year', '27')], false),
+          choice(day('2026-11-11'), [dayPart('11', ''), monthPart('Added'), yearPart('20', '', '26')], false),
+          choice(day('2027-01-01'), [dayPart('1', ''), monthPart('Typed'), yearPart('20', '', '27')], false),
         ],
       })
       expect(strip({ ...typed('0511'), maybeOrder: Opt.some('YMD') })).toEqual({
         _tag: 'Choosing',
-        choices: [
-          choice(day('2027-05-11'), [addedPart('year', '27'), typedPart('month', '05'), typedPart('day', '11')]),
-        ],
+        order: 'YMD',
+        choices: [choice(day('2027-05-11'), [yearPart('20', '', '27'), monthPart('Typed'), dayPart('11', '')])],
       })
     })
 
-    // `1` names November 1, and begins November 10 to 19; `121` names January 12, and begins November 12.
-    test('shows the day the digits name chosen, then the nearest day their last part of one digit begins, to pick', () => {
+    // `1` names November 1, and begins November 10 to 19; `10` names November 10, and begins January 1 (`1/0▒`);
+    // `121` names January 12, and begins November 12.
+    test('shows the day the digits name chosen, then the nearest other day more digits would name, to pick', () => {
       expect(strip(typed('1'))).toEqual({
         _tag: 'Choosing',
+        order: 'DMY',
         choices: [
-          choice(day('2026-11-01'), [typedPart('day', '01'), addedPart('month', '11'), addedPart('year', '26')]),
-          choice(
-            day('2026-11-10'),
-            [begunPart('day', '1', '0'), addedPart('month', '11'), addedPart('year', '26')],
-            false,
-          ),
+          choice(day('2026-11-01'), [dayPart('1', ''), monthPart('Added'), yearPart('20', '', '26')]),
+          choice(day('2026-11-10'), [dayPart('1', '0'), monthPart('Added'), yearPart('20', '', '26')], false),
+        ],
+      })
+      expect(strip(typed('10'))).toEqual({
+        _tag: 'Choosing',
+        order: 'DMY',
+        choices: [
+          choice(day('2026-11-10'), [dayPart('10', ''), monthPart('Added'), yearPart('20', '', '26')]),
+          choice(day('2027-01-01'), [dayPart('1', ''), monthPart('Added'), yearPart('20', '', '27')], false),
         ],
       })
       expect(strip(typed('121'))).toEqual({
         _tag: 'Choosing',
+        order: 'DMY',
         choices: [
-          choice(day('2027-01-12'), [typedPart('day', '12'), typedPart('month', '01'), addedPart('year', '27')]),
-          choice(
-            day('2026-11-12'),
-            [typedPart('day', '12'), begunPart('month', '1', '1'), addedPart('year', '26')],
-            false,
-          ),
+          choice(day('2027-01-12'), [dayPart('12', ''), monthPart('Typed'), yearPart('20', '', '27')]),
+          choice(day('2026-11-12'), [dayPart('12', ''), monthPart('Added'), yearPart('20', '', '26')], false),
         ],
       })
       expect(strip({ ...typed('012'), maybeOrder: Opt.some('MDY') })).toEqual({
         _tag: 'Choosing',
+        order: 'MDY',
         choices: [
-          choice(day('2027-01-02'), [typedPart('month', '01'), typedPart('day', '02'), addedPart('year', '27')]),
-          choice(
-            day('2027-01-20'),
-            [typedPart('month', '01'), begunPart('day', '2', '0'), addedPart('year', '27')],
-            false,
-          ),
+          choice(day('2027-01-02'), [monthPart('Typed'), dayPart('2', ''), yearPart('20', '', '27')]),
+          choice(day('2027-01-20'), [monthPart('Typed'), dayPart('2', '0'), yearPart('20', '', '27')], false),
         ],
       })
       expect(strip({ ...typed('27011'), maybeOrder: Opt.some('YMD') })).toEqual({
         _tag: 'Choosing',
+        order: 'YMD',
         choices: [
-          choice(day('2027-01-01'), [typedPart('year', '27'), typedPart('month', '01'), typedPart('day', '01')]),
-          choice(
-            day('2027-01-10'),
-            [typedPart('year', '27'), typedPart('month', '01'), begunPart('day', '1', '0')],
-            false,
-          ),
+          choice(day('2027-01-01'), [yearPart('20', '27', ''), monthPart('Typed'), dayPart('1', '')]),
+          choice(day('2027-01-10'), [yearPart('20', '27', ''), monthPart('Typed'), dayPart('1', '0')], false),
+        ],
+      })
+    })
+
+    // Month first, `1` alone is January, and begins October to December: this month, from today, the 28th.
+    test('shows a month typed alone, month first, on its nearest day, the day not typed as its number', () => {
+      expect(strip({ ...typed('1'), maybeOrder: Opt.some('MDY') })).toEqual({
+        _tag: 'Choosing',
+        order: 'MDY',
+        choices: [
+          choice(day('2027-01-01'), [monthPart('Typed'), dayPart('', '1'), yearPart('20', '', '27')]),
+          choice(day('2026-10-28'), [monthPart('Added'), dayPart('', '28'), yearPart('20', '', '26')], false),
+        ],
+      })
+      expect(strip({ ...typed('12'), maybeOrder: Opt.some('MDY') })).toEqual({
+        _tag: 'Choosing',
+        order: 'MDY',
+        choices: [
+          choice(day('2026-12-01'), [monthPart('Typed'), dayPart('', '1'), yearPart('20', '', '26')], false),
+          choice(day('2027-01-02'), [monthPart('Typed'), dayPart('2', ''), yearPart('20', '', '27')], false),
         ],
       })
     })
@@ -688,13 +732,10 @@ describe('the model', () => {
       expect(program.output(picked)).toEqual(Out.On({ day: day('2026-11-10') }))
       expect(makeModel(picked).result).toEqual({
         _tag: 'Choosing',
+        order: 'DMY',
         choices: [
-          choice(
-            day('2026-11-01'),
-            [typedPart('day', '01'), addedPart('month', '11'), addedPart('year', '26')],
-            false,
-          ),
-          choice(day('2026-11-10'), [begunPart('day', '1', '0'), addedPart('month', '11'), addedPart('year', '26')]),
+          choice(day('2026-11-01'), [dayPart('1', ''), monthPart('Added'), yearPart('20', '', '26')], false),
+          choice(day('2026-11-10'), [dayPart('1', '0'), monthPart('Added'), yearPart('20', '', '26')]),
         ],
       })
     })
@@ -710,9 +751,8 @@ describe('the model', () => {
       }
       expect(strip(typed('010201', late))).toEqual({
         _tag: 'Choosing',
-        choices: [
-          choice(day('2101-02-01'), [typedPart('day', '01'), typedPart('month', '02'), typedPart('year', '01')]),
-        ],
+        order: 'DMY',
+        choices: [choice(day('2101-02-01'), [dayPart('01', ''), monthPart('Typed'), yearPart('21', '01', '')])],
       })
       expect(rejects(Msg.DigitTyped({ digit: '0' }), typed('0102', late))).toBe(false)
       expect(rejects(Msg.DigitTyped({ digit: '9' }), typed('0102', late))).toBe(true)

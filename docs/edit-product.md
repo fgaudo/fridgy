@@ -68,8 +68,9 @@ decided".
    cleared, and the untouched stored date stays, spelled out (`date-entry.md`). The days offered are those the digits name on or after the day the product was
    created, or on or after its stored date (`Product.canBeEditedToExpireOn`, `docs/dates.md`): a past date can be
    entered with its year, since the user may be correcting a typo or recording a product bought past its date;
-   without a year, or a month, a day is the next one on or after today, and the toggles start from the day nearest
-   today, as `DigitDates.datesOf` reads them. The days are the device's.
+   without a year, a day is the next one on or after today, digits alone are a day or a month as the order says
+   (`date-entry.md`, "Which days"), and the toggles start from the day nearest today, as `DigitDates.datesOf` reads
+   them. The days are the device's.
 5. **Saving.** The button reads "Save without date" while the date is empty on a product that had one, as "Add
    without date" on the page that adds products: the change is the expiration removed. On a product that never
    expired it reads "Save", since nothing of its date changes. The
@@ -98,13 +99,15 @@ and sharing it would take parameters that describe the caller.
   the digits and the day picked among those they name; `typeDigit`, `eraseDigit` and `clear` answer the entry
   after a key, or `None` when the key does not apply (a date's longest already typed, nothing to erase or clear),
   and drop the day picked, as new digits name other days; `offered` reads the days the digits name, in an order
-  from a day, among those allowed, each with how the digits fall in its parts (`date-entry.md`, "Which days");
+  from a day, among those allowed, each with how the digits fall in its parts: the day named, and the nearest other
+  day more digits would name, cut another way (`date-entry.md`, "Which days");
   `named` is the day picked while still offered, or else the day offered named, none of two read either way;
   `choose` answers `None` when the day is not offered or is the one already named, so that a tap on the chosen
   toggle does nothing; `canComplete` says whether more digits can still name a day allowed, so that a date half
   typed is not shown as a wrong one. It tries, for each way to cut the digits and each day and month they agree
   with, only the latest year, which is enough because a later day is allowed wherever an earlier one is
-  (**verified** against every way of typing more digits after five or more). `digit-dates.ts` has the inverse of `datesOf` for a date's longest form, `digitsOf`
+  (**verified** against every way of typing more digits after five or more, and against `nearestCompletion` for
+  any count of digits where no day before today is allowed, in every order). `digit-dates.ts` has the inverse of `datesOf` for a date's longest form, `digitsOf`
   (`DDMMYY` in `DMY`), with the property that `datesOf(digitsOf(date, order), today, order)` is `[date]` for
   every order, and every today whose window holds the date's year (**verified** on `datesOf`: of the four ways to
   cut six digits, only two digits of day and two of month leave the year 0 or 2 digits, so six digits name one day
