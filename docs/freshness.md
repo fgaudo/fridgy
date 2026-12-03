@@ -12,13 +12,20 @@ color follows the days left. It follows the calendar's counts of `docs/dates.md`
 | ----------------------------------- | ---------------- | ---------------------------------------- |
 | `Stale`, `ExpiredYesterday`         | expired          | `error`, under `onError`                 |
 | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `errorContainer`                         |
-| `ExpiringSoon`                      | 2 to `SOON_DAYS` | `primaryContainer`                       |
-| `Fresh`                             | more             | `tertiaryContainer`                      |
+| `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`                  |
+| `Fresh`                             | more             | `freshContainer`                         |
 | `Everlasting`                       | none             | `surfaceContainerHighest`, with a ∞ sign |
 
 `SOON_DAYS` is 3, in `src/domain/product.ts`: a few days of a weekly shopping. The fridge of AddProducts colors
 the disc of a product entering it by it too (`docs/product-flight.md`). The program decides the case, the view only
 gives it a look.
+
+`fresh` and `expiringSoon` are Material's custom colors, made in `scripts/palette.ts` from the green and the
+orange of the app's first palette. Until 4 December 2026 the discs took the theme's tertiary and primary, which the
+green and the orange were forced into. A role of the theme then meant freshness everywhere it was drawn: "Scan" was
+the green of a fresh product, Home's FAB the orange of one expiring soon. Custom colors keep the meaning on the
+discs. The theme's tertiary is Material's own again, and the error's roles keep theirs, which an expired product
+shares on purpose.
 
 An expired product takes the error's solid role, louder than the container of a product about to expire. Its
 supporting text ("Expired 5 days ago") is in `error` too.
@@ -36,7 +43,7 @@ how much of its time in the fridge is still ahead.
 It is drawn as Material's determinate circular progress indicator around the disc:
 
 - the arc is the share still ahead, from twelve o'clock, clockwise, with round caps. It shrinks as the time passes;
-- the arc is in the solid role of the disc's container (`error`, `primary`, `tertiary`), the track in
+- the arc is in the solid role of the disc's container (`error`, `expiringSoon`, `fresh`), the track in
   `secondaryContainer`, Material's;
 - it is 3dp wide, 2dp off the 40dp disc, so the avatar's slot is 50dp in every row, ring or not, and the texts of
   the rows stay aligned. The row stays 72dp;

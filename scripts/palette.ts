@@ -9,18 +9,24 @@ import {
   Variant,
 } from '@material/material-color-utilities'
 
-// The app's key colors: the orange of the expiration badges, with the green and the red of the app's first palette,
-// which the badges of freshness go through, from fresh to expired.
+// The app's key color: the orange of its first palette, which the theme is made from.
 const source = '#fba551'
-const tertiary = '#4fa34a'
+
+// The colors that tell how near a product's expiration is, on Home's discs and the fridge's (`docs/freshness.md`):
+// Material's custom colors, kept apart from the theme's roles so that an accent of the theme means nothing of
+// freshness. An expired product, and one due today or tomorrow, take the error's roles. The orange of "soon" is the
+// source's: the same hex, written twice, since the theme and the days left may differ.
+const customColors = { fresh: '#4fa34a', expiring_soon: '#fba551' } as const
+
+// The red of the error, the app's own: Material's is close to it.
 const error = '#c43921'
 
-// Material's vibrant variant, in the 2025 spec: everything but the tertiary and the error comes from the source, at
-// a higher chroma than the default (tonal spot) keeps, for a saturated orange in the containers and warmer surfaces.
+// Material's vibrant variant, in the 2025 spec: every palette but the error's comes from the source, at a higher
+// chroma than the default (tonal spot) keeps, for a saturated orange in the containers and warmer surfaces.
 // The launcher icons and the splash screens are drawn on its surface.
 const specVersion = '2025'
 
-const scheme = (isDark: boolean) => {
+const scheme = (isDark: boolean, tertiaryPalette?: TonalPalette) => {
   const sourceColorHct = Hct.fromInt(argbFromHex(source))
   const vibrant = new SchemeVibrant(sourceColorHct, isDark, 0, specVersion)
   return new DynamicScheme({
@@ -32,10 +38,28 @@ const scheme = (isDark: boolean) => {
     platform: 'phone',
     primaryPalette: vibrant.primaryPalette,
     secondaryPalette: vibrant.secondaryPalette,
-    tertiaryPalette: TonalPalette.fromInt(argbFromHex(tertiary)),
+    tertiaryPalette: tertiaryPalette ?? vibrant.tertiaryPalette,
     neutralPalette: vibrant.neutralPalette,
     neutralVariantPalette: vibrant.neutralVariantPalette,
     errorPalette: TonalPalette.fromInt(argbFromHex(error)),
+  })
+}
+
+/**
+ * The four roles of a custom color, `<name>`, `on_<name>`, `<name>_container` and `on_<name>_container`: those the
+ * tertiary's would have, made from it. Material's own `customColor` keeps the 2021 spec's tones, whose containers
+ * turn dark in the dark scheme, where the 2025 spec's stay light.
+ */
+const customRoles = (isDark: boolean) => {
+  const colors = new MaterialDynamicColors()
+  return Object.entries(customColors).flatMap(([name, hex]) => {
+    const dynamicScheme = scheme(isDark, TonalPalette.fromInt(argbFromHex(hex)))
+    return [
+      [name, dynamicScheme.getArgb(colors.tertiary())],
+      [`on_${name}`, dynamicScheme.getArgb(colors.onTertiary())],
+      [`${name}_container`, dynamicScheme.getArgb(colors.tertiaryContainer())],
+      [`on_${name}_container`, dynamicScheme.getArgb(colors.onTertiaryContainer())],
+    ] as const
   })
 }
 
@@ -53,6 +77,7 @@ const roles = (isDark: boolean) => {
     // The key colors are not roles, and `primary_dim` and the like belong to the 2025 spec only.
     .filter((color) => !/_palette_key_color$|^(primary|secondary|tertiary|error)_dim$/.test(color.name))
     .map((color) => [color.name, dynamicScheme.getArgb(color)] as const)
+    .concat(customRoles(isDark))
 }
 
 /** An ARGB color with another alpha, out of 255. */

@@ -81,7 +81,8 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
   while the digits name no day.
 - **"Scan"** is a button docked beside "Add", of the same size and shape (Material's medium button, 56dp, round),
   in `tertiaryContainer`: the `barcode_scanner` icon and the word. Only "Add" is filled, the action that ends the
-  flow. The tertiary keeps it apart from the keypad above, whose order key is `secondaryContainer`, Material's
+  flow. The tertiary is Material's own, a yellow in the vibrant variant; until 4 December 2026 it was the green of a
+  fresh product, which the discs now take from a custom color of their own (`docs/freshness.md`). The tertiary keeps it apart from the keypad above, whose order key is `secondaryContainer`, Material's
   tonal button. In the 2025 spec's vibrant scheme the container stays light in the dark scheme too, as
   `primaryContainer` does: Material's, not a fault of the palette. Until 3 December 2026 it was an extended FAB,
   lying flat in the dock, with the FAB's corners; the owner sees it as a button of the dock. It is off until the device is known to scan, and

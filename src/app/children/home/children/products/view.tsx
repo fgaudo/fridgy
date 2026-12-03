@@ -95,12 +95,12 @@ type Urgency = Readonly<{ disc: Colors; arc: ColorValue }>
 
 const dueNow: Urgency = { disc: errorColors, arc: color.error }
 
-const dueSoon: Urgency = { disc: { fill: color.primaryContainer, text: color.onPrimaryContainer }, arc: color.primary }
-
-const dueLater: Urgency = {
-  disc: { fill: color.tertiaryContainer, text: color.onTertiaryContainer },
-  arc: color.tertiary,
+const dueSoon: Urgency = {
+  disc: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
+  arc: color.expiringSoon,
 }
+
+const dueLater: Urgency = { disc: { fill: color.freshContainer, text: color.onFreshContainer }, arc: color.fresh }
 
 /** A disc, the list item's leading avatar, in a slot that leaves room for a ring. */
 const disc = ({ fill, text }: Colors, content: (tint: ColorValue) => ReactNode, ring: ReactNode = null) => (

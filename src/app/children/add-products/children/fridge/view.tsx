@@ -170,8 +170,8 @@ type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
 const dueColors: Readonly<Record<Due['_tag'], Colors>> = {
   Never: { fill: color.surfaceContainerHighest, text: color.onSurface },
   Now: { fill: color.errorContainer, text: color.onErrorContainer },
-  Soon: { fill: color.primaryContainer, text: color.onPrimaryContainer },
-  Later: { fill: color.tertiaryContainer, text: color.onTertiaryContainer },
+  Soon: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
+  Later: { fill: color.freshContainer, text: color.onFreshContainer },
 }
 
 /**
