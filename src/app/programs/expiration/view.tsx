@@ -66,9 +66,9 @@ const styles = StyleSheet.create({
   Typed: { fontWeight: '700' },
   Added: { fontWeight: '500' },
   error: { ...type.titleMedium, flex: 1, minHeight: 40, textAlignVertical: 'center', color: color.error },
-  // The top of the page's panel: the page docks its buttons under it, on the same color.
+  // The top of the page's panel: the page docks its buttons under it, on the same color, with the 16dp between.
   keypad: {
-    paddingVertical: 16,
+    paddingTop: 16,
     paddingHorizontal: 16,
     borderTopLeftRadius: shape.extraLarge,
     borderTopRightRadius: shape.extraLarge,

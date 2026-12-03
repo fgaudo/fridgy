@@ -64,8 +64,8 @@ const styles = StyleSheet.create({
   spinner: { position: 'absolute' },
   supporting: { ...type.bodySmall, minHeight: 16, paddingTop: 4, paddingHorizontal: 16, color: color.onSurfaceVariant },
   link: { color: color.primary, textDecorationLine: 'underline' },
-  // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
-  dock: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: color.surfaceContainer },
+  // Under the keypad, on the panel's color. The 16dp above are the dock's: the keypad scrolls away under the keyboard.
+  dock: { padding: 16, backgroundColor: color.surfaceContainer },
   docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
   add: {
     flex: 1,

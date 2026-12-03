@@ -34,8 +34,8 @@ The column fits 320×640dp with 4dp to spare, every size a Material one (`date-e
 | The app bar                                                          | 64     |
 | The name: 8 above the field, the field 56, 4, the supporting line 16 | 84     |
 | The date: 16, "Expires on" 20, 8, the line of days 40, 16            | 100    |
-| The panel: 16, the digits 28, 8, four keys of 56 with 8 between, 16  | 316    |
-| The dock: the buttons 56, then 16                                    | 72     |
+| The panel: 16, the digits 28, 8, four keys of 56 with 8 between      | 300    |
+| The dock: 16, the buttons 56, 16                                     | 88     |
 | In all                                                               | 636    |
 
 The keys are Material's medium buttons, the days offered its small ones, side by side; the margins are 16dp, a
@@ -45,8 +45,9 @@ the name.
 These are sizes of the date's own view (`src/app/programs/expiration/view.tsx`), so the page that edits a product
 takes them too. It has no supporting line, so it is 20dp shorter.
 
-With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 84 + 100 + 72 is
-320dp, which leaves the keyboard 320dp.
+With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 84 + 100 + 88 is
+336dp, which leaves the keyboard 304dp. The 16dp above the buttons are the dock's, not the keypad's, so that they
+stay when the column scrolls the keypad away.
 
 ### The name
 

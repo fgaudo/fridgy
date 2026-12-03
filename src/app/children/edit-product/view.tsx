@@ -52,7 +52,8 @@ const styles = StyleSheet.create({
   input: { ...type.bodyLarge, paddingVertical: 0, paddingRight: 40, color: color.onSurface },
   clearName: { position: 'absolute', right: 4 },
   // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
-  dock: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: color.surfaceContainer },
+  // The 16dp above are the dock's: the keypad scrolls away under the keyboard.
+  dock: { padding: 16, backgroundColor: color.surfaceContainer },
   docked: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   save: {
     minHeight: 56,
