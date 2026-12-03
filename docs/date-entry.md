@@ -100,6 +100,9 @@ width), across the room:
     `surfaceContainerHighest` container it had at first was hardly seen in the dark scheme;
   - **while the date is locked**, both tones are `disabledContent`, and the chosen toggle is filled with
     `disabledContainer`, as Material draws a disabled control.
+- **The chosen toggle stays enabled**, as Material's selected segment does: a tap on it shows its ripple and changes
+  nothing. It is disabled only while the date is locked. Disabled at the release that chose it, it cut its ripple
+  short as it filled.
 - **No digits read "No expiration"**, on both pages: the product is added, or saved, never expiring, as the
   untouched date of a product that never had one shows. The order is shown by its key, and how to type a date by the
   hint over the keys. The order's placeholders, `DD / MM / YY`, dimmer, stay while digits name no day yet.

@@ -125,6 +125,8 @@ const toggle = (
 ) => {
   const choose: Control = choice._tag === 'Offered' ? choice.choose : { _tag: 'Off' }
   const isChosen = choice._tag === 'Chosen'
+  // The chosen day stays enabled, as Material's selected segment: a tap shows its ripple and changes nothing.
+  const isDisabled = isChosen ? isLocked : choose._tag !== 'Takes'
   const { container, typed, added } = lookOf(isChosen, isLocked)
   const tones: Readonly<Record<Tone, Tint>> = { Typed: typed, Added: added }
   const piece = (key: string, text: string, tint: Tint) => <Text key={key} style={{ color: tint }}>{text}</Text>
@@ -143,10 +145,10 @@ const toggle = (
       key={date}
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
-      accessibilityState={{ selected: isChosen, disabled: choose._tag !== 'Takes' }}
+      accessibilityState={{ selected: isChosen, disabled: isDisabled }}
       // An unchosen day's, kept once chosen: the press that chooses it would otherwise lose its ripple (`pressed`).
       androidRipple={{ color: pressed.onSurface }}
-      disabled={choose._tag !== 'Takes'}
+      disabled={isDisabled}
       hitSlop={toggleSlop}
       style={[styles.toggle, { backgroundColor: container, borderColor: isChosen ? container : color.outlineVariant }]}
       onPress={onPress(choose, dispatch)}
