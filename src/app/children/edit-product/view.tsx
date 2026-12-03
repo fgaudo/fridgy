@@ -59,22 +59,32 @@ const styles = StyleSheet.create({
     color: color.onSurface,
   },
   clearName: { position: 'absolute', right: 4 },
-  // Under the keypad, on the panel's color, 12dp over and under the button, as Material's bottom app bar. The 12dp
+  // Under the keypad, on the panel's color, 12dp over and under the buttons, as Material's bottom app bar. The 12dp
   // above are the dock's: the keypad scrolls away under the keyboard.
   dock: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surfaceContainer },
-  docked: { width: '100%', maxWidth: 480, alignSelf: 'center' },
+  docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
   save: {
+    flex: 1,
     minHeight: 56,
     borderRadius: shape.full,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
-  saveLabel: { ...type.labelLarge },
+  // Centered when a large font wraps it.
+  buttonLabel: { ...type.labelLarge, textAlign: 'center' },
+  // Material's medium button, as tall and as round as "Save" beside it.
+  reset: {
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    borderRadius: shape.full,
+  },
   snackbar: {
     position: 'absolute',
     right: 16,
-    // 16dp above the dock's button.
+    // 16dp above the dock's buttons.
     bottom: 12 + 56 + 16,
     left: 16,
     minHeight: 48,
@@ -133,10 +143,35 @@ const saveButton = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispat
       {activity._tag === 'Saving'
         ? <ActivityIndicator accessibilityLabel='Saving the product' color={color.onPrimary} />
         : (
-          <Text style={[styles.saveLabel, { color: isEnabled ? color.onPrimary : color.disabledContent }]}>
+          <Text style={[styles.buttonLabel, { color: isEnabled ? color.onPrimary : color.disabledContent }]}>
             {shown.withoutDate ? 'Save without date' : 'Save'}
           </Text>
         )}
+    </Touchable>
+  )
+}
+
+/**
+ * Material's tonal button "Reset", beside "Save": tonal, as it changes only the fields. No icon: on the reference,
+ * one wraps "Save without date" onto two lines.
+ */
+const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
+  const { on } = handlers(dispatch)
+  const maybeReset = activity._tag === 'Editing' ? activity.controls.maybeReset : Opt.none()
+  const tint = Opt.isSome(maybeReset) ? color.onSecondaryContainer : color.disabledContent
+  return (
+    <Touchable
+      accessibilityRole='button'
+      accessibilityLabel='Reset changes'
+      accessibilityState={{ disabled: Opt.isNone(maybeReset) }}
+      androidRipple={{ color: pressed.onSecondaryContainer }}
+      disabled={Opt.isNone(maybeReset)}
+      style={[styles.reset, {
+        backgroundColor: Opt.isSome(maybeReset) ? color.secondaryContainer : color.disabledContainer,
+      }]}
+      onPress={Opt.match(maybeReset, { onNone: () => undefined, onSome: on })}
+    >
+      <Text style={[styles.buttonLabel, { color: tint }]}>Reset</Text>
     </Touchable>
   )
 }
@@ -183,8 +218,8 @@ const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatc
 
 /**
  * The name at the top, the date centered under it, the keypad's panel at the bottom, where the thumb rests, and
- * "Save" docked under it (`docs/date-entry.md`). The column scrolls when the screen is shorter (the keyboard open, a
- * large font): "Save" stays in sight.
+ * "Save" and "Reset" docked under it (`docs/date-entry.md`). The column scrolls when the screen is shorter (the
+ * keyboard open, a large font): the dock stays in sight.
  */
 const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
@@ -198,7 +233,10 @@ const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<M
       {Expiration.keypad(shown.expiration, toDate)}
     </ScrollView>,
     <Box key='dock' style={styles.dock}>
-      <Box style={styles.docked}>{saveButton(shown, activity, dispatch)}</Box>
+      <Box style={styles.docked}>
+        {saveButton(shown, activity, dispatch)}
+        {resetButton(activity, dispatch)}
+      </Box>
     </Box>,
   ]
 }
@@ -209,7 +247,7 @@ const failureTexts: Readonly<Record<Failure, string>> = {
   ProductGone: 'This product no longer exists',
 }
 
-/** Material's snackbar 16dp above the docked "Save" button, keyed by its id so that the next one is drawn anew. */
+/** Material's snackbar 16dp above the docked buttons, keyed by its id so that the next one is drawn anew. */
 const snackbar = (shown: FieldsShown['snackbar']) =>
   Opt.match(shown, {
     onNone: () => null,

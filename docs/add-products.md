@@ -17,7 +17,7 @@ more, as typing or correcting a name does.
 ## The page
 
 One column, read from the top. It is the column of the page that edits a product (`edit-product.md`), with the
-name's supporting line and the scan button.
+name's supporting line, and "Scan" where that page has "Reset".
 
 1. **The app bar**, as today: 64dp, the close button, the title "Add products".
 2. **The name's field**, with its supporting line under it.

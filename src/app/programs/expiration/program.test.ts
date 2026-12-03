@@ -30,6 +30,7 @@ import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts
 import { concludingNever, concludingOn, digit, external, message, state, undecided } from './program.test_arbitrary.ts'
 import {
   type Command,
+  type Conclusion,
   type Control,
   type DateChoice,
   type DatePart,
@@ -37,7 +38,6 @@ import {
   type Event,
   type Message,
   type Model,
-  type Output,
   program,
   type State,
   type Tone,
@@ -47,7 +47,7 @@ import { keypad, result } from './view.tsx'
 const Msg = Data.taggedEnum<Message>()
 const Cmd = Data.taggedEnum<Command>()
 const Ev = Data.taggedEnum<Event>()
-const Out = Data.taggedEnum<Output>()
+const Out = Data.taggedEnum<Conclusion>()
 
 /** A day's number: the digits typed, as typed, then those the day adds. */
 const dayPart = (typed: string, added: string): DatePart => ({ _tag: 'Day', typed, added })
@@ -362,7 +362,7 @@ describe('the output', () => {
     assertProperty([state], (s) => {
       fc.pre(s.date._tag === 'Kept')
       return Equal.equals(
-        program.output(s),
+        program.output(s).conclusion,
         Opt.match(storedDate(s), { onNone: () => Out.Never(), onSome: (day) => Out.On({ day }) }),
       )
     })
@@ -372,7 +372,7 @@ describe('the output', () => {
     assertProperty([state], (s) => {
       fc.pre(s.date._tag === 'Typed')
       return Equal.equals(
-        program.output(s),
+        program.output(s).conclusion,
         entryShown(s).digits === ''
           ? Out.Never()
           : Opt.match(namedDate(s), { onNone: () => Out.Undecided(), onSome: (day) => Out.On({ day }) }),
@@ -380,10 +380,14 @@ describe('the output', () => {
     })
   })
 
+  test('says the date is kept exactly while no key has been pressed since it started', () => {
+    assertProperty([state], (s) => program.output(s).isKept === (s.date._tag === 'Kept'))
+  })
+
   test('the arbitraries of each conclusion conclude it', () => {
-    assertProperty([concludingOn], (s) => program.output(s)._tag === 'On')
-    assertProperty([undecided], (s) => program.output(s)._tag === 'Undecided')
-    assertProperty([concludingNever], (s) => program.output(s)._tag === 'Never')
+    assertProperty([concludingOn], (s) => program.output(s).conclusion._tag === 'On')
+    assertProperty([undecided], (s) => program.output(s).conclusion._tag === 'Undecided')
+    assertProperty([concludingNever], (s) => program.output(s).conclusion._tag === 'Never')
   })
 })
 
@@ -479,9 +483,9 @@ test('the arbitrary states cover every case', () => {
     .toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Offered' && choice.choice.choose._tag === 'Held'))
     .toBe(true)
-  expect(states.some((s) => program.output(s)._tag === 'On')).toBe(true)
-  expect(states.some((s) => program.output(s)._tag === 'Never')).toBe(true)
-  expect(states.some((s) => program.output(s)._tag === 'Undecided')).toBe(true)
+  expect(states.some((s) => program.output(s).conclusion._tag === 'On')).toBe(true)
+  expect(states.some((s) => program.output(s).conclusion._tag === 'Never')).toBe(true)
+  expect(states.some((s) => program.output(s).conclusion._tag === 'Undecided')).toBe(true)
 })
 
 describe('the model', () => {
@@ -680,7 +684,7 @@ describe('the model', () => {
     test('offers a product to be today and the days after, and never a day before today', () => {
       expect(strip(typed('281026', toBe))._tag).toBe('Choosing')
       expect(strip(typed('271026', toBe))).toEqual({ _tag: 'NamingNothing' })
-      expect(program.output(typed('281026', toBe))).toEqual(Out.On({ day: day('2026-10-28') }))
+      expect(program.output(typed('281026', toBe)).conclusion).toEqual(Out.On({ day: day('2026-10-28') }))
     })
 
     // Typing a date with its year, the fifth digit names no day: a year of one digit. The sixth may name one past.
@@ -690,7 +694,7 @@ describe('the model', () => {
         order: 'DMY',
         choices: [choice(day('2026-11-06'), [dayPart('06', ''), monthPart('Typed'), yearPart('20', '2', '6')])],
       })
-      expect(program.output(typed('06112'))).toEqual(Out.On({ day: day('2026-11-06') }))
+      expect(program.output(typed('06112')).conclusion).toEqual(Out.On({ day: day('2026-11-06') }))
       expect(strip(typed('061120'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('06111'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })
@@ -779,9 +783,9 @@ describe('the model', () => {
     })
 
     test('concludes on the day the digits name until the day begun is picked, then on it', () => {
-      expect(program.output(typed('1'))).toEqual(Out.On({ day: day('2026-11-01') }))
+      expect(program.output(typed('1')).conclusion).toEqual(Out.On({ day: day('2026-11-01') }))
       const picked = step(Msg.DateChosen({ date: day('2026-11-10') }), typed('1')).after
-      expect(program.output(picked)).toEqual(Out.On({ day: day('2026-11-10') }))
+      expect(program.output(picked).conclusion).toEqual(Out.On({ day: day('2026-11-10') }))
       expect(makeModel(picked).result).toEqual({
         _tag: 'Choosing',
         order: 'DMY',
@@ -826,15 +830,17 @@ describe('the model', () => {
     test('another order clears the digits typed, and keeps the untouched stored date', () => {
       const picked = (s: State) => step(Msg.OrderPicked({ order: 'MDY' }), s).after
       expect(makeModel(picked(typed('0511'))).typing).toEqual({ _tag: 'Hint', order: 'MDY' })
-      expect(program.output(picked(opened))).toEqual(Out.On({ day: day('2026-11-05') }))
+      expect(program.output(picked(opened)).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
     })
 
     test('concludes on the stored date while untouched, whatever the order, and never once its digits are cleared', () => {
-      expect(program.output(opened)).toEqual(Out.On({ day: day('2026-11-05') }))
-      expect(program.output({ ...opened, maybeOrder: Opt.none() })).toEqual(Out.On({ day: day('2026-11-05') }))
-      expect(program.output(typed(''))).toEqual(Out.Never())
-      expect(program.output(typed('0611'))).toEqual(Out.On({ day: day('2026-11-06') }))
-      expect(program.output(typed('061120'))).toEqual(Out.Undecided())
+      expect(program.output(opened).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
+      expect(program.output({ ...opened, maybeOrder: Opt.none() }).conclusion).toEqual(
+        Out.On({ day: day('2026-11-05') }),
+      )
+      expect(program.output(typed('')).conclusion).toEqual(Out.Never())
+      expect(program.output(typed('0611')).conclusion).toEqual(Out.On({ day: day('2026-11-06') }))
+      expect(program.output(typed('061120')).conclusion).toEqual(Out.Undecided())
     })
   })
 })

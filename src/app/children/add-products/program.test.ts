@@ -75,7 +75,7 @@ const isWaiting = ({ own: { phase } }: Whole) => phase._tag === 'Adding' || phas
  * the day the date concludes.
  */
 const describedOf = (s: Whole) => {
-  const concluded = Expiration.program.output(dateOf(s))
+  const concluded = Expiration.program.output(dateOf(s)).conclusion
   const maybeExpiration = concluded._tag === 'Never'
     ? Opt.some(Opt.none<Day.Day>())
     : concluded._tag === 'On'
@@ -418,7 +418,7 @@ describe('AddProducts update', () => {
           onNone: () => rejects(Msg.Started(), before),
           onSome: (product) => {
             const { after, commands } = step(Msg.Started(), before)
-            const concluded = Expiration.program.output(dateOf(before))
+            const concluded = Expiration.program.output(dateOf(before)).conclusion
             return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Adding', product } }))
               && Equal.equals(commands, [Cmd.Add({ product })])
               && Equal.equals(

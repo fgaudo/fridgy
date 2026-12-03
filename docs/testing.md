@@ -86,7 +86,7 @@ again. Then:
 
 - add a product on the page that adds products: `Couldn't add the product`, 16dp above the dock's buttons, which does not
   move, the name and the digits kept;
-- edit a product and save it: `Couldn't save the product`, 16dp above "Save";
+- edit a product and save it: `Couldn't save the product`, 16dp above the dock's buttons;
 - pick another date order, on either page: `Couldn't save the date order`;
 - select a product on Home and delete it: `Couldn't delete the products`.
 

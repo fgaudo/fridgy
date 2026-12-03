@@ -58,7 +58,7 @@ const dateOf = (s: Whole) => Opt.getOrThrow(s.children.Expiration).state
 const snackbarOf = (s: Whole) => Opt.getOrThrow(s.children.Snackbar).state
 
 /** What the date concludes, as the page reads it. */
-const concluded = (s: Whole) => Expiration.program.output(dateOf(s))
+const concluded = (s: Whole) => Expiration.program.output(dateOf(s)).conclusion
 
 /**
  * The product "Save" writes: the one made from the name and what the date concludes, when it differs from the
@@ -83,6 +83,9 @@ const toldOf = (s: Whole) => ({
   maybeNow: Opt.map(fieldsOf(s), ({ now }) => now),
   input: s.own.form._tag === 'Editing' ? 'Taken' : 'Locked',
 })
+
+/** Whether the fields differ from the page as it opened: the name as typed, or the date once a key was pressed. */
+const isChanged = (s: Whole, fields: Fields) => fields.name !== s.own.original.name || dateOf(s).date._tag !== 'Kept'
 
 /** The whole state with the page's own state changed, its children as they were. */
 const withOwn = (s: Whole, own: Whole['own']): Whole => ({ ...s, own })
@@ -129,6 +132,7 @@ describe('EditProduct update', () => {
       const candidates = [
         Msg.NameTyped({ value: text }),
         Msg.NameCleared(),
+        Msg.FieldsReset(),
         Msg.SaveStarted(),
         Msg.Closed(),
         ...digits.map((digit) => toDate(DateMsg.DigitTyped({ digit }))),
@@ -179,6 +183,21 @@ describe('EditProduct update', () => {
           events: [],
         })
         : rejects(Msg.NameCleared(), before)
+    })
+  })
+
+  test('FieldsReset gives back the stored name and the stored date untouched, once the fields differ from the page as it opened, and is rejected otherwise', () => {
+    assertProperty([state], (before) => {
+      const form = before.own.form
+      if (form._tag !== 'Editing' || !isChanged(before, form.fields)) return rejects(Msg.FieldsReset(), before)
+      const { state: after, commands, events } = applyAll(program.update, [Msg.FieldsReset()], before)
+      return Equal.equals(
+        after.own,
+        { ...before.own, form: { ...form, fields: { ...form.fields, name: before.own.original.name } } },
+      )
+        && Equal.equals(dateOf(after), Expiration.program.external({ _tag: 'Restarted' })(dateOf(before)).state)
+        && commands.length === 0
+        && events.length === 0
     })
   })
 
@@ -373,6 +392,8 @@ test('the arbitrary states describe a product to save at times, and at times not
   expect(models.some((model) => model._tag === 'Loading')).toBe(true)
   expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.maybeSave))).toBe(true)
   expect(models.some((model) => model._tag === 'Editing' && Opt.isNone(model.maybeSave))).toBe(true)
+  expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.maybeReset))).toBe(true)
+  expect(models.some((model) => model._tag === 'Editing' && Opt.isNone(model.maybeReset))).toBe(true)
   expect(models.some((model) => model._tag === 'Editing' && model.withoutDate)).toBe(true)
   expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.snackbar))).toBe(true)
 })
@@ -414,11 +435,12 @@ describe('the model', () => {
           Opt.map(snackbarOf(s).maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
         )
         && model.withoutDate
-          === (Expiration.program.output(date)._tag === 'Never' && Opt.isSome(s.own.original.maybeExpirationDate))
+          === (Expiration.program.output(date).conclusion._tag === 'Never'
+            && Opt.isSome(s.own.original.maybeExpirationDate))
     })
   })
 
-  test('offers to type the name, to clear it while there is one, and to save exactly while the fields describe a product other than the stored one', () => {
+  test('offers to type the name, to clear it while there is one, to save exactly while the fields describe a product other than the stored one, and to reset exactly while they differ from the page as it opened', () => {
     assertProperty([shown.filter((s) => s.own.form._tag === 'Editing')], (s) => {
       const model = makeModel(s)
       const fields = Opt.getOrThrow(fieldsOf(s))
@@ -426,6 +448,7 @@ describe('the model', () => {
         && Equal.equals(model.nameTyped, { _tag: 'NameTyped' })
         && Equal.equals(model.maybeClearName, fields.name !== '' ? Opt.some(Msg.NameCleared()) : Opt.none())
         && Equal.equals(model.maybeSave, Opt.map(savedProduct(s, fields), () => Msg.SaveStarted()))
+        && Equal.equals(model.maybeReset, isChanged(s, fields) ? Opt.some(Msg.FieldsReset()) : Opt.none())
     })
   })
 
@@ -502,6 +525,28 @@ describe('the model', () => {
       expect(renamed._tag === 'Editing' && Opt.isSome(renamed.maybeSave) && renamed.withoutDate).toBe(false)
     })
 
+    // What "Save" ignores is still a change on the screen: the spacing typed, the digits shown for the stored day.
+    test('offers "Reset" on any change, even one "Save" withholds, and not on the page as it opened', () => {
+      const reset = (s: Whole) => {
+        const model = makeModel(s)
+        return model._tag === 'Editing' ? model.maybeReset : Opt.none()
+      }
+      expect(Opt.isNone(reset(opened({})))).toBe(true)
+      expect(Opt.isSome(reset(opened({ name: '  Milk ' })))).toBe(true)
+      expect(Opt.isSome(reset(opened({ date: typed('051126') })))).toBe(true)
+      expect(Opt.isSome(reset(opened({ date: typed('4040') })))).toBe(true)
+      expect(Opt.isSome(reset(opened({ original: everlasting, date: typed('') })))).toBe(true)
+    })
+
+    test('"Reset" draws the page as it opened', () => {
+      const { state: after } = applyAll(
+        program.update,
+        [Msg.FieldsReset()],
+        opened({ name: 'Oat milk', date: typed('0611') }),
+      )
+      expect(Equal.equals(makeModel(after), makeModel(opened({})))).toBe(true)
+    })
+
     test('saves the day the digits name, the creation date kept', () => {
       const { commands } = applyAll(program.update, [Msg.SaveStarted()], opened({ date: typed('061126') }))
       expect(commands).toEqual([
@@ -530,6 +575,6 @@ test('the arbitrary states cover every state, with a snackbar and without', () =
 test('the arbitrary messages cover every message of the page', () => {
   const tags = new Set(fc.sample(message, 1_000).map((msg) => msg._tag))
   expect([...tags].sort()).toEqual(
-    ['Closed', 'KeyboardMoved', 'NameCleared', 'NameTyped', 'SaveStarted', 'Saved', 'TimeChanged'],
+    ['Closed', 'FieldsReset', 'KeyboardMoved', 'NameCleared', 'NameTyped', 'SaveStarted', 'Saved', 'TimeChanged'],
   )
 })

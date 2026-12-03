@@ -119,13 +119,13 @@ export const state: fc.Arbitrary<State> = fc.tuple(opened, fc.nat({ max: 3 }), i
 )
 
 /** A state whose date concludes on a day. */
-export const concludingOn = state.filter((s) => program.output(s)._tag === 'On')
+export const concludingOn = state.filter((s) => program.output(s).conclusion._tag === 'On')
 
 /** A state whose date concludes nothing yet. */
-export const undecided = state.filter((s) => program.output(s)._tag === 'Undecided')
+export const undecided = state.filter((s) => program.output(s).conclusion._tag === 'Undecided')
 
 /** A state whose date says the product never expires. */
-export const concludingNever = state.filter((s) => program.output(s)._tag === 'Never')
+export const concludingNever = state.filter((s) => program.output(s).conclusion._tag === 'Never')
 
 /** What a page tells: at times the time, and whether the date takes input; or that it starts anew. */
 export const external: fc.Arbitrary<External> = fc.oneof(

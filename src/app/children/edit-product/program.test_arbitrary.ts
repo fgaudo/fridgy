@@ -126,6 +126,7 @@ export const outcome: fc.Arbitrary<Outcome> = fc.constantFrom<Outcome>(
 export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.string().map((value) => Msg.NameTyped({ value })),
   fc.constant(Msg.NameCleared()),
+  fc.constant(Msg.FieldsReset()),
   fc.constant(Msg.SaveStarted()),
   fc.constant(Msg.Closed()),
   zoned.map((now) => Msg.TimeChanged({ now })),

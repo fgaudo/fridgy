@@ -1,7 +1,7 @@
 // The expiration date of a product, typed as digits on a keypad and read in the order the user writes dates in
 // (`docs/edit-product.md`, `docs/date-entry.md`): of a product to be, or of a stored one, whose date is kept until a
-// key is pressed. Its page tells it the time and whether it takes input, starts it anew, and reads the day it
-// concludes as the output.
+// key is pressed. Its page tells it the time and whether it takes input, and starts it anew. It reads, as the output,
+// the day the date concludes and whether the date is still as it started.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
@@ -94,7 +94,7 @@ export type Event = Data.TaggedEnum<{
 const Event = Data.taggedEnum<Event>()
 
 /** What the date concludes, for the page to make a product of. */
-export type Output = Data.TaggedEnum<{
+export type Conclusion = Data.TaggedEnum<{
   /** The digits name no day yet, or the order they are read in is not known. */
   Undecided: object
   /** No digits: the product never expires. */
@@ -102,7 +102,13 @@ export type Output = Data.TaggedEnum<{
   On: Readonly<{ day: Day.Day }>
 }>
 
-const Output = Data.taggedEnum<Output>()
+const Conclusion = Data.taggedEnum<Conclusion>()
+
+export type Output = Readonly<{
+  conclusion: Conclusion
+  /** Whether the date is as it started, or as `Restarted` made it: no key has been pressed since. */
+  isKept: boolean
+}>
 
 export type Key = 'date-order' | 'long-press'
 
@@ -406,18 +412,20 @@ export const program = make({
   ),
 
   // The stored date stands until a key is pressed, whatever the order.
-  output: (state) =>
-    state.date._tag === 'Kept'
+  output: (state) => ({
+    conclusion: state.date._tag === 'Kept'
       ? Opt.match(Opt.flatMap(state.maybeStored, (stored) => stored.maybeExpirationDate), {
-        onNone: () => Output.Never(),
-        onSome: (day) => Output.On({ day }),
+        onNone: () => Conclusion.Never(),
+        onSome: (day) => Conclusion.On({ day }),
       })
       : state.date.entry.digits === ''
-      ? Output.Never()
+      ? Conclusion.Never()
       : Opt.match(maybeNamedDate(state), {
-        onNone: () => Output.Undecided(),
-        onSome: (day) => Output.On({ day }),
+        onNone: () => Conclusion.Undecided(),
+        onSome: (day) => Conclusion.On({ day }),
       }),
+    isKept: state.date._tag === 'Kept',
+  }),
 
   makeModel: (state) => {
     const entry = entryOf(state)

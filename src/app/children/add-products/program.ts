@@ -287,7 +287,7 @@ export const program = withChildren(children).make({
   ),
 
   makeModel: (state, children): Model => {
-    const output = children.Expiration.output()
+    const { conclusion } = children.Expiration.output()
     const pageShown: PageShown = {
       keyboardInset: state.keyboardInset,
       name: Name.nameOf(state),
@@ -299,7 +299,7 @@ export const program = withChildren(children).make({
     const heldShown = (): HeldShown => ({
       hasName: Name.hasName(state),
       canScan: Scanner.canScan(state),
-      canAdd: Opt.isSome(Submission.maybeAddOf(state, output)),
+      canAdd: Opt.isSome(Submission.maybeAddOf(state, conclusion)),
     })
     return Match.valueTags(state.phase, {
       Editing: (): Model => ({
@@ -309,7 +309,7 @@ export const program = withChildren(children).make({
         nameTyped: Name.nameTyped,
         maybeClearName: Name.maybeClearNameOf(state),
         maybeScan: Scanner.maybeScanOf(state),
-        maybeAdd: Submission.maybeAddOf(state, output),
+        maybeAdd: Submission.maybeAddOf(state, conclusion),
       }),
       LookingUp: (): Model => ({
         _tag: 'LookingUp',

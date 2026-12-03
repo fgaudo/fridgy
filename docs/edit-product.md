@@ -40,6 +40,8 @@ decided".
 4. Leaving the page discards the changes without asking.
 5. The page's "Save" is a filled button at the bottom, where the thumb rests, as the steps of `add-products`
    have theirs, not a text button in the app bar as Material's full-screen dialog draws it.
+6. "Reset", a tonal button beside "Save" where `add-products` has "Scan", gives the fields back as the page opened
+   them, without asking. Decided with the owner on 3 December 2026 (see "Resetting the fields").
 
 ## The user's experience
 
@@ -53,9 +55,9 @@ decided".
    the product's name in it and a clear button, not focused (the keyboard would cover the keypad, and the user
    may have come for the date); under it, "Expires on" over the stored date spelled out ("No expiration" for a
    product that never expires); at the bottom, the keypad's panel, with the digits typed over the keys, and the
-   filled button "Save" docked under it (`date-entry.md`). The fields appear once the order and the time are known, a moment after the page opens (see "The
+   filled button "Save" and the tonal "Reset" docked under it (`date-entry.md`). The fields appear once the order and the time are known, a moment after the page opens (see "The
    program"). The fields' column scrolls when the screen is shorter than it (the keyboard open, a large font), as
-   the `android-release` skill says of every page, and "Save" stays in sight, above the navigation bar or the
+   the `android-release` skill says of every page, and the dock stays in sight, above the navigation bar or the
    keyboard.
 3. **The date and the digits**, as on the page that adds products: on the untouched stored date, the date spelled
    out, and over the keys "Type a new date to change it"; then the digits as typed over the keys (the hint before
@@ -80,9 +82,13 @@ decided".
    where its new expiration orders it. When the write fails, the page gives the form back and a snackbar says
    `Couldn't save the product`; when nothing is stored under the id any more, the page keeps the form, every
    control disabled but the close button, and its snackbar says `This product no longer exists`; the page leaves
-   when that snackbar does. A snackbar of the page leaves by itself after 4 seconds, 16dp above the "Save"
-   button, which it never covers.
-6. **Leaving.** The app bar's close button and the back button leave the page, the changes discarded, without
+   when that snackbar does. A snackbar of the page leaves by itself after 4 seconds, 16dp above the dock's
+   buttons, which it never covers.
+6. **Resetting.** "Reset" is enabled while the fields differ from the page as it opened: the name as typed, or the
+   date once a key was pressed on it. It is enabled where "Save" is not, on a name retyped with other spacing,
+   digits that name no day, or digits naming the stored day. A tap puts the stored name back and the stored date
+   untouched, spelled out; the order of the digits stays. The keyboard stays as it was.
+7. **Leaving.** The app bar's close button and the back button leave the page, the changes discarded, without
    asking, also while it says that the product no longer exists. While the product is being saved, the close
    button is disabled and a press of the back button is held: the page is not left in the middle of a write.
 
@@ -119,7 +125,8 @@ and sharing it would take parameters that describe the caller.
   setting, the toggles, the digits and the keypad) are one program,
   `src/app/programs/expiration/`, a child of both pages. Its page tells it the time and whether the form is
   locked (`PageChanged`, by its declaration's `tell`), starts it from the stored product or none (its flags),
-  and reads what it concludes as its `output`: `Undecided`, `Never` or `On { day }`. An order that could not be
+  and reads as its `output` what it concludes (`conclusion`: `Undecided`, `Never` or `On { day }`) and whether the
+  date is as it started (`isKept`). "Reset" tells it `Restarted`, which makes it `Kept` again. An order that could not be
   kept is its event, `OrderNotKept`, which the page tells in its snackbar.
 - **The composition** (which pieces, in what order, where the button is and what it reads, the model that holds
   the page's own messages) is each page's. Each page places the date's view in its column.
@@ -152,6 +159,9 @@ form one union: `Loading | Editing | Saving | Gone`.
   "Changed" compares the made product, not the typed text: `Product.edit` normalizes the name, so a name retyped
   with other spacing is not a change. The page makes it from the name and the child's `output`, in `update` and
   in `makeModel`, never from a copy of the date.
+- **"Reset" is measured on the fields, "Save" on the product.** `FieldsReset` is accepted exactly where it changes
+  the state: the name differs from the stored one as typed, or the date's `isKept` is false. It sets the name back
+  and tells the date `Restarted`, in one step.
 - **Only a completion leaves `Saving`**: its controls are disabled, `Saved` outside it is a defect, and a key
   typed just before is kept, as `add-products` does. `Saved` leaves the page; `Failed` gives the form back with
   the snackbar; `Gone` enters `Gone`.
@@ -245,6 +255,13 @@ on `SettingStore`, and gives the order's `changes` and a `set`, as `ProductStore
   asking and losing a few keystrokes. **Decided: no confirmation**, the edits are short to redo. If the owner
   wants one, it is a state of the page (`ConfirmingDiscard`), closed by the back button first, as the Guide's
   rule for a page's back button says.
+- **Resetting the fields.** Three places were weighed: the dock, beside "Save", as "Scan" is beside "Add"; a text
+  button at the right of the app bar, where Material's full-screen dialog puts its action; a restore button on each
+  field. **Decided: the dock**, the same dock as the page that adds products, in reach of the thumb. The app bar
+  is out of reach, and the name's trailing button already clears it. "Reset" is tonal, not filled: it only changes
+  the fields. It has no icon. With `restart_alt` it took 116dp on the reference, and "Save without date" wrapped
+  onto two lines. There is no undo and no confirmation, for the reason leaving has none: the edits are short to
+  redo. An undo would need the date to give back the digits it forgot.
 - **Dates in the past.** Allowing any day from the creation day on means the chips may offer a day already past,
   which the list will show expired at once. The alternative, only days from today, would forbid correcting a
   product whose date was mistyped as a later one after it had passed, and recording a product bought past its

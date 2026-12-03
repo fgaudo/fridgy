@@ -76,7 +76,7 @@ common use (Figma's "Android Small", 360×640dp), no phone narrower than that fr
 No height below the reference is guaranteed: the keyboard, the user's "Font size" and "Display size" settings (up
 to 200% of text) and split-screen shorten any phone's viewport, so a page's column scrolls when the screen is
 shorter than its content (the page that adds products, the page that edits a product), while the page's main
-action stays docked under it, in sight ("Add" and "Scan", "Save").
+action stays docked under it, in sight ("Add" and "Scan", "Save" and "Reset").
 The manifest declares the width (`<supports-screens android:requiresSmallestWidthDp="320" />`), which only the Play
 Store reads, to hide the app from narrower devices: an APK installs anywhere, and today no phone is narrower. The
 activity is held upright (`android:screenOrientation="portrait"`): the pages are a column. From Android 16, an app

@@ -25,7 +25,7 @@ Both pages, read from the top:
 1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
 2. **The name's field**, at the top of the column.
 3. **The cluster**, 16dp to 32dp under the name and 12dp over the panel.
-4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save").
+4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save" and "Reset").
 
 Every size is a Material one, the same on every screen: the reference fits it with no scroll, and a smaller screen
 or a larger font scrolls. What a taller screen adds goes first between the name and the cluster, up to 16dp, and

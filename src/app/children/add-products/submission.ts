@@ -36,7 +36,7 @@ const telling = (failure: Failure): Tell => ({
  * The product the page describes: the name, never expiring with no digits, or expiring on the day the date
  * concludes. Digits that name no day add nothing. `update` and `makeModel` both ask this.
  */
-const productOf = (state: State, concluded: Expiration.Output): Opt.Option<Product.Product> =>
+const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Product.Product> =>
   Opt.flatMap(
     Match.valueTags(concluded, {
       Undecided: () => Opt.none(),
@@ -70,7 +70,7 @@ export const add = Effect.fn('AddProduct')(
 export const update = Match.typeTags<Message, (state: State, children: Outputs) => Transition>()({
   Started: () => (state, children) =>
     state.phase._tag === 'Editing'
-      ? Opt.match(productOf(state, children.Expiration.output()), {
+      ? Opt.match(productOf(state, children.Expiration.output().conclusion), {
         onNone: (): Transition => Tea.reject,
         onSome: (product): Transition => ({
           state: { ...state, phase: { _tag: 'Adding', product } },
@@ -122,5 +122,5 @@ export const orderNotKept = (state: State): Tea.Step<State, Command, Event, Tell
 })
 
 /** Adds the product, once the page describes one. */
-export const maybeAddOf = (state: State, concluded: Expiration.Output): Opt.Option<Message> =>
+export const maybeAddOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Message> =>
   Opt.map(productOf(state, concluded), () => Message.Started())

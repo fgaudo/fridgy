@@ -68,6 +68,8 @@ type Own = Data.TaggedEnum<{
   NameTyped: { value: string }
   /** The name field's clear button: empties the name. */
   NameCleared: object
+  /** Gives the fields back as the page opened them: the stored name, and the stored date untouched. */
+  FieldsReset: object
   /** Saves the product the fields describe. */
   SaveStarted: object
   /** The app bar's close button. */
@@ -134,6 +136,8 @@ export type Model = Data.TaggedEnum<{
       maybeClearName: Opt.Option<Own>
       /** Saves, once the fields describe a product other than the stored one. */
       maybeSave: Opt.Option<Own>
+      /** Gives the fields back as the page opened them, once they differ from it. */
+      maybeReset: Opt.Option<Own>
     }>
   /** The product is being saved: the fields, their controls disabled. */
   Saving: PageShown & FieldsShown
@@ -153,8 +157,8 @@ const withFields = (
 })
 
 /** The expiration the date concludes on: `None` while its digits name no day. */
-const maybeExpirationOf = (output: Expiration.Output): Opt.Option<Opt.Option<Day.Day>> =>
-  Match.valueTags(output, {
+const maybeExpirationOf = (conclusion: Expiration.Conclusion): Opt.Option<Opt.Option<Day.Day>> =>
+  Match.valueTags(conclusion, {
     Undecided: () => Opt.none(),
     Never: () => Opt.some(Opt.none()),
     On: ({ day }) => Opt.some(Opt.some(day)),
@@ -170,15 +174,22 @@ const isSameExpiration = Opt.makeEquivalence((a: Day.Day, b: Day.Day) => a === b
 const maybeSaved = (
   state: State,
   fields: Fields,
-  output: Expiration.Output,
+  conclusion: Expiration.Conclusion,
 ): Opt.Option<Product.Product> =>
-  Opt.flatMap(maybeExpirationOf(output), (maybeExpirationDate) =>
+  Opt.flatMap(maybeExpirationOf(conclusion), (maybeExpirationDate) =>
     Opt.filter(
       Product.edit(state.original, { name: fields.name, maybeExpirationDate }, fields.now.zone),
       (product) =>
         product.name !== state.original.name
         || !isSameExpiration(product.maybeExpirationDate, state.original.maybeExpirationDate),
     ))
+
+/**
+ * Whether the fields differ from the page as it opened: the name as typed, not as made, and the date once a key was
+ * pressed on it. A name retyped with other spacing, or digits naming the stored day, can be reset though not saved.
+ */
+const isChanged = (state: State, fields: Fields, date: Expiration.Output): boolean =>
+  fields.name !== state.original.name || !date.isKept
 
 // Only today and the zone are needed: a date typed without a year is read from today, and a product is edited in
 // the zone. The product's own dates never come from the clock.
@@ -262,12 +273,23 @@ export const program = withChildren(children).make({
           ? { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, name: '' })) } }
           : Tea.reject,
 
+      FieldsReset: (): Transition =>
+        state.form._tag === 'Editing' && isChanged(state, state.form.fields, children.Expiration.output())
+          ? {
+            state: {
+              ...state,
+              form: withFields(state.form, (fields) => ({ ...fields, name: state.original.name })),
+            },
+            tell: [{ _tag: 'Expiration', message: { _tag: 'Restarted' } }],
+          }
+          : Tea.reject,
+
       SaveStarted: (): Transition => {
         if (state.form._tag !== 'Editing') {
           return Tea.reject
         }
         const { fields } = state.form
-        return Opt.match(maybeSaved(state, fields, children.Expiration.output()), {
+        return Opt.match(maybeSaved(state, fields, children.Expiration.output().conclusion), {
           onNone: (): Transition => Tea.reject,
           onSome: (product) => ({
             state: { ...state, form: Form.Saving({ fields, product }) },
@@ -335,13 +357,13 @@ export const program = withChildren(children).make({
     if (state.form._tag === 'Loading' || expiration.order._tag === 'Unknown') {
       return Model.Loading({ keyboardInset, close: Own.Closed() })
     }
-    const output = children.Expiration.output()
+    const date = children.Expiration.output()
     const { fields } = state.form
     const shown = {
       keyboardInset,
       name: fields.name,
       expiration,
-      withoutDate: output._tag === 'Never' && Opt.isSome(state.original.maybeExpirationDate),
+      withoutDate: date.conclusion._tag === 'Never' && Opt.isSome(state.original.maybeExpirationDate),
       snackbar: children.Snackbar(),
     }
     return Match.valueTags(state.form, {
@@ -351,7 +373,8 @@ export const program = withChildren(children).make({
           close: Own.Closed(),
           nameTyped: { _tag: 'NameTyped' },
           maybeClearName: fields.name !== '' ? Opt.some(Own.NameCleared()) : Opt.none(),
-          maybeSave: Opt.map(maybeSaved(state, fields, output), () => Own.SaveStarted()),
+          maybeSave: Opt.map(maybeSaved(state, fields, date.conclusion), () => Own.SaveStarted()),
+          maybeReset: isChanged(state, fields, date) ? Opt.some(Own.FieldsReset()) : Opt.none(),
         }),
       Saving: () => Model.Saving(shown),
       Gone: () => Model.Gone({ ...shown, close: Own.Closed() }),
