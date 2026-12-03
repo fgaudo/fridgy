@@ -31,7 +31,8 @@ const RING_WIDTH = 3
 const AVATAR_SLOT = 40 + 2 * (2 + RING_WIDTH)
 
 const styles = StyleSheet.create({
-  row: { overflow: 'hidden' },
+  row: { overflow: 'hidden', backgroundColor: color.surface },
+  selectedLayer: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   rowClosed: { height: 0, opacity: 0 },
   avatarSlot: { width: AVATAR_SLOT, height: AVATAR_SLOT, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 40, height: 40, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
@@ -287,13 +288,21 @@ const item = (
     {...(presence === 'Arriving' ? { entering: rowMotion.arriving } : {})}
     style={[styles.row, presence === 'Leaving' ? styles.rowClosed : undefined]}
   >
+    {/* Under the item: Android draws the ripple as the item's background. */}
+    <Animated.View
+      pointerEvents='none'
+      style={[
+        styles.selectedLayer,
+        motion.selectedContainer[selection.isSelected ? 'Selected' : 'Unselected'],
+      ]}
+    />
     <Touchable
       accessibilityLabel={[headline, supporting, ...Opt.toArray(maybeNote)].join(', ')}
       accessibilityState={{ selected: selection.isSelected }}
       // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
       androidRipple={{ color: pressed.onSurface }}
       disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
-      style={[styles.item, { backgroundColor: selection.isSelected ? color.secondaryContainer : color.surface }]}
+      style={styles.item}
       // Until the system has told its delay, a press waits Gesture Handler's own.
       delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
       onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}

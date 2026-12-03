@@ -3,6 +3,7 @@
 import { createElement, type ReactNode } from 'react'
 import { type ColorValue, PlatformColor, StyleSheet, Text, type TextStyle } from 'react-native'
 import {
+  cubicBezier,
   Easing,
   type EntryAnimationsValues,
   type ExitAnimationsValues,
@@ -119,8 +120,25 @@ const snackbar = {
   }).duration(duration.short2),
 } as const
 
+// The opacity of a selected element's layer of `secondaryContainer`: `PlatformColor` cannot be mixed
+// ("The selection's color" in `docs/motion.md`).
+const selectedContainer = {
+  Selected: {
+    opacity: 1,
+    transitionProperty: 'opacity',
+    transitionDuration: duration.short4,
+    transitionTimingFunction: cubicBezier(0, 0, 0, 1),
+  },
+  Unselected: {
+    opacity: 0,
+    transitionProperty: 'opacity',
+    transitionDuration: duration.short3,
+    transitionTimingFunction: cubicBezier(0.3, 0, 1, 1),
+  },
+} as const
+
 /** The motions of Material's components that more than one page draws (`docs/motion.md`). */
-export const motion = { fullScreenDialog, snackbar } as const
+export const motion = { fullScreenDialog, snackbar, selectedContainer } as const
 
 const iconStyle = StyleSheet.create({
   // The font's family is its file's name, in the app's assets (`bun run update-icons`).

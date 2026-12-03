@@ -5,7 +5,7 @@ import { Touchable } from 'react-native-gesture-handler'
 import Animated, { Easing, FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, elevation, icon, iconRipple, pressed, shape, type } from '#styles'
+import { color, duration, easing, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
 import * as Products from './children/products/view.tsx'
 import type { Message, Model } from './program.ts'
 
@@ -14,8 +14,16 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside the bars.
   frame: { flex: 1 },
-  bar: { height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, zIndex: 2 },
+  bar: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    zIndex: 2,
+    backgroundColor: color.surface,
+  },
   scrolled: { ...StyleSheet.absoluteFill, backgroundColor: color.surfaceContainer },
+  selected: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   titles: { flex: 1, paddingHorizontal: 12 },
   title: { ...type.titleLargeEmphasized },
   subtitle: { ...type.labelMedium },
@@ -139,18 +147,21 @@ export const view: View<Model, Message> = (model, dispatch) => {
   const subtitle = Products.subtitle(model.products)
   const snackbar = Products.snackbar(model.products, toProducts)
   const title = selection === undefined ? 'Fridgy' : selection.title
-  const container = selection === undefined ? color.surface : color.secondaryContainer
   const onBar = selection === undefined ? color.onSurface : color.onSecondaryContainer
   const onBarVariant = selection === undefined ? color.onSurfaceVariant : onBar
-  // Over both rows of the bar, which are one surface. The selection's color does not change.
-  const scrolledColor = selection === undefined
-    ? <Box style={[styles.scrolled, { opacity: containerAlpha(model.collapse) }]} />
-    : null
+  // Over both rows of the bar, which are one surface. The selection's color covers the scroll's, and does not change.
+  const containerColor = [
+    <Box key='scrolled' style={[styles.scrolled, { opacity: containerAlpha(model.collapse) }]} />,
+    <Animated.View
+      key='selected'
+      style={[styles.selected, motion.selectedContainer[selection === undefined ? 'Unselected' : 'Selected']]}
+    />,
+  ]
   return (
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
-        <Box style={[styles.bar, { backgroundColor: container }]}>
-          {scrolledColor}
+        <Box style={styles.bar}>
+          {containerColor}
           {selection === undefined ? null : selection.leading}
           {/* It repeats the headline, which a screen reader reads. */}
           <Box importantForAccessibility='no-hide-descendants' style={styles.titles}>
@@ -192,10 +203,10 @@ export const view: View<Model, Message> = (model, dispatch) => {
           onMomentumScrollEnd={(event) => dispatch({ ...model.scrollEnded, offset: event.nativeEvent.contentOffset.y })}
         >
           <Box
-            style={[styles.headline, { backgroundColor: container }]}
+            style={styles.headline}
             onLayout={(event) => dispatch({ ...model.headlineLaidOut, height: event.nativeEvent.layout.height })}
           >
-            {scrolledColor}
+            {containerColor}
             <Box style={{ opacity: headlineAlpha(model.collapse) }}>
               <Text accessibilityRole='header' numberOfLines={1} style={[styles.headlineTitle, { color: onBar }]}>
                 {title}

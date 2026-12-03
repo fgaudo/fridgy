@@ -266,7 +266,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    Its opacity follows the collapse, as the web build's `bar-scrolled` did.
 6. **The selection's bar has the same shape.** Its title, "2 selected", is the headline in the list, and the small
    title once the headline is gone. The headline and the bar take the selection's `secondaryContainer`, at rest and
-   scrolled.
+   scrolled. Its color fades in and out with the rows' ("The selection's color", below).
 7. **The FAB loses its label from the drag to the end of the momentum.** `onScrollBeginDrag` sends
    `ScrollStarted`, and `onMomentumScrollEnd`, which Android sends after every touch, even without a fling,
    sends `ScrollEnded` with where the list rests (decision 3). The label fades. The FAB's width follows by a
@@ -282,6 +282,33 @@ The headline, the small title and the color follow the scroll (decision 2), and 
 | --------------- | ------------------------------------------------------------- | ------------------------------------------- |
 | The FAB's label | opacity from 0, `short4`, standard decelerate, after `short2` | opacity to 0, `short2`, standard accelerate |
 | The FAB's width | grows, `medium4`, emphasized decelerate                       | shrinks, `short4`, emphasized accelerate    |
+
+## The selection's color
+
+Asked for by the owner on 3 December 2026. Implemented in `src/styles.ts` (`motion.selectedContainer`), Home's view
+and Products' view.
+
+A row selected, and the bar that turns contextual, take `secondaryContainer`, and lose it when deselected. The color
+fades, on the row and on the bar together, instead of changing at once.
+
+1. **The color is a layer's opacity.** `PlatformColor` is not a value that can be mixed, as with the bar's scroll. A
+   layer of `secondaryContainer` lies over the surface of each row, and over the bar's two rows, above the scroll's
+   `surfaceContainer`. Its opacity is 1 while selected and 0 otherwise.
+2. **The platform drives it, with Reanimated's CSS transition on the opacity.** The start, the end and the duration
+   are known when the selection changes. The state keeps no phase: the view gives the opacity, and the transition
+   that the new value names. A transition starts from the opacity drawn, so a row deselected in mid-fade turns back
+   from where it is, where an entering and an exiting animation would jump. An element drawn anew (Home, as a page
+   over it leaves) takes its opacity at once.
+3. **The row's layer lies under its `Touchable`.** Android draws Gesture Handler's ripple as the item's background:
+   a layer inside it would cover the ripple.
+4. **The text, the avatar's check and the bar's icons change at once.** `onSurface` and `onSecondaryContainer`
+   read on both containers. The error's and `onSurfaceVariant`'s supporting text, back at once on a row deselected,
+   read below 4.5:1 on the fading container in the dark scheme, for the `short3` of the fade.
+
+| What                     | Selected                                       | Deselected                                     |
+| ------------------------ | ---------------------------------------------- | ---------------------------------------------- |
+| The container of a row   | opacity from 0 to 1, `short4`, standard decel. | opacity from 1 to 0, `short3`, standard accel. |
+| The container of the bar | the same, with the rows                        | the same, with the rows                        |
 
 ## The date entry
 
@@ -398,6 +425,9 @@ products. Each gesture was sent by `adb shell input swipe` three times, with `du
 Not yet seen:
 
 - **How the FAB's width moves at the real speed**, and its frames.
+- **The selection's color fading on a phone.** On the emulator (API 37, release, Vulkan, 3 December 2026), screen
+  captures every 70 ms caught the bar and the row halfway between the surface and `secondaryContainer`, in step,
+  both when selected and when deselected, and a row's ripple drawn over its layer. Its feel is the owner's to judge.
 
 - **A row arriving as Home enters.** A product added in AddProducts should open its place as AddProducts sinks
   (decision 4 of "Home's rows"); the frames were not caught.
