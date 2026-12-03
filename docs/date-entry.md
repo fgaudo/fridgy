@@ -49,7 +49,7 @@ room:
 - **A year is typed in two digits**, of this century, and only so: a date is six digits at most (`DDMMYY`). No
   expiration is a century away, and the year then looks the same wherever it is shown, typed or inferred. Decided
   with the owner on 3 December 2026. The stored date spelled out in Edit keeps its four, as text.
-- **One day: its toggle is chosen** already, in `secondaryContainer`: a date typed in full takes no tap more.
+- **One day: its toggle is chosen** already, its container `secondaryContainer`, its text as when it is not: a date typed in full takes no tap more.
   **Two days** (the most digits name, `DigitDates.datesOf`): neither is chosen until a tap picks one, and "Add" waits.
 - **No day yet**: the order's placeholders, `DD / MM / YY`, dimmer, where the first toggle would be, not pressable.
   But no digits on a stored product read "No expiration": it is saved never expiring, as the untouched date of a

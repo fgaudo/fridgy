@@ -3,13 +3,14 @@ import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
 import { View as Box, Pressable, StyleSheet, Text } from 'react-native'
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, icon, shape, type } from '#styles'
+import { color, duration, easing, icon, shape, type } from '#styles'
 import type { DateChoice, Digit, Message, Model } from './program.ts'
 
-// No weekday: a date read off a package has none, and two chips must fit a row of the narrowest phone.
+// No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
 
 const placeholders: Readonly<Record<DateOrder.Field, string>> = { day: 'DD', month: 'MM', year: 'YY' }
@@ -26,6 +27,12 @@ const orderTitles: Readonly<Record<DateOrder.DateOrder, string>> = {
   YMD: 'year, month, day',
 }
 
+// A crossfade (`docs/motion.md`): what leaves keeps its place in the native tree while what comes is drawn there.
+const fade = {
+  entering: FadeIn.duration(duration.short4).easing(easing.standardDecelerate),
+  exiting: FadeOut.duration(duration.short4).easing(easing.standardAccelerate),
+}
+
 const rows: ReadonlyArray<ReadonlyArray<Digit>> = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']]
 
 const styles = StyleSheet.create({
@@ -36,6 +43,9 @@ const styles = StyleSheet.create({
   typingText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
   // As tall as "Expires on" and two dates, the most the digits name: nothing moves as a second comes or goes.
   result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 56), gap: 8 },
+  dates: { gap: 8 },
+  // The chosen toggle's container, a layer of its own: it fades in and out as the choice moves.
+  fill: { ...StyleSheet.absoluteFill, borderRadius: shape.large, backgroundColor: color.secondaryContainer },
   big: { ...type.dateDisplay, textAlign: 'center' },
   // Material's outlined toggle, scaled to the date it holds.
   toggle: {
@@ -76,20 +86,19 @@ const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch
   const { on } = handlers(dispatch)
   const maybeChoose = choice._tag === 'Offered' ? choice.maybeChoose : Opt.none()
   const isChosen = choice._tag === 'Chosen'
-  const typed = isLocked ? color.disabledContent : isChosen ? color.onSecondaryContainer : color.onSurface
-  const added = isLocked ? color.disabledContent : isChosen ? color.onSurfaceVariant : color.outline
+  // The same whether chosen or not: the choice is the container's color alone, which fades.
+  const typed = isLocked ? color.disabledContent : color.onSurface
+  const added = isLocked ? color.disabledContent : color.outline
   return (
     <Pressable
       key={date}
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
       accessibilityState={{ selected: isChosen, disabled: isLocked }}
-      style={[styles.toggle, {
-        borderColor: isChosen ? color.secondaryContainer : color.outlineVariant,
-        backgroundColor: isChosen ? color.secondaryContainer : 'transparent',
-      }]}
+      style={[styles.toggle, { borderColor: color.outlineVariant }]}
       onPress={Opt.match(maybeChoose, { onNone: () => undefined, onSome: on })}
     >
+      {isChosen ? <Animated.View key='fill' {...fade} pointerEvents='none' style={styles.fill} /> : null}
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.big}>
         {parts.map((part, index) => (
           <Text key={part.field} style={{ color: part._tag === 'Typed' ? typed : added }}>
@@ -114,15 +123,22 @@ export const result: View<Model, Message> = (model, dispatch) => {
   return (
     <Box key='date-result' style={styles.result}>
       <Text style={styles.label}>Expires on</Text>
-      {Match.valueTags(model.result, {
-        Blank: () => big(' ', color.onSurface),
-        Placeholder: ({ order }) =>
-          big(DateOrder.fieldsIn[order].map((field) => placeholders[field]).join(' / '), color.outline),
-        Stored: ({ date }) => big(formatDay(date), color.onSurface),
-        NoExpiration: () => big('No expiration', color.onSurface),
-        Choosing: ({ choices }) => choices.map((choice) => toggle(choice, Opt.isNone(model.maybeKeys), dispatch)),
-        NamingNothing: () => <Text style={styles.error}>Not an upcoming date</Text>,
-      })}
+      {/* Keyed by what it shows: the stored date, none, or the date being typed, which crossfade. */}
+      <Animated.View
+        key={model.result._tag === 'Stored' ? 'stored' : model.result._tag === 'NoExpiration' ? 'none' : 'typed'}
+        {...fade}
+        style={styles.dates}
+      >
+        {Match.valueTags(model.result, {
+          Blank: () => big(' ', color.onSurface),
+          Placeholder: ({ order }) =>
+            big(DateOrder.fieldsIn[order].map((field) => placeholders[field]).join(' / '), color.outline),
+          Stored: ({ date }) => big(formatDay(date), color.onSurface),
+          NoExpiration: () => big('No expiration', color.onSurface),
+          Choosing: ({ choices }) => choices.map((choice) => toggle(choice, Opt.isNone(model.maybeKeys), dispatch)),
+          NamingNothing: () => <Text style={styles.error}>Not an upcoming date</Text>,
+        })}
+      </Animated.View>
     </Box>
   )
 }

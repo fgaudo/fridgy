@@ -300,6 +300,29 @@ The headline, the small title and the color follow the scroll (decision 2), and 
 | The FAB's label | opacity from 0, `short4`, standard decelerate, after `short2` | opacity to 0, `short2`, standard accelerate |
 | The FAB's width | grows, `medium4`, emphasized decelerate                       | shrinks, `short4`, emphasized accelerate    |
 
+## The date entry
+
+Designed with the owner on 3 December 2026. Implemented in `src/app/programs/expiration/view.tsx`.
+
+### Decisions
+
+1. **A choice fades, and nothing moves.** The date's toggles keep their places (`date-entry.md`): what changes is
+   which one is filled. The chosen toggle's container is a layer of its own, there only while it is chosen, which
+   enters and leaves with a fade: the selection's color changes gradually, and alone. The border and the text are
+   the same whether the toggle is chosen or not.
+2. **What the date shows crossfades when its kind changes**: the stored date spelled out, "No expiration", or the
+   date being typed (the placeholders, the toggles, the error). The area is keyed by that kind, so the first key
+   on Edit fades the stored date out as the placeholders or a toggle fade in, in the same place. Within the date
+   being typed, the toggles come and go with the digits at once, typing being quick.
+3. **Not as the page opens.** The root skips a page's own entering motions as the page enters (`src/app/view.tsx`).
+
+### The choreographies
+
+| What                          | Enters                                        | Leaves                                      |
+| ----------------------------- | --------------------------------------------- | ------------------------------------------- |
+| The chosen toggle's container | opacity from 0, `short4`, standard decelerate | opacity to 0, `short4`, standard accelerate |
+| What the date shows, by kind  | opacity from 0, `short4`, standard decelerate | opacity to 0, `short4`, standard accelerate |
+
 ## Verified, and not
 
 Seen on 2026-10-30, on the emulator's API 37 image, in builds that slowed the motion (About's to 3 s, then every
