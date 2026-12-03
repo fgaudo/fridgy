@@ -40,7 +40,7 @@ decided".
 4. Leaving the page discards the changes without asking.
 5. The page's "Save" is a filled button at the bottom, where the thumb rests, as the steps of `add-products`
    have theirs, not a text button in the app bar as Material's full-screen dialog draws it.
-6. "Reset", a tonal button beside "Save" where `add-products` has "Scan", gives the fields back as the page opened
+6. "Reset", an outlined button beside "Save" where `add-products` has "Scan", gives the fields back as the page opened
    them, without asking. Decided with the owner on 3 December 2026 (see "Resetting the fields").
 
 ## The user's experience
@@ -55,7 +55,7 @@ decided".
    the product's name in it and a clear button, not focused (the keyboard would cover the keypad, and the user
    may have come for the date); under it, "Expires on" over the stored date spelled out ("No expiration" for a
    product that never expires); at the bottom, the keypad's panel, with the digits typed over the keys, and the
-   filled button "Save" and the tonal "Reset" docked under it (`date-entry.md`). The fields appear once the order and the time are known, a moment after the page opens (see "The
+   filled button "Save" and the outlined "Reset" docked under it (`date-entry.md`). The fields appear once the order and the time are known, a moment after the page opens (see "The
    program"). The fields' column scrolls when the screen is shorter than it (the keyboard open, a large font), as
    the `android-release` skill says of every page, and the dock stays in sight, above the navigation bar or the
    keyboard.
@@ -256,8 +256,11 @@ on `SettingStore`, and gives the order's `changes` and a `set`, as `ProductStore
 - **Resetting the fields.** Three places were weighed: the dock, beside "Save", as "Scan" is beside "Add"; a text
   button at the right of the app bar, where Material's full-screen dialog puts its action; a restore button on each
   field. **Decided: the dock**, the same dock as the page that adds products, in reach of the thumb. The app bar
-  is out of reach, and the name's trailing button already clears it. "Reset" is tonal, not filled: it only changes
-  the fields. It is built as "Scan" is, `restart_alt` and the word. "Save" no longer says "Save without date": that
+  is out of reach, and the name's trailing button already clears it. "Reset" is outlined, not filled: it only changes
+  the fields. It was tonal at first, in `secondaryContainer`, the color of the order's key 12dp above it, with the
+  keys' height and shape: it read as one more key. Outlined, the one shape on the panel with no fill, it reads as the
+  dock's, and the panel needs no divider nor a tone of its own for the dock (both weighed). Decided with the owner on
+  3 December 2026. It is built as "Scan" is, `restart_alt` and the word. "Save" no longer says "Save without date": that
   label wrapped beside "Reset" on the reference, and the date line already says "No expiration", as on the page that
   adds products, which dropped "Add without date" too. Decided with the owner on 3 December 2026. There is no undo and no confirmation, for the reason leaving has none: the edits are short to
   redo. An undo would need the date to give back the digits it forgot.

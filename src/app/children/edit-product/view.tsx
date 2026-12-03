@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 24,
     borderRadius: shape.full,
+    borderWidth: 1,
   },
   snackbar: {
     position: 'absolute',
@@ -148,20 +149,20 @@ const saveButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   )
 }
 
-/** Material's tonal button "Reset", beside "Save": tonal, as it changes only the fields. */
+/** Material's outlined button "Reset", beside "Save": outlined, so that it reads apart from the keys above it. */
 const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   const { on } = handlers(dispatch)
   const maybeReset = activity._tag === 'Editing' ? activity.controls.maybeReset : Opt.none()
-  const tint = Opt.isSome(maybeReset) ? color.onSecondaryContainer : color.disabledContent
+  const tint = Opt.isSome(maybeReset) ? color.onSurfaceVariant : color.disabledContent
   return (
     <Touchable
       accessibilityRole='button'
       accessibilityLabel='Reset changes'
       accessibilityState={{ disabled: Opt.isNone(maybeReset) }}
-      androidRipple={{ color: pressed.onSecondaryContainer }}
+      androidRipple={{ color: pressed.onSurfaceVariant }}
       disabled={Opt.isNone(maybeReset)}
       style={[styles.reset, {
-        backgroundColor: Opt.isSome(maybeReset) ? color.secondaryContainer : color.disabledContainer,
+        borderColor: Opt.isSome(maybeReset) ? color.outlineVariant : color.disabledContainer,
       }]}
       onPress={Opt.match(maybeReset, { onNone: () => undefined, onSome: on })}
     >
