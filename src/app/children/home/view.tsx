@@ -86,7 +86,7 @@ const addButton = (model: Model, { on }: Handlers<Message>) => (
       style={styles.fabContent}
       onPress={on(model.add)}
     >
-      {icon('barcode_scanner', color.onPrimaryContainer)}
+      {icon('add', color.onPrimaryContainer)}
       {model.fab._tag === 'Icon' ? null : (
         <Animated.View key='label' entering={labelEntering} exiting={labelExiting}>
           <Text numberOfLines={1} style={styles.fabLabel}>Add products</Text>
