@@ -16,9 +16,9 @@
   "codegenConfig": {
     "name": "FridgySpecs",
     "type": "all",
-    "jsSrcsDir": "src/infrastructure/barcode-camera",
+    "jsSrcsDir": "src/infrastructure",
     "android": {
-      "javaPackageName": "net.gaudo.fridgy.barcodecamera"
+      "javaPackageName": "net.gaudo.fridgy.specs"
     }
   },
   "scripts": {

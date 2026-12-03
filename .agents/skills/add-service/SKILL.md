@@ -15,7 +15,7 @@ React Native's) and `src/infrastructure/product-lookup/` (an external API behind
 - **A store** on the storage (`ProductStore`, `DateOrderStore`): a `Context.Service` with its `make` and its
   `layer` in one module of `src/infrastructure/storage/`, written on `SqlClient`. It has one implementation: what
   changes from the phone to a test is the engine, under it. `src/app/layer.ts` provides it.
-- **A service with alternatives** (the platform's `BackButton`, `BarcodeCamera`, `Haptics`, `Keyboard` and `Links`;
+- **A service with alternatives** (the platform's `BackButton`, `BarcodeCamera`, `Haptics`, `Keyboard`, `Links` and `LongPress`;
   the `ProductLookup`, which a test answers itself): its folder holds the service and one adapter per backing.
   The entrypoint picks one, a test another.
 - **What runs nothing** (a file of the build, a constant) is a module, not a service: the licenses

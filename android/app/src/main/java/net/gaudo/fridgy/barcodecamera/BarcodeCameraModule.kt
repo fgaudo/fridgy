@@ -18,6 +18,7 @@ import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.core.PermissionAwareActivity
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import net.gaudo.fridgy.specs.NativeBarcodeCameraSpec
 import zxingcpp.BarcodeReader
 
 /**

@@ -132,8 +132,8 @@ when; and the step that follows is written here, if one does.
 None of these waits for the steps above, nor holds them up.
 
 - **The Android project built on every push.** Opus 5.5, `medium`. CI makes Metro's bundle and Hermes' bytecode,
-  and never runs Gradle: the Kotlin of the app's native module
-  (`android/app/src/main/java/net/gaudo/fridgy/barcodecamera/`), the codegen, the autolinking and `build.gradle`
+  and never runs Gradle: the Kotlin of the app's native modules
+  (`android/app/src/main/java/net/gaudo/fridgy/barcodecamera/` and `longpress/`), the codegen, the autolinking and `build.gradle`
   are compiled for the first time by hand, before a release. A job of its own in `.github/workflows/checks.yml`,
   beside the checks, which stay fast: `./gradlew assembleDebug -PreactNativeArchitectures=x86_64`, with Gradle's
   cache and its own timeout. Done when the job is green on a push, which is the owner's to make or to allow, and

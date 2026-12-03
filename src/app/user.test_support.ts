@@ -20,6 +20,7 @@ import { BarcodeCamera } from '#infrastructure/barcode-camera/barcode-camera.ts'
 import { Haptics } from '#infrastructure/haptics/haptics.ts'
 import { Keyboard } from '#infrastructure/keyboard/keyboard.ts'
 import { Links } from '#infrastructure/links/links.ts'
+import { LongPress } from '#infrastructure/long-press/long-press.ts'
 import { ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
 import type { StoredProduct } from '#infrastructure/storage/products.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
@@ -310,6 +311,9 @@ const backButton = Layer.succeed(BackButton, { presses: Channel.never })
 // A keyboard that never comes up: the pages are drawn whole.
 const keyboard = Layer.succeed(Keyboard, { insets: Channel.never })
 
+// A device that never tells its delay of a long press: a press waits Gesture Handler's own.
+const longPress = Layer.succeed(LongPress, { delays: Channel.never })
+
 // A device without a vibrator: a vibration does nothing, and answers nothing.
 const haptics = Layer.succeed(Haptics, { perform: () => Effect.void })
 
@@ -344,6 +348,7 @@ const layer = Layer.mergeAll(
   haptics,
   keyboard,
   links,
+  longPress,
   productLookup,
 )
 

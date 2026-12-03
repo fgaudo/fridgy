@@ -60,6 +60,7 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset,
       page: { maybeNow: Opt.none(), input: 'Locked' },
       maybeOrder,
       date: { _tag: 'Kept' },
+      maybeLongPressDelay: Opt.none(),
     },
   })
 )

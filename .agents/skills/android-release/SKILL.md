@@ -31,10 +31,11 @@ on the first build. Without Android Studio, the SDK comes from its command-line 
 `system-images/android-37.0/google_apis_playstore/x86_64`.
 `-PreactNativeArchitectures=x86_64` builds for the emulator only, in a fraction of the time. The native modules
 (op-sqlite, the safe area, the SVG of Home's rings, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
-repository's root. The app's own, the camera that reads barcodes (CameraX and zxing-cpp, in
-`android/app/src/main/java/net/gaudo/fridgy/barcodecamera`, registered in `MainApplication.kt`), is written on the
-interfaces that React Native's codegen makes from the specs in `src/infrastructure/barcode-camera`
-(`codegenConfig` in `package.json`) on every build. After a new spec file, delete `android/app/.cxx`: CMake keeps
+repository's root. The app's own, registered in `MainApplication.kt`, are the camera that reads barcodes (CameraX
+and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`) and the system's delay of a long press
+(`.../longpress`). They are written on the interfaces that React Native's codegen makes, in `net.gaudo.fridgy.specs`,
+from the specs it finds under `src/infrastructure`, the files named `Native*.ts` (`codegenConfig` in `package.json`),
+on every build. After a new spec file, delete `android/app/.cxx`: CMake keeps
 the configuration it made before the generated code existed, and the app then starts without the module
 (`TurboModuleRegistry.getEnforcing(...): 'BarcodeCamera' could not be found`).
 
@@ -159,7 +160,9 @@ The pass, on both screens of "Supported screen sizes":
 - each page and each state a change touched: Home's list and its colors of freshness, the selection and the
   deletion with "Undo", both steps of the page that adds products, the page that edits a product, About;
 - each failure's snackbar, on a debug build, as `docs/testing.md` ("The failure snackbars") says;
-- a long press selects without delivering the tap that opens the product, and vibrates;
+- a long press selects without delivering the tap that opens the product, and vibrates; it waits Android's "Touch &
+  hold delay" (`adb shell settings put secure long_press_timeout 1500`; `delete` restores it, which the app sees once
+  restarted), on Home's rows and on the date's backspace, and a change of the setting applies while the app runs;
 - the scanner: its permission is asked on the first opening, a refusal says "Camera not available. Type the name",
   and a code held to the camera (the emulator's back camera is the host's webcam with
   `emulator -avd <avd> -camera-back webcam0`; a code shown on a phone's screen reads) closes it and names the

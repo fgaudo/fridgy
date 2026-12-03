@@ -12,6 +12,7 @@ import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrar
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
 import * as ProductArbitrary from '#domain/product.test_arbitrary.ts'
 import * as Domain from '#domain/product.ts'
+import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
@@ -139,6 +140,16 @@ describe('Products update', () => {
         expect(() => program.update(Msg.TimeChanged({ now }))(before)).toThrow(Tea.InvariantDefect)
         return true
       })
+    })
+  })
+
+  test('LongPressDelayChanged stores the delay and touches nothing else', () => {
+    assertProperty([state, delay], (before, delay) => {
+      const { after, commands } = step(Msg.LongPressDelayChanged({ delay }), before)
+      return Equal.equals(after.own.maybeLongPressDelay, Opt.some(delay))
+        && onlyChanged(before.own, after.own, 'maybeLongPressDelay')
+        && Equal.equals(after.children, before.children)
+        && commands.length === 0
     })
   })
 
@@ -508,13 +519,16 @@ describe('Products update', () => {
 /** Whether the state lists that key among its own, by value. */
 const listens = (state: Whole, key: unknown) => program.subscriptions(state).some((other) => Equal.equals(other, key))
 
-// The storage is observed in every state; the clock ticks only for a product that expires; the rows' motion is timed
-// by the rows arriving and leaving.
-test('listens to the storage always, to the clock while a product shown expires, and times the rows moving', () => {
-  assertProperty([state], (s) =>
-    listens(s, 'changes') && listens(s, 'clock') === hasExpiringProduct(s.own)
-    && isSettling(s.own)
-      === listens(s, { _tag: 'Settling', arrivals: arrivalsOf(s.own), departures: departuresOf(s.own) }))
+// The storage and the delay of a long press are observed in every state; the clock ticks only for a product that
+// expires; the rows' motion is timed by the rows arriving and leaving.
+test('listens to the storage and the delay of a long press always, to the clock while a product shown expires, and times the rows moving', () => {
+  assertProperty(
+    [state],
+    (s) =>
+      listens(s, 'changes') && listens(s, 'long-press') && listens(s, 'clock') === hasExpiringProduct(s.own)
+      && isSettling(s.own)
+        === listens(s, { _tag: 'Settling', arrivals: arrivalsOf(s.own), departures: departuresOf(s.own) }),
+  )
 })
 
 // Otherwise the press is Home's, or the platform's, which leaves the app.
@@ -636,6 +650,13 @@ describe('Products model', () => {
         ? 'Opening'
         : 'Still'
       return list._tag !== 'Available' || list.settling === expected
+    })
+  })
+
+  test('a row is held as long as the system says before it is selected, once it has said', () => {
+    assertProperty([shown], (s) => {
+      const { list } = program.makeModel(s)
+      return list._tag !== 'Available' || Equal.equals(list.maybeLongPressDelay, s.own.maybeLongPressDelay)
     })
   })
 

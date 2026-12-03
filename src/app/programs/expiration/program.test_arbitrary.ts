@@ -4,6 +4,7 @@ import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
 import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
 import * as Product from '#domain/product.ts'
+import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { arbitrary as order } from '#libs/dates/date-order.test_arbitrary.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
 import { arbitrary as day } from '#libs/dates/day.test_arbitrary.ts'
@@ -102,18 +103,20 @@ const typed = (
 /** Whether the date takes input, as a page tells it. */
 const input = fc.constantFrom<Input>('Taken', 'Held', 'Locked')
 
-export const state: fc.Arbitrary<State> = fc.tuple(opened, fc.nat({ max: 3 }), input, maybe(order)).chain((
-  [{ maybeStored, now }, told, input, maybeOrder],
-) => {
-  // Most often, the page has told the time.
-  const page = { maybeNow: told === 0 ? Opt.none() : Opt.some(now), input }
-  const kept = fc.constant<DateForm>({ _tag: 'Kept' })
-  const date = Opt.match(maybeOrder, {
-    onNone: () => kept,
-    onSome: (order) => fc.oneof(kept, typed(maybeStored, now, order)),
-  })
-  return date.map((date): State => ({ maybeStored, page, maybeOrder, date }))
-})
+export const state: fc.Arbitrary<State> = fc.tuple(opened, fc.nat({ max: 3 }), input, maybe(order), maybe(delay)).chain(
+  (
+    [{ maybeStored, now }, told, input, maybeOrder, maybeLongPressDelay],
+  ) => {
+    // Most often, the page has told the time.
+    const page = { maybeNow: told === 0 ? Opt.none() : Opt.some(now), input }
+    const kept = fc.constant<DateForm>({ _tag: 'Kept' })
+    const date = Opt.match(maybeOrder, {
+      onNone: () => kept,
+      onSome: (order) => fc.oneof(kept, typed(maybeStored, now, order)),
+    })
+    return date.map((date): State => ({ maybeStored, page, maybeOrder, date, maybeLongPressDelay }))
+  },
+)
 
 /** A state whose date concludes on a day. */
 export const concludingOn = state.filter((s) => program.output(s)._tag === 'On')
@@ -138,4 +141,5 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   order.map((order) => Msg.OrderPicked({ order })),
   order.map((order) => Msg.OrderChanged({ order })),
   fc.boolean().map((succeeded) => Msg.OrderKept({ succeeded })),
+  delay.map((delay) => Msg.LongPressDelayChanged({ delay })),
 )

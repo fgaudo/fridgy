@@ -1,5 +1,6 @@
 import type { Dispatch } from '@fgaudo/effect-tea'
 import type * as Data from 'effect/Data'
+import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
 import { Fragment, type Key, type ReactNode } from 'react'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
@@ -272,6 +273,7 @@ const item = (
   selection: ItemSelection,
   presence: Presence,
   settling: Settling,
+  maybeLongPressDelay: Opt.Option<Duration.Duration>,
   badge: ReactNode,
   headline: string,
   supporting: string,
@@ -292,6 +294,8 @@ const item = (
       androidRipple={{ color: pressed.onSurface }}
       disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
       style={[styles.item, { backgroundColor: selection.isSelected ? color.secondaryContainer : color.surface }]}
+      // Until the system has told its delay, a press waits Gesture Handler's own.
+      delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
       onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
       onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
     >
@@ -330,6 +334,7 @@ const errorBadge = (name: string) => disc(errorColors, (tint) => icon(name, tint
 const invalidItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Invalid'>,
   settling: Settling,
+  maybeLongPressDelay: Opt.Option<Duration.Duration>,
   events: Handlers<Message>,
 ) =>
   item(
@@ -337,6 +342,7 @@ const invalidItem = (
     product.selection,
     product.presence,
     settling,
+    maybeLongPressDelay,
     errorBadge('error'),
     Opt.getOrElse(product.maybeName, () => 'Unnamed product'),
     'Not a valid product',
@@ -348,6 +354,7 @@ const invalidItem = (
 const validItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Valid'>,
   settling: Settling,
+  maybeLongPressDelay: Opt.Option<Duration.Duration>,
   events: Handlers<Message>,
 ) =>
   item(
@@ -355,6 +362,7 @@ const validItem = (
     product.selection,
     product.presence,
     settling,
+    maybeLongPressDelay,
     freshnessBadge(product.status),
     product.name,
     supportingText(product.status),
@@ -475,9 +483,9 @@ const rows = (list: Data.TaggedEnum.Value<ListModel, 'Available'>, events: Handl
       {list.products.map((product) => {
         switch (product._tag) {
           case 'Valid':
-            return validItem(product, list.settling, events)
+            return validItem(product, list.settling, list.maybeLongPressDelay, events)
           case 'Invalid':
-            return invalidItem(product, list.settling, events)
+            return invalidItem(product, list.settling, list.maybeLongPressDelay, events)
         }
       })}
     </Animated.View>

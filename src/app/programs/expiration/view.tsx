@@ -1,4 +1,5 @@
 import type * as Tea from '@fgaudo/effect-tea'
+import * as Duration from 'effect/Duration'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
@@ -207,6 +208,7 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
     look: Readonly<{ container: ColorValue; layer: typeof pressed.onSurface }>,
     press: Control,
     hold: Control = off,
+    maybeHoldDelay: Opt.Option<Duration.Duration> = Opt.none(),
   ) => (
     // Not exclusive, and taken as the finger lands: each key follows its own finger, where a button that is exclusive
     // lets one finger press at a time (`docs/date-entry.md`). A screen reader's double tap is the one action declared,
@@ -223,6 +225,8 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
       disabled={press._tag !== 'Takes' && hold._tag !== 'Takes'}
       style={[styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }]}
       onPressIn={onPress(press, dispatch)}
+      // Until the system has told its delay, a hold waits Gesture Handler's own.
+      delayLongPress={Opt.getOrUndefined(Opt.map(maybeHoldDelay, Duration.toMillis))}
       onLongPress={onPress(hold, dispatch)}
     >
       {label}
@@ -253,6 +257,7 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
   })
   const erase = keyOf(({ eraseDigit }) => eraseDigit)
   const clear = keyOf(({ clearDate }) => clearDate)
+  const clearDelay = Opt.flatMap(model.maybeKeys, ({ maybeHoldDelay }) => maybeHoldDelay)
   return (
     <Box key='keypad' style={styles.keypad}>
       <Box style={styles.keys}>
@@ -271,7 +276,7 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
         <Box style={styles.row}>
           {orderKey}
           {digitKey('0')}
-          {key('erase', icon('backspace', tintOf(erase)), 'Backspace. Hold to clear', tonal, erase, clear)}
+          {key('erase', icon('backspace', tintOf(erase)), 'Backspace. Hold to clear', tonal, erase, clear, clearDelay)}
         </Box>
       </Box>
     </Box>

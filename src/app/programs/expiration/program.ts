@@ -7,10 +7,12 @@ import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
+import type * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Product from '#domain/product.ts'
+import { delaysAs, type LongPress } from '#infrastructure/long-press/long-press.ts'
 import { DateOrderStore } from '#infrastructure/storage/date-order.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
@@ -53,6 +55,8 @@ export type State = Readonly<{
   /** The order the digits of a date are read in, once the setting has been read. */
   maybeOrder: Opt.Option<DateOrder.DateOrder>
   date: DateForm
+  /** How long the backspace is held before it clears the date: the system's setting, once told. */
+  maybeLongPressDelay: Opt.Option<Duration.Duration>
 }>
 
 export type Message = Data.TaggedEnum<{
@@ -68,6 +72,7 @@ export type Message = Data.TaggedEnum<{
   // From subscriptions.
   /** The order kept: the setting reports it as the date is first shown, and after every pick. */
   OrderChanged: { order: DateOrder.DateOrder }
+  LongPressDelayChanged: { delay: Duration.Duration }
   // From commands.
   OrderKept: { succeeded: boolean }
 }>
@@ -99,7 +104,7 @@ export type Output = Data.TaggedEnum<{
 
 const Output = Data.taggedEnum<Output>()
 
-export type Key = 'date-order'
+export type Key = 'date-order' | 'long-press'
 
 /** How a piece of a day proposed is drawn: as typed, or as inferred, the day adding it. */
 export type Tone = 'Typed' | 'Added'
@@ -135,6 +140,8 @@ export type Keys = Readonly<{
   eraseDigit: Control
   /** The backspace held. Off with nothing to clear. */
   clearDate: Control
+  /** How long the backspace is held before it clears: `None` until the system has told it, a moment after the date shows. */
+  maybeHoldDelay: Opt.Option<Duration.Duration>
 }>
 
 export type Model = Readonly<{
@@ -290,6 +297,8 @@ const dateOrder: Tea.Subscription<Message, DateOrderStore> = Channel.unwrap(
   ),
 )
 
+const longPress: Tea.Subscription<Message, LongPress> = delaysAs((delay) => Message.LongPressDelayChanged({ delay }))
+
 const keepOrder = Effect.fn('KeepOrder')(
   function*({ order }: Readonly<{ order: DateOrder.DateOrder }>) {
     const { set } = yield* DateOrderStore
@@ -339,6 +348,7 @@ export const program = make({
       page: { maybeNow: Opt.none(), input: 'Locked' },
       maybeOrder: Opt.none(),
       date: { _tag: 'Kept' },
+      maybeLongPressDelay: Opt.none(),
     },
   }),
 
@@ -379,15 +389,21 @@ export const program = make({
       state: Opt.contains(state.maybeOrder, order) ? state : { ...state, maybeOrder: Opt.some(order) },
     }),
 
+    LongPressDelayChanged: ({ delay }) => (state) => ({ state: { ...state, maybeLongPressDelay: Opt.some(delay) } }),
+
     // The order picked stays in use either way: only the failure to keep it is told.
     OrderKept: ({ succeeded }) => (state) => succeeded ? { state } : { state, events: [Event.OrderNotKept()] },
   }),
 
   runCommand: Match.typeTags<Command>()({ KeepOrder: keepOrder }),
 
-  subscriptions: () => ['date-order'],
+  subscriptions: () => ['date-order', 'long-press'],
 
-  listen: () => dateOrder,
+  listen: Match.type<Key>().pipe(
+    Match.when('date-order', () => dateOrder),
+    Match.when('long-press', () => longPress),
+    Match.exhaustive,
+  ),
 
   // The stored date stands until a key is pressed, whatever the order.
   output: (state) =>
@@ -472,6 +488,7 @@ export const program = make({
         typeDigit: byDigit((digit) => control(Opt.map(typingDigit(digit)(state), () => Message.DigitTyped({ digit })))),
         eraseDigit: control(Opt.map(erasing(state), () => Message.DigitErased())),
         clearDate: control(Opt.map(clearing(state), () => Message.DateCleared())),
+        maybeHoldDelay: state.maybeLongPressDelay,
       }),
     }
   },

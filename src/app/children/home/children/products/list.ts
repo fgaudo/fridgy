@@ -97,6 +97,8 @@ export type ListModel = Data.TaggedEnum<{
     total: PositiveInteger.PositiveInteger
     /** The shorter motion, closing, wins when rows arrive and leave at once. */
     settling: Settling
+    /** How long a row is held before it is selected: `None` until the system has told it, a moment after Home shows. */
+    maybeLongPressDelay: Opt.Option<Duration.Duration>
     /** The products listed, in order, with the ones leaving where they were. */
     products: Arr.NonEmptyReadonlyArray<ProductModel>
   }>
@@ -261,6 +263,7 @@ export const model = (state: State): ListModel => {
       : HashSet.size(state.list.arrivals) > 0
       ? 'Opening'
       : 'Still',
+    maybeLongPressDelay: state.maybeLongPressDelay,
     products: maybeProducts.value,
   }
 }
