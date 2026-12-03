@@ -288,7 +288,8 @@ const item = (
     <Touchable
       accessibilityLabel={[headline, supporting, ...Opt.toArray(maybeNote)].join(', ')}
       accessibilityState={{ selected: selection.isSelected }}
-      androidRipple={{ color: selection.isSelected ? pressed.onSecondaryContainer : pressed.onSurface }}
+      // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
+      androidRipple={{ color: pressed.onSurface }}
       disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
       style={[styles.item, { backgroundColor: selection.isSelected ? color.secondaryContainer : color.surface }]}
       onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}

@@ -30,7 +30,8 @@ type StateLayer = ReturnType<typeof PlatformColor>
 
 /**
  * Material's pressed state layer, by the role of the content it lies under: the color of a button's ripple
- * (`androidRipple={{ color: pressed.onSurface }}`), the role at 10%.
+ * (`androidRipple={{ color: pressed.onSurface }}`), the role at 10%. It stays the same when the press changes the
+ * button's look: Gesture Handler draws a new ripple for a new color, and loses the one under the finger.
  */
 export const pressed = Object.fromEntries(
   Object.entries(pressedRoles).map(([role, resource]) => [role, PlatformColor(`@color/${resource}`)]),

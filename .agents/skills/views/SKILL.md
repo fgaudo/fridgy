@@ -132,7 +132,8 @@ nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a
 - what can be pressed is Gesture Handler's `Touchable`, with its role (`accessibilityRole='button'`), its state
   (`accessibilityState={{ disabled, selected }}`), `disabled` while it takes nothing, and a ripple in the state layer
   of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is `iconRipple(…)`, Material's
-  40dp circle). Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
+  40dp circle). The ripple keeps its color when the press changes the look (a row selected, a day chosen): a new
+  color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`).
 

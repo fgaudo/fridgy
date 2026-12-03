@@ -144,7 +144,8 @@ const toggle = (
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
       accessibilityState={{ selected: isChosen, disabled: choose._tag !== 'Takes' }}
-      androidRipple={{ color: isChosen ? pressed.onPrimaryFixed : pressed.onSurface }}
+      // An unchosen day's, kept once chosen: the press that chooses it would otherwise lose its ripple (`pressed`).
+      androidRipple={{ color: pressed.onSurface }}
       disabled={choose._tag !== 'Takes'}
       hitSlop={toggleSlop}
       style={[styles.toggle, { backgroundColor: container, borderColor: isChosen ? container : color.outlineVariant }]}
