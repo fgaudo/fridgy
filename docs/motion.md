@@ -383,9 +383,21 @@ font scale of 1.3, with seven, then twelve products, at the real speed):
   collapsed the bar again.
 - **The FAB (verified).** During a drag it is the icon alone, and it has its label back once the scroll ends.
 
+Measured on 2026-12-03, on a Galaxy S21 (Android 15, 120 Hz), in a release signed with the debug key, with 26
+products. Each gesture was sent by `adb shell input swipe` three times, with `dumpsys gfxinfo` reset before each:
+
+- **The bar's frames (measured).** A slow drag across the headline, up or down: 0.7 to 1.5% of the frames late, a
+  median of 6 to 8 ms, the 99th percentile 12 to 14 ms. A fling from the top and the fling back: 1 to 3% late, a
+  median of 9 ms, the 99th percentile 11 to 13 ms. No missed vsync in any run.
+- **A late draw lags, and drops no frame (measured).** A drag in the middle of the list, under the collapsed bar,
+  where the program draws nothing, lost as many frames (1.1 to 1.4%). Android's Settings, with the same gestures,
+  lost 0.4 to 2.6%, at a median of 6 ms: Home's frames cost more, from its rows, and still meet the deadline.
+- **The lag (seen).** The owner, on the same phone, saw no reason to change how the bar follows the scroll. So the
+  scroll stays a message, and nothing moves to the UI thread.
+
 Not yet seen:
 
-- **The frames of the bar and the FAB**, and how the FAB's width moves at the real speed.
+- **How the FAB's width moves at the real speed**, and its frames.
 
 - **A row arriving as Home enters.** A product added in AddProducts should open its place as AddProducts sinks
   (decision 4 of "Home's rows"); the frames were not caught.

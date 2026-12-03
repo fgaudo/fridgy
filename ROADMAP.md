@@ -23,29 +23,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### 1. Home's scroll, seen on a phone
-
-**Model and effort.** Opus 5.5, `medium`: a measurement, and no change to the code.
-
-**Depends on** the owner's phone, and a release build made as the `android-release` skill says.
-
-**Why.** Every scroll event is a message through `update`, the root's `makeModel` and React; the twenty steps of
-`collapse` soften it. The runtime says what a step at each event costs, and that such a value is sent once, as its
-events end, unless the program follows each. The emulator keeps no frame rate (`docs/motion.md`).
-
-**How.**
-
-- Android scrolls the list on the UI thread, whatever the program does. What the program draws may be late: the
-  bar's fades and the add button. To check first: whether a late draw drops a frame, or only lags behind the list.
-- The frames come from `adb shell dumpsys gfxinfo net.gaudo.fridgy` (`reset` before, as the `android-release`
-  skill says), over a list long enough to fling: a slow drag across the headline, a fling, the way back.
-- The lag is the owner's to judge, by eye: whether the bar is seen to follow the list late.
-- Should frames drop, or the bar be seen late, a step is written here: what follows the scroll alone, and the
-  program does not decide by, is the platform's to keep, moved on the UI thread. Where the list rests and whether
-  it scrolls stay messages. Otherwise nothing changes.
-
-**Done when** `docs/motion.md` ("Verified, and not") says what was measured and what was seen, on which phone, and
-when; and the step that follows is written here, if one does.
+Nothing: the next step is one the owner takes up from below.
 
 ## Any time
 
