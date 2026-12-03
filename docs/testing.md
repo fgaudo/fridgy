@@ -84,7 +84,7 @@ reaches triggers that make every write of a product or a setting fail, while rea
 debug build: the script goes through `run-as`, which a release refuses. It stops the app, which is then opened
 again. Then:
 
-- add a product on the page that adds products: `Couldn't add the product`, 16dp above the dock, which does not
+- add a product on the page that adds products: `Couldn't add the product`, 16dp above the dock's buttons, which does not
   move, the name and the digits kept;
 - edit a product and save it: `Couldn't save the product`, 16dp above "Save";
 - pick another date order, on either page: `Couldn't save the date order`;

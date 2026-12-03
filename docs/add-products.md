@@ -27,26 +27,26 @@ name's supporting line and the scan button.
 
 ### On the reference
 
-The column fits 320×640dp with 4dp to spare, every size a Material one (`date-entry.md`, "The page"):
+The column fits 320×640dp exactly, every size a Material one (`date-entry.md`, "The page"):
 
 | Part                                                                 | Height |
 | -------------------------------------------------------------------- | ------ |
 | The app bar                                                          | 64     |
 | The name: 8 above the field, the field 56, 4, the supporting line 16 | 84     |
-| The date: 16, "Expires on" 20, 8, the line of days 40, 16            | 100    |
+| The date: 16, "Expires on" 20, 8, the line of days 56, 12            | 112    |
 | The panel: 16, the digits 28, 8, four keys of 56 with 8 between      | 300    |
-| The dock: 16, the buttons 56, 16                                     | 88     |
-| In all                                                               | 636    |
+| The dock: 12, the buttons 56, 12                                     | 80     |
+| In all                                                               | 640    |
 
-The keys are Material's medium buttons, the days offered its small ones, side by side; the margins are 16dp, a
-compact window's. The column sits at the bottom, over the dock: what a screen has beyond the reference goes above
-the name.
+The keys are Material's medium buttons, and so are the days offered, side by side; the margins are 16dp, a
+compact window's. The dock is Material's bottom app bar's height, 80dp. On a taller screen the name and the date are
+centered between the app bar and the panel, the first 16dp beyond the reference between them.
 
 These are sizes of the date's own view (`src/app/programs/expiration/view.tsx`), so the page that edits a product
 takes them too. It has no supporting line, so it is 20dp shorter.
 
-With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 84 + 100 + 88 is
-336dp, which leaves the keyboard 304dp. The 16dp above the buttons are the dock's, not the keypad's, so that they
+With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 84 + 112 + 80 is
+340dp, which leaves the keyboard 300dp. The 12dp above the buttons are the dock's, not the keypad's, so that they
 stay when the column scrolls the keypad away.
 
 ### The name
@@ -167,7 +167,7 @@ scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
   under the scanner and while the page waits, it keeps its look; during the lookup it is drawn disabled.
 - **The back button**: closes the scanner; is held while a product is added; otherwise leaves the page.
 - **The close button** is under the layer during the acknowledgement, and takes nothing then.
-- **The snackbar** stands 16dp above the dock, over every layer: the page draws it in a frame of its own over the
+- **The snackbar** stands 16dp above the dock's buttons, over every layer: the page draws it in a frame of its own over the
   window, which keeps clear of the keyboard and the system bars as the page does.
 
 ## Elsewhere

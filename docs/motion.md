@@ -322,17 +322,17 @@ Nothing in the date entry moves or fades: what a key or a tap changes is drawn a
   text of the chosen toggle would vanish for a moment on the dark scheme's surface.
 - **The chosen toggle's shape is the one thing that moves** (asked by the owner on 3 December 2026). In Material's
   connected button group the chosen toggle is round, the others keep 8dp inner corners; drawn at once, a round
-  toggle beside a square-cornered one looked odd. Its inner corners grow from 8dp to 20dp as it is chosen, and the
+  toggle beside a square-cornered one looked odd. Its inner corners grow from 8dp to 28dp as it is chosen, and the
   one it leaves shrinks back, together, while the fill and the text change at once, as above.
   - **The platform drives it**, with Reanimated's CSS transition on the four corners (`motion.toggleShape`). Start,
     end and duration are known at the tap. A toggle drawn anew (a day that comes with a digit) takes its corners at
     once.
   - **The fast spatial spring**, both ways, as Compose's toggle buttons: 285 ms, the corners passing their end by
-    about 9.5% before they settle (decision 6). On the chosen toggle the overshoot is not seen: past 20dp, the two
+    about 9.5% before they settle (decision 6). On the chosen toggle the overshoot is not seen: past 28dp, the two
     corners on a side are longer than the toggle, and Android scales them back to a half circle (measured frame by
     frame on 3 December 2026: the corner reaches its end in about 5 frames, and does not pass it). The toggle left
     should dip about 1dp under its 8dp before it settles, which was not measured.
-  - **The corners are numbers, never `shape.full`**: 20dp, half the toggle's 40dp. A transition needs two numbers,
+  - **The corners are numbers, never `shape.full`**: 28dp, half the toggle's 56dp. A transition needs two numbers,
     and Android scales every radius down when two on a side overflow it. A font large enough to grow the toggle
     past 40dp leaves its round corners a little short of a half circle.
 

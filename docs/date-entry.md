@@ -24,13 +24,14 @@ Both pages, read from the top:
 
 1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
 2. **The name's field**, at the top of the column.
-3. **The cluster**, 16dp under the name and 16dp over the panel.
+3. **The cluster**, 16dp to 32dp under the name and 12dp over the panel.
 4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save").
 
 Every size is a Material one, the same on every screen: the reference fits it with no scroll, and a smaller screen
-or a larger font scrolls. The name, the cluster and the panel sit together at the bottom, and what a taller screen
-adds goes above the name, under the app bar. Decided with the owner on 3 December 2026, after the rules that grew
-the keys and the room with the screen (see "Ruled out").
+or a larger font scrolls. What a taller screen adds goes first between the name and the cluster, up to 16dp, and
+the rest centers the two between the app bar and the panel. Decided with the owner on 3 December 2026, after the
+rules that grew the keys and the room with the screen (see "Ruled out"); the centering and the gap the same evening,
+on the owner's phone.
 
 ### The cluster
 
@@ -45,10 +46,10 @@ the keys and the room with the screen (see "Ruled out").
 
 ### The date
 
-What the digits mean, on one line across the page: the date alone large (32sp, `headlineLarge`, its 40dp line),
+What the digits mean, on one line across the page: the date alone large (32sp, `headlineLarge`) on a line as tall as a toggle,
 the days proposed as toggles side by side.
 
-- **Each day proposed is a toggle**, Material's small outlined toggle button (40dp, `labelLarge`), half the line,
+- **Each day proposed is a toggle**, Material's medium outlined toggle button (56dp, `titleMedium`), half the line,
   in Material's connected button group: 2dp apart, the inner corners at 8dp (`shape.small`), the outer ones round,
   and the chosen toggle round all over. A lone day is a button alone, round. The group says "one of these", as
   the segmented button did, which Material 3 Expressive replaces with it; a segmented button wants two segments at
@@ -126,10 +127,14 @@ the days proposed as toggles side by side.
   hint over the keys. The order's placeholders, `DD / MM / YY`, dimmer, stay while digits name no day yet.
 - **No day possible**: "Not an upcoming date", in the error's color. Typing cannot reach it (see "The digits");
   the time passing can.
-- **One line, always 40dp**: the toggles and the date alone are as tall, so nothing moves as a second day comes or
+- **One line, always 56dp**: the toggles and the date alone are as tall, so nothing moves as a second day comes or
   goes. One day takes the first half; "No expiration", the placeholders or the error take the whole line. At a
   large font the line grows, and the column scrolls.
-- **A toggle is 40dp tall**, Material's small button, its touch target 48dp (`hitSlop`).
+- **A toggle is 56dp tall**, Material's medium button, with a small one's 16dp sides: medium's 24dp wrapped
+  `Jan 25, 2027` onto two lines on the reference, beside a toggle on one. Chosen by the owner over the small button
+  (40dp, `labelLarge`) on 3 December 2026, on the phone: its text reads better. The 16dp it adds came from the dock,
+  now Material's bottom app bar's 12dp over and under the buttons, and from the cluster's 16dp over the panel, now
+  12dp (`add-products.md`, "On the reference").
 - **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration", in
   the first place, not a toggle; the digits' line says "Type a new date to change it". The first key starts a new
   date: a digit begins it, and the backspace, pressed or held, removes the stored date, whose digits were never seen.
@@ -182,7 +187,8 @@ is seen.
 ### On other screens
 
 - **The reference** (320×640dp) fits with no scroll (`add-products.md`, "On the reference").
-- **Taller than the reference**: the same sizes, and the room above the name. On the owner's phone, about 137dp.
+- **Taller than the reference**: the same sizes; the first 16dp between the name and the cluster, the rest above
+  the name and under the cluster alike. On the owner's phone, about 133dp.
 - **Below the reference** (the keyboard open, a large font), the column scrolls and the button stays docked, as
   today.
 - **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app anyway and nothing is
@@ -206,6 +212,12 @@ the emulator (API 37) both pages on the reference with no scroll, no digits, one
 (`Jan 25, 2027` fits its half), and Add at 200%, where the column scrolls with its keys whole; on the owner's phone,
 the name and the date right over the panel.
 
+The toggles at Material's medium size, the cluster centered with its gap, and the dock at 12dp, the same evening, on
+the dev build (`README.md`, "Develop on a device"): in the emulator (API 37), Add on the reference with no scroll,
+two days side by side each on one line, and at 200%, where the column scrolls with its keys whole and both days wrap
+alike; on the owner's phone, Edit centered with the gap at
+32dp, and the medium toggles, which the owner chose there.
+
 ## Ruled out
 
 - **Leaving Material.** Single-purpose apps in Material (Google's Clock, Calculator, Phone) look neither empty nor
@@ -219,7 +231,9 @@ the name and the date right over the panel.
   Material's, and the growth took nested flex rules that Yoga measured inconsistently. Dropped by the owner on
   3 December 2026: the sizes are Material's, and what does not fit the reference is rethought, not shrunk.
 - **The cluster centered between the name and the panel**, the first step after: on a taller screen it floated
-  apart from both. The name and the cluster sit on the panel instead.
+  apart from both. The name and the cluster are centered together instead, as one block.
+- **The name and the cluster sitting on the panel**, the step after that: a taller screen left its whole height
+  under the app bar. Replaced by the owner on 3 December 2026.
 - **An element added to fill the room**, such as a preview of the product's disc. At the reference there is no
   room for it, so it would have to vanish on small screens: what can vanish was not needed.
 - **Decorating the background** (gradients, textures): not Material, and reads as filler.
@@ -249,7 +263,7 @@ the name and the date right over the panel.
 - The `views` skill's "the keypad, which types the date and nothing else": the keypad types the date's digits and
   picks the order they are read in.
 - The `views` skill gains how a page uses the height beyond the reference: Material's sizes on every screen, and
-  what is left above the page's content; nothing that appears or vanishes with the height.
+  what is left around the page's content; nothing that appears or vanishes with the height.
 - `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
   `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
 - `src/libs/dates/digit-dates.ts`: a year is two digits, read in a window that slides with today; `MAX_DIGITS` is

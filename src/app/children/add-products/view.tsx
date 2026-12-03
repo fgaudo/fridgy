@@ -35,10 +35,13 @@ const styles = StyleSheet.create({
   bar: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   title: { ...type.titleLargeEmphasized, flex: 1, paddingHorizontal: 4, color: color.onSurface },
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  // The name and the date sit right over the panel: what a taller screen adds goes above them.
-  column: { flexGrow: 1, justifyContent: 'flex-end' },
+  column: { flexGrow: 1 },
+  // The name and the date, centered between the app bar and the panel in what a taller screen adds.
+  form: { flexGrow: 1, justifyContent: 'center' },
   name: { width: '100%', maxWidth: 480 + 2 * 16, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8 },
-  room: { paddingHorizontal: 16, paddingVertical: 16 },
+  // 16dp to 32dp between the name and the date: the spare height fills it first, then centers the two.
+  spare: { flexGrow: 1, maxHeight: 16 },
+  room: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -62,8 +65,9 @@ const styles = StyleSheet.create({
   spinner: { position: 'absolute' },
   supporting: { ...type.bodySmall, minHeight: 16, paddingTop: 4, paddingHorizontal: 16, color: color.onSurfaceVariant },
   link: { color: color.primary, textDecorationLine: 'underline' },
-  // Under the keypad, on the panel's color. The 16dp above are the dock's: the keypad scrolls away under the keyboard.
-  dock: { padding: 16, backgroundColor: color.surfaceContainer },
+  // Under the keypad, on the panel's color, 12dp over and under the buttons, as Material's bottom app bar. The 12dp
+  // above are the dock's: the keypad scrolls away under the keyboard.
+  dock: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surfaceContainer },
   docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
   add: {
     flex: 1,
@@ -95,11 +99,11 @@ const styles = StyleSheet.create({
   },
   cover: { ...StyleSheet.absoluteFill, opacity: 0, backgroundColor: color.surface },
   scannerHint: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 24 },
-  // 16dp above the dock.
+  // 16dp above the dock's buttons.
   snackbar: {
     position: 'absolute',
     right: 16,
-    bottom: 56 + 16 + 16,
+    bottom: 12 + 56 + 16,
     left: 16,
     minHeight: 48,
     justifyContent: 'center',
@@ -324,8 +328,11 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
   return [
     <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, dispatch)}</Box>,
     <ScrollView key='column' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
-      <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
-      <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
+      <Box style={styles.form}>
+        <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
+        <Box style={styles.spare} />
+        <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
+      </Box>
       {Expiration.keypad(shown.date, toDate)}
     </ScrollView>,
     <Box key='dock' style={styles.dock}>

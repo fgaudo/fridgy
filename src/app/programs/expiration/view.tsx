@@ -50,22 +50,23 @@ const styles = StyleSheet.create({
   result: { alignSelf: 'stretch', gap: 8 },
   // One line, as tall as a toggle in every state: nothing moves as a second day comes or goes.
   dates: { flexDirection: 'row', gap: 2 },
-  big: { flex: 1, minHeight: 40, justifyContent: 'center' },
+  big: { flex: 1, minHeight: 56, justifyContent: 'center' },
   bigText: { ...type.headlineLarge, textAlign: 'center' },
-  // Material's small outlined toggle buttons, in a connected button group. Half the line each, a lone one included.
+  // Material's medium outlined toggle buttons, in a connected button group, with a small one's 16dp sides: a date
+  // spelled out fits half the reference's line. Half the line each, a lone one included.
   toggle: {
     flexBasis: '50%',
     flexShrink: 1,
-    minHeight: 40,
+    minHeight: 56,
     justifyContent: 'center',
     paddingHorizontal: 16,
     borderWidth: 1,
   },
-  toggleText: { ...type.labelLarge, textAlign: 'center' },
+  toggleText: { ...type.titleMedium, textAlign: 'center' },
   // The weight tells the typed digits from the added ones even where their colors are alike, as on the chosen toggle.
   Typed: { fontWeight: '700' },
   Added: { fontWeight: '500' },
-  error: { ...type.titleMedium, flex: 1, minHeight: 40, textAlignVertical: 'center', color: color.error },
+  error: { ...type.titleMedium, flex: 1, minHeight: 56, textAlignVertical: 'center', color: color.error },
   // The top of the page's panel: the page docks its buttons under it, on the same color, with the 16dp between.
   keypad: {
     paddingTop: 16,
@@ -96,15 +97,12 @@ const activate = [{ name: 'activate' }] as const
 /** Touchable, its corners moved by a CSS transition. */
 const MorphingTouchable = Animated.createAnimatedComponent(Touchable)
 
-// A round corner is half the toggle's 40dp, not `shape.full`: a transition needs two numbers, and Android scales
+// A round corner is half the toggle's 56dp, not `shape.full`: a transition needs two numbers, and Android scales
 // every radius down when two on a side overflow it, which would square the inner 8dp.
-const roundCorner = 20
+const roundCorner = 28
 
 /** A corner of a toggle: round outside the group and on the chosen toggle, Material's 8dp inside the group. */
 const cornerOf = (isInner: boolean, isChosen: boolean) => isInner && !isChosen ? shape.small : roundCorner
-
-// Pressed, a small button's 40dp reach Material's 48dp of touch.
-const toggleSlop = { top: 4, bottom: 4 } as const
 
 type Tint = typeof color.onSurface
 
@@ -163,7 +161,6 @@ const toggle = (
       // An unchosen day's, kept once chosen: the press that chooses it would otherwise lose its ripple (`pressed`).
       androidRipple={{ color: pressed.onSurface }}
       disabled={isDisabled}
-      hitSlop={toggleSlop}
       style={[
         styles.toggle,
         motion.toggleShape,

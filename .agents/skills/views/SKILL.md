@@ -108,9 +108,10 @@ has a small bar, 64dp. A page is laid out for the reference screen, 320dp wide a
 (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
 a large font makes it. Every size is Material's, the same on every screen: what does not fit the reference is
-rethought, never shrunk under Material's sizes, and nothing grows to fill a taller screen. The height a screen has
-beyond the reference is left where the page's composition puts it (above the name and the date, on the pages that
-type a date), and nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content is at most
+rethought, never shrunk under Material's sizes, and no control grows to fill a taller screen. The height a screen
+has beyond the reference is left where the page's composition puts it (on the pages that type a date, up to 16dp
+between the name and the date, the rest centering them between the app bar and the panel), and nothing appears or
+vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content is at most
 480dp wide, centered, and what is drawn edge to edge (a panel's color) still reaches both edges. Everything is in `src/styles.ts` (`#styles`):
 
 - colors are Material's roles (`color.primaryContainer`), Android's color resources of both schemes

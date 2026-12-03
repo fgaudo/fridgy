@@ -83,7 +83,9 @@ adb reverse tcp:8081 tcp:8081
 bun run start
 ```
 
-`adb reverse` lasts until the device is unplugged. A view is a function, not a React component, so a change to one
+`adb reverse` lasts until the device is unplugged. On Android 17 the app asks for "nearby devices" to reach the
+emulator's host at `10.0.2.2`; refuse it, and set the dev menu's "Debug server host" to `localhost:8081`, which
+`adb reverse` serves. A view is a function, not a React component, so a change to one
 reloads the whole app rather than refreshing it in place: the page shown and the text typed are lost, the stored
 products are not.
 
