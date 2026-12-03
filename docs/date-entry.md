@@ -36,7 +36,9 @@ the keys and the room with the screen (see "Ruled out").
 
 "Expires on" over the date, on the page's left margin.
 
-- **The label** is `labelMedium` in `onSurfaceVariant`. Not `primary`: tried and dropped by the owner.
+- **The label** is `titleSmall` in `onSurface`: it heads the date's section. In `labelMedium` and
+  `onSurfaceVariant` it read as a second supporting line under the name's, its twin in size and color (dropped
+  by the owner on 3 December 2026). Not `primary`: tried and dropped by the owner.
 - **The page that adds products** showed "Product" over the name here, on a second step of its own, and centered
   the block optically, 18dp lower, under the bar's title. On one screen the name is the field above, and the block
   sits under it.

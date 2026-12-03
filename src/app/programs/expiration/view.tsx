@@ -41,7 +41,7 @@ const orderTitles: Readonly<Record<DateOrder.DateOrder, string>> = {
 const rows: ReadonlyArray<ReadonlyArray<Digit>> = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']]
 
 const styles = StyleSheet.create({
-  label: { ...type.labelMedium, color: color.onSurfaceVariant },
+  label: { ...type.titleSmall, color: color.onSurface },
   // As tall as its digits, whatever it shows: the keys under it do not move.
   typing: { minHeight: 28, alignItems: 'center', justifyContent: 'center' },
   digits: { ...type.titleLarge, letterSpacing: 2, color: color.onSurface },
