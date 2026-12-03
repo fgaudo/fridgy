@@ -39,14 +39,13 @@ const styles = StyleSheet.create({
   // panel (`docs/date-entry.md`).
   room: {
     flexGrow: 1,
-    alignItems: 'center',
+    alignItems: 'stretch',
     justifyContent: 'center',
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 34,
   },
-  cluster: { maxWidth: '100%', alignItems: 'flex-start' },
-  heading: { maxWidth: '100%', marginBottom: 16 },
+  heading: { marginBottom: 16 },
   headingLabel: { ...type.labelMedium, color: color.onSurfaceVariant },
   headingName: { ...type.headlineSmall, color: color.onSurface },
   field: {
@@ -405,14 +404,11 @@ const dateStep = (shown: DateShown, activity: DateActivity, dispatch: Tea.Dispat
           {/* By the instance of the date: a tap of a frame drawn for an earlier visit of the step is rejected. */}
           <Fragment key={instance}>
             <Box style={styles.room}>
-              <Box style={styles.cluster}>
-                <Box style={styles.heading}>
-                  <Text style={styles.headingLabel}>Product</Text>
-                  <Text accessibilityRole='header' numberOfLines={1} style={styles.headingName}>{shown.name}</Text>
-                </Box>
-                {Expiration.display(model, toDate)}
+              <Box style={styles.heading}>
+                <Text style={styles.headingLabel}>Product</Text>
+                <Text accessibilityRole='header' numberOfLines={1} style={styles.headingName}>{shown.name}</Text>
               </Box>
-              {Expiration.line(model, toDate)}
+              {Expiration.result(model, toDate)}
             </Box>
             {Expiration.keypad(model, toDate)}
           </Fragment>

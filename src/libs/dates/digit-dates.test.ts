@@ -1,15 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 import * as Arr from 'effect/Array'
 import * as Equal from 'effect/Equal'
+import * as Opt from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Schema from 'effect/Schema'
 import * as fc from 'fast-check'
 import { assertProperty } from '#libs/testing/update.test_support.ts'
 import { arbitrary as order } from './date-order.test_arbitrary.ts'
 import type { DateOrder } from './date-order.ts'
+import { fieldsIn } from './date-order.ts'
 import { arbitrary as anyDay } from './day.test_arbitrary.ts'
 import * as Day from './day.ts'
-import { canComplete, datesOf, digitsOf, MAX_DIGITS } from './digit-dates.ts'
+import { canComplete, datesOf, digitsOf, MAX_DIGITS, readingOf } from './digit-dates.ts'
 
 const digits = fc.string({ unit: fc.constantFrom(...'0123456789'), maxLength: MAX_DIGITS })
 
@@ -151,6 +153,33 @@ describe('datesOf', () => {
     sameDays(datesOf('27122', today, 'YMD'), [day('2027-01-22'), day('2027-12-02')])
     sameDays(datesOf('20261024', today, 'YMD'), [day('2026-10-24')])
     sameDays(datesOf('4040', today, 'YMD'), [])
+  })
+})
+
+describe('readingOf', () => {
+  test('cuts the digits, in the order, into the parts of each day they name, and of no other day', () => {
+    assertProperty([digits, anyDay, order, anyDay], (typed, today, order, other) => {
+      const named = datesOf(typed, today, order)
+      return named.every((date) =>
+        Opt.exists(
+          readingOf(typed, date, today, order),
+          (fields) =>
+            fieldsIn[order].map((field) => fields[field]).join('') === typed && fields.day !== ''
+            && (fields.month !== '' || fields.year === ''),
+        )
+      ) && (named.includes(other) || Opt.isNone(readingOf(typed, other, today, order)))
+    })
+  })
+
+  test('reads the examples as a person would', () => {
+    const today = day('2026-12-03')
+    expect(readingOf('34', day('2027-04-03'), today, 'DMY')).toEqual(Opt.some({ day: '3', month: '4', year: '' }))
+    expect(readingOf('15', day('2026-12-15'), today, 'DMY')).toEqual(Opt.some({ day: '15', month: '', year: '' }))
+    expect(readingOf('15', day('2027-05-01'), today, 'DMY')).toEqual(Opt.some({ day: '1', month: '5', year: '' }))
+    expect(readingOf('1231', day('2026-12-31'), today, 'MDY')).toEqual(Opt.some({ day: '31', month: '12', year: '' }))
+    expect(readingOf('270315', day('2027-03-15'), today, 'YMD')).toEqual(
+      Opt.some({ day: '15', month: '03', year: '27' }),
+    )
   })
 })
 

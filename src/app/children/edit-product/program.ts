@@ -109,9 +109,12 @@ type PageShown = Readonly<{ keyboardInset: number }>
 /** What is drawn in every state but `Loading`: the fields, and the snackbar over them. */
 export type FieldsShown = Readonly<{
   name: string
-  /** The date's segments, field, strip and keypad. */
+  /** The date's toggles, digits and keypad. */
   expiration: Expiration.Model
-  /** Whether saving leaves the product without an expiration: the date concludes on none. */
+  /**
+   * Whether saving removes the product's expiration: the date concludes on none, where the stored product has one.
+   * A product that never expired is saved as "Save" says.
+   */
   withoutDate: boolean
   /** Over the fields. */
   snackbar: SnackbarProgram.Model<Failure>
@@ -338,7 +341,7 @@ export const program = withChildren(children).make({
       keyboardInset,
       name: fields.name,
       expiration,
-      withoutDate: output._tag === 'Never',
+      withoutDate: output._tag === 'Never' && Opt.isSome(state.original.maybeExpirationDate),
       snackbar: children.Snackbar(),
     }
     return Match.valueTags(state.form, {

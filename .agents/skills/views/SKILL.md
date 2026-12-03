@@ -15,15 +15,15 @@ elements. `Root` draws the app with the bridge's `Draw`, inside an error boundar
 ## The model decides, the view draws
 
 A view matches the model's tags and formats its values; it never decides. Before writing a condition in a view,
-ask whether it reads a tag the model gives (`model.line._tag === 'NamingNothing'`: drawing) or computes one from
+ask whether it reads a tag the model gives (`model.result._tag === 'NamingNothing'`: drawing) or computes one from
 data (`model.digits === ''`, `choices.length === 0`, `text.trim().length > 0`, a fallback such as "the name, or
 else the id": deciding). A decision moves to `makeModel`, as a case named for what the screen shows
-(`Hint | Naming | Choosing | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
+(`Placeholder | Choosing | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
 never as a boolean tag, and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
-hint while they name no day yet, the one day they name, the days to pick among with the one named, or that no more
-digits can name one"). What stays in the view: texts, formatting (`formatDay`), styles
-and layout, and matching two tags to one look (a date's chip, disabled while the form is locked and in the
-secondary container when chosen). The model holds exactly what the view draws: a field no view reads is removed.
+days they name, the one named chosen, the placeholders while they name none yet, or that no more digits can name
+one"). What stays in the view: texts, formatting (`formatDay`), styles
+and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and in
+the secondary container when chosen). The model holds exactly what the view draws: a field no view reads is removed.
 
 ## Messages
 
@@ -44,12 +44,12 @@ secondary container when chosen). The model holds exactly what the view draws: a
   on a Galaxy S21 (Android 15, Gboard), on 2 December 2026: fast typing, the keyboard's corrections and
   suggestions, swiping, an accent by a long press, the delete key held, a clearing and a scan, with no key lost,
   none taken back, and the cursor where it was. The emulator's keyboard and `adb shell input text` compose
-  nothing, and prove nothing of this. What the program types into (the date the keypad fills) is no field: a
-  display, a `Text`.
+  nothing, and prove nothing of this. What the program types into (the digits the keypad fills) is no field: a
+  `Text`.
 - A parent's view hands each child's view its own dispatch, `Tea.forwardTo(dispatch, '<Child>')` (with its id
   for a child by id), and the child's model whole; it never reads the model's fields. The child draws its pieces
   where the parent leaves room (Products' list in Home, its subtitle and selection bar in Home's top app bar; the
-  date's display, the line under it and its keypad, in each page that types a date), or its whole screen (the root draws the page shown). A child without
+  date's result and its keypad, in each page that types a date), or its whole screen (the root draws the page shown). A child without
   a view (the snackbar) is drawn by its parent's view from its model, which the parent's model holds.
 - An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each
   page by its name and its instance, which each visit has anew: React reuses an element of the same type in the

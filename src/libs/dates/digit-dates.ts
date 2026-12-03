@@ -52,24 +52,36 @@ const fieldsOf = (digits: string, order: DateOrder, lengths: Readonly<Record<Fie
   return fields
 }
 
-const readingsOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyArray<Day.Day> => [
-  ...(digits.length === 1 || digits.length === 2 ? Opt.toArray(nextDayOfMonth(Number(digits), today)) : []),
+/** A day the digits name, and the digits of each of its parts: none for a part not typed. */
+type Reading = Readonly<{ date: Day.Day; fields: Readonly<Record<Field, string>> }>
+
+const readingsOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyArray<Reading> => [
+  ...(digits.length === 1 || digits.length === 2
+    ? Opt.toArray(nextDayOfMonth(Number(digits), today)).map((date) => ({
+      date,
+      fields: { day: digits, month: '', year: '' },
+    }))
+    : []),
   ...[1, 2].flatMap((dayLength) =>
     [1, 2].flatMap((monthLength) => {
       const yearLength = digits.length - dayLength - monthLength
       if (yearLength < 0) return []
-      const { day, month, year } = fieldsOf(digits, order, { day: dayLength, month: monthLength, year: yearLength })
-      switch (yearLength) {
-        case 0:
-          return Opt.toArray(nextDayOf(Number(month), Number(day), today))
-        // Two digits name a year of this century.
-        case 2:
-          return Opt.toArray(dayOf(2000 + Number(year), Number(month), Number(day)))
-        case 4:
-          return Opt.toArray(dayOf(Number(year), Number(month), Number(day)))
-        default:
-          return []
-      }
+      const fields = fieldsOf(digits, order, { day: dayLength, month: monthLength, year: yearLength })
+      const { day, month, year } = fields
+      const maybeDate = (() => {
+        switch (yearLength) {
+          case 0:
+            return nextDayOf(Number(month), Number(day), today)
+          // Two digits name a year of this century.
+          case 2:
+            return dayOf(2000 + Number(year), Number(month), Number(day))
+          case 4:
+            return dayOf(Number(year), Number(month), Number(day))
+          default:
+            return Opt.none()
+        }
+      })()
+      return Opt.toArray(maybeDate).map((date) => ({ date, fields }))
     })
   ),
 ]
@@ -100,8 +112,25 @@ export const digitsOf = (date: Day.Day, order: DateOrder): string => {
  */
 export const datesOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyArray<Day.Day> =>
   /^\d*$/.test(digits)
-    ? Arr.dedupe(Arr.sort(readingsOf(digits, today, order), nearestFirst(today)))
+    ? Arr.dedupe(Arr.sort(readingsOf(digits, today, order).map(({ date }) => date), nearestFirst(today)))
     : []
+
+/**
+ * How `digits` name `date` in `order`, as `datesOf` reads them: the digits of each part, none for a part not typed.
+ * `None` when they do not name it.
+ */
+export const readingOf = (
+  digits: string,
+  date: Day.Day,
+  today: Day.Day,
+  order: DateOrder,
+): Opt.Option<Readonly<Record<Field, string>>> =>
+  /^\d*$/.test(digits)
+    ? Opt.map(
+      Arr.findFirst(readingsOf(digits, today, order), (reading) => reading.date === date),
+      ({ fields }) => fields,
+    )
+    : Opt.none()
 
 /** `value` written in `length` digits, or `None` when it needs more. A field of one digit is never `0`. */
 const written = (value: number, length: number): Opt.Option<string> =>

@@ -31,13 +31,12 @@ const styles = StyleSheet.create({
   // (`docs/date-entry.md`).
   room: {
     flexGrow: 1,
-    alignItems: 'center',
+    alignItems: 'stretch',
     justifyContent: 'center',
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 34,
   },
-  cluster: { maxWidth: '100%', alignItems: 'flex-start' },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -185,8 +184,7 @@ const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<M
     <ScrollView key='fields' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
       <Box style={styles.name}>{nameField(shown, activity, dispatch)}</Box>
       <Box style={styles.room}>
-        <Box style={styles.cluster}>{Expiration.display(shown.expiration, toDate)}</Box>
-        {Expiration.line(shown.expiration, toDate)}
+        {Expiration.result(shown.expiration, toDate)}
       </Box>
       {Expiration.keypad(shown.expiration, toDate)}
     </ScrollView>,

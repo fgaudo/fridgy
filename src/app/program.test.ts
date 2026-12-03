@@ -118,12 +118,11 @@ const deletionShown = (model: Model) =>
     ({ products: { list } }) => list._tag === 'Available' ? Opt.some(list.deletion._tag) : Opt.none(),
   )
 
-/** The days the date's digits name, as the line under the display spells them or offers them. */
+/** The days the date's digits name, as the toggles under them offer them. */
 const daysNamed = (model: Model) =>
   Opt.match(expirationShown(model), {
     onNone: () => [],
-    onSome: ({ line }) =>
-      line._tag === 'Naming' ? [line.date] : line._tag === 'Choosing' ? line.choices.map(({ date }) => date) : [],
+    onSome: ({ result }) => result._tag === 'Choosing' ? result.choices.map(({ date }) => date) : [],
   })
 
 /** Adds Milk, which never expires, from the first step, and leaves the page: Home lists it, under the first id. */

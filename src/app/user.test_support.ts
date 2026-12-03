@@ -251,11 +251,9 @@ const onExpiration = (pick: (model: Expiration.Model) => Opt.Option<Expiration.M
         : Opt.none()
     )(model)
 
-/** The keypad's key of a digit, while a digit can be typed. */
+/** The keypad's key of a digit, while it can be typed. */
 export const typeDigit = (digit: Expiration.Digit) =>
-  onExpiration(({ maybeKeys }) =>
-    Opt.flatMap(maybeKeys, ({ maybeTypeDigit }) => Opt.map(maybeTypeDigit, (keys) => keys[digit]))
-  )
+  onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ typeDigit }) => typeDigit[digit]))
 
 /** The keypad's backspace, held, while there is a date to clear. */
 export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ maybeClearDate }) => maybeClearDate))

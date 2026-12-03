@@ -146,8 +146,8 @@ describe('AddProducts update', () => {
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string(), anyDay, (before, inputValue, date) => {
       const model = makeModel(before)
-      const named = model._tag === 'Dating' && model.expiration.model.line._tag === 'Choosing'
-        ? model.expiration.model.line.choices.map((choice) => choice.date)
+      const named = model._tag === 'Dating' && model.expiration.model.result._tag === 'Choosing'
+        ? model.expiration.model.result.choices.map((choice) => choice.date)
         : []
       // The order's key reads the digits in the next order, and no other.
       const next = model._tag === 'Dating' && model.expiration.model.order._tag === 'Known'

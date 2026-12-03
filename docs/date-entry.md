@@ -1,9 +1,10 @@
 # Design: the date entry, redrawn
 
 Decided with the owner on 3 December 2026, from mockups at 320×640dp, 384×777dp and 412×843dp between the system
-bars, and implemented the same day. It changes the second step of `add-products` and the page that edits a
-product, which both draw the date's program, `src/app/programs/expiration/`: its view gives three pieces, the
-display (with "Expires on"), the line under it and the keypad, which each page places. What
+bars, and implemented the same day; the date shown as toggles, and the digits on the panel, decided with the owner
+the same day on the phone, after the first try (see "Ruled out"). It changes the second step of `add-products` and
+the page that edits a product, which both draw the date's program, `src/app/programs/expiration/`: its view gives
+two pieces, the result (with "Expires on") and the keypad (with the digits), which each page places. What
 [`edit-product.md`](edit-product.md) decides of the program, its states and its rules stands, but for what this
 document changes.
 
@@ -22,50 +23,53 @@ Both pages, read from the top:
 1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
 2. **Edit product only: the name's field**, as today, at the top of the column.
 3. **The cluster**, centered in the room between the app bar and the panel.
-4. **The panel**: the keypad, and the page's filled button ("Add", "Save") under it.
+4. **The panel**: the digits as typed, the keypad, and the page's filled button ("Add", "Save") under it.
 
 ### The cluster
 
-Pairs of a label and a value, aligned on their left edge, the whole block centered across the page:
+Pairs of a label and a value, on the room's left edge, the block centered between the app bar and the panel:
 
-- **Add products**: "Product" over the name, then 16dp, then "Expires on" over the display. The name is
+- **Add products**: "Product" over the name, then 16dp, then "Expires on" over the date. The name is
   `headlineSmall` (24/32), on one line, cut with an ellipsis past the page's width.
-- **Edit product**: "Expires on" over the display. The name is the field above.
+- **Edit product**: "Expires on" over the date. The name is the field above.
 - **The labels** are `labelMedium` in `onSurfaceVariant`, both alike. Not `primary`: tried and dropped by the owner.
-  A value starts right under its label: the display's line height is tight (44 for 40sp), so that its digits sit
-  as close under "Expires on" as the name under "Product".
-- **Under the display**, centered, what the digits mean:
-  - the hint of how to type a date, while the digits name no day yet;
-  - **one day: a line of text** that spells it ("15 Dec 2026"), the day the button will add;
-  - **several days: the chips**, to pick one, as today;
-  - no day possible: "Not an upcoming date", in the error's color.
 - **Optical centering.** The block is centered between the bottom of the title's text and the panel's top, not
   between the bar's edge and the panel: the bar holds 18dp under its title's line (64dp, a 28dp line centered).
   The room's bottom padding is 18dp more than its top.
 
-### The display
+### The date
 
-The digits as typed, one line: what was typed in `onSurface`, the parts still missing as their placeholders in a
-dimmer tone (`outline`: `15 / MM / YY`), in the order in use. The placeholders tell the order: no other control on
-the page does.
+What the digits mean, large (40sp, `adjustsFontSizeToFit` on one line, never grown to fill the width), across the
+room:
 
-- **The digits are never grouped.** A part is missing while its first digit, at two digits a part, is not typed:
-  `1` shows `1 / MM / YY`, `151` shows `151 / YY`. A day or a month may be one digit, so slashes put between the
-  digits would read them one way (`15/1`), and a part begun is not shown missing. Past six digits nothing is.
-- **Text, not a control.** The display and the line keep their colors while the page's form is locked (a product
-  added, saved): only what takes a press is drawn disabled, so nothing flashes for the frame or two of an add.
+- **Each day the digits name is a toggle**, Material's outlined toggle scaled to the date it holds, as numbers in
+  the order in use: `12 / 12 / 26`, `01 / 02 / 27`. The parts typed are in `onSurface`, those the reading adds (a
+  year, or a month for a day alone) dimmer (`outline`), so that the toggle says what was typed and what was
+  inferred. A day and a month are two digits, a year two or as typed.
+- **One day: its toggle is chosen** already, in `secondaryContainer`: a date typed in full takes no tap more.
+  **Two days** (the most digits name, `DigitDates.datesOf`): neither is chosen until a tap picks one, and "Add" waits.
+- **No day yet**: the order's placeholders, `DD / MM / YY`, dimmer, where the first toggle would be, not pressable.
+  But no digits on a stored product read "No expiration": it is saved never expiring, as the untouched date of a
+  product that never had one shows.
+- **No day possible**: "Not an upcoming date", in the error's color. Typing cannot reach it (see "The digits");
+  the time passing can.
+- **Room for two, always**: the area is as tall as "Expires on" and two toggles, so nothing moves as a second day
+  comes or goes. One day, the placeholders or the error take the first place.
+- **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration", in
+  the first place, not a toggle; the digits' line says "Type a new date to change it". The first key starts a new
+  date: a digit begins it, and the backspace, pressed or held, removes the stored date, whose digits were never seen.
+- **Text, not a control**, but for the toggles: the date keeps its colors while the page's form is locked (a product
+  added, saved), so nothing flashes for the frame or two of an add.
 
-- **A fixed size, 40sp**, scaled by the user's font size, shrunk only to fit the line (React Native's
-  `adjustsFontSizeToFit`, one line), as a calculator's display does. Never grown to fill the width: a size that
-  followed the width would change while typing (`15/MM/YY` becomes `15/12/2026`, two characters longer), and
-  would ignore the user's font size.
-- **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration";
-  under it the line "Type a new date to change it", no chips. Digits on their own read two ways (`03/02/2027`).
-  The first key turns the display into digits, as on the page that adds products: a digit starts a new date, and
-  the backspace, pressed or held, removes the date, whose digits were never seen.
-- **Add products never spells out the digits typed.** A day and a month may be one digit, and the year is
-  optional: `15` is the 15th or the 1st of May, `1512` still takes a year. And the display shows what the keys
-  typed: a backspace must erase a digit that is seen. The spelled day is the line or the chip under the display.
+### The digits
+
+On the panel, centered over the keys, small (`titleLarge`): the digits as typed, never cut, since how they read is
+the date's. Before the first, the hint of how to type a date in the order in use. A backspace erases a digit that
+is seen.
+
+- **A digit that leads to no date is not taken**: its key is off where neither it nor any digits after it can name
+  a day the product may expire on (`DigitDates.canComplete`). Typing never ends on an error; a key is off, as past
+  a date's longest.
 
 ### The panel
 
@@ -81,7 +85,7 @@ the page does.
 - **The keypad**: `1` to `9`; bottom row, the order's key, `0`, the backspace.
   - **The order's key** is labelled with the order in use as placeholders (`DD/MM/YY`), in `secondaryContainer`,
     a function key as on a calculator. The label keeps its 14sp whatever the font size: at 200% it would not fit
-    the key, and the display shows the same placeholders, which grow. A press reads the digits in the next order, `DMY`, `MDY`, `YMD` and round,
+    the key, and the date shows the same placeholders, which grow. A press reads the digits in the next order, `DMY`, `MDY`, `YMD` and round,
     and keeps it, as the segmented button did. It replaces the segmented button: the order is chosen once (its
     default is the device's locale, `src/infrastructure/storage/date-order.ts`), and the button took a row of every
     date entry.
@@ -90,15 +94,14 @@ the page does.
     what is seen.
   - **The backspace** erases the last digit; held, it clears them all. The clear key is gone: the order's key took
     its place.
-- **The line under the display** is as tall as a chip (32dp), whatever it shows: the cluster, centered, does not
-  move as the chips come and go.
 - **The button** is docked under the keypad, on the panel's color, as today. With the keyboard open (Edit's name),
   the column scrolls under it, the panel's color continuing.
 
 ### On other screens
 
-- **The reference** (320×640dp) fits with about 6dp to spare, keys at 56dp: one row fewer than today (the
-  segmented button), a display taller than the field it replaces.
+- **The reference** (320×640dp) does not fit: with the room for two dates and the digits' line, the column scrolls
+  about one row of keys (seen in the emulator), and the button stays docked. Set aside by the owner on 3 December
+  2026 while the toggles were tried: `ROADMAP.md` has it.
 - **Below the reference** (the keyboard open, a large font), the column scrolls and the button stays docked, as
   today.
 - **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app anyway and nothing is
@@ -106,10 +109,11 @@ the page does.
 
 ## Seen
 
-On 3 December 2026, on a release in the emulator (API 37): both pages on the reference (keys at 57dp, nothing
-scrolls), on the AVD's own screen (411×842dp between the bars, keys at 80dp), at 200% (the column scrolls, the
-button stays docked, with the keyboard open on Edit's name too), in both themes, a change of theme keeping the
-page. Not yet on the owner's phone: `ROADMAP.md` has the step.
+On 3 December 2026, on a release in the emulator (API 37). The first display, digits with their placeholders: both
+pages on the reference, on the AVD's own screen (411×842dp between the bars, keys at 80dp), at 200% (the column
+scrolls, the button stays docked, with the keyboard open on Edit's name too), in both themes. The toggles: on the
+reference, one day and two, a digit that leads to no date off. The owner tried the toggles on their phone, and asked
+for the room for two and the digits held back; the result is not yet seen there.
 
 ## Ruled out
 
@@ -124,7 +128,14 @@ page. Not yet on the owner's phone: `ROADMAP.md` has the step.
   reference has no room for.
 - **The name centered over the display**, and **the name as the app bar's title**: the owner kept it a label and
   a value; a title cannot be the name on the page that edits it.
-- **Spelling the date out in Add products once the month is typed**: see "The display".
+- **The digits as the display, with the placeholders of the parts still missing** (`15 / MM / YY`), the days
+  named in a line or in chips under it: the first implementation, tried on the owner's phone. Counted two digits a
+  part, `34` showed `34 / MM / YY` over "3 Apr 2027"; cut as the day named reads them, `12`, which names the 12th
+  or February 1, still showed one reading before the user picked. Digits that read two ways have no one cut.
+- **Two digits a part** (`0304` for April 3), which makes every count of digits read one way: more taps for the
+  dates typed most, which the owner ruled out.
+- **Spelling the date out in Add products**: the toggles show the parts typed apart from those inferred, which a
+  spelled date cannot.
 
 ## Rules that change
 
@@ -132,5 +143,6 @@ page. Not yet on the owner's phone: `ROADMAP.md` has the step.
   picks the order they are read in.
 - The `views` skill gains how a page uses the height beyond the reference: an element that grows to a maximum,
   then the room around a centered block; never a gap, and nothing that appears or vanishes with the height.
-- `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order.
+- `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
+  `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
 - `edit-product.md`: the date's description ("The page", "The date"), and the clear key.

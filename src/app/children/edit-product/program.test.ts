@@ -119,8 +119,8 @@ describe('EditProduct update', () => {
     fc.assert(fc.property(state, fc.string({ minLength: 1 }), anyDay, (before, more, date) => {
       const model = makeModel(before)
       const text = `${Opt.match(fieldsOf(before), { onNone: () => '', onSome: ({ name }) => name })}${more}`
-      const shownDays = model._tag !== 'Loading' && model.expiration.line._tag === 'Choosing'
-        ? model.expiration.line.choices.map((choice) => choice.date)
+      const shownDays = model._tag !== 'Loading' && model.expiration.result._tag === 'Choosing'
+        ? model.expiration.result.choices.map((choice) => choice.date)
         : []
       // The order's key reads the digits in the next order, and no other.
       const next = model._tag !== 'Loading' && model.expiration.order._tag === 'Known'
@@ -402,7 +402,7 @@ describe('the model', () => {
     assertProperty([state], (s) => makeModel(s).keyboardInset === s.own.keyboardInset)
   })
 
-  test('shows the name, the date\'s model and the snackbar\'s, and saving without a date when the date concludes on none', () => {
+  test('shows the name, the date\'s model and the snackbar\'s, and saving without a date when the date concludes on none where the product had one', () => {
     assertProperty([shown], (s) => {
       const model = makeModel(s)
       const fields = Opt.getOrThrow(fieldsOf(s))
@@ -413,7 +413,8 @@ describe('the model', () => {
           model.snackbar,
           Opt.map(snackbarOf(s).maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
         )
-        && model.withoutDate === (Expiration.program.output(date)._tag === 'Never')
+        && model.withoutDate
+          === (Expiration.program.output(date)._tag === 'Never' && Opt.isSome(s.own.original.maybeExpirationDate))
     })
   })
 
@@ -490,6 +491,14 @@ describe('the model', () => {
       expect(Opt.isSome(save(opened({ date: typed('06112026') })))).toBe(true)
       expect(withoutDate._tag === 'Editing' && Opt.isSome(withoutDate.maybeSave) && withoutDate.withoutDate).toBe(true)
       expect(Opt.isSome(save(opened({ original: everlasting, date: typed('0612') })))).toBe(true)
+    })
+
+    // "Save without date" on a product that never expired would name a change that is not there.
+    test('offers "Save" on a product that never expired, its date untouched or emptied', () => {
+      const untouched = makeModel(opened({ original: everlasting }))
+      const renamed = makeModel(opened({ original: everlasting, name: 'Sea salt', date: typed('') }))
+      expect(untouched._tag === 'Editing' && untouched.withoutDate).toBe(false)
+      expect(renamed._tag === 'Editing' && Opt.isSome(renamed.maybeSave) && renamed.withoutDate).toBe(false)
     })
 
     test('saves the day the digits name, the creation date kept', () => {

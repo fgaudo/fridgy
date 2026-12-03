@@ -28,22 +28,22 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 **Depends on** nothing. It comes before step 2, which sees the views as the steps before it leave them.
 
-**Why.** The date entry was redrawn on 3 December 2026 as [`docs/date-entry.md`](docs/date-entry.md) says, and seen
-in the emulator ("Seen" there), not on a phone. A release with it was installed on the owner's phone the same day,
-over the one before, its products kept.
+**Why.** The date entry was redrawn on 3 December 2026 as [`docs/date-entry.md`](docs/date-entry.md) says: the days
+the digits name as toggles, the digits over the keys, a digit that leads to no date held back. The owner chose the
+toggles on their phone the same day; the last of it, the room for two and the digits held back, was installed there
+over the one before, its products kept, and is not yet seen.
 
-**How.** The owner looks at both pages on the phone, in both themes. To judge, each found while implementing:
+**How.** The owner looks at both pages on the phone, in both themes. Open:
 
-- **The cluster moves sideways as digits are typed.** It is centered, as decided, and its width is the display's,
-  which changes with every digit (`15 / MM / YY`, `3112 / YY`, `311200`): "Product" and the name move with it. To
-  keep it still, the block could be as wide as the widest the display gets, or the labels centered too.
-- **The placeholders count two digits a part.** In `MDY`, `15` shows `15 / DD / YY`, though the digits are read as
-  January 5 or the 15th: the line under the display says which.
+- **The reference does not fit.** The room for two dates and the digits' line make the column scroll by about one
+  row of keys on 320×640dp, which the owner set aside while the toggles were tried. Every page must fit it
+  (`android-release` skill): what to make smaller (the toggles' 40sp and 56dp, the gap, the digits' line, the
+  optical padding of the room) is decided with the owner, then measured in the emulator.
 - **The backspace held clears without vibrating.** `docs/haptics.md` gives a long press `LongPress`; on a key,
   whether it should is the owner's to decide.
 
-**Done when** the owner has looked, what was found is fixed or written here as a step, and the phone is added to
-"Seen" in `docs/date-entry.md`.
+**Done when** both pages fit the reference, the owner has looked on the phone, what was found is fixed or written
+here as a step, and the phone is added to "Seen" in `docs/date-entry.md`.
 
 ### 2. The app on effect-tea 0.10.0, seen on the emulator
 
@@ -66,10 +66,10 @@ at:
   `views` skill): typing, a clearing that keeps the keyboard up, a scan that replaces the name, a key typed just
   before "Add" and "Save". After a product found the field is no longer focused, where its key made it anew and
   focused it before: the owner judges whether the keyboard should come up there.
-- **The date**, drawn in three pieces by one view for both pages (`src/app/programs/expiration/view.tsx`): the
-  display with "Expires on", the line under it and the keypad, which each page places as `docs/date-entry.md`
+- **The date**, drawn in two pieces by one view for both pages (`src/app/programs/expiration/view.tsx`): the
+  result with "Expires on", and the keypad with the digits over it, which each page places as `docs/date-entry.md`
   says, the keypad on a panel whose color reaches under the navigation bar. Its keys take nothing until the order
-  is read, a moment after the date is first shown: nothing should be seen of it, the display and the line blank. On `EditProduct` the date is
+  is read, a moment after the date is first shown: nothing should be seen of it, the result and the digits blank. On `EditProduct` the date is
   there from the page's start, and reads the order while the page waits for the clock: the fields come at the
   first tick. On `AddProducts` it is drawn under the number of its instance: the second step, dismissed and shown
   again, starts with no digits, and a product added from it leaves none for the next.

@@ -33,7 +33,7 @@ decided".
 1. A tap on a product's row in Home opens the page; a long press keeps selecting. Once something is selected, a
    tap selects too, as Material's lists do.
 2. The page edits the name and the expiration date; the creation date stays what it was.
-3. The date entry (the display of the digits, the line or the chips of the days they name, the keypad) is
+3. The date entry (the toggles of the days the digits name, the digits as typed, the keypad) is
    one program, `src/app/programs/expiration/`, with its view and the setting of its order, which both pages
    declare as a child; the rules of typing a date are functions of `src/libs/dates/digit-date-entry.ts`. Taken
    first as "only the rules shared", and replaced on 2026-11-26 (see "Sharing the date entry").
@@ -51,17 +51,16 @@ decided".
 2. **The page.** Material's full-screen dialog, laid out as the second step of `add-products` is, read from the
    top: the app bar with its close button and the title "Edit product"; the name's outlined text field, with
    the product's name in it and a clear button, not focused (the keyboard would cover the keypad, and the user
-   may have come for the date); centered under it, "Expires on" over the stored date spelled out ("No expiration"
-   for a product that never expires), and the line under it; at the bottom, the keypad's panel, and the filled
-   button "Save" docked under it (`date-entry.md`). The fields appear once the order and the time are known, a moment after the page opens (see "The
+   may have come for the date); under it, "Expires on" over the stored date spelled out ("No expiration" for a
+   product that never expires); at the bottom, the keypad's panel, with the digits typed over the keys, and the
+   filled button "Save" docked under it (`date-entry.md`). The fields appear once the order and the time are known, a moment after the page opens (see "The
    program"). The fields' column scrolls when the screen is shorter than it (the keyboard open, a large font), as
    the `android-release` skill says of every page, and "Save" stays in sight, above the navigation bar or the
    keyboard.
-3. **The line under the display** says what it means, as on the page that adds products: on the untouched stored
-   date, "Type a new date to change it"; then the hint of how to type a date in the order in use while the digits
-   name no day yet (none, or the fifth to the seventh digit of a date typed with its year), the one day the digits
-   name, spelled out, or the chips of the days they name, or `Not an upcoming date` in the error's color once no
-   more digits can name a day the product may expire on.
+3. **The date and the digits**, as on the page that adds products: on the untouched stored date, the date spelled
+   out, and over the keys "Type a new date to change it"; then the digits as typed over the keys (the hint before
+   the first), and as the date the toggles of the days they name, the only one chosen, the placeholders while they
+   name none yet. A digit after which no day the product may expire on can be named is not taken.
 4. **The date.** The keypad types and erases the digits, as on the page that adds products, and the backspace held
    clears them. On the untouched stored date, a digit starts a new date, and the backspace, pressed or held, removes
    the date, which removes the expiration: its digits are not shown, so none of them is erased. A product that never
@@ -69,10 +68,11 @@ decided".
    cleared, and the untouched stored date stays, spelled out (`date-entry.md`). The days offered are those the digits name on or after the day the product was
    created, or on or after its stored date (`Product.canBeEditedToExpireOn`, `docs/dates.md`): a past date can be
    entered with its year, since the user may be correcting a typo or recording a product bought past its date;
-   without a year, or a month, a day is the next one on or after today, and the chips start from the day nearest
+   without a year, or a month, a day is the next one on or after today, and the toggles start from the day nearest
    today, as `DigitDates.datesOf` reads them. The days are the device's.
-5. **Saving.** The button reads "Save without date" while the date is empty, as "Add without date" on the
-   page that adds products, since the line shows the hint there and not that the product will not expire. The
+5. **Saving.** The button reads "Save without date" while the date is empty on a product that had one, as "Add
+   without date" on the page that adds products: the change is the expiration removed. On a product that never
+   expired it reads "Save", since nothing of its date changes. The
    button is enabled only while the fields describe a valid product (`Product.edit` accepts it)
    that differs from the stored one. A tap disables every control, shows the circular indicator in the button
    and writes the product; when the write has completed, the page leaves, and Home shows the product changed,
@@ -100,7 +100,7 @@ and sharing it would take parameters that describe the caller.
   and drop the day picked, as new digits name other days; `offered` reads the days the digits name, in an order
   from a day, among those allowed; `named` is the day picked while still offered, or else the only one offered;
   `choose` answers `None` when the day is not offered or is the one already named, so that a tap on the chosen
-  chip does nothing; `canComplete` says whether more digits can still name a day allowed, so that a date half
+  toggle does nothing; `canComplete` says whether more digits can still name a day allowed, so that a date half
   typed is not shown as a wrong one. It tries, for each way to cut the digits and each day and month they agree
   with, only the latest year, which is enough because a later day is allowed wherever an earlier one is
   (**verified** against every way of typing more digits after five or more). `digit-dates.ts` has the inverse of `datesOf` for a date's longest form, `digitsOf`
@@ -110,7 +110,7 @@ and sharing it would take parameters that describe the caller.
   program, a rule answering `None` is `reject` in `update` and a key withheld in the model, so that the model
   agrees with `update` by construction; `dispatchViolations` checks it on the real view.
 - **The date's state machine, its model and its view** (the date as stored or typed, the order and its
-  setting, the display, the line, the chips and the keypad) are one program,
+  setting, the toggles, the digits and the keypad) are one program,
   `src/app/programs/expiration/`, a child of both pages. Its page tells it the time and whether the form is
   locked (`PageChanged`, by its declaration's `tell`), starts it from the stored product or none (its flags),
   and reads what it concludes as its `output`: `Undecided`, `Never` or `On { day }`. An order that could not be
@@ -160,8 +160,8 @@ form one union: `Loading | Editing | Saving | Gone`.
 - **The back button** is the root's, which tells the page each press (`external`): the press leaves the page, or
   is held while saving, so that the platform does not leave the app.
 - **The view** is the app bar and the name field of `add-products`, the latter without the scanner's button and
-  the supporting text, the date's pieces (`programs/expiration/view.tsx`: the display, the line and the keypad,
-  placed as `date-entry.md` says), the snackbar and the button, with the
+  the supporting text, the date's pieces (`programs/expiration/view.tsx`: the result and the keypad, placed as
+  `date-entry.md` says), the snackbar and the button, with the
   button's label following what the date concludes (`withoutDate`) and the controls disabled while `Saving` and
   `Gone` (the close button stays in `Gone`). `Loading` draws the app bar alone. The root keys the page by its name
   and its instance, rising and sinking as `AddProducts` does. No acknowledgement: the page leaves, and the list shows
