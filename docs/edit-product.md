@@ -100,8 +100,8 @@ and sharing it would take parameters that describe the caller.
   after a key, or `None` when the key does not apply (a date's longest already typed, nothing to erase or clear),
   and drop the day picked, as new digits name other days; `offered` reads the days the digits name, in an order
   from a day, among those allowed, each with how the digits fall in its parts: the day named, and the nearest other
-  day more digits would name, cut another way (`date-entry.md`, "Which days");
-  `named` is the day picked while still offered, or else the day offered named, none of two read either way;
+  day more digits would name, cut another way, or the other of two read either way (`date-entry.md`, "Which days");
+  `named` is the day picked while still offered, or else the day offered named;
   `choose` answers `None` when the day is not offered or is the one already named, so that a tap on the chosen
   toggle does nothing; `canComplete` says whether more digits can still name a day allowed, so that a date half
   typed is not shown as a wrong one. It tries, for each way to cut the digits and each day and month they agree

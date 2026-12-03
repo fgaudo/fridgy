@@ -34,18 +34,19 @@ export const clear = (entry: Entry): Opt.Option<Entry> => entry.digits !== '' ? 
 export type Offered = Data.TaggedEnum<{
   /** No digits, or none that name or lead to a day allowed. */
   Nothing: object
-  /** Two days the digits name either way, as a day and a month with no year: none is named until one is picked. */
-  Either: Readonly<{ first: DigitDates.Reading; second: DigitDates.Reading }>
-  /** The day named until another is picked, and the nearest other day the digits begin, to pick. */
-  One: Readonly<{ named: DigitDates.Reading; maybeBegun: Opt.Option<DigitDates.Reading> }>
+  /**
+   * The nearest day, named until another is picked, and another to pick: the other reading of digits that read
+   * either way, or the nearest day they begin.
+   */
+  One: Readonly<{ named: DigitDates.Reading; maybeOther: Opt.Option<DigitDates.Reading> }>
 }>
 
 const Offered = Data.taggedEnum<Offered>()
 
 /**
- * The days the entry offers, read in `order` from `today`, among those `isAllowed`. Two only where the digits read
- * as a day and a month either way, neither with a year (`112`: December 1 or February 11). Otherwise the nearest
- * day the digits name (`DigitDates.datesOf`), then the nearest other day that more digits would, cut another way
+ * The days the entry offers, read in `order` from `today`, among those `isAllowed`, the nearest named. Both readings
+ * where the digits read as a day and a month either way, neither with a year (`112`: February 11, then
+ * December 1). Otherwise the nearest day the digits name (`DigitDates.datesOf`), then the nearest other day that more digits would, cut another way
  * (`1`, day first: the 1st, then the 10th to the 19th; `10`: the 10th, then the 1st of a month `0▒`,
  * `DigitDates.nearestBegun`). Naming none, the nearest day ahead that more digits would (`344`: April 3, 2040,
  * `DigitDates.nearestCompletion`).
@@ -67,24 +68,23 @@ export const offered = (
       entry.digits === '' ? Opt.none() : DigitDates.nearestCompletion(entry.digits, today, order, isAllowed),
       {
         onNone: () => Offered.Nothing(),
-        onSome: (completion) => Offered.One({ named: completion, maybeBegun: Opt.none() }),
+        onSome: (completion) => Offered.One({ named: completion, maybeOther: Opt.none() }),
       },
     )
   }
-  return second !== undefined && named.every(({ parts }) => parts.year.typed === '')
-    ? Offered.Either({ first, second })
-    : Offered.One({
-      named: first,
-      maybeBegun: DigitDates.nearestBegun(entry.digits, first.date, today, order, isAllowed),
-    })
+  return Offered.One({
+    named: first,
+    maybeOther: second !== undefined && named.every(({ parts }) => parts.year.typed === '')
+      ? Opt.some(second)
+      : DigitDates.nearestBegun(entry.digits, first.date, today, order, isAllowed),
+  })
 }
 
 /** The days offered, the one named first, as the page shows them. */
 export const readingsOf = (offered: Offered): ReadonlyArray<DigitDates.Reading> =>
   Match.valueTags(offered, {
     Nothing: () => [],
-    Either: ({ first, second }) => [first, second],
-    One: ({ named, maybeBegun }) => [named, ...Opt.toArray(maybeBegun)],
+    One: ({ named, maybeOther }) => [named, ...Opt.toArray(maybeOther)],
   })
 
 /**
@@ -100,10 +100,7 @@ export const canComplete = (
 
 const isAmong = (offered: Offered) => (date: Day.Day) => readingsOf(offered).some((reading) => reading.date === date)
 
-/**
- * The day the entry names: the one picked, while still offered, or else the one offered named. Of two read either
- * way, none until one is picked.
- */
+/** The day the entry names: the one picked, while still offered, or else the one offered named. */
 export const named = (entry: Entry, offered: Offered): Opt.Option<Day.Day> =>
   Opt.orElse(
     Opt.filter(entry.maybeChosenDate, isAmong(offered)),

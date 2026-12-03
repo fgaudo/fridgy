@@ -61,9 +61,10 @@ width), across the room:
     January 1, on December 3). In `MDY` and `YMD`, where with no year the month comes before the day, a month: its
     nearest day on or after today, today in this month, else the 1st of its next (`12` is today, December 3; `5` is
     May 1). Someone reading `12/03` on an American label types `12` and sees December, not the 12th;
-  - **two only where the digits read as a day and a month either way, neither with a year**: `12` (in `DMY`, the 12th
-    or February 1; in `MDY`, December or January 2), `112` (December 1 or February 11). Neither is chosen until a tap
-    picks one, and "Add" waits;
+  - **two where the digits read as a day and a month either way, neither with a year**: `12` (in `DMY`, the 12th
+    or February 1; in `MDY`, December or January 2), `112` (February 11 or December 1). The nearer comes first and
+    is chosen already, as the owner asked on 3 December 2026, so that a choice is always made: a tap picks the
+    other. Before, neither was chosen until a tap, and "Add" waited;
   - **otherwise the nearest day the digits name, chosen already**, so that the fewest taps add it: `1212` is
     December 12, not February 1, 2012;
   - **then the nearest other day that more digits would name, cut another way** (`DigitDates.nearestBegun`): of the

@@ -671,12 +671,12 @@ describe('the model', () => {
     })
 
     // Today is 28 October 2026: `11` names November 11, or January 1; `0511`, year first, May 11 alone.
-    test('shows the days to pick when the digits name two either way, and the one day they name chosen, spelled out, their parts typed apart', () => {
+    test('shows, when the digits name two either way, the nearest chosen and the other to pick, and the one day they name chosen, spelled out, their parts typed apart', () => {
       expect(strip(typed('11'))).toEqual({
         _tag: 'Choosing',
         order: 'DMY',
         choices: [
-          choice(day('2026-11-11'), [dayPart('11', ''), monthPart('Added'), yearPart('20', '', '26')], false),
+          choice(day('2026-11-11'), [dayPart('11', ''), monthPart('Added'), yearPart('20', '', '26')]),
           choice(day('2027-01-01'), [dayPart('1', ''), monthPart('Typed'), yearPart('20', '', '27')], false),
         ],
       })
@@ -746,7 +746,7 @@ describe('the model', () => {
         _tag: 'Choosing',
         order: 'MDY',
         choices: [
-          choice(day('2026-12-01'), [monthPart('Typed'), dayPart('', '1'), yearPart('20', '', '26')], false),
+          choice(day('2026-12-01'), [monthPart('Typed'), dayPart('', '1'), yearPart('20', '', '26')]),
           choice(day('2027-01-02'), [monthPart('Typed'), dayPart('2', ''), yearPart('20', '', '27')], false),
         ],
       })

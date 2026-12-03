@@ -83,7 +83,7 @@ describe('the days', () => {
   const daysOf = (entry: Entry, today: Day.Day, order: DateOrder, isAllowed: (date: Day.Day) => boolean) =>
     readingsOf(offered(entry, today, order, isAllowed)).map(({ date }) => date)
 
-  test('offered are two days only where the digits read as a day and a month either way, with no year; else the nearest they name, named, then the nearest other day more digits would name, cut another way; or, naming none, the nearest ahead more digits would, named', () => {
+  test('offered are the nearest day the digits name, named, then the other where they read as a day and a month either way, with no year, else the nearest other day more digits would name, cut another way; or, naming none, the nearest ahead more digits would, named', () => {
     assertProperty([entry, anyDay], ({ entry, today, order }, bound) => {
       const isAllowed = (date: Day.Day) => Order.isGreaterThanOrEqualTo(Day.Order)(date, bound)
       const names = datesOf(entry.digits, today, order).filter(isAllowed)
@@ -92,7 +92,7 @@ describe('the days', () => {
       const { _tag } = offered(entry, today, order, isAllowed)
       const days = daysOf(entry, today, order, isAllowed)
       return names.length === 2 && names.every(hasNoYear)
-        ? _tag === 'Either' && Equal.equals(days, names)
+        ? _tag === 'One' && Equal.equals(days, names)
         : names.length > 0
         ? _tag === 'One' && Equal.equals(
           days,
@@ -178,18 +178,6 @@ describe('the days', () => {
     expect(days('0121')).toEqual([day('2027-01-21')])
   })
 
-  test('offered is, where the digits read either way, two days to pick and none named', () => {
-    const today = day('2026-12-03')
-    const tagOf = (digits: string, order: DateOrder) =>
-      offered({ ...empty, digits }, today, order, onOrAfter(today))._tag
-    expect(tagOf('12', 'DMY')).toBe('Either')
-    expect(tagOf('12', 'MDY')).toBe('Either')
-    expect(tagOf('12', 'YMD')).toBe('Either')
-    expect(tagOf('1', 'MDY')).toBe('One')
-    expect(tagOf('344', 'DMY')).toBe('One')
-    expect(tagOf('', 'DMY')).toBe('Nothing')
-  })
-
   test('offered reads the examples as a person would at the turn of a century', () => {
     const today = day('2099-12-03')
     const days = (digits: string) => daysOf({ ...empty, digits }, today, 'DMY', onOrAfter(today))
@@ -198,23 +186,22 @@ describe('the days', () => {
     expect(days('01029')).toEqual([])
   })
 
-  test('named is the day picked while it is offered, or else the one offered named, which comes first', () => {
+  test('named is the day picked while it is offered, or else the first offered, whenever a day is offered', () => {
     assertProperty([entry], ({ entry, today, order }) => {
       const offers = offered(entry, today, order, always)
       const days = readingsOf(offers).map(({ date }) => date)
       const isOffered = Opt.exists(entry.maybeChosenDate, (date) => days.includes(date))
-      return Equal.equals(
-        named(entry, offers),
-        isOffered ? entry.maybeChosenDate : offers._tag === 'One' ? Arr.head(days) : Opt.none(),
-      )
+      return Equal.equals(named(entry, offers), isOffered ? entry.maybeChosenDate : Arr.head(days))
     })
   })
 
-  test('named is, with no day picked, none of two read either way, and the one the digits name rather than the day it begins', () => {
+  test('named is, with no day picked, the nearest of two read either way, and the one the digits name rather than the day it begins', () => {
     const today = day('2026-12-03')
-    const namedBy = (digits: string) =>
-      named({ ...empty, digits }, offered({ ...empty, digits }, today, 'DMY', onOrAfter(today)))
-    expect(namedBy('12')).toEqual(Opt.none())
+    const namedBy = (digits: string, order: DateOrder = 'DMY') =>
+      named({ ...empty, digits }, offered({ ...empty, digits }, today, order, onOrAfter(today)))
+    expect(namedBy('12')).toEqual(Opt.some(day('2026-12-12')))
+    expect(namedBy('112')).toEqual(Opt.some(day('2027-02-11')))
+    expect(namedBy('12', 'MDY')).toEqual(Opt.some(day('2026-12-03')))
     expect(namedBy('1')).toEqual(Opt.some(day('2027-01-01')))
     expect(namedBy('121')).toEqual(Opt.some(day('2027-01-12')))
     expect(namedBy('10')).toEqual(Opt.some(day('2026-12-10')))

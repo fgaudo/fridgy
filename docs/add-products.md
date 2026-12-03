@@ -84,7 +84,7 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
 
 - **"Add"**, Material's filled button, takes the room the scan button leaves. It adds the product the page
   describes: the name, never expiring with no digits, or expiring on the day chosen. It is off without a name, and
-  while two days are offered and none is chosen.
+  while the digits name no day.
 - **"Scan"** is Material's extended FAB, in the tertiary's color: the `barcode_scanner` icon and the word. It lies
   flat in the dock, as a FAB does in Material's bottom app bar. It is off until the device is known to scan, and
   during a lookup.
