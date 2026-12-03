@@ -291,7 +291,9 @@ Nothing in the date entry moves or fades: what a key or a tap changes is drawn a
 
 - **The kind of what the date shows** (the stored date spelled out, "No expiration", or the date being typed) used
   to crossfade over 200 ms. The old kind, leaving on a standard accelerate curve, stayed nearly opaque for most of
-  it. So the first key after "No expiration" or a stored date seemed late, and the keys after it did not.
+  it, which made a key's change look late. The pause the owner felt on the first key after "No expiration", and on
+  the way back, was mostly elsewhere: the days a single digit offers took the JavaScript thread 110 to 160 ms on a
+  Galaxy S21, until `DigitDates` stopped making every day it looked at.
 - **The chosen toggle's container** used to fade in and out, its text the same whether chosen or not. Since the
   owner asked for a chosen toggle that stands out (3 December 2026), it is filled with orange and its text takes
   the colors drawn on it (`date-entry.md`). A fade would change the text at once and the fill later: the dark

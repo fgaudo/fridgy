@@ -23,12 +23,46 @@ const windowStart = (today: Day.Day) => Day.toParts(today).year - 50
  */
 const yearOf = (text: string, start: number): number => start + ((Number(text) - start) % 100 + 100) % 100
 
-// A day with no year is the next one on or after today; February 29 may be up to eight years away.
+/** A number that orders as the days do, `YYYYMMDD`, for a day not made yet. */
+const keyOf = (year: number, month: number, day: number) => year * 10000 + month * 100 + day
+
+const keyOfDay = (date: Day.Day) => {
+  const { year, month, day } = Day.toParts(date)
+  return keyOf(year, month, day)
+}
+
+/**
+ * The day of `month` and `day` in the first of `years`, ascending, that has it, whose key is from `from` and before
+ * `before`, and that `isWanted`. A day is made only once its key is in range and the years before it have failed:
+ * making one is costly, and the searches run this for every day and month the digits agree with.
+ */
+const firstDayIn = (
+  years: ReadonlyArray<number>,
+  month: number,
+  day: number,
+  from: number,
+  before: number,
+  isWanted: (date: Day.Day) => boolean,
+): Opt.Option<Day.Day> => {
+  for (const year of years) {
+    const key = keyOf(year, month, day)
+    if (key >= before) return Opt.none()
+    if (key >= from) {
+      const maybeDate = Opt.filter(dayOf(year, month, day), isWanted)
+      if (Opt.isSome(maybeDate)) return maybeDate
+    }
+  }
+  return Opt.none()
+}
+
+/** The years a day with no year is looked for in, from today's: February 29 may be up to eight years away. */
+const nextYears = (today: Day.Day) => Arr.makeBy(9, (offset) => Day.toParts(today).year + offset)
+
+const always = () => true
+
+/** A day with no year: the next one on or after today. */
 const nextDayOf = (month: number, day: number, today: Day.Day): Opt.Option<Day.Day> =>
-  Arr.findFirst(
-    Arr.getSomes(Arr.makeBy(9, (offset) => dayOf(Day.toParts(today).year + offset, month, day))),
-    (date) => isOnOrAfter(date, today),
-  )
+  firstDayIn(nextYears(today), month, day, keyOfDay(today), Infinity, always)
 
 // A day with no month either is the next such day on or after today; the 30th may be two months away, past February.
 const nextDayOfMonth = (day: number, today: Day.Day): Opt.Option<Day.Day> => {
@@ -243,25 +277,33 @@ function* completions(digits: string, today: Day.Day, order: DateOrder): Generat
   }
 }
 
+/** Which readings a search wants: by how the digits fall in their parts, then by their day. */
+type Wanted = Readonly<{ parts: (parts: Reading['parts']) => boolean; date: (date: Day.Day) => boolean }>
+
 /**
- * For each way to cut `digits` and more digits typed after them, up to `MAX_DIGITS`, and each day and month they agree
- * with, the earliest day on or after `today` whose reading `isWanted`, and how the digits typed fall in its parts.
+ * The earliest day on or after `today` whose reading is wanted, for each way to cut `digits` and more digits typed
+ * after them, up to `MAX_DIGITS`, and each day and month they agree with; the first found of two on the same day. A
+ * cut whose parts are not wanted is skipped, and a day no earlier than the one kept is never made.
  */
-const readingsAhead = (
-  digits: string,
-  today: Day.Day,
-  order: DateOrder,
-  isWanted: (reading: Reading) => boolean,
-): ReadonlyArray<Reading> => {
-  if (!/^\d*$/.test(digits) || digits.length >= MAX_DIGITS) return []
-  const found: Array<Reading> = []
+const earliestAhead = (digits: string, today: Day.Day, order: DateOrder, isWanted: Wanted): Opt.Option<Reading> => {
+  if (!/^\d*$/.test(digits) || digits.length >= MAX_DIGITS) return Opt.none()
+  let kept: Opt.Option<Reading> = Opt.none()
+  let keptKey = Infinity
+  const keep = (date: Day.Day, parts: Reading['parts']) => {
+    if (keyOfDay(date) < keptKey && isWanted.parts(parts) && isWanted.date(date)) {
+      kept = Opt.some({ date, parts })
+      keptKey = keyOfDay(date)
+    }
+  }
   const start = windowStart(today)
   const thisYear = Day.toParts(today).year
+  const todayKey = keyOfDay(today)
+  const yearsWithNone = nextYears(today)
   const alone = aloneIn(order)
   for (const length of [1, 2].filter((length) => length > digits.length)) {
     const parts = onlyPart(alone, { typed: digits, length })
     for (const value of valuesAgreeing(mostOf(alone), length, digits, 0)) {
-      for (const date of Opt.toArray(dayAlone(alone, value, today))) found.push({ date, parts })
+      for (const date of Opt.toArray(dayAlone(alone, value, today))) keep(date, parts)
     }
   }
   for (const dayLength of [1, 2]) {
@@ -276,27 +318,24 @@ const readingsAhead = (
           length: lengths[field],
         })
         const parts = { day: part('day'), month: part('month'), year: part('year') }
-        const years = Arr.reverse(yearsBegunBy(parts.year.typed, start)).filter((year) => year >= thisYear)
+        if (!isWanted.parts(parts)) continue
+        // With no year, the next day on or after today, wanted or not, as `datesOf` reads it.
+        const [years, isWantedIn] = yearLength === 0
+          ? [yearsWithNone, always]
+          : [Arr.reverse(yearsBegunBy(parts.year.typed, start)).filter((year) => year >= thisYear), isWanted.date]
+        const days = valuesAgreeing(31, dayLength, digits, from('day'))
         for (const month of valuesAgreeing(12, monthLength, digits, from('month'))) {
-          for (const day of valuesAgreeing(31, dayLength, digits, from('day'))) {
-            const maybeDate = yearLength === 0
-              ? nextDayOf(month, day, today)
-              : Arr.findFirst(
-                Arr.getSomes(years.map((year) => dayOf(year, month, day))),
-                (date) => isOnOrAfter(date, today) && isWanted({ date, parts }),
-              )
-            for (const date of Opt.toArray(maybeDate)) found.push({ date, parts })
+          for (const day of days) {
+            for (const date of Opt.toArray(firstDayIn(years, month, day, todayKey, keptKey, isWantedIn))) {
+              keep(date, parts)
+            }
           }
         }
       }
     }
   }
-  return found.filter(isWanted)
+  return kept
 }
-
-/** The earliest of `readings`, the first found of two on the same day. */
-const earliest = (readings: ReadonlyArray<Reading>): Opt.Option<Reading> =>
-  Arr.head(Arr.sort(readings, Order.mapInput(Day.Order, (reading: Reading) => reading.date)))
 
 /**
  * The nearest day on or after `today` among those `isAllowed` that `digits` and more digits typed after them, up to
@@ -308,7 +347,7 @@ export const nearestCompletion = (
   today: Day.Day,
   order: DateOrder,
   isAllowed: (date: Day.Day) => boolean,
-): Opt.Option<Reading> => earliest(readingsAhead(digits, today, order, ({ date }) => isAllowed(date)))
+): Opt.Option<Reading> => earliestAhead(digits, today, order, { parts: () => true, date: isAllowed })
 
 /**
  * The nearest day on or after `today`, `isAllowed` and other than `date`, that more digits typed after `digits` would
@@ -335,16 +374,10 @@ export const nearestBegun = (
       )
     )
   const isYearBegun = ({ year }: Reading['parts']) => year.typed !== '' && year.typed.length < year.length
-  return earliest(
-    readingsAhead(
-      digits,
-      today,
-      order,
-      (reading) =>
-        reading.date !== date && isAllowed(reading.date) && !isYearBegun(reading.parts)
-        && !fallsAsNamed(reading.parts),
-    ),
-  )
+  return earliestAhead(digits, today, order, {
+    parts: (parts) => !isYearBegun(parts) && !fallsAsNamed(parts),
+    date: (other) => other !== date && isAllowed(other),
+  })
 }
 
 /**
