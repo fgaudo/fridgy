@@ -130,6 +130,19 @@ Android's Settings too, then runs at about 18 ms a frame, under 60 fps. On Vulka
 motions run at 60 fps (`docs/motion.md`, "The frames"). The property is lost at the next boot: a Google Play image
 has no root to make it last. `adb shell dumpsys gfxinfo net.gaudo.fridgy` gives the frame times (`reset` before).
 
+The emulator must draw on the host's GPU: an AVD made by `avdmanager` has `hw.gpu.mode=auto`, with which the
+emulator may decide the host's drivers are unsafe and draw in software (`Switching to software rendering` in its
+log, SwiftShader in `adb shell dumpsys SurfaceFlinger | grep GLES`). Set `hw.gpu.enabled=yes` and
+`hw.gpu.mode=host` in the AVD's `config.ini`, or start it with `-gpu host`.
+
+Android's "Remove animations" (the three `*_scale` settings of `adb shell settings put global`) is read by
+Reanimated as the app starts: after changing it, restart the app before judging a motion.
+
+A motion is judged frame by frame from a recording: `adb exec-out screenrecord --bugreport --output-format=frames
+--size 480x1088 - > frames.raw` writes each frame raw (its length, then width, height, stride and format, each a
+little-endian 32-bit integer, then RGB), only when the screen changes, and `--bugreport` stamps each frame with its
+time and number. Android 10's recorder keeps about 40 fps: `gfxinfo` says whether the app dropped a frame.
+
 The pass, on both screens of "Supported screen sizes":
 
 - the app starts: the splash on the surface's color, then Home, in the light and the dark theme

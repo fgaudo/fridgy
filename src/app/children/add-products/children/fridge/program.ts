@@ -21,7 +21,7 @@ export type Fridge = Data.TaggedEnum<{
   Away: object
   /** The fridge appears, its door opens, and the product flies in. */
   Open: Readonly<{ arrival: Arrival }>
-  /** The door closes behind the product, and the fridge settles; then it goes. */
+  /** The door closes behind the product; then the fridge goes. */
   Closing: Readonly<{ arrival: Arrival }>
 }>
 
@@ -38,7 +38,7 @@ export type Message = Data.TaggedEnum<{
   // From subscriptions.
   /** The product added as the `id`th is in the fridge. */
   Arrived: { id: number }
-  /** The fridge has closed behind the product added as the `id`th, and settled. */
+  /** The fridge has closed behind the product added as the `id`th. */
   FridgeClosed: { id: number }
 }>
 
@@ -80,10 +80,10 @@ export type Model = Data.TaggedEnum<{
 }>
 
 // The phases of `docs/product-flight.md`, which the view's motion must fit in: what it draws is removed when they
-// end. The product's flight comes after the fridge's appearance. The door closes, then the fridge settles.
-const ARRIVAL_DURATION = Duration.millis(duration.medium2 + duration.long2)
+// end. The product's flight starts as the fridge appears.
+const ARRIVAL_DURATION = Duration.millis(duration.short2 + duration.medium4)
 
-const CLOSING_DURATION = Duration.millis(duration.short4 + duration.medium1)
+const CLOSING_DURATION = Duration.millis(duration.short3)
 
 /** When a product is due, by the days from `today`. */
 const dueOf = (today: Day.Day, { maybeExpirationDate }: Product.Product): Due =>

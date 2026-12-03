@@ -16,6 +16,9 @@ import type { Due, Message, Model } from './program.ts'
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
 
+// The fridge's outline, which its parts overlap.
+const border = 2
+
 const styles = StyleSheet.create({
   // Heard, not seen: the product's flight shows what was added.
   announcement: { position: 'absolute', opacity: 0 },
@@ -24,11 +27,10 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, opacity: 0.32, backgroundColor: color.scrim },
   // Centred in the window, whatever the keyboard does under it.
   stage: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  fridge: { height: 96, aspectRatio: 5 / 8, transformOrigin: 'bottom' },
-  body: { flex: 1, transformOrigin: 'bottom' },
+  fridge: { height: 144, aspectRatio: 5 / 8 },
   freezer: {
     flex: 1,
-    borderWidth: 1.5,
+    borderWidth: border,
     borderTopLeftRadius: shape.small,
     borderTopRightRadius: shape.small,
     borderColor: color.primary,
@@ -36,8 +38,8 @@ const styles = StyleSheet.create({
   },
   compartment: {
     flex: 2,
-    marginTop: -1.5,
-    borderWidth: 1.5,
+    marginTop: -border,
+    borderWidth: border,
     borderBottomLeftRadius: shape.small,
     borderBottomRightRadius: shape.small,
     borderColor: color.primary,
@@ -47,11 +49,11 @@ const styles = StyleSheet.create({
   // Over the compartment's border, hinged on its right.
   door: {
     position: 'absolute',
-    top: -1.5,
-    right: -1.5,
-    bottom: -1.5,
-    left: -1.5,
-    borderWidth: 1.5,
+    top: -border,
+    right: -border,
+    bottom: -border,
+    left: -border,
+    borderWidth: border,
     borderBottomLeftRadius: shape.small,
     borderBottomRightRadius: shape.small,
     borderColor: color.primary,
@@ -60,14 +62,14 @@ const styles = StyleSheet.create({
   },
   handle: {
     position: 'absolute',
-    top: 8,
-    left: 8,
-    width: 4,
-    height: 16,
+    top: 12,
+    left: 12,
+    width: 6,
+    height: 24,
     borderRadius: shape.full,
     backgroundColor: color.onPrimaryContainer,
   },
-  doorHandle: { top: 12, height: 24 },
+  doorHandle: { top: 18, height: 36 },
   slot: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   // Home's disc, without its ring. Where it rests, inside: the flight ends there, and never shows it.
   disc: {
@@ -83,61 +85,50 @@ const styles = StyleSheet.create({
   discMonth: { ...type.labelSmall, lineHeight: 12 },
 })
 
-// The product entering the fridge (`docs/product-flight.md`). The scrim darkens the page, the fridge appears, its door
-// opens, the product's disc comes in from the left edge and shrinks into it. The door closes behind it, the fridge
-// settles, and the layer fades.
+// The product entering the fridge (`docs/product-flight.md`). The scrim darkens the page as the fridge appears, its
+// door opening, and the product's disc comes in from the left edge and shrinks into it. The door closes behind it,
+// and the layer fades.
 const scrimAppearing = new Keyframe({
   0: { opacity: 0 },
   100: { opacity: 0.32, easing: easing.standardDecelerate },
-}).duration(duration.medium2)
+}).duration(duration.short4)
 
 const fridgeAppearing = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.9 }] },
   100: { opacity: 1, transform: [{ scale: 1 }], easing: easing.emphasizedDecelerate },
-}).duration(duration.medium2)
+}).duration(duration.short4)
 
 const layerLeaving = new Keyframe({
   0: { opacity: 1 },
   100: { opacity: 0, easing: easing.standardAccelerate },
 }).duration(duration.short4)
 
-const fridgeSettling = new Keyframe({
-  0: { transform: [{ translateY: 0 }, { rotate: '0deg' }] },
-  30: { transform: [{ translateY: -6 }, { rotate: '-3deg' }], easing: easing.standard },
-  65: { transform: [{ translateY: 0 }, { rotate: '2deg' }], easing: easing.standard },
-  100: { transform: [{ translateY: 0 }, { rotate: '0deg' }], easing: easing.standard },
-})
-  .delay(duration.short4)
-  .duration(duration.medium1)
-
 // The door turns out of the fridge, in a perspective.
-const doorClosed = [{ perspective: 300 }, { rotateY: '0deg' }]
+const doorClosed = [{ perspective: 450 }, { rotateY: '0deg' }]
 
-const doorOpen = [{ perspective: 300 }, { rotateY: '100deg' }]
+const doorOpen = [{ perspective: 450 }, { rotateY: '100deg' }]
 
-// Once the fridge has appeared.
+// As the fridge appears.
 const doorOpening = new Keyframe({
   0: { transform: doorClosed },
   100: { transform: doorOpen, easing: easing.standard },
-})
-  .delay(duration.medium2)
-  .duration(duration.short4)
+}).duration(duration.short4)
 
 const doorClosing = new Keyframe({
   0: { transform: doorOpen },
   100: { transform: doorClosed, easing: easing.standard },
-}).duration(duration.short4)
+}).duration(duration.short3)
 
 /**
- * The disc's flight into the compartment, where it shrinks and fades in the last `short4`. It starts a window's width
- * to the left, past the edge: its global origin reads 0 when the fridge mounts with it. It waits for the fridge to
- * appear.
+ * The disc's flight into the compartment, where it shrinks and fades in the last `short3`. It starts a window's width
+ * to the left, past the edge: its global origin reads 0 when the fridge mounts with it. It sets off while the
+ * fridge appears.
  */
 const flight = (values: EntryAnimationsValues): LayoutAnimation => {
   'worklet'
-  const delay = duration.medium2
-  const shrinking = delay + duration.long2 - duration.short4
-  const shrink = { duration: duration.short4, easing: easing.emphasizedAccelerate }
+  const delay = duration.short2
+  const shrinking = delay + duration.medium4 - duration.short3
+  const shrink = { duration: duration.short3, easing: easing.emphasizedAccelerate }
   return {
     initialValues: {
       opacity: 1,
@@ -149,7 +140,7 @@ const flight = (values: EntryAnimationsValues): LayoutAnimation => {
         {
           translateX: withDelay(
             delay,
-            withTiming(0, { duration: duration.long2, easing: easing.emphasizedDecelerate }),
+            withTiming(0, { duration: duration.medium4, easing: easing.emphasizedDecelerate }),
           ),
         },
         { scale: withDelay(shrinking, withTiming(0.2, shrink)) },
@@ -207,8 +198,8 @@ const disc = (due: Due) => {
 
 /**
  * The layer over the page, while a product enters the fridge: the scrim, which takes every touch, and the fridge in the
- * middle of the window. The product's disc flies into its compartment, between the inside and the door. The fridge's
- * body is drawn anew as it starts closing, which plays the settle.
+ * middle of the window. The product's disc flies into its compartment, between the inside and the door. The door is
+ * drawn anew as the fridge starts closing, which plays its closing.
  */
 const layer = (model: Model) =>
   model._tag === 'Away' ? null : (
@@ -221,24 +212,19 @@ const layer = (model: Model) =>
         style={styles.stage}
       >
         <Animated.View entering={fridgeAppearing} style={styles.fridge}>
-          <Animated.View
-            key={model._tag}
-            {...(model._tag === 'Closing' ? { entering: fridgeSettling } : {})}
-            style={styles.body}
-          >
-            <Box style={styles.freezer}>
-              <Box style={styles.handle} />
-            </Box>
-            <Box style={styles.compartment}>
-              {model._tag === 'Open' ? <Box key='product' style={styles.slot}>{disc(model.due)}</Box> : null}
-              <Animated.View
-                entering={model._tag === 'Open' ? doorOpening : doorClosing}
-                style={[styles.door, { transform: model._tag === 'Open' ? doorOpen : doorClosed }]}
-              >
-                <Box style={[styles.handle, styles.doorHandle]} />
-              </Animated.View>
-            </Box>
-          </Animated.View>
+          <Box style={styles.freezer}>
+            <Box style={styles.handle} />
+          </Box>
+          <Box style={styles.compartment}>
+            {model._tag === 'Open' ? <Box key='product' style={styles.slot}>{disc(model.due)}</Box> : null}
+            <Animated.View
+              key={model._tag}
+              entering={model._tag === 'Open' ? doorOpening : doorClosing}
+              style={[styles.door, { transform: model._tag === 'Open' ? doorOpen : doorClosed }]}
+            >
+              <Box style={[styles.handle, styles.doorHandle]} />
+            </Animated.View>
+          </Box>
         </Animated.View>
       </Box>
     </Animated.View>

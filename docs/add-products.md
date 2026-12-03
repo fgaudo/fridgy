@@ -1,9 +1,7 @@
 # Design: products added on one screen
 
 Decided with the owner on 3 December 2026, from mockups at 320×640dp between the system bars, and implemented the
-same day, but for the acknowledgement's choreography and its blur: until the step of [`ROADMAP.md`](../ROADMAP.md)
-that draws them, the fridge on its layer plays the flight of [`product-flight.md`](product-flight.md), 96dp tall,
-over the scrim alone. The date's two pieces are those of [`date-entry.md`](date-entry.md), and the lookup that of
+same day, the acknowledgement's choreography last ([`product-flight.md`](product-flight.md)). The date's two pieces are those of [`date-entry.md`](date-entry.md), and the lookup that of
 [`open-food-facts-lookup.md`](open-food-facts-lookup.md). Read [`AGENTS.md`](../AGENTS.md), the `views` and
 `add-program` skills and the guide of the runtime before changing the page.
 
@@ -122,7 +120,8 @@ read replaces the name and keeps the digits.
 ### The acknowledgement
 
 The fridge of `product-flight.md`, moved from the first step's room to a layer over the whole page, the app bar
-included. Asked for by the owner: quick, the page behind it a little darker and blurred.
+included. Asked for by the owner: quick, the page behind it a little darker. A blur of the page was proposed, and
+the owner ruled on 3 December 2026 that it is not needed.
 
 - **It takes every touch.** The owner ruled that nothing is typed or tapped while it plays. The name is read-only
   meanwhile, which closes the keyboard, and the keypad is locked.
@@ -134,29 +133,13 @@ included. Asked for by the owner: quick, the page behind it a little darker and 
 - **One product at a time.** Nothing can be added while it plays, so the fridge holds one product: its list of
   arrivals, the product added while the door is open and the door opened again while it closes all go.
 - **The scrim** is Material's: the `scrim` color at 32%.
-- **The blur** is of the page under the layer, where Android can (API 31 and later, `filter` of React Native).
-  Below it, Android 10 and 11, the scrim alone. See "To check first".
 - **The fridge** is centered in the window, 144dp tall, the disc Home's 40dp. In the window, not in what the page
   keeps clear of the keyboard: a keyboard closing under it does not move it.
 - **The screen reader** hears the product's name and expiration from the live region, as today. The fridge is
   hidden from it.
 
-The choreography, about 0.85s where the flight took 1.45s. The durations and the curves are those of
-`src/styles.ts`; the numbers are a proposal, to be judged on the emulator and on the owner's phone.
-
-| Phase                                                               | Duration  | Starts at                       |
-| ------------------------------------------------------------------- | --------- | ------------------------------- |
-| 1. The scrim and the blur fade in; the fridge appears, door opening | `short4`  | 0                               |
-| 2. The disc flies in from the left edge                             | `medium4` | `short2`                        |
-| 2. It shrinks and fades, into the compartment                       | `short3`  | the last `short3` of its flight |
-| `Arrived`: the product is in                                        |           | `short2` + `medium4` (500 ms)   |
-| 3. The door closes                                                  | `short3`  | its arrival                     |
-| `FridgeClosed`: the page takes input again                          |           | `short3` after arrival (650 ms) |
-| 4. The layer fades away, taking no touch                            | `short4`  | on its removal                  |
-
-The settle (the hop and the sway) goes: it was a quarter of a second of a page that now waits.
-
-With Android's "Remove animations" the layer appears, stays for the timers and goes, as the fridge does today.
+The choreography, about 0.85s where the flight took 1.45s, is `product-flight.md`'s. The layer takes no touch
+as it fades.
 
 ## The keyboard
 
@@ -208,13 +191,8 @@ failing-storage`), and the page that edits a product. Both pages fit the referen
 spare, the keys take two thirds, by the rule of `date-entry.md`: two days offered end about 1dp above the panel. Not
 seen: a scan and its lookup, which the emulator's camera cannot read; the owner's phone, `ROADMAP.md`.
 
-## To check first
-
-- **That the blur can be animated.** React Native's `filter` blurs a view on Android 12 and later. Whether
-  Reanimated animates its radius on the page's content, on the UI thread, is not known. If it does not, or drops
-  frames on the emulator, the blur goes and the scrim alone darkens the page, on every Android: a blur that
-  snaps in is worse than none.
-- **The lowest Android** (API 29, the `android-release` skill): the scrim alone, the page still read under it.
+The acknowledgement's choreography was seen the same day on a release, on API 37 and API 29, with and without
+"Remove animations" (`product-flight.md`, "Verified, and not"). No blur: the owner ruled it out before it was tried.
 
 ## Ruled out
 

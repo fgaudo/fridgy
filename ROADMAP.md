@@ -7,8 +7,8 @@ steps on the root and on the inputs, and what waited for that release, from a re
 same day, for which the owner set every rule of the project aside, and from the move to effect-tea 0.10.0 on 27
 November 2026, which acted on what waited for the runtime. The move to 0.11.0 on 28 November 2026 changed how a
 child is declared, and nothing that a view draws. Some steps waited under "Any time" and "Waiting for the
-owner", until the owner took them up on 26 November 2026. Step 1 comes from the page that adds products redrawn
-on one screen, which the owner asked for and decided on 3 December 2026, and drawn the same day.
+owner", until the owner took them up on 26 November 2026. The page that adds products was redrawn on one screen
+on 3 December 2026, its acknowledgement made quicker the same day.
 
 That last review found one thing, which steps done acted on. The app has three boundaries where one thing
 is put in another's place. A program says what it asks of the world as data, its commands and the keys of its
@@ -23,43 +23,11 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### 1. The product added, acknowledged quickly
-
-**Model and effort.** Opus 5.5, `high`: motion that the platform drives, with one thing not known.
-
-**Depends on** nothing: the page is on one screen, and the fridge on its layer.
-
-**Why.** The owner asked for a quick acknowledgement over the whole page, the page behind it a little darker and
-blurred. The page waits, today, for the fridge's flight of 1.25s (`docs/product-flight.md`), over the scrim alone.
-
-**Where it stands.** The layer is the fridge's view (`children/fridge/view.tsx`): an `Animated.View` keyed by the
-visit, which fades out as a whole on removal (`layerLeaving`, `short4`), holding the scrim (`color.scrim` at 0.32,
-fading in over `medium2`) and the stage that centers the fridge in the window. The page draws it over the window,
-under the snackbar's frame (`add-products/view.tsx`). The fridge is 96dp tall and still settles. The timers are
-`ARRIVAL_DURATION` and `CLOSING_DURATION` in the child's `program.ts`, which the view's motion must fit in. The blur
-is of the page under the layer: the page's frame, a sibling below it in the same window.
-
-**How.** `docs/add-products.md`, "The acknowledgement" and "To check first".
-
-- **First, the blur**: whether Reanimated animates the radius of React Native's `filter` on the page's content, on
-  the emulator of the target (API 37). If it does not, or drops frames, the blur goes on every Android and the
-  scrim alone stays: the design says so already, and this step writes which it was.
-- **The choreography** of the design's table, about 0.85s: its durations are a proposal, judged frame by frame
-  from a screen recording, as `docs/product-flight.md` was.
-- **The fridge** 144dp tall, the settle gone.
-- **The lowest Android** (API 29): the scrim alone.
-- **"Remove animations"**: the layer appears, stays for its timers and goes.
-
-**Done when** the acknowledgement was seen on API 37 and on API 29, on a release, with and without "Remove
-animations"; `docs/product-flight.md` is the choreography drawn, or is gone into `docs/add-products.md`; and
-`docs/add-products.md` says what was seen, when, and whether the blur stayed.
-
-### 2. The date entry, seen on the owner's phone
+### 1. The date entry, seen on the owner's phone
 
 **Model and effort.** Opus 5.5, `medium`: a look, and what it finds.
 
-**Depends on** step 1, which changes the page that adds products. It comes before step 3, which sees the views as
-the steps before it leave them.
+**Depends on** nothing. It comes before step 2, which sees the views as the steps before it leave them.
 
 **Why.** The date entry was redrawn on 3 December 2026 as [`docs/date-entry.md`](docs/date-entry.md) says: the days
 the digits name as toggles, the digits over the keys, a digit that leads to no date held back. The owner chose the
@@ -72,8 +40,10 @@ over the one before, its products kept, and is not yet seen.
   32sp and a key 48dp on the reference, which the owner chose from mockups (`docs/add-products.md`, "On the
   reference"). On the phone the keys grow, and the days do not: the owner judges them there.
 - **The page that adds products, on one screen** (`docs/add-products.md`): the keyboard that never opens by
-  itself, and the tap on the name that a typed product costs; "Scan" beside "Add"; the acknowledgement, its length
-  and its blur.
+  itself, and the tap on the name that a typed product costs; "Scan" beside "Add"; the acknowledgement and its length
+  (`docs/product-flight.md`), seen on the emulator only.
+- **The fridge's inside in the dark theme.** `surfaceContainerLowest`, meant as the lightest surface under any disc,
+  is the darkest there: the disc reads on it, on the emulator. The owner judges whether it should be lit.
 - **A scan and its lookup**, which the emulator's camera cannot read: the name read-only while it looks up, with
   the cancel inside the circular indicator in the field's trailing place, the digits typed meanwhile, and "Scan"
   and "Add" off.
@@ -83,11 +53,11 @@ over the one before, its products kept, and is not yet seen.
 **Done when** the owner has looked on the phone, what was found is fixed or written here as a step, and the phone is
 added to "Seen" in `docs/date-entry.md` and to `docs/add-products.md`.
 
-### 3. The app on effect-tea 0.10.0, seen on the emulator
+### 2. The app on effect-tea 0.10.0, seen on the emulator
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 2. It comes last of the steps that change a view, as the owner decided on 26 November
+**Depends on** step 1. It comes last of the steps that change a view, as the owner decided on 26 November
 2026: the views are seen once, as the steps before it leave them.
 
 **Why.** The moves to 0.9.0 and to 0.10.0 changed every program and every view, and were checked by the tests,
@@ -112,7 +82,7 @@ at:
   first tick. On `AddProducts` it is one child for the visit, which a product added starts anew (`Restarted`): the
   next product has no digits, the order kept; and held while the page waits, its keys drawn as they will take.
 - **The fridge**, drawn by its own view (`src/app/children/add-products/children/fridge/view.tsx`) on a layer over
-  the window, as step 1 leaves it.
+  the window, as `docs/product-flight.md` draws it.
 - **The snackbars** of the three pages, and "Undo". One stands from when it was told: Home's, hidden under a page
   past its time, is gone when Home is back.
 - **A page opened twice.** Each visit is another instance of the page, drawn under its number
@@ -133,11 +103,11 @@ at:
 **Done when** each item above was seen on the emulator, on a debug build and on a release, and what was found is
 fixed, or written here as a step; `docs/motion.md` and `docs/testing.md` say what was seen, and when.
 
-### 4. Home's scroll, seen on a phone
+### 3. Home's scroll, seen on a phone
 
 **Model and effort.** Opus 5.5, `medium`: a measurement, and no change to the code.
 
-**Depends on** step 3, for its release build and a scroll already seen on the emulator, and on the owner's phone.
+**Depends on** step 2, for its release build and a scroll already seen on the emulator, and on the owner's phone.
 
 **Why.** Every scroll event is a message through `update`, the root's `makeModel` and React; the twenty steps of
 `collapse` soften it. The runtime says what a step at each event costs, and that such a value is sent once, as its
@@ -229,7 +199,7 @@ The answers, so that they are not asked again:
   must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
   used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
   asks of a comment. It is the owner's voice, so nothing changes it without the owner.
-- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 3): the
+- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 2): the
   keypad of a date takes no key until the order of its digits is read; the disc of a product entering the fridge
   is colored by the day it was added on, where it followed the clock during its flight.
 - **What the move to 0.10.0 changed for the user**, decided in passing too: on Home, with the menu open over a
