@@ -130,6 +130,7 @@ const lookOf = (isChosen: boolean, isLocked: boolean): Readonly<{ container: Col
 const toggle = (
   { date, parts, choice }: DateChoice,
   order: DateOrder.DateOrder,
+  digits: string,
   isLocked: boolean,
   inner: Readonly<{ start: boolean; end: boolean }>,
   dispatch: Tea.Dispatch<Message>,
@@ -153,8 +154,10 @@ const toggle = (
       ],
     })
   return (
+    // Keyed by the digits too: a day still offered after a key, often moved to the other side, is drawn anew with its
+    // corners at once. Only a tap moves them.
     <MorphingTouchable
-      key={date}
+      key={`${digits}:${date}`}
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
       accessibilityState={{ selected: isChosen, disabled: isDisabled }}
@@ -231,6 +234,7 @@ export const result: View<Model, Message> = (model, dispatch) => {
               toggle(
                 choice,
                 order,
+                model.typing._tag === 'Digits' ? model.typing.digits : '',
                 Opt.isNone(model.maybeKeys),
                 { start: index > 0, end: index < choices.length - 1 },
                 dispatch,

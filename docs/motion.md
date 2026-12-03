@@ -325,8 +325,9 @@ Nothing in the date entry moves or fades: what a key or a tap changes is drawn a
   toggle beside a square-cornered one looked odd. Its inner corners grow from 8dp to 28dp as it is chosen, and the
   one it leaves shrinks back, together, while the fill and the text change at once, as above.
   - **The platform drives it**, with Reanimated's CSS transition on the four corners (`motion.toggleShape`). Start,
-    end and duration are known at the tap. A toggle drawn anew (a day that comes with a digit) takes its corners at
-    once.
+    end and duration are known at the tap. A key draws every toggle anew, with its corners at once: a toggle is keyed
+    by the digits and its day. Keyed by its day alone, a day offered both before and after a key (`1` then `12` in
+    `MDY`: today goes from second to first, and is chosen) played the transition as the digits changed.
   - **The fast spatial spring**, both ways, as Compose's toggle buttons: 285 ms, the corners passing their end by
     about 9.5% before they settle (decision 6). On the chosen toggle the overshoot is not seen: past 28dp, the two
     corners on a side are longer than the toggle, and Android scales them back to a half circle (measured frame by
