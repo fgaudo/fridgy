@@ -9,13 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-- **The op-sqlite client checked on the emulator.** Opus 5.5, `high`. Depends on nothing. The phone's engine is a
-  client written here (`sqlite.op-sqlite.ts`), whose update hook every list relies on; every test runs on
-  wa-sqlite, and `docs/testing.md` says so. The owner chose on 3 December 2026 a small check over running the
-  stores' whole suites on the emulator, which would need them apart from `bun:test`: the update hook firing on an
-  insert, an update and a delete, and a write read back, on op-sqlite in the emulator. Done when one command runs
-  it on the emulator and fails when the hook stays silent, and `docs/testing.md` says what it covers and when to
-  run it.
+Nothing: the next step is one the owner takes up from below.
 
 ## Any time
 

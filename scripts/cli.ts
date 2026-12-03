@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite'
 import * as EffBun from '@effect/platform-bun'
+import * as Console from 'effect/Console'
 import * as Cli from 'effect/cli'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
@@ -8,8 +9,10 @@ import * as Opt from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as Process from 'effect/process'
 import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 import * as Woff2 from 'wawoff2'
 import { Entries } from '#infrastructure/licenses/licenses.ts'
+import * as StorageCheck from '#infrastructure/storage/check.ts'
 import { ProductExpirationSchema, ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
 import * as Licenses from './licenses.ts'
 import { colorResources, paletteModule, surface } from './palette.ts'
@@ -312,6 +315,61 @@ const failingStorageCommand = Cli.Command.make(
   }),
 )
 
+class StorageCheckFailed extends Data.TaggedError('StorageCheckFailed')<{ readonly line: string }> {
+  override get message() {
+    return this.line
+  }
+}
+
+class StorageCheckSilent extends Data.TaggedError('StorageCheckSilent')<{ readonly waited: string }> {
+  override get message() {
+    return `The check logged no result in ${this.waited}`
+  }
+}
+
+/** The device's first ABI, the one Gradle builds the native code for. */
+const deviceAbi = Effect.gen(function*() {
+  const spawner = yield* Process.ChildProcessSpawner.ChildProcessSpawner
+  const output = yield* spawner.string(Process.ChildProcess.make('adb', ['shell', 'getprop', 'ro.product.cpu.abi']))
+  return output.trim()
+})
+
+// The storage's check on op-sqlite (`src/infrastructure/storage/check.ts`), on the device or emulator that `adb`
+// reaches: the `storageCheck` build, installed beside the app and started on an empty database. It fails unless
+// the check logs that it passed.
+const storageCheckCommand = Cli.Command.make(
+  'storage-check',
+  {},
+  Effect.fn('storageCheckCommand')(function*() {
+    const resolve = yield* root
+    const spawner = yield* Process.ChildProcessSpawner.ChildProcessSpawner
+    const checkId = `${appId}.storagecheck`
+    const assemble = [':app:assembleStorageCheck', `-PreactNativeArchitectures=${yield* deviceAbi}`]
+    yield* process.platform === 'win32'
+      ? run('cmd', ['/c', resolve('android', 'gradlew.bat'), ...assemble], resolve('android'))
+      : run('./gradlew', assemble, resolve('android'))
+    yield* run(
+      'adb',
+      ['install', '-r', resolve('android/app/build/outputs/apk/storageCheck/app-storageCheck.apk')],
+      '.',
+    )
+    yield* adbShell(`pm clear ${checkId}`)
+    yield* run('adb', ['logcat', '-c'], '.')
+    yield* adbShell(`am start -n ${checkId}/${appId}.MainActivity`)
+    const waited = '1 minute'
+    const result = yield* spawner.streamLines(Process.ChildProcess.make('adb', ['logcat', '-s', 'ReactNativeJS:V']))
+      .pipe(
+        Stream.tap((line) => Console.log(line)),
+        Stream.filter((line) => line.includes(StorageCheck.PASSED) || line.includes(StorageCheck.FAILED)),
+        Stream.runHead,
+        Effect.flatMap(Effect.fromOption),
+        Effect.timeoutOrElse({ duration: waited, orElse: () => Effect.fail(new StorageCheckSilent({ waited })) }),
+      )
+    yield* adbShell(`am force-stop ${checkId}`)
+    if (!result.includes(StorageCheck.PASSED)) return yield* new StorageCheckFailed({ line: result })
+  }),
+)
+
 EffBun.BunRuntime.runMain(
   Cli.Command.make('cli.ts').pipe(
     Cli.Command.withSubcommands([
@@ -321,6 +379,7 @@ EffBun.BunRuntime.runMain(
       iconsCommand,
       assetsCommand,
       failingStorageCommand,
+      storageCheckCommand,
     ]),
     Cli.Command.run({ version: '1.0' }),
     Effect.provide(EffBun.BunServices.layer),

@@ -33,11 +33,12 @@ the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`; the commands, and ho
 
 ## The layers
 
-| Layer                                   | When                      | Covers                                                                                                                                                                                                                                                          | Does not cover                                                                            |
-| --------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The tests (`bun test`, typecheck, lint) | every change              | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
-| The bundle check (`bun run bundle`)     | every push (CI)           | that Metro resolves every module from the entrypoint, that Hermes compiles the result, and that the About page lists the bundle's packages, each under a license the app may ship with                                                                          | running it                                                                                |
-| The emulator, on the target image       | before a release, by hand | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
+| Layer                                         | When                                                                                          | Covers                                                                                                                                                                                                                                                          | Does not cover                                                                            |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The tests (`bun test`, typecheck, lint)       | every change                                                                                  | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
+| The bundle check (`bun run bundle`)           | every push (CI)                                                                               | that Metro resolves every module from the entrypoint, that Hermes compiles the result, and that the About page lists the bundle's packages, each under a license the app may ship with                                                                          | running it                                                                                |
+| The storage's check (`bun run storage-check`) | before a release, and after a change of op-sqlite's client, of op-sqlite or of the migrations | on the device that `adb` reaches, that op-sqlite reads back a write and that its update hook tells every list of an insert, an update and a delete                                                                                                              | what the stores' own tests check, on wa-sqlite                                            |
+| The emulator, on the target image             | before a release, by hand                                                                     | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
 
 ### The tests on every change
 
@@ -49,6 +50,19 @@ first, and the layers above only confirm that the bundle and the platform carry 
 `bun run bundle` writes Metro's bundle of `src/entrypoints/native.tsx` into `out/`, and CI compiles it with the
 `hermesc` that React Native ships. It runs nothing: a module that fails when it is loaded (a global Hermes lacks,
 read at the top of a module) passes it, and shows on the emulator.
+
+### The storage's check
+
+Every test runs on wa-sqlite, and the phone on op-sqlite, through a client written here
+(`src/infrastructure/storage/sqlite.op-sqlite.ts`). Its update hook is what tells every list of a write: without it,
+nothing on screen would change after a write, and every test would still pass. `bun run storage-check` builds the
+check (`src/infrastructure/storage/check.ts`) as an app of its own, the `storageCheck` build type, built as the
+release is and beside the app and its data. It installs the app on the device or emulator that `adb` reaches
+(`ANDROID_SERIAL` picks one when there are several) and starts it on an empty database. It fails unless every step
+happens in time: a product added, edited and deleted, and a setting changed, each seen by the list open since the
+start. The same check runs in `bun test` on wa-sqlite, where it also fails on an engine whose hook is off. The
+stores' whole tests do not run on the device: they need `bun:test`, and what they check beyond the hook is SQLite's,
+the same on both engines.
 
 ### The emulator, on the target image
 
@@ -117,3 +131,5 @@ module, and after the first release of each of those. Its result is written in t
   2dp taller than its 44dp; at 200% the keypad's rows shrank under their keys and overlapped; the hint over the keys
   kept the label of the digits it replaced, for a screen reader. Not seen: a scan and its lookup, which the
   emulator's camera cannot read without a webcam.
+- Verified on 2026-12-03, in the emulator on API 37, with `bun run storage-check`: the check passes on op-sqlite,
+  and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.

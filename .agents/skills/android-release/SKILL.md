@@ -23,8 +23,10 @@ cd android && ./gradlew bundleRelease
 ```
 
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`, signed with React Native's public debug key;
-the release, an unsigned AAB in `android/app/build/outputs/bundle/release/`, minified by R8. Gradle runs on
-`JAVA_HOME`'s JDK, a 21 (Android Studio's `jbr`, or a distribution's), and installs the NDK the native modules need
+the release, an unsigned AAB in `android/app/build/outputs/bundle/release/`, minified by R8. A third build type,
+`storageCheck`, is the storage's check (`bun run storage-check`, `docs/testing.md`): the release's build, signed
+with the debug key, of `src/entrypoints/storage-check.tsx`, under its own application id, never released. Gradle
+runs on `JAVA_HOME`'s JDK, a 21 (Android Studio's `jbr`, or a distribution's), and installs the NDK the native modules need
 on the first build. Without Android Studio, the SDK comes from its command-line tools: `android sdk install`
 (`sdkmanager` is deprecated; `--no-metrics` keeps it from reporting usage to Google) takes `platform-tools`,
 `emulator`, `platforms/android-37.0`, `build-tools/37.0.0` and the AVD's image,

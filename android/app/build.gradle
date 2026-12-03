@@ -62,6 +62,27 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
+        // The storage's check on op-sqlite (`bun run storage-check`): an app of its own, beside the app and its data,
+        // whose bundle is the check's entry. It is built as the release is, R8 included, so that op-sqlite is checked
+        // as it ships; and a debug build's tools would ask for the local network before the JavaScript runs.
+        storageCheck {
+            initWith release
+            signingConfig signingConfigs.debug
+            applicationIdSuffix ".storagecheck"
+            matchingFallbacks = ["release"]
+            // React Native's plugin sets it on its own build types only. The check uses no network.
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
+        }
+    }
+}
+
+// After React Native's plugin, which registers the bundle's task with the app's entry: a `configureEach` added
+// before the task exists would run before that, and be overwritten.
+androidComponents {
+    onVariants(selector().withBuildType("storageCheck")) {
+        tasks.named("createBundleStorageCheckJsAndAssets") {
+            entryFile.set(file("../../src/entrypoints/storage-check.tsx"))
+        }
     }
 }
 

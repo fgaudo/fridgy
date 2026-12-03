@@ -10,6 +10,7 @@ src/
 │  │                     Facts through `fetch`, Android's back button, camera, vibrator, keyboard, delay of a
 │  │                     long press and links, the program started here, not by a component, so that a
 │  │                     recreated activity keeps the page shown, and drawn by React; the tests pick their own
+│  ├─ storage-check.tsx  the storage's check on op-sqlite, an app of its own (`bun run storage-check`)
 │  └─ crash/             the screen a crash leaves, with the cause's text (detail.ts) and a button that runs the
 │                        program again
 │
@@ -33,17 +34,18 @@ src/
 │
 ├─ infrastructure/       what the programs need from outside, which they use as it is: the storage (storage/: the
 │                        database's engine, op-sqlite on the phone or wa-sqlite in memory for the tests, its schema
-│                        and migrations, and the stores: the products', `ProductStore`, the list and its changes,
-│                        and the writes, each in one transaction; the order of a date's digits, `DateOrderStore` in
+│                        and migrations, and the stores: the products', `ProductStore`, the list and its changes, and
+│                        the writes, each in one transaction; the order of a date's digits, `DateOrderStore` in
 │                        `date-order.ts`, on how a setting is read and written, `SettingStore`; Open Food Facts'
-│                        answers, cached, `BarcodeCache` in `barcodes.ts`); the lookup of a scanned product
-│                        (product-lookup/: the cache's rules, on the client of Open Food Facts' API, open-food-facts/:
-│                        how a code is normalized, asked for and decoded); the licenses the About page shows, and
-│                        the two files they are generated in (licenses/); and the platform's facts: the back button
-│                        (back-button/), how far the keyboard covers the window (keyboard/), the opening of a link
-│                        (links/), the vibrations (haptics/, `docs/haptics.md`), and the app's own native modules,
-│                        the camera that reads barcodes (barcode-camera/) and the system's delay of a long press
-│                        (long-press/), each with the spec React Native's codegen reads (`Native*.ts`).
+│                        answers, cached, `BarcodeCache` in `barcodes.ts`; and what the stores need of an engine,
+│                        `check.ts`); the lookup of a scanned product (product-lookup/: the cache's rules, on the
+│                        client of Open Food Facts' API, open-food-facts/: how a code is normalized, asked for and
+│                        decoded); the licenses the About page shows, and the two files they are generated in
+│                        (licenses/); and the platform's facts: the back button (back-button/), how far the keyboard
+│                        covers the window (keyboard/), the opening of a link (links/), the vibrations (haptics/,
+│                        `docs/haptics.md`), and the app's own native modules, the camera that reads barcodes
+│                        (barcode-camera/) and the system's delay of a long press (long-press/), each with the spec
+│                        React Native's codegen reads (`Native*.ts`).
 │                        Its adapters are named `<service>.<backing>.ts`
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
 │                        views' handlers, the renderer that draws the app or a screen in its place, test support),
