@@ -42,7 +42,8 @@ mock.module('react-native', () => ({
 const builder: object = new Proxy({}, { get: () => () => builder })
 
 mock.module('react-native-reanimated', () => ({
-  default: { View: 'Animated.View' },
+  // An animated component is the component: the tests read its props, and no transition runs.
+  default: { View: 'Animated.View', createAnimatedComponent: <A>(component: A) => component },
   cubicBezier: () => ({}),
   Easing: { bezier: () => ({ factory: () => (x: number) => x }) },
   FadeIn: builder,
@@ -57,6 +58,7 @@ mock.module('react-native-reanimated', () => ({
   },
   LayoutAnimationConfig: 'LayoutAnimationConfig',
   LinearTransition: builder,
+  linear: () => ({}),
   withDelay: (_delay: number, animation: unknown) => animation,
   withTiming: (to: number) => to,
 }))

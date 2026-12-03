@@ -49,8 +49,12 @@ What the digits mean, on one line across the page: the date alone large (32sp, `
 the days proposed as toggles side by side.
 
 - **Each day proposed is a toggle**, Material's small outlined toggle button (40dp, `labelLarge`), half the line,
-  spelled out with the
-  month's short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
+  in Material's connected button group: 2dp apart, the inner corners at 8dp (`shape.small`), the outer ones round,
+  and the chosen toggle round all over. A lone day is a button alone, round. The group says "one of these", as
+  the segmented button did, which Material 3 Expressive replaces with it; a segmented button wants two segments at
+  least, and its checkmark takes room the reference does not have. The chosen toggle's corners move as it is chosen
+  (`motion.md`, "The date entry"), decided with the owner on 3 December 2026. It is spelled out with the month's
+  short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
   `2026 Dec 12`. The month's names are those the stored date shows, in the device's language. What was typed is in
   the darker tone, what the day adds in the lighter one, part by part, so that the toggle says what was typed and
   what was not:
@@ -99,13 +103,19 @@ the days proposed as toggles side by side.
   the stored date spelled out in Edit.
 - **The tones**, measured on both schemes (asked by the owner on 3 December 2026, as the typed and the added digits
   were hard to tell apart, and the chosen toggle from the others):
-  - **a toggle not chosen** is outlined (`outlineVariant`) on the surface: typed in `onSurface`, added in `outline`,
-    at 4.2:1 on the surface. The two tones are 3.0:1 apart in the light scheme, 3.6:1 in the dark. `onSurfaceVariant`,
-    the first added tone, was 2.0:1 and 1.8:1 from the typed one;
-  - **the chosen toggle** is filled with `primaryFixed`, the same orange in both schemes, so that it stands out on
-    either surface: typed in `onPrimaryFixed` (8.2:1), added in `onSecondaryFixedVariant` (3.6:1), 2.4:1 apart.
-    `onPrimaryFixedVariant` would be the role of the added digits, but is 1.5:1 from the typed ones. The
-    `surfaceContainerHighest` container it had at first was hardly seen in the dark scheme;
+  - **the weight** tells them apart too, in every state: typed in `labelLarge`'s emphasized weight (700), added in
+    its own (500). It is the same whether the toggle is chosen or not, so that the text keeps its width when it is;
+  - **a toggle not chosen** is outlined (`outlineVariant`) on the surface: typed in `onSurface`, added in
+    `onSurfaceVariant`, Material's role for secondary text, which the spec keeps at 4.5:1 or more on any surface
+    whatever the palette (6.3:1 here in the light scheme, 8.4:1 in the dark). The two tones are 2.0:1 and 1.8:1 apart,
+    which alone did not tell them apart: the weight does. Until 3 December 2026 the added tone was `outline`, 3.0:1
+    and 3.6:1 from the typed one but 4.2:1 on the surface, under the 4.5:1 text needs: the spec promises it only 3:1;
+  - **the chosen toggle** is Material's selected filled toggle: `primary`, the color of "Add", which commits it,
+    6.3:1 on the light surface and 9.8:1 on the dark. Both tones are `onPrimary` (6.1:1), and the weight alone tells
+    them apart: no role on `primary` reads at 4.5:1 and stands apart from `onPrimary` (`surfaceContainerHighest`, the
+    closest, is 5.0:1 on it but 1.2:1 from `onPrimary`). It was first filled with `surfaceContainerHighest`, hardly
+    seen in the dark scheme, then with `primaryFixed`, until 3 December 2026: its added digits read at 3.5:1, and
+    on the light surface its fill was 2.1:1, under the 3:1 a state needs;
   - **while the date is locked**, both tones are `disabledContent`, and the chosen toggle is filled with
     `disabledContainer`, as Material draws a disabled control.
 - **The chosen toggle stays enabled**, as Material's selected segment does: a tap on it shows its ripple and changes

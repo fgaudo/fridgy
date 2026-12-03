@@ -5,10 +5,11 @@ import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
+import Animated from 'react-native-reanimated'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, icon, pressed, shape, type } from '#styles'
+import { color, icon, motion, pressed, shape, type } from '#styles'
 import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
 // No weekday: a date read off a package has none.
@@ -48,20 +49,22 @@ const styles = StyleSheet.create({
   typingText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
   result: { alignSelf: 'stretch', gap: 8 },
   // One line, as tall as a toggle in every state: nothing moves as a second day comes or goes.
-  dates: { flexDirection: 'row', gap: 8 },
+  dates: { flexDirection: 'row', gap: 2 },
   big: { flex: 1, minHeight: 40, justifyContent: 'center' },
   bigText: { ...type.headlineLarge, textAlign: 'center' },
-  // Material's small outlined toggle button, side by side. Half the line each, a lone one included.
+  // Material's small outlined toggle buttons, in a connected button group. Half the line each, a lone one included.
   toggle: {
     flexBasis: '50%',
     flexShrink: 1,
     minHeight: 40,
     justifyContent: 'center',
     paddingHorizontal: 16,
-    borderRadius: shape.full,
     borderWidth: 1,
   },
   toggleText: { ...type.labelLarge, textAlign: 'center' },
+  // The weight tells the typed digits from the added ones even where their colors are alike, as on the chosen toggle.
+  Typed: { fontWeight: '700' },
+  Added: { fontWeight: '500' },
   error: { ...type.titleMedium, flex: 1, minHeight: 40, textAlignVertical: 'center', color: color.error },
   // The top of the page's panel: the page docks its buttons under it, on the same color.
   keypad: {
@@ -90,25 +93,36 @@ const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
 
 const activate = [{ name: 'activate' }] as const
 
+/** Touchable, its corners moved by a CSS transition. */
+const MorphingTouchable = Animated.createAnimatedComponent(Touchable)
+
+// A round corner is half the toggle's 40dp, not `shape.full`: a transition needs two numbers, and Android scales
+// every radius down when two on a side overflow it, which would square the inner 8dp.
+const roundCorner = 20
+
+/** A corner of a toggle: round outside the group and on the chosen toggle, Material's 8dp inside the group. */
+const cornerOf = (isInner: boolean, isChosen: boolean) => isInner && !isChosen ? shape.small : roundCorner
+
 // Pressed, a small button's 40dp reach Material's 48dp of touch.
 const toggleSlop = { top: 4, bottom: 4 } as const
 
 type Tint = typeof color.onSurface
 
 /**
- * A toggle's container, then what was typed and what the day adds. The chosen one is filled with the same orange in
- * both schemes. Its added digits take the secondary's fixed variant: the primary's is too close to its typed digits.
+ * A toggle's container, then what was typed and what the day adds. The chosen one is Material's selected filled
+ * toggle. No role on `primary` is far enough from `onPrimary` to be read, so both tones take it, and the weight tells
+ * them apart.
  */
-const lookOf = (isChosen: boolean, isLocked: boolean): Readonly<{ container: ColorValue; typed: Tint; added: Tint }> =>
+const lookOf = (isChosen: boolean, isLocked: boolean): Readonly<{ container: ColorValue } & Record<Tone, Tint>> =>
   isLocked
     ? {
       container: isChosen ? color.disabledContainer : 'transparent',
-      typed: color.disabledContent,
-      added: color.disabledContent,
+      Typed: color.disabledContent,
+      Added: color.disabledContent,
     }
     : isChosen
-    ? { container: color.primaryFixed, typed: color.onPrimaryFixed, added: color.onSecondaryFixedVariant }
-    : { container: 'transparent', typed: color.onSurface, added: color.outline }
+    ? { container: color.primary, Typed: color.onPrimary, Added: color.onPrimary }
+    : { container: 'transparent', Typed: color.onSurface, Added: color.onSurfaceVariant }
 
 /**
  * A day offered, as a toggle: spelled out, what was typed in full, what the day adds dimmer. The separators were not
@@ -119,27 +133,29 @@ const toggle = (
   { date, parts, choice }: DateChoice,
   order: DateOrder.DateOrder,
   isLocked: boolean,
+  inner: Readonly<{ start: boolean; end: boolean }>,
   dispatch: Tea.Dispatch<Message>,
 ) => {
   const choose: Control = choice._tag === 'Offered' ? choice.choose : { _tag: 'Off' }
   const isChosen = choice._tag === 'Chosen'
   // The chosen day stays enabled, as Material's selected segment: a tap shows its ripple and changes nothing.
   const isDisabled = isChosen ? isLocked : choose._tag !== 'Takes'
-  const { container, typed, added } = lookOf(isChosen, isLocked)
-  const tones: Readonly<Record<Tone, Tint>> = { Typed: typed, Added: added }
-  const piece = (key: string, text: string, tint: Tint) => <Text key={key} style={{ color: tint }}>{text}</Text>
+  const look = lookOf(isChosen, isLocked)
+  const piece = (key: string, text: string, tone: Tone) => (
+    <Text key={key} style={[styles[tone], { color: look[tone] }]}>{text}</Text>
+  )
   const drawn = (part: DatePart) =>
     Match.valueTags(part, {
-      Day: (day) => [piece('day-typed', day.typed, typed), piece('day-added', day.added, added)],
-      Month: ({ tone }) => [piece('month', formatMonth(date), tones[tone])],
+      Day: (day) => [piece('day-typed', day.typed, 'Typed'), piece('day-added', day.added, 'Added')],
+      Month: ({ tone }) => [piece('month', formatMonth(date), tone)],
       Year: (year) => [
-        piece('year-century', year.century, added),
-        piece('year-typed', year.typed, typed),
-        piece('year-added', year.added, added),
+        piece('year-century', year.century, 'Added'),
+        piece('year-typed', year.typed, 'Typed'),
+        piece('year-added', year.added, 'Added'),
       ],
     })
   return (
-    <Touchable
+    <MorphingTouchable
       key={date}
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
@@ -148,16 +164,27 @@ const toggle = (
       androidRipple={{ color: pressed.onSurface }}
       disabled={isDisabled}
       hitSlop={toggleSlop}
-      style={[styles.toggle, { backgroundColor: container, borderColor: isChosen ? container : color.outlineVariant }]}
+      style={[
+        styles.toggle,
+        motion.toggleShape,
+        {
+          borderTopStartRadius: cornerOf(inner.start, isChosen),
+          borderBottomStartRadius: cornerOf(inner.start, isChosen),
+          borderTopEndRadius: cornerOf(inner.end, isChosen),
+          borderBottomEndRadius: cornerOf(inner.end, isChosen),
+          backgroundColor: look.container,
+          borderColor: isChosen ? look.container : color.outlineVariant,
+        },
+      ]}
       onPress={onPress(choose, dispatch)}
     >
       <Text style={styles.toggleText}>
         {parts.map((part, index) => [
-          index === 0 ? null : piece(`separator-${index}`, separators[order][index - 1] ?? '', added),
+          index === 0 ? null : piece(`separator-${index}`, separators[order][index - 1] ?? '', 'Added'),
           ...drawn(part),
         ])}
       </Text>
-    </Touchable>
+    </MorphingTouchable>
   )
 }
 
@@ -183,7 +210,15 @@ export const result: View<Model, Message> = (model, dispatch) => {
           Stored: ({ date }) => big(formatDay(date), color.onSurface),
           NoExpiration: () => big('No expiration', color.onSurface),
           Choosing: ({ order, choices }) =>
-            choices.map((choice) => toggle(choice, order, Opt.isNone(model.maybeKeys), dispatch)),
+            choices.map((choice, index) =>
+              toggle(
+                choice,
+                order,
+                Opt.isNone(model.maybeKeys),
+                { start: index > 0, end: index < choices.length - 1 },
+                dispatch,
+              )
+            ),
           NamingNothing: () => <Text style={styles.error}>Not an upcoming date</Text>,
         })}
       </Box>

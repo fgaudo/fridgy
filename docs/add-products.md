@@ -72,8 +72,12 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
 - **"Add"**, Material's filled button, takes the room the scan button leaves. It adds the product the page
   describes: the name, never expiring with no digits, or expiring on the day chosen. It is off without a name, and
   while the digits name no day.
-- **"Scan"** is Material's extended FAB, in the tertiary's color: the `barcode_scanner` icon and the word. It lies
-  flat in the dock, as a FAB does in Material's bottom app bar. It is off until the device is known to scan, and
+- **"Scan"** is a button docked beside "Add", of the same size and shape (Material's medium button, 56dp, round),
+  in `tertiaryContainer`: the `barcode_scanner` icon and the word. Only "Add" is filled, the action that ends the
+  flow. The tertiary keeps it apart from the keypad above, whose order key is `secondaryContainer`, Material's
+  tonal button. In the 2025 spec's vibrant scheme the container stays light in the dark scheme too, as
+  `primaryContainer` does: Material's, not a fault of the palette. Until 3 December 2026 it was an extended FAB,
+  lying flat in the dock, with the FAB's corners; the owner sees it as a button of the dock. It is off until the device is known to scan, and
   during a lookup.
 - **Why it has a word.** An icon alone, far from the field it fills, did not say what it does: the owner asked for
   a text. "Scan" with the icon names the action, and the supporting line says what it gives.

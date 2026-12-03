@@ -48,25 +48,20 @@ until that page covers it, so the page never rises over nothing.
    out, and the pages were siblings again.
 5. **Home's view animates its menu.** The menu is drawn in an `Animated.View`, with its scale's origin at its top
    right (`transformOrigin`). The scrim has no motion: it is invisible.
-6. **Durations and curves are Material's tokens, in `src/styles.ts`.** A view names a token (`duration.medium4`,
-   `easing.emphasizedDecelerate`), never a number of milliseconds. The durations are written in
-   `src/libs/material/durations.ts`, with no React Native, so that a program's timer that waits for a motion to end
-   (the fridge's phases, the rows that settle) names the same tokens. The tokens are the web build's (Material 3):
+6. **Durations, curves and springs are Material's tokens, in `src/styles.ts`.** A view names a token
+   (`duration.medium4`, `easing.emphasizedDecelerate`), never a number of milliseconds. The tokens are written in
+   `src/libs/material/` (`durations.ts`, `easing.ts`, `springs.ts`), with no React Native, so that a program's timer
+   that waits for a motion to end (the fridge's phases, the rows that settle) names the same tokens. Their values are
+   Compose Material 3's (`MotionTokens`, `StandardMotionTokens`, `ExpressiveMotionTokens` in androidx), read on
+   3 December 2026, the whole scale of each. `src/styles.ts` makes them Reanimated's: an easing for an animation
+   (`easing`), and one for a CSS transition.
 
-   | Token                  | Value                             |
-   | ---------------------- | --------------------------------- |
-   | `short1`               | 50 ms                             |
-   | `short2`               | 100 ms                            |
-   | `short3`               | 150 ms                            |
-   | `short4`               | 200 ms                            |
-   | `medium1`              | 250 ms                            |
-   | `medium2`              | 300 ms                            |
-   | `medium4`              | 400 ms                            |
-   | `long2`                | 500 ms                            |
-   | `emphasizedDecelerate` | `cubic-bezier(0.05, 0.7, 0.1, 1)` |
-   | `emphasizedAccelerate` | `cubic-bezier(0.3, 0, 0.8, 0.15)` |
-
-   The other tokens of Material's scale are added when a motion uses them.
+   **The motion scheme is Material 3 Expressive's**, as the palette's spec (2025) is: its spatial springs, for what
+   moves or changes shape, overshoot a little (`fastSpatial`: damping 0.6, stiffness 800, about 9.5%). A CSS
+   transition has no spring: `curveOf` turns one into a duration and a curve of evenly spaced positions, which
+   Reanimated draws as a `linear()` easing. It is the spring released from rest, cut where it settles within 1% of
+   its end, as Compose's own threshold, with two positions per frame at 60fps, so that the overshoot keeps its peak.
+   Expressive's `fastSpatial` lasts 285 ms so.
 
 ## The choreographies
 
@@ -322,9 +317,24 @@ Nothing in the date entry moves or fades: what a key or a tap changes is drawn a
   the way back, was mostly elsewhere: the days a single digit offers took the JavaScript thread 110 to 160 ms on a
   Galaxy S21, until `DigitDates` stopped making every day it looked at.
 - **The chosen toggle's container** used to fade in and out, its text the same whether chosen or not. Since the
-  owner asked for a chosen toggle that stands out (3 December 2026), it is filled with orange and its text takes
+  owner asked for a chosen toggle that stands out (3 December 2026), it is filled with `primary` and its text takes
   the colors drawn on it (`date-entry.md`). A fade would change the text at once and the fill later: the dark
   text of the chosen toggle would vanish for a moment on the dark scheme's surface.
+- **The chosen toggle's shape is the one thing that moves** (asked by the owner on 3 December 2026). In Material's
+  connected button group the chosen toggle is round, the others keep 8dp inner corners; drawn at once, a round
+  toggle beside a square-cornered one looked odd. Its inner corners grow from 8dp to 20dp as it is chosen, and the
+  one it leaves shrinks back, together, while the fill and the text change at once, as above.
+  - **The platform drives it**, with Reanimated's CSS transition on the four corners (`motion.toggleShape`). Start,
+    end and duration are known at the tap. A toggle drawn anew (a day that comes with a digit) takes its corners at
+    once.
+  - **The fast spatial spring**, both ways, as Compose's toggle buttons: 285 ms, the corners passing their end by
+    about 9.5% before they settle (decision 6). On the chosen toggle the overshoot is not seen: past 20dp, the two
+    corners on a side are longer than the toggle, and Android scales them back to a half circle (measured frame by
+    frame on 3 December 2026: the corner reaches its end in about 5 frames, and does not pass it). The toggle left
+    should dip about 1dp under its 8dp before it settles, which was not measured.
+  - **The corners are numbers, never `shape.full`**: 20dp, half the toggle's 40dp. A transition needs two numbers,
+    and Android scales every radius down when two on a side overflow it. A font large enough to grow the toggle
+    past 40dp leaves its round corners a little short of a half circle.
 
 ## Verified, and not
 

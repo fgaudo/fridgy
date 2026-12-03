@@ -1,8 +1,9 @@
 // Material 3: the color roles of `palette.generated.ts`, and here its type scale, shapes and elevation, with its
 // icons. Views use only these, as Material's components do: never a hex, a font size or a radius of their own.
 import { createElement, type ReactNode } from 'react'
-import { type ColorValue, PlatformColor, StyleSheet, Text, type TextStyle } from 'react-native'
+import { type ColorValue, PlatformColor, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native'
 import {
+  type CSSTransitionProperties,
   cubicBezier,
   Easing,
   type EntryAnimationsValues,
@@ -10,9 +11,12 @@ import {
   FadeInUp,
   Keyframe,
   type LayoutAnimation,
+  linear,
   withTiming,
 } from 'react-native-reanimated'
 import { duration } from '#libs/material/durations.ts'
+import { type CubicBezier, easing as curves } from '#libs/material/easing.ts'
+import { curveOf, motionScheme } from '#libs/material/springs.ts'
 import { pressedRoles, roles } from './palette.generated.ts'
 
 export { duration }
@@ -73,14 +77,25 @@ export const shape = {
 /** Material's elevation levels, as Android's shadows. */
 export const elevation = { level1: 1, level2: 3, level3: 6, level4: 8 } as const
 
-/** Material's easing curves: what enters decelerates, what leaves accelerates. */
-export const easing = {
-  standard: Easing.bezier(0.2, 0, 0, 1),
-  standardDecelerate: Easing.bezier(0, 0, 0, 1),
-  standardAccelerate: Easing.bezier(0.3, 0, 1, 1),
-  emphasizedDecelerate: Easing.bezier(0.05, 0.7, 0.1, 1),
-  emphasizedAccelerate: Easing.bezier(0.3, 0, 0.8, 0.15),
-} as const
+const eachCurve = <A>(make: (curve: CubicBezier) => A) =>
+  Object.fromEntries(Object.entries(curves).map(([name, curve]) => [name, make(curve)])) as Readonly<
+    Record<keyof typeof curves, A>
+  >
+
+/** Material's easing curves, for Reanimated's animations: what enters decelerates, what leaves accelerates. */
+export const easing = eachCurve((curve) => Easing.bezier(...curve))
+
+/** Material's easing curves, for Reanimated's CSS transitions. */
+const transitionEasing = eachCurve((curve) => cubicBezier(...curve))
+
+// The app's motion scheme: Material 3 Expressive's, as the palette's spec (`docs/motion.md`, "Material's tokens").
+const scheme = motionScheme.expressive
+
+/** A spring as a CSS transition's duration and curve: a transition has no spring of its own. */
+const springTransition = (spring: typeof scheme.fastSpatial) => {
+  const { duration: springDuration, points } = curveOf(spring)
+  return { transitionDuration: springDuration, transitionTimingFunction: linear(...points) }
+}
 
 // Material's full-screen dialog: it rises from the bottom edge, and sinks back to it. A `translateY`, not
 // Reanimated's `SlideInDown`, which moves the view in the layout and lays the page out again on every frame.
@@ -127,18 +142,30 @@ const selectedContainer = {
     opacity: 1,
     transitionProperty: 'opacity',
     transitionDuration: duration.short4,
-    transitionTimingFunction: cubicBezier(0, 0, 0, 1),
+    transitionTimingFunction: transitionEasing.standardDecelerate,
   },
   Unselected: {
     opacity: 0,
     transitionProperty: 'opacity',
     transitionDuration: duration.short3,
-    transitionTimingFunction: cubicBezier(0.3, 0, 1, 1),
+    transitionTimingFunction: transitionEasing.standardAccelerate,
   },
 } as const
 
+// A toggle's corners as it is chosen in a connected button group, and as it is left: Material's fast spatial spring,
+// as Compose's toggle buttons ("The date entry" in `docs/motion.md`).
+const toggleShape: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: [
+    'borderTopStartRadius',
+    'borderBottomStartRadius',
+    'borderTopEndRadius',
+    'borderBottomEndRadius',
+  ],
+  ...springTransition(scheme.fastSpatial),
+}
+
 /** The motions of Material's components that more than one page draws (`docs/motion.md`). */
-export const motion = { fullScreenDialog, snackbar, selectedContainer } as const
+export const motion = { fullScreenDialog, snackbar, selectedContainer, toggleShape } as const
 
 const iconStyle = StyleSheet.create({
   // The font's family is its file's name, in the app's assets (`bun run update-icons`).

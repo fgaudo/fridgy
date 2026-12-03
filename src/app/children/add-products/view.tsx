@@ -75,15 +75,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
-  // Material's extended FAB, lowered: it lies flat in the dock, as in Material's bottom app bar.
+  // Material's medium button with a leading icon, as tall and as round as "Add" beside it.
   scan: {
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingLeft: 16,
-    paddingRight: 20,
-    borderRadius: shape.large,
+    gap: 8,
+    paddingHorizontal: 24,
+    borderRadius: shape.full,
   },
   buttonLabel: { ...type.labelLarge },
   scanner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 32 },
@@ -297,7 +296,7 @@ const addButton = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
   )
 }
 
-/** Material's extended FAB that opens the scanner, in the tertiary's color: the first step of the page's flow. */
+/** The button that opens the scanner, docked beside "Add" in the tertiary's color: the first step of the page's flow. */
 const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
   const isOn = shown._tag !== 'Off'
   const tint = isOn ? color.onTertiaryContainer : color.disabledContent
