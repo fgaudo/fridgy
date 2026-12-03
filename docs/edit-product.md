@@ -59,8 +59,8 @@ decided".
    keyboard.
 3. **The date and the digits**, as on the page that adds products: on the untouched stored date, the date spelled
    out, and over the keys "Type a new date to change it"; then the digits as typed over the keys (the hint before
-   the first), and as the date the toggles of the days they name, the only one chosen, the placeholders while they
-   name none yet. A digit after which no day the product may expire on can be named is not taken.
+   the first), and as the date the toggles of the days proposed (`date-entry.md`, "Which days"), one chosen
+   already, the placeholders before the first digit. A digit after which no day the product may expire on can be named is not taken.
 4. **The date.** The keypad types and erases the digits, as on the page that adds products, and the backspace held
    clears them. On the untouched stored date, a digit starts a new date, and the backspace, pressed or held, removes
    the date, which removes the expiration: its digits are not shown, so none of them is erased. A product that never

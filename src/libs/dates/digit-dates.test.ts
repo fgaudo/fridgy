@@ -11,7 +11,7 @@ import type { DateOrder } from './date-order.ts'
 import { fieldsIn } from './date-order.ts'
 import { arbitrary as anyDay } from './day.test_arbitrary.ts'
 import * as Day from './day.ts'
-import { canComplete, datesOf, digitsOf, MAX_DIGITS, readingOf } from './digit-dates.ts'
+import { canComplete, datesOf, digitsOf, MAX_DIGITS, nearestCompletion, readingOf } from './digit-dates.ts'
 
 const digits = fc.string({ unit: fc.constantFrom(...'0123456789'), maxLength: MAX_DIGITS })
 
@@ -181,6 +181,61 @@ describe('readingOf', () => {
     expect(readingOf('270315', day('2027-03-15'), today, 'YMD')).toEqual(
       Opt.some({ day: '15', month: '03', year: '27' }),
     )
+  })
+})
+
+describe('nearestCompletion', () => {
+  /** Every string of digits from one to `length` long. */
+  const more = (length: number): ReadonlyArray<string> =>
+    length === 0 ? [] : [...'0123456789'].flatMap((digit) => [digit, ...more(length - 1).map((rest) => digit + rest)])
+
+  test('is the earliest day on or after today, allowed, that digits typed after those typed name', () => {
+    const typed = fc.string({ unit: fc.constantFrom(...'0123456789'), minLength: 3, maxLength: MAX_DIGITS })
+    fc.assert(
+      fc.property(typed, anyDay, anyDay, order, (typed, now, from, order) => {
+        const allowed = (date: Day.Day) => isOnOrAfter(date, from)
+        const reached = more(MAX_DIGITS - typed.length)
+          .flatMap((after) => datesOf(typed + after, now, order))
+          .filter((date) => isOnOrAfter(date, now) && allowed(date))
+        const earliest = Arr.head(Arr.sort(reached, Day.Order))
+        expect(Opt.map(nearestCompletion(typed, now, order, allowed), ({ date }) => date)).toEqual(earliest)
+      }),
+      { numRuns: 200 },
+    )
+  })
+
+  test('cuts the digits typed into its parts, each typed no longer than it takes, as its day writes them', () => {
+    assertProperty(
+      [digits, anyDay, order],
+      (typed, now, order) =>
+        Opt.match(nearestCompletion(typed, now, order, () => true), {
+          onNone: () => true,
+          onSome: ({ date, parts }) => {
+            const values = Day.toParts(date)
+            return fieldsIn[order].map((field) => parts[field].typed).join('') === typed
+              && fieldsIn[order].every((field) => {
+                const { typed, length } = parts[field]
+                const value = field === 'year' ? values.year % 100 : values[field]
+                return typed.length <= length && String(value).padStart(length, '0').startsWith(typed)
+              })
+          },
+        }),
+    )
+  })
+
+  test('reads the examples as a person would, the day first', () => {
+    const today = day('2026-12-03')
+    const dateOf = (typed: string) => Opt.map(nearestCompletion(typed, today, 'DMY', () => true), ({ date }) => date)
+    expect(dateOf('344')).toEqual(Opt.some(day('2040-04-03')))
+    expect(dateOf('12124')).toEqual(Opt.some(day('2040-12-12')))
+    expect(dateOf('06112')).toEqual(Opt.some(day('2027-11-06')))
+    expect(dateOf('0')).toEqual(Opt.some(day('2026-12-03')))
+    expect(dateOf('061126')).toEqual(Opt.none())
+    expect(Opt.map(nearestCompletion('344', today, 'DMY', () => true), ({ parts }) => parts)).toEqual(Opt.some({
+      day: { typed: '3', length: 1 },
+      month: { typed: '4', length: 1 },
+      year: { typed: '4', length: 2 },
+    }))
   })
 })
 

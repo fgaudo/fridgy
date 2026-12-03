@@ -42,16 +42,24 @@ Pairs of a label and a value, on the room's left edge, the block centered betwee
 What the digits mean, large (40sp, `adjustsFontSizeToFit` on one line, never grown to fill the width), across the
 room:
 
-- **Each day the digits name is a toggle**, Material's outlined toggle scaled to the date it holds, as numbers in
-  the order in use: `12 / 12 / 26`, `01 / 02 / 27`. The parts typed are in `onSurface`, those the reading adds (a
-  year, or a month for a day alone) dimmer (`outline`), so that the toggle says what was typed and what was
-  inferred. Every part is two digits, the year too.
+- **Each day proposed is a toggle**, Material's outlined toggle scaled to the date it holds, as numbers in the
+  order in use: `12 / 12 / 26`, `01 / 02 / 27`. The digits typed are in `onSurface`, those inferred (a year, a month
+  for a day alone, the rest of a part begun) in `onSurfaceVariant`, so that the toggle says what was typed and what
+  was not. Every part is two digits, the year too; a part typed whole in one digit shows its zero as typed.
+- **Which days** (`DigitDateEntry.offered`, decided with the owner on 3 December 2026):
+  - **two only where the digits read as a day and a month either way, neither with a year**: `12` (the 12th or
+    February 1), `112` (December 1 or February 11). Neither is chosen until a tap picks one, and "Add" waits;
+  - **otherwise one, chosen already**, so that the fewest taps add it: the nearest day the digits name (`1212` is
+    December 12, not February 1, 2012), or, while they name none, the nearest day ahead that more digits would
+    (`DigitDates.nearestCompletion`): `344` shows `03 / 04 / 40`, its `0` inferred, and "Add" adds April 3, 2040;
+    `12124` shows `12 / 12 / 40`. A single digit names the next such day of the month (`1`, the 1st).
 - **A year is typed in two digits**, of this century, and only so: a date is six digits at most (`DDMMYY`). No
   expiration is a century away, and the year then looks the same wherever it is shown, typed or inferred. Decided
   with the owner on 3 December 2026. The stored date spelled out in Edit keeps its four, as text.
-- **One day: its toggle is chosen** already, its container `secondaryContainer`, its text as when it is not: a date typed in full takes no tap more.
-  **Two days** (the most digits name, `DigitDates.datesOf`): neither is chosen until a tap picks one, and "Add" waits.
-- **No day yet**: the order's placeholders, `DD / MM / YY`, dimmer, where the first toggle would be, not pressable.
+- **The chosen toggle** has the container `surfaceContainerHighest`, its text as when it is not. Measured on both
+  schemes: the digits typed at 9.9:1 at the least on it, those inferred at 4.9:1, on it as on the surface.
+  `secondaryContainer`, tried first, left the inferred digits at 1.4:1 in the dark scheme.
+- **No digits**: the order's placeholders, `DD / MM / YY`, dimmer, where the first toggle would be, not pressable.
   But no digits on a stored product read "No expiration": it is saved never expiring, as the untouched date of a
   product that never had one shows.
 - **No day possible**: "Not an upcoming date", in the error's color. Typing cannot reach it (see "The digits");

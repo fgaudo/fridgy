@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 56), gap: 8 },
   dates: { gap: 8 },
   // The chosen toggle's container, a layer of its own: it fades in and out as the choice moves.
-  fill: { ...StyleSheet.absoluteFill, borderRadius: shape.large, backgroundColor: color.secondaryContainer },
+  fill: { ...StyleSheet.absoluteFill, borderRadius: shape.large, backgroundColor: color.surfaceContainerHighest },
   big: { ...type.dateDisplay, textAlign: 'center' },
   // Material's outlined toggle, scaled to the date it holds.
   toggle: {
@@ -86,9 +86,10 @@ const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch
   const { on } = handlers(dispatch)
   const maybeChoose = choice._tag === 'Offered' ? choice.maybeChoose : Opt.none()
   const isChosen = choice._tag === 'Chosen'
-  // The same whether chosen or not: the choice is the container's color alone, which fades.
+  // The same whether chosen or not: the choice is the container's color alone, which fades. Both read on either
+  // ground, in both schemes: the added digits at 4.9:1 at the least.
   const typed = isLocked ? color.disabledContent : color.onSurface
-  const added = isLocked ? color.disabledContent : color.outline
+  const added = isLocked ? color.disabledContent : color.onSurfaceVariant
   return (
     <Pressable
       key={date}
@@ -100,11 +101,14 @@ const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch
     >
       {isChosen ? <Animated.View key='fill' {...fade} pointerEvents='none' style={styles.fill} /> : null}
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.big}>
-        {parts.map((part, index) => (
-          <Text key={part.field} style={{ color: part._tag === 'Typed' ? typed : added }}>
-            {`${index === 0 ? '' : ' / '}${part.digits}`}
-          </Text>
-        ))}
+        {/* A separator takes the tone of the digit after it. */}
+        {parts.map((part, index) => [
+          <Text key={`${part.field}-separator`} style={{ color: part.typed === '' ? added : typed }}>
+            {`${index === 0 ? '' : ' / '}`}
+          </Text>,
+          <Text key={`${part.field}-typed`} style={{ color: typed }}>{part.typed}</Text>,
+          <Text key={`${part.field}-added`} style={{ color: added }}>{part.added}</Text>,
+        ])}
       </Text>
     </Pressable>
   )

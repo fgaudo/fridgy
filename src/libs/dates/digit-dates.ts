@@ -186,6 +186,71 @@ function* completions(digits: string, today: Day.Day, order: DateOrder): Generat
   }
 }
 
+/** A part of a day digits are typed towards: the digits typed in it, and how many it takes, none if not typed. */
+export type Part = Readonly<{ typed: string; length: number }>
+
+/** A day that digits typed after those typed would name, and how the digits typed fall in its parts. */
+export type Completion = Readonly<{ date: Day.Day; parts: Readonly<Record<Field, Part>> }>
+
+/**
+ * The nearest day on or after `today` among those `isAllowed` that `digits` and more digits typed after them, up to
+ * `MAX_DIGITS`, would name (see `datesOf`), and how the digits typed fall in its parts: `344`, typed day first, is
+ * April 3 in the forties. `None` when no day ahead can be reached.
+ */
+export const nearestCompletion = (
+  digits: string,
+  today: Day.Day,
+  order: DateOrder,
+  isAllowed: (date: Day.Day) => boolean,
+): Opt.Option<Completion> => {
+  if (!/^\d*$/.test(digits) || digits.length >= MAX_DIGITS) return Opt.none()
+  const found: Array<Completion> = []
+  const none: Part = { typed: '', length: 0 }
+  if (digits.length === 1) {
+    for (const day of valuesAgreeing(31, 2, digits, 0)) {
+      for (const date of Opt.toArray(nextDayOfMonth(day, today))) {
+        found.push({ date, parts: { day: { typed: digits, length: 2 }, month: none, year: none } })
+      }
+    }
+  }
+  const thisYear = Day.toParts(today).year - 2000
+  for (const dayLength of [1, 2]) {
+    for (const monthLength of [1, 2]) {
+      for (const yearLength of [0, 2].filter((length) => dayLength + monthLength + length > digits.length)) {
+        const lengths: Readonly<Record<Field, number>> = { day: dayLength, month: monthLength, year: yearLength }
+        const fields = fieldsIn[order]
+        const from = (field: Field) =>
+          fields.slice(0, fields.indexOf(field)).reduce((sum, before) => sum + lengths[before], 0)
+        const part = (field: Field): Part => ({
+          typed: digits.slice(from(field), from(field) + lengths[field]),
+          length: lengths[field],
+        })
+        const parts = { day: part('day'), month: part('month'), year: part('year') }
+        const years = Arr.makeBy(100 - Math.max(thisYear, 0), (offset) => Math.max(thisYear, 0) + offset).filter(
+          (year) => agrees(digits, from('year'))(String(year).padStart(2, '0')),
+        )
+        for (const month of valuesAgreeing(12, monthLength, digits, from('month'))) {
+          for (const day of valuesAgreeing(31, dayLength, digits, from('day'))) {
+            const maybeDate = yearLength === 0
+              ? nextDayOf(month, day, today)
+              : Arr.findFirst(
+                Arr.getSomes(years.map((year) => dayOf(2000 + year, month, day))),
+                (date) => isOnOrAfter(date, today) && isAllowed(date),
+              )
+            for (const date of Opt.toArray(maybeDate)) found.push({ date, parts })
+          }
+        }
+      }
+    }
+  }
+  return Arr.head(
+    Arr.sort(
+      found.filter(({ date }) => isAllowed(date)),
+      Order.mapInput(Day.Order, (completion: Completion) => completion.date),
+    ),
+  )
+}
+
 /**
  * Whether `digits`, or some more digits typed after them, up to `MAX_DIGITS`, name a day that `isAllowed` (see
  * `datesOf`). `isAllowed` must allow every day after one it allows.

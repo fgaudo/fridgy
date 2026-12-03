@@ -42,14 +42,16 @@ const isAllowed = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zoned
 
 /**
  * Digits as typed: any, those of a day around today or around the stored product's creation, whole or only its
- * first four, and those of the stored date, in the order in use or another.
+ * first two, three or four, and those of the stored date, in the order in use or another.
  */
 const typedDigits = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zoned) => {
   const around = (from: DateTime.DateTime) =>
-    fc.tuple(fc.integer({ min: -400, max: 400 }), order, fc.boolean()).map(([days, order, isShort]) => {
-      const all = DigitDates.digitsOf(Day.fromDateTime(DateTime.setZone(DateTime.add(from, { days }), now.zone)), order)
-      return isShort ? all.slice(0, 4) : all
-    })
+    fc.tuple(fc.integer({ min: -400, max: 400 }), order, fc.constantFrom(2, 3, 4, 6)).map(([days, order, length]) =>
+      DigitDates.digitsOf(Day.fromDateTime(DateTime.setZone(DateTime.add(from, { days }), now.zone)), order).slice(
+        0,
+        length,
+      )
+    )
   return Opt.match(maybeStored, {
     onNone: () => fc.oneof(digits, around(now)),
     onSome: (stored) =>

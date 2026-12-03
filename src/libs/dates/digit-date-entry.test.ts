@@ -1,7 +1,8 @@
-import { describe, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import * as Equal from 'effect/Equal'
 import * as Opt from 'effect/Option'
 import * as Order from 'effect/Order'
+import * as Schema from 'effect/Schema'
 import * as fc from 'fast-check'
 import { assertProperty } from '#libs/testing/update.test_support.ts'
 import { arbitrary as order } from './date-order.test_arbitrary.ts'
@@ -10,7 +11,7 @@ import { arbitrary as anyDay } from './day.test_arbitrary.ts'
 import * as Day from './day.ts'
 import { digit, digits } from './digit-date-entry.test_arbitrary.ts'
 import { choose, clear, type Entry, empty, eraseDigit, named, offered, typeDigit } from './digit-date-entry.ts'
-import { datesOf, MAX_DIGITS } from './digit-dates.ts'
+import { datesOf, MAX_DIGITS, nearestCompletion, readingOf } from './digit-dates.ts'
 
 /** An entry whose day picked is at times one the digits name from `today` in `order`, at times another, or none. */
 const entry: fc.Arbitrary<Readonly<{ entry: Entry; today: Day.Day; order: DateOrder }>> = fc.tuple(
@@ -62,14 +63,39 @@ describe('the keys', () => {
 })
 
 describe('the days', () => {
-  test('offered are the days the digits name that are allowed', () => {
+  test('offered are two days only where the digits read as a day and a month either way, with no year; else the nearest they name, or, naming none, the nearest ahead more digits would', () => {
     assertProperty([entry, anyDay], ({ entry, today, order }, bound) => {
       const isAllowed = (date: Day.Day) => Order.isGreaterThanOrEqualTo(Day.Order)(date, bound)
-      return Equal.equals(
-        offered(entry, today, order, isAllowed),
-        datesOf(entry.digits, today, order).filter(isAllowed),
-      )
+      const named = datesOf(entry.digits, today, order).filter(isAllowed)
+      const hasNoYear = (date: Day.Day) =>
+        Opt.exists(readingOf(entry.digits, date, today, order), ({ year }) => year === '')
+      const days = offered(entry, today, order, isAllowed)
+      return named.length === 2 && named.every(hasNoYear)
+        ? Equal.equals(days, named)
+        : named.length > 0
+        ? Equal.equals(days, named.slice(0, 1))
+        : Equal.equals(
+          days,
+          entry.digits === ''
+            ? []
+            : Opt.toArray(Opt.map(nearestCompletion(entry.digits, today, order, isAllowed), ({ date }) => date)),
+        )
     })
+  })
+
+  test('offered reads the examples as a person would, the day first', () => {
+    const day = Schema.decodeSync(Day.Schema)
+    const today = day('2026-12-03')
+    const days = (digits: string) =>
+      offered({ ...empty, digits }, today, 'DMY', (date) => Order.isGreaterThanOrEqualTo(Day.Order)(date, today))
+    expect(days('112')).toEqual([day('2027-02-11'), day('2027-12-01')])
+    expect(days('12')).toEqual([day('2026-12-12'), day('2027-02-01')])
+    expect(days('1212')).toEqual([day('2026-12-12')])
+    expect(days('21227')).toEqual([day('2027-02-21')])
+    expect(days('344')).toEqual([day('2040-04-03')])
+    expect(days('12124')).toEqual([day('2040-12-12')])
+    expect(days('1')).toEqual([day('2027-01-01')])
+    expect(days('')).toEqual([])
   })
 
   test('named is the day picked while it is offered, or else the only day offered', () => {

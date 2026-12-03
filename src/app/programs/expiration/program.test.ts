@@ -44,9 +44,12 @@ const Cmd = Data.taggedEnum<Command>()
 const Ev = Data.taggedEnum<Event>()
 const Out = Data.taggedEnum<Output>()
 
-const typedPart = (field: DateOrder.Field, digits: string): DatePart => ({ _tag: 'Typed', field, digits })
+const typedPart = (field: DateOrder.Field, digits: string): DatePart => ({ field, typed: digits, added: '' })
 
-const addedPart = (field: DateOrder.Field, digits: string): DatePart => ({ _tag: 'Added', field, digits })
+const addedPart = (field: DateOrder.Field, digits: string): DatePart => ({ field, typed: '', added: digits })
+
+/** A part begun: some digits typed, the rest inferred. */
+const begunPart = (field: DateOrder.Field, typed: string, added: string): DatePart => ({ field, typed, added })
 
 const { outcome, rejects, step } = outcomesOf(program.update)
 
@@ -400,8 +403,9 @@ test('the arbitrary states cover every case', () => {
   expect(states.some((s) => s.date._tag === 'Typed' && Opt.isNone(s.maybeStored))).toBe(true)
   expect([...typings].sort()).toEqual(['Blank', 'Digits', 'Hint', 'TypeToChange'])
   expect([...results].sort()).toEqual(['Blank', 'Choosing', 'NamingNothing', 'NoExpiration', 'Placeholder', 'Stored'])
-  expect(choices.some(({ parts }) => parts.some((part) => part._tag === 'Added'))).toBe(true)
-  expect(choices.some(({ parts }) => parts.every((part) => part._tag === 'Typed'))).toBe(true)
+  expect(choices.some(({ parts }) => parts.some((part) => part.typed === ''))).toBe(true)
+  expect(choices.some(({ parts }) => parts.every((part) => part.added === ''))).toBe(true)
+  expect(choices.some(({ parts }) => parts.some((part) => part.typed !== '' && part.added !== ''))).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Chosen')).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Offered' && Opt.isSome(choice.choice.maybeChoose)))
     .toBe(true)
@@ -498,28 +502,18 @@ describe('the model', () => {
     })
   })
 
-  // The parts typed are those the day's reading cuts from the digits, each in two digits.
-  test('shows each day offered as its day, month and year in the order, the parts typed apart from those its reading adds', () => {
+  // A part typed whole is shown in two digits; a part begun keeps what was typed, the rest inferred.
+  test('shows each day offered as its day, month and year in the order, two digits each, those typed first', () => {
     assertProperty([state], (s) => {
       const { result } = makeModel(s)
       fc.pre(result._tag === 'Choosing')
       const order = Opt.getOrThrow(s.maybeOrder)
-      const today = Day.fromDateTime(Opt.getOrThrow(s.page.maybeNow))
-      const typed = entryShown(s).digits
       return result.choices.every(({ date, parts }) => {
         const values = Day.toParts(date)
-        const fields = Opt.getOrThrow(DigitDates.readingOf(typed, date, today, order))
-        return Equal.equals(
-          parts,
-          DateOrder.fieldsIn[order].map((field) =>
-            fields[field] === ''
-              ? addedPart(field, String(values[field] % 100).padStart(2, '0'))
-              : typedPart(field, fields[field].padStart(2, '0'))
-          ),
-        ) && parts.every((part, index) => {
+        return parts.every((part, index) => {
           const field = DateOrder.fieldsIn[order][index]
-          return field !== undefined && part.digits.length === 2
-            && Number(part.digits) === (field === 'year' ? values.year % 100 : values[field])
+          return field === part.field
+            && part.typed + part.added === String(values[field] % 100).padStart(2, '0')
         })
       })
     })
@@ -594,8 +588,14 @@ describe('the model', () => {
     })
 
     // Typing a date with its year, the fifth digit names no day: a year of one digit. The sixth may name one past.
-    test('shows the placeholders while more digits can name a day, and that the digits name none once none can', () => {
-      expect(strip(typed('06112'))).toEqual({ _tag: 'Placeholder', order: 'DMY' })
+    test('shows the nearest day ahead while more digits can name one, chosen, and that the digits name none once none can', () => {
+      expect(strip(typed('06112'))).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(day('2026-11-06'), [typedPart('day', '06'), typedPart('month', '11'), begunPart('year', '2', '6')]),
+        ],
+      })
+      expect(program.output(typed('06112'))).toEqual(Out.On({ day: day('2026-11-06') }))
       expect(strip(typed('061120'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('06111'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })

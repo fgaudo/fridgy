@@ -28,13 +28,31 @@ export const eraseDigit = (entry: Entry): Opt.Option<Entry> =>
 /** The entry with no digits, or `None` with nothing to clear. */
 export const clear = (entry: Entry): Opt.Option<Entry> => entry.digits !== '' ? Opt.some(empty) : Opt.none()
 
-/** The days the digits name, read in `order` from `today` (`DigitDates.datesOf`), among those `isAllowed`. */
+/**
+ * The days the entry proposes, read in `order` from `today`, among those `isAllowed`. Two only where the digits read
+ * as a day and a month either way, neither with a year (`112`: December 1 or February 11). Otherwise one: the
+ * nearest day the digits name (`DigitDates.datesOf`), or, while they name none, the nearest day ahead that more
+ * digits would (`344`: April 3, 2040, `DigitDates.nearestCompletion`).
+ */
 export const offered = (
   entry: Entry,
   today: Day.Day,
   order: DateOrder,
   isAllowed: (date: Day.Day) => boolean,
-): ReadonlyArray<Day.Day> => DigitDates.datesOf(entry.digits, today, order).filter(isAllowed)
+): ReadonlyArray<Day.Day> => {
+  const named = DigitDates.datesOf(entry.digits, today, order).filter(isAllowed)
+  const hasNoYear = (date: Day.Day) =>
+    Opt.exists(DigitDates.readingOf(entry.digits, date, today, order), ({ year }) => year === '')
+  return named.length === 2 && named.every(hasNoYear)
+    ? named
+    : named.length > 0
+    ? named.slice(0, 1)
+    : entry.digits === ''
+    ? []
+    : Opt.toArray(
+      Opt.map(DigitDates.nearestCompletion(entry.digits, today, order, isAllowed), ({ date }) => date),
+    )
+}
 
 /**
  * Whether the digits, or more typed after them, name a day `isAllowed` (`DigitDates.canComplete`): while they do,

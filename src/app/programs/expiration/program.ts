@@ -95,11 +95,11 @@ const Output = Data.taggedEnum<Output>()
 
 export type Key = 'date-order'
 
-/** A part of a day the digits name: the digits typed for it, or those its reading adds (a year, a month). */
-export type DatePart = Data.TaggedEnum<{
-  Typed: Readonly<{ field: DateOrder.Field; digits: string }>
-  Added: Readonly<{ field: DateOrder.Field; digits: string }>
-}>
+/**
+ * A part of a day proposed, in two digits: those typed for it, then those the day adds, inferred (a year, a month
+ * for a day alone, the rest of a part begun).
+ */
+export type DatePart = Readonly<{ field: DateOrder.Field; typed: string; added: string }>
 
 /**
  * A day the digits name, as its parts in the order in use: the chosen one, or one to pick while the date takes
@@ -242,18 +242,38 @@ const erasing = removing(DigitDateEntry.eraseDigit)
 
 const clearing = removing(DigitDateEntry.clear)
 
-/** The parts of `date` as `digits` read it in `order`, each in two digits: what was typed, and what the reading adds. */
-const partsOf = (digits: string, date: Day.Day, today: Day.Day, order: DateOrder.DateOrder) => {
-  const fields = Opt.getOrElse(
-    DigitDates.readingOf(digits, date, today, order),
-    (): Readonly<Record<DateOrder.Field, string>> => ({ day: '', month: '', year: '' }),
-  )
+/**
+ * The parts of `date` as the digits fall in them: as `digits` name it, or as they begin it, when it is the nearest
+ * day more digits would name. A part typed whole is shown in two digits.
+ */
+const partsOf = (
+  digits: string,
+  date: Day.Day,
+  today: Day.Day,
+  order: DateOrder.DateOrder,
+  isAllowed: (date: Day.Day) => boolean,
+): ReadonlyArray<DatePart> => {
+  const none: DigitDates.Part = { typed: '', length: 0 }
+  const parts = Opt.match(DigitDates.readingOf(digits, date, today, order), {
+    onSome: (fields): Readonly<Record<DateOrder.Field, DigitDates.Part>> => ({
+      day: { typed: fields.day, length: fields.day.length },
+      month: { typed: fields.month, length: fields.month.length },
+      year: { typed: fields.year, length: fields.year.length },
+    }),
+    onNone: () =>
+      Opt.match(DigitDates.nearestCompletion(digits, today, order, isAllowed), {
+        onNone: () => ({ day: none, month: none, year: none }),
+        onSome: (completion) => completion.parts,
+      }),
+  })
   const values = Day.toParts(date)
-  return DateOrder.fieldsIn[order].map((field): DatePart =>
-    fields[field] === ''
-      ? { _tag: 'Added', field, digits: String(values[field] % 100).padStart(2, '0') }
-      : { _tag: 'Typed', field, digits: fields[field].padStart(2, '0') }
-  )
+  return DateOrder.fieldsIn[order].map((field): DatePart => {
+    const { typed, length } = parts[field]
+    const whole = String(values[field] % 100).padStart(2, '0')
+    return typed !== '' && typed.length === length
+      ? { field, typed: typed.padStart(2, '0'), added: '' }
+      : { field, typed, added: whole.slice(typed.length) }
+  })
 }
 
 const dateOrder: Tea.Subscription<Message, DateOrderStore> = Channel.unwrap(
@@ -386,7 +406,7 @@ export const program = make({
           onSome: (order) =>
             offered.map((day): DateChoice => ({
               date: day,
-              parts: partsOf(entry.digits, day, Day.fromDateTime(now), order),
+              parts: partsOf(entry.digits, day, Day.fromDateTime(now), order, isAllowed(state, now)),
               choice: Opt.contains(maybeNamed, day)
                 ? { _tag: 'Chosen' }
                 : { _tag: 'Offered', maybeChoose: isTaking ? Opt.some(Message.DateChosen({ date: day })) : Opt.none() },
