@@ -27,13 +27,13 @@ name's supporting line and the scan button.
 
 ### On the reference
 
-The column fits 320×640dp with 4dp to spare, which go above the panel:
+The column fits 320×640dp with 4dp to spare, which the panel and the room of the date share:
 
 | Part                                                                | Height |
 | ------------------------------------------------------------------- | ------ |
 | The app bar                                                         | 64     |
 | The name: 8 above the field, the field 56, the supporting line 16   | 80     |
-| The gap under the name                                              | 24     |
+| The gaps: 12 under the name, 12 above the panel                     | 24     |
 | The date: "Expires on" 16, then two days, each 8 under 44           | 120    |
 | The panel: 12, the digits 28, 8, four keys of 48 with 8 between, 12 | 276    |
 | The dock: the buttons 56, then 16                                   | 72     |
@@ -49,8 +49,9 @@ What makes it fit, against the sizes of `date-entry.md`:
 - **The panel's padding is 12dp** above and below, where it was 16dp.
 
 These are sizes of the date's own view (`src/app/programs/expiration/view.tsx`), so the page that edits a product
-takes them too. It has no supporting line, and its date takes the same room: 24dp under the name, centered down to
-the panel. Its optical centering (16dp above the date, 34dp under it) made it 6dp taller than the reference.
+takes them too. It has no supporting line, and its date takes the same room, 16dp taller: about 18dp under the name
+and 12dp above the panel. Its optical centering (16dp above the date, 34dp under it) made it 6dp taller than the
+reference.
 
 A toggle has no vertical padding: its 40dp line and its border, inside its 44dp, made it 46dp with 2dp of padding,
 and the second day offered touched the panel.
@@ -75,8 +76,8 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
 
 - **No digits read "No expiration"**, as on the page that edits a product, where they showed the order's
   placeholders. The order is still shown by its key, and how to type a date by the hint over the keys.
-- The date is centered in the room between the name and the panel, which grows on a taller screen as
-  `date-entry.md` says.
+- The date sits in the room between the name and the panel, which grows on a taller screen, as `date-entry.md`
+  says ("The page").
 
 ### "Add" and "Scan"
 

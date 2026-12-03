@@ -37,8 +37,13 @@ const styles = StyleSheet.create({
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   column: { flexGrow: 1 },
   name: { width: '100%', maxWidth: 480 + 2 * 24, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8 },
-  // The date, centered between the name, 24dp under it, and the panel.
-  room: { flexGrow: 1, alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 24 },
+  // The date 12dp clear of the name and of the panel (`docs/date-entry.md`, "The page"). What a taller room adds
+  // goes first under the name, up to 36dp. The room measures as the date and 24dp, so the panel's share stays the same.
+  // A spacer's base is its `height`: Yoga ignored its `flexBasis`.
+  room: { flexGrow: 1, paddingHorizontal: 24 },
+  underName: { flexGrow: 100, height: 12, maxHeight: 36 },
+  aboveDate: { flexGrow: 1 },
+  abovePanel: { flexGrow: 1, height: 12 },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -328,7 +333,12 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
     <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, dispatch)}</Box>,
     <ScrollView key='column' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
       <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
-      <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
+      <Box style={styles.room}>
+        <Box style={styles.underName} />
+        <Box style={styles.aboveDate} />
+        {Expiration.result(shown.date, toDate)}
+        <Box style={styles.abovePanel} />
+      </Box>
       {Expiration.keypad(shown.date, toDate)}
     </ScrollView>,
     <Box key='dock' style={styles.dock}>

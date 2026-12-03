@@ -24,7 +24,12 @@ Both pages, read from the top:
 
 1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
 2. **The name's field**, at the top of the column.
-3. **The cluster**, centered in the room between the name, 24dp under it, and the panel.
+3. **The cluster**, in the room between the name and the panel, 12dp clear of each. What a taller screen adds to
+   the room goes first under the name, up to 36dp, then above and below the cluster alike: from a room of 168dp
+   (about 712dp between the bars) the cluster sits as it did when it was centered 24dp under the name. The room
+   still measures the cluster and 24dp, so the panel takes the same share of every screen. Decided with the owner
+   on 3 December 2026: on the reference the cluster stood 2dp from the panel (4dp on the page that edits a
+   product).
 4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save").
 
 ### The cluster
@@ -185,12 +190,21 @@ day: on the reference, in the light theme, `1`, `12`, `120` and `121` in `DMY` a
 in its tone (`Dec 03, 2026`: `Dec 0` typed, `3, 2026` added); `120` in `MDY` at 200% fits, its text made smaller.
 Not yet seen on the owner's phone. The sizes of `add-products.md`, the same day, on a debug build in the emulator
 (API 37): both pages on the reference with no scroll, one day and two, both themes, and at 200%, where the column
-scrolls with its keys whole.
+scrolls with its keys whole. The cluster 12dp clear of the panel, the same day, on a debug build in the emulator
+(API 37): both pages on the AVD's own screen the same, pixel for pixel, as before; on the reference the panel where it
+was and the cluster 12dp above it; at 200%, nothing overlaps.
 
 ## Ruled out
 
 - **Leaving Material.** Single-purpose apps in Material (Google's Clock, Calculator, Phone) look neither empty nor
   cramped: the page's composition was the problem, not the design system.
+- **A layout for each size of screen**, as media queries choose one: every phone upright is the same window class of
+  Material's, a smaller layout would have to fit the same column in 640dp, and the view would need the window's size
+  in its model. The flex rules already give each height its layout.
+- **Keeping the cluster clear of the panel by a minimum**, of 12dp under it: Yoga makes an item's minimum its flex
+  basis, so the room measured 12dp more, and the panel's keys shrank on a taller screen. As a percentage of the room,
+  Yoga resolved it while measuring, and the room grew. The spacers' `flexBasis`, in React Native 0.88, was ignored:
+  their base is their `height`.
 - **An element added to fill the room**, such as a preview of the product's disc. At the reference there is no
   room for it, so it would have to vanish on small screens: what can vanish was not needed.
 - **Decorating the background** (gradients, textures): not Material, and reads as filler.
