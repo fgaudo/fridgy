@@ -46,38 +46,35 @@ const styles = StyleSheet.create({
   typing: { minHeight: 28, alignItems: 'center', justifyContent: 'center' },
   digits: { ...type.titleLarge, letterSpacing: 2, color: color.onSurface },
   typingText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
-  // As tall as "Expires on" and two dates, the most offered: nothing moves as a second comes or goes.
-  result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 44), gap: 8 },
-  dates: { gap: 8 },
-  big: { ...type.headlineLarge, textAlign: 'center' },
-  // Material's outlined toggle, scaled to the date it holds. Its touch target is 48dp, by its `hitSlop`.
+  result: { alignSelf: 'stretch', gap: 8 },
+  // One line, as tall as a toggle in every state: nothing moves as a second day comes or goes.
+  dates: { flexDirection: 'row', gap: 8 },
+  big: { flex: 1, minHeight: 40, justifyContent: 'center' },
+  bigText: { ...type.headlineLarge, textAlign: 'center' },
+  // Material's small outlined toggle button, side by side. Half the line each, a lone one included.
   toggle: {
-    alignSelf: 'stretch',
-    minHeight: 44,
+    flexBasis: '50%',
+    flexShrink: 1,
+    minHeight: 40,
     justifyContent: 'center',
     paddingHorizontal: 16,
-    borderRadius: shape.large,
+    borderRadius: shape.full,
     borderWidth: 1,
   },
-  error: { ...type.titleMedium, minHeight: 44, textAlignVertical: 'center', color: color.error },
-  // The top of the page's panel: the page docks its buttons under it, on the same color. Its keys are 48dp on the
-  // reference, 80dp at the most, and take two thirds of the height a screen has beyond it (`docs/date-entry.md`),
-  // against the one third of the room above, which grows by 1. Its basis is its content's: Yoga, in a scroll's
-  // content, ignored a `flexBasis` and grew the panel from its padding.
+  toggleText: { ...type.labelLarge, textAlign: 'center' },
+  error: { ...type.titleMedium, flex: 1, minHeight: 40, textAlignVertical: 'center', color: color.error },
+  // The top of the page's panel: the page docks its buttons under it, on the same color.
   keypad: {
-    flexGrow: 2,
-    maxHeight: 12 + 28 + 8 + 4 * 80 + 3 * 8 + 12,
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingHorizontal: 24,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     borderTopLeftRadius: shape.extraLarge,
     borderTopRightRadius: shape.extraLarge,
     backgroundColor: color.surfaceContainer,
   },
-  keys: { flexGrow: 1, minHeight: 28 + 8 + 4 * 48 + 3 * 8, gap: 8, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  // From its keys' height: a row that shrank under it, as a large font's hint on two lines made it, overlapped the next.
-  row: { flexGrow: 1, minHeight: 48, flexDirection: 'row', gap: 8 },
-  key: { flex: 1, minHeight: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
+  keys: { gap: 8, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  row: { flexDirection: 'row', gap: 8 },
+  // Material's medium button.
+  key: { flex: 1, minHeight: 56, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   keyLabel: { ...type.headlineSmall },
   // At its size, whatever the font: a key's width is fixed, and the display shows the same order in its placeholders,
   // which grow.
@@ -93,8 +90,8 @@ const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
 
 const activate = [{ name: 'activate' }] as const
 
-// Pressed, a toggle's 44dp reach Material's 48dp of touch.
-const toggleSlop = { top: 2, bottom: 2 } as const
+// Pressed, a small button's 40dp reach Material's 48dp of touch.
+const toggleSlop = { top: 4, bottom: 4 } as const
 
 type Tint = typeof color.onSurface
 
@@ -154,7 +151,7 @@ const toggle = (
       style={[styles.toggle, { backgroundColor: container, borderColor: isChosen ? container : color.outlineVariant }]}
       onPress={onPress(choose, dispatch)}
     >
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.big}>
+      <Text style={styles.toggleText}>
         {parts.map((part, index) => [
           index === 0 ? null : piece(`separator-${index}`, separators[order][index - 1] ?? '', added),
           ...drawn(part),
@@ -170,8 +167,8 @@ const toggle = (
  */
 export const result: View<Model, Message> = (model, dispatch) => {
   const big = (content: string, tint: typeof color.onSurface) => (
-    <Box style={[styles.toggle, { borderColor: 'transparent' }]} key='big'>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.big, { color: tint }]}>{content}</Text>
+    <Box style={styles.big} key='big'>
+      <Text style={[styles.bigText, { color: tint }]}>{content}</Text>
     </Box>
   )
   return (

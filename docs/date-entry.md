@@ -24,29 +24,30 @@ Both pages, read from the top:
 
 1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
 2. **The name's field**, at the top of the column.
-3. **The cluster**, in the room between the name and the panel, 12dp clear of each. What a taller screen adds to
-   the room goes first under the name, up to 36dp, then above and below the cluster alike: from a room of 168dp
-   (about 712dp between the bars) the cluster sits as it did when it was centered 24dp under the name. The room
-   still measures the cluster and 24dp, so the panel takes the same share of every screen. Decided with the owner
-   on 3 December 2026: on the reference the cluster stood 2dp from the panel (4dp on the page that edits a
-   product).
+3. **The cluster**, 16dp under the name and 16dp over the panel.
 4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save").
+
+Every size is a Material one, the same on every screen: the reference fits it with no scroll, and a smaller screen
+or a larger font scrolls. The name, the cluster and the panel sit together at the bottom, and what a taller screen
+adds goes above the name, under the app bar. Decided with the owner on 3 December 2026, after the rules that grew
+the keys and the room with the screen (see "Ruled out").
 
 ### The cluster
 
-"Expires on" over the date, on the room's left edge.
+"Expires on" over the date, on the page's left margin.
 
 - **The label** is `labelMedium` in `onSurfaceVariant`. Not `primary`: tried and dropped by the owner.
 - **The page that adds products** showed "Product" over the name here, on a second step of its own, and centered
   the block optically, 18dp lower, under the bar's title. On one screen the name is the field above, and the block
-  is centered in the room the name leaves.
+  sits under it.
 
 ### The date
 
-What the digits mean, large (32sp, `headlineLarge`, `adjustsFontSizeToFit` on one line, never grown to fill the
-width), across the room:
+What the digits mean, on one line across the page: the date alone large (32sp, `headlineLarge`, its 40dp line),
+the days proposed as toggles side by side.
 
-- **Each day proposed is a toggle**, Material's outlined toggle scaled to the date it holds, spelled out with the
+- **Each day proposed is a toggle**, Material's small outlined toggle button (40dp, `labelLarge`), half the line,
+  spelled out with the
   month's short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
   `2026 Dec 12`. The month's names are those the stored date shows, in the device's language. What was typed is in
   the darker tone, what the day adds in the lighter one, part by part, so that the toggle says what was typed and
@@ -113,10 +114,10 @@ width), across the room:
   hint over the keys. The order's placeholders, `DD / MM / YY`, dimmer, stay while digits name no day yet.
 - **No day possible**: "Not an upcoming date", in the error's color. Typing cannot reach it (see "The digits");
   the time passing can.
-- **Room for two, always**: the area is as tall as "Expires on" and two toggles, so nothing moves as a second day
-  comes or goes. One day, "No expiration", the placeholders or the error take the first place.
-- **A toggle is 44dp tall**, its touch target 48dp (`hitSlop`), with no vertical padding: its 40dp line and its
-  border fill it.
+- **One line, always 40dp**: the toggles and the date alone are as tall, so nothing moves as a second day comes or
+  goes. One day takes the first half; "No expiration", the placeholders or the error take the whole line. At a
+  large font the line grows, and the column scrolls.
+- **A toggle is 40dp tall**, Material's small button, its touch target 48dp (`hitSlop`).
 - **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration", in
   the first place, not a toggle; the digits' line says "Type a new date to change it". The first key starts a new
   date: a digit begins it, and the backspace, pressed or held, removes the stored date, whose digits were never seen.
@@ -140,11 +141,8 @@ is seen.
   navigation bar. The page is two `SafeAreaView`s: the outer one keeps the bottom edge (the keyboard's inset or the
   navigation bar's, the `views` skill's "maximum") and takes the panel's color while the panel is drawn; the inner
   one keeps the other edges on the surface's color, and holds the frame that absolute positions are measured from.
-  Its padding is 12dp above and below.
-- **The keys grow on a taller screen**: 48dp on the reference, up to 80dp. Of the height beyond the reference, two
-  thirds go to the panel until its keys reach 80dp, one third to the cluster's room, and the rest to the room once
-  the keys are at their largest. A larger key is the one use of the room that helps. A row grows from its keys'
-  height, never shrinks under it: at 200% the hint takes two lines, and rows that shared what was left overlapped.
+  Its padding is 16dp, Material's margin of a compact window, as the page's sides.
+- **The keys are Material's medium buttons**, 56dp, on every screen.
 - **The keypad**: `1` to `9`; bottom row, the order's key, `0`, the backspace.
   - **The order's key** is labelled with the order in use as placeholders (`DD/MM/YY`), in `secondaryContainer`,
     a function key as on a calculator. The label keeps its 14sp whatever the font size: at 200% it would not fit
@@ -171,9 +169,8 @@ is seen.
 
 ### On other screens
 
-- **The reference** (320×640dp) does not fit: with the room for two dates and the digits' line, the column scrolls
-  about one row of keys (seen in the emulator), and the button stays docked. Set aside by the owner on 3 December
-  2026 while the toggles were tried.
+- **The reference** (320×640dp) fits with no scroll (`add-products.md`, "On the reference").
+- **Taller than the reference**: the same sizes, and the room above the name. On the owner's phone, about 137dp.
 - **Below the reference** (the keyboard open, a large font), the column scrolls and the button stays docked, as
   today.
 - **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app anyway and nothing is
@@ -192,7 +189,10 @@ Not yet seen on the owner's phone. The sizes of `add-products.md`, the same day,
 (API 37): both pages on the reference with no scroll, one day and two, both themes, and at 200%, where the column
 scrolls with its keys whole. The cluster 12dp clear of the panel, the same day, on a debug build in the emulator
 (API 37): both pages on the AVD's own screen the same, pixel for pixel, as before; on the reference the panel where it
-was and the cluster 12dp above it; at 200%, nothing overlaps.
+was and the cluster 12dp above it; at 200%, nothing overlaps. The Material sizes, the same day, on a release: in
+the emulator (API 37) both pages on the reference with no scroll, no digits, one day and two side by side
+(`Jan 25, 2027` fits its half), and Add at 200%, where the column scrolls with its keys whole; on the owner's phone,
+the name and the date right over the panel.
 
 ## Ruled out
 
@@ -201,10 +201,13 @@ was and the cluster 12dp above it; at 200%, nothing overlaps.
 - **A layout for each size of screen**, as media queries choose one: every phone upright is the same window class of
   Material's, a smaller layout would have to fit the same column in 640dp, and the view would need the window's size
   in its model. The flex rules already give each height its layout.
-- **Keeping the cluster clear of the panel by a minimum**, of 12dp under it: Yoga makes an item's minimum its flex
-  basis, so the room measured 12dp more, and the panel's keys shrank on a taller screen. As a percentage of the room,
-  Yoga resolved it while measuring, and the room grew. The spacers' `flexBasis`, in React Native 0.88, was ignored:
-  their base is their `height`.
+- **Sizes that grow with the screen**, the first implementation: keys from 48dp on the reference to 80dp, two thirds
+  of a taller screen to the panel and one third to the date's room, spacers that put the room's share first under
+  the name. To fit the reference, the keys, the toggles (44dp) and the paddings (12dp) were made smaller than
+  Material's, and the growth took nested flex rules that Yoga measured inconsistently. Dropped by the owner on
+  3 December 2026: the sizes are Material's, and what does not fit the reference is rethought, not shrunk.
+- **The cluster centered between the name and the panel**, the first step after: on a taller screen it floated
+  apart from both. The name and the cluster sit on the panel instead.
 - **An element added to fill the room**, such as a preview of the product's disc. At the reference there is no
   room for it, so it would have to vanish on small screens: what can vanish was not needed.
 - **Decorating the background** (gradients, textures): not Material, and reads as filler.
@@ -233,8 +236,8 @@ was and the cluster 12dp above it; at 200%, nothing overlaps.
 
 - The `views` skill's "the keypad, which types the date and nothing else": the keypad types the date's digits and
   picks the order they are read in.
-- The `views` skill gains how a page uses the height beyond the reference: an element that grows to a maximum,
-  then the room around a centered block; never a gap, and nothing that appears or vanishes with the height.
+- The `views` skill gains how a page uses the height beyond the reference: Material's sizes on every screen, and
+  what is left above the page's content; nothing that appears or vanishes with the height.
 - `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
   `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
 - `src/libs/dates/digit-dates.ts`: a year is two digits, read in a window that slides with today; `MAX_DIGITS` is

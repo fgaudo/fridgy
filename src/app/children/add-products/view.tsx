@@ -35,15 +35,10 @@ const styles = StyleSheet.create({
   bar: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   title: { ...type.titleLargeEmphasized, flex: 1, paddingHorizontal: 4, color: color.onSurface },
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  column: { flexGrow: 1 },
-  name: { width: '100%', maxWidth: 480 + 2 * 24, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8 },
-  // The date 12dp clear of the name and of the panel (`docs/date-entry.md`, "The page"). What a taller room adds
-  // goes first under the name, up to 36dp. The room measures as the date and 24dp, so the panel's share stays the same.
-  // A spacer's base is its `height`: Yoga ignored its `flexBasis`.
-  room: { flexGrow: 1, paddingHorizontal: 24 },
-  underName: { flexGrow: 100, height: 12, maxHeight: 36 },
-  aboveDate: { flexGrow: 1 },
-  abovePanel: { flexGrow: 1, height: 12 },
+  // The name and the date sit right over the panel: what a taller screen adds goes above them.
+  column: { flexGrow: 1, justifyContent: 'flex-end' },
+  name: { width: '100%', maxWidth: 480 + 2 * 16, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8 },
+  room: { paddingHorizontal: 16, paddingVertical: 16 },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -67,10 +62,10 @@ const styles = StyleSheet.create({
   trailing: { position: 'absolute', right: 4 },
   // The circular indicator around the cancel's icon.
   spinner: { position: 'absolute' },
-  supporting: { ...type.bodySmall, minHeight: 16, paddingHorizontal: 16, color: color.onSurfaceVariant },
+  supporting: { ...type.bodySmall, minHeight: 16, paddingTop: 4, paddingHorizontal: 16, color: color.onSurfaceVariant },
   link: { color: color.primary, textDecorationLine: 'underline' },
-  // Under the keypad, on the panel's color: the keypad's padding gives the 12dp above.
-  dock: { paddingHorizontal: 24, paddingBottom: 16, backgroundColor: color.surfaceContainer },
+  // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
+  dock: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: color.surfaceContainer },
   docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
   add: {
     flex: 1,
@@ -333,12 +328,7 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
     <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, dispatch)}</Box>,
     <ScrollView key='column' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
       <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
-      <Box style={styles.room}>
-        <Box style={styles.underName} />
-        <Box style={styles.aboveDate} />
-        {Expiration.result(shown.date, toDate)}
-        <Box style={styles.abovePanel} />
-      </Box>
+      <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
       {Expiration.keypad(shown.date, toDate)}
     </ScrollView>,
     <Box key='dock' style={styles.dock}>

@@ -102,6 +102,12 @@ shape of fixed size) on the worst case too. The release's pass covers both, whol
 `wm density reset` and `font_scale 1.0` give the AVD its own screen back, where the pages look as most phones show
 them.
 
+After every change of the font size, restart the app (`adb shell am force-stop net.gaudo.fridgy`) before judging
+a layout. React Native keeps the text measurements it made at the old size while the process lives: from 200% to
+100% a page measured 9dp taller than its content and scrolled, from 100% to 200% 16dp shorter and cut the keypad's
+last row. A restart measures anew. Seen on 3 December 2026, React Native 0.88; a user who changes the font with the
+app open sees it until Android ends the process.
+
 ## The emulator
 
 The pass of `docs/testing.md` ("The emulator, on the target image") runs on the AVD of `targetSdkVersion`'s Google
@@ -137,6 +143,20 @@ The emulator must draw on the host's GPU: an AVD made by `avdmanager` has `hw.gp
 emulator may decide the host's drivers are unsafe and draw in software (`Switching to software rendering` in its
 log, SwiftShader in `adb shell dumpsys SurfaceFlinger | grep GLES`). Set `hw.gpu.enabled=yes` and
 `hw.gpu.mode=host` in the AVD's `config.ini`, or start it with `-gpu host`.
+
+On a GNOME Wayland session, an emulator that freezes every few seconds, touches ignored, until GNOME says
+"Emulator is not responding", has lost X11 events. The emulator ships its own `libX11-xcb.so.1` but loads the
+system's `libX11.so.6`, and with libX11 1.8.13 the two disagree on a private struct. Qt then never owns the event
+queue, and some events, the window manager's pings among them, are read into a queue nobody reads
+([GNOME/mutter#3543](https://gitlab.gnome.org/GNOME/mutter/-/issues/3543), Google's issue 563833202). Move the
+bundled library aside, so that the system's is loaded, and do it again after every update of the emulator:
+
+```bash
+mv ~/Android/Sdk/emulator/lib64/qt/lib/libX11-xcb.so.1 ~/Android/Sdk/emulator/lib64/qt/lib/libX11-xcb.so.1.bak
+```
+
+`grep libX11-xcb /proc/$(pgrep qemu-system)/maps` shows which one runs. Mutter's `check-alive-timeout` at 0 stopped
+the freezes too, but it leaves the events lost, and turns off GNOME's warning for every other application.
 
 Android's "Remove animations" (the three `*_scale` settings of `adb shell settings put global`) is read by
 Reanimated as the app starts: after changing it, restart the app before judging a motion.

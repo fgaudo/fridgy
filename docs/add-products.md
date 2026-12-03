@@ -21,43 +21,32 @@ name's supporting line and the scan button.
 
 1. **The app bar**, as today: 64dp, the close button, the title "Add products".
 2. **The name's field**, with its supporting line under it.
-3. **"Expires on"** over the date, with the room for two days offered.
+3. **"Expires on"** over the date, the days offered side by side.
 4. **The panel**: the digits as typed, and the keypad.
 5. **The dock**, on the panel's color: "Add" and, on its right, "Scan".
 
 ### On the reference
 
-The column fits 320×640dp with 4dp to spare, which the panel and the room of the date share:
+The column fits 320×640dp with 8dp to spare, every size a Material one (`date-entry.md`, "The page"):
 
-| Part                                                                | Height |
-| ------------------------------------------------------------------- | ------ |
-| The app bar                                                         | 64     |
-| The name: 8 above the field, the field 56, the supporting line 16   | 80     |
-| The gaps: 12 under the name, 12 above the panel                     | 24     |
-| The date: "Expires on" 16, then two days, each 8 under 44           | 120    |
-| The panel: 12, the digits 28, 8, four keys of 48 with 8 between, 12 | 276    |
-| The dock: the buttons 56, then 16                                   | 72     |
-| In all                                                              | 636    |
+| Part                                                                 | Height |
+| -------------------------------------------------------------------- | ------ |
+| The app bar                                                          | 64     |
+| The name: 8 above the field, the field 56, 4, the supporting line 16 | 84     |
+| The date: 16, "Expires on" 16, 8, the line of days 40, 16            | 96     |
+| The panel: 16, the digits 28, 8, four keys of 56 with 8 between, 16  | 316    |
+| The dock: the buttons 56, then 16                                    | 72     |
+| In all                                                               | 632    |
 
-What makes it fit, against the sizes of `date-entry.md`:
-
-- **A day offered is 44dp tall, its text `headlineLarge` (32/40)**, where it was 56dp and 40/44. Its touch target
-  stays 48dp (`hitSlop`). The owner allowed smaller dates for the gap under the name: without the gap, the name and
-  the dates read as one cramped block.
-- **A key is 48dp on the reference**, where it was 56dp, and still grows to 80dp on a taller screen, by the rule of
-  `date-entry.md` ("The panel"). On the owner's phone the keys are about 70dp.
-- **The panel's padding is 12dp** above and below, where it was 16dp.
+The keys are Material's medium buttons, the days offered its small ones, side by side; the margins are 16dp, a
+compact window's. The column sits at the bottom, over the dock: what a screen has beyond the reference goes above
+the name.
 
 These are sizes of the date's own view (`src/app/programs/expiration/view.tsx`), so the page that edits a product
-takes them too. It has no supporting line, and its date takes the same room, 16dp taller: about 18dp under the name
-and 12dp above the panel. Its optical centering (16dp above the date, 34dp under it) made it 6dp taller than the
-reference.
+takes them too. It has no supporting line, so it is 20dp shorter.
 
-A toggle has no vertical padding: its 40dp line and its border, inside its 44dp, made it 46dp with 2dp of padding,
-and the second day offered touched the panel.
-
-With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 80 + 24 + 120 +
-72 is 360dp, which leaves the keyboard 280dp.
+With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 84 + 96 + 72 is
+316dp, which leaves the keyboard 324dp.
 
 ### The name
 
@@ -76,8 +65,7 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
 
 - **No digits read "No expiration"**, as on the page that edits a product, where they showed the order's
   placeholders. The order is still shown by its key, and how to type a date by the hint over the keys.
-- The date sits in the room between the name and the panel, which grows on a taller screen, as `date-entry.md`
-  says ("The page").
+- The date sits between the name and the panel, 16dp from each, as `date-entry.md` says ("The page").
 
 ### "Add" and "Scan"
 
@@ -188,9 +176,9 @@ On 3 December 2026, on a debug build in the emulator (API 37), on the reference 
 as it opens, a name typed with the keyboard open (the name and the date in sight above the dock), one day offered and
 two, a product added with a date and without, the acknowledgement over the whole window taking every touch, the
 keyboard closed by "Add", the back button leaving during the acknowledgement, a failed add (`bun run
-failing-storage`), and the page that edits a product. Both pages fit the reference with no scroll. Of the 4dp to
-spare, the keys take two thirds, by the rule of `date-entry.md`: two days offered end about 1dp above the panel. Not
-seen: a scan and its lookup, which the emulator's camera cannot read; the owner's phone.
+failing-storage`), and the page that edits a product. Both pages fit the reference with no scroll. Not seen: a scan
+and its lookup, which the emulator's camera cannot read. The Material sizes were seen the same day on a release, on
+the reference (no scroll) and at 200% in the emulator, and on the owner's phone.
 
 The acknowledgement's choreography was seen the same day on a release, on API 37 and API 29, with and without
 "Remove animations" (`product-flight.md`, "Verified, and not"). No blur: the owner ruled it out before it was tried.

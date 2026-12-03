@@ -177,5 +177,8 @@ program. The root alone also has `programs/`, for a program two programs use. Th
 
 - A debug build takes about five seconds on the emulator before its JavaScript runs; a release, a tenth of a
   second. The release has been run on the emulator only (API 37 and API 29), signed with the debug key.
+- After a change of the font size with the app open, React Native lays pages out with the text measured at the old
+  size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
+  "Supported screen sizes"). Not fixed from here.
 
 When an item is resolved, remove it.
