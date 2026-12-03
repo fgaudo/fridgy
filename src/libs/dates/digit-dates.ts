@@ -5,8 +5,8 @@ import * as Order from 'effect/Order'
 import { type DateOrder, type Field, fieldsIn } from './date-order.ts'
 import * as Day from './day.ts'
 
-/** The most digits a date can be typed with: `DDMMYYYY`. */
-export const MAX_DIGITS = 8
+/** The most digits a date can be typed with: `DDMMYY`. A year is two digits, of this century. */
+export const MAX_DIGITS = 6
 
 /** The day of `year`, `month` (from 1) and `day`, if the calendar has it. */
 const dayOf = (year: number, month: number, day: number): Opt.Option<Day.Day> => Day.make({ year, month, day })
@@ -75,8 +75,6 @@ const readingsOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyA
           // Two digits name a year of this century.
           case 2:
             return dayOf(2000 + Number(year), Number(month), Number(day))
-          case 4:
-            return dayOf(Number(year), Number(month), Number(day))
           default:
             return Opt.none()
         }
@@ -87,27 +85,27 @@ const readingsOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyA
 ]
 
 /**
- * The digits that name `date` alone in `order`: a date's longest form, a day and a month of two digits each and a
- * year of four (`DDMMYYYY` in `DMY`). Eight digits name one day at most (see `datesOf`).
+ * The digits that name `date` alone in `order`, for a day of this century: a date's longest form, a day, a month
+ * and a year of two digits each (`DDMMYY` in `DMY`). Six digits name one day at most (see `datesOf`).
  */
 export const digitsOf = (date: Day.Day, order: DateOrder): string => {
   const { year, month, day } = Day.toParts(date)
   const fields: Readonly<Record<Field, string>> = {
     day: String(day).padStart(2, '0'),
     month: String(month).padStart(2, '0'),
-    year: String(year).padStart(4, '0'),
+    year: String(year % 100).padStart(2, '0'),
   }
   return fieldsIn[order].map((field) => fields[field]).join('')
 }
 
 /**
  * The days that `digits`, typed with no separators in `order`, can name: a day of one or two digits alone, or a
- * day and a month of one or two digits each, and no year, two digits (this century) or four, the year last or
- * first as `order` says. With no month or no year, the day is the next one on or after `today`. They come the
+ * day and a month of one or two digits each, and no year or two digits (this century), the year last or first as
+ * `order` says. With no month or no year, the day is the next one on or after `today`. They come the
  * nearest to `today` first, without repeats. A string that is not only digits names none.
  *
- * They are two at most: of the four ways to cut a day and a month, only those that leave the year 0, 2 or 4
- * digits read, and for a given count of digits, that is two of them. A day alone adds one only to one or two
+ * They are two at most: of the four ways to cut a day and a month, only those that leave the year 0 or 2 digits
+ * read, and for a given count of digits, that is two of them at most. A day alone adds one only to one or two
  * digits, which a day and a month can cut in one way only.
  */
 export const datesOf = (digits: string, today: Day.Day, order: DateOrder): ReadonlyArray<Day.Day> =>
@@ -164,13 +162,13 @@ function* completions(digits: string, today: Day.Day, order: DateOrder): Generat
   }
   for (const dayLength of [1, 2]) {
     for (const monthLength of [1, 2]) {
-      for (const yearLength of [0, 2, 4].filter((length) => dayLength + monthLength + length >= digits.length)) {
+      for (const yearLength of [0, 2].filter((length) => dayLength + monthLength + length >= digits.length)) {
         const lengths: Readonly<Record<Field, number>> = { day: dayLength, month: monthLength, year: yearLength }
         const fields = fieldsIn[order]
         const from = (field: Field) =>
           fields.slice(0, fields.indexOf(field)).reduce((sum, before) => sum + lengths[before], 0)
         // Two digits name a year of this century, as in `readingsOf`.
-        const yearOf = (text: string) => yearLength === 2 ? 2000 + Number(text) : Number(text)
+        const yearOf = (text: string) => 2000 + Number(text)
         const latestYear = yearOf(Arr.makeBy(yearLength, (at) => digits[from('year') + at] ?? '9').join(''))
         for (const month of valuesAgreeing(12, monthLength, digits, from('month'))) {
           for (const day of valuesAgreeing(31, dayLength, digits, from('day'))) {

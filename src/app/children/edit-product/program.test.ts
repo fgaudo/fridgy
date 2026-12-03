@@ -480,7 +480,7 @@ describe('the model', () => {
     test('withholds "Save" on the product unchanged, on a blank name and on digits naming no day', () => {
       expect(Opt.isNone(save(opened({})))).toBe(true)
       expect(Opt.isNone(save(opened({ name: '  Milk ' })))).toBe(true)
-      expect(Opt.isNone(save(opened({ date: typed('05112026') })))).toBe(true)
+      expect(Opt.isNone(save(opened({ date: typed('051126') })))).toBe(true)
       expect(Opt.isNone(save(opened({ name: '   ' })))).toBe(true)
       expect(Opt.isNone(save(opened({ date: typed('4040') })))).toBe(true)
     })
@@ -488,7 +488,7 @@ describe('the model', () => {
     test('offers "Save" on each kind of change, and "Save without date" on no digits', () => {
       const withoutDate = makeModel(opened({ date: typed('') }))
       expect(Opt.isSome(save(opened({ name: 'Oat milk' })))).toBe(true)
-      expect(Opt.isSome(save(opened({ date: typed('06112026') })))).toBe(true)
+      expect(Opt.isSome(save(opened({ date: typed('061126') })))).toBe(true)
       expect(withoutDate._tag === 'Editing' && Opt.isSome(withoutDate.maybeSave) && withoutDate.withoutDate).toBe(true)
       expect(Opt.isSome(save(opened({ original: everlasting, date: typed('0612') })))).toBe(true)
     })
@@ -502,7 +502,7 @@ describe('the model', () => {
     })
 
     test('saves the day the digits name, the creation date kept', () => {
-      const { commands } = applyAll(program.update, [Msg.SaveStarted()], opened({ date: typed('06112026') }))
+      const { commands } = applyAll(program.update, [Msg.SaveStarted()], opened({ date: typed('061126') }))
       expect(commands).toEqual([
         Cmd.Save({
           id,

@@ -26,12 +26,12 @@ const monthsBefore = (date: Day.Day, months: number) => {
 
 /**
  * Every way `date` can be typed in `order`: the day alone, with or without a leading zero, or the day and the
- * month so, then no year, two or four, the year where the order puts it.
+ * month so, then no year or two digits of one of this century, the year where the order puts it.
  */
 const spellings = (date: Day.Day, today: Day.Day, order: DateOrder): ReadonlyArray<string> => {
   const { year, month, day } = Day.toParts(date)
   const both = (n: number) => Arr.dedupe([String(n), String(n).padStart(2, '0')])
-  const years = [String(year).padStart(4, '0')]
+  const years: Array<string> = []
   if (year >= 2000 && year <= 2099) years.push(String(year - 2000).padStart(2, '0'))
   // With no year, only the next such day is meant: none in the eight years before is on or after today.
   const earlierYears = Arr.getSomes(Arr.makeBy(8, (back) => monthsBefore(date, 12 * (back + 1))))
@@ -123,7 +123,7 @@ describe('datesOf', () => {
     sameDays(datesOf('111', today, 'DMY'), [day('2026-11-01'), day('2027-01-11')])
     sameDays(datesOf('0503', today, 'DMY'), [day('2027-03-05')])
     sameDays(datesOf('21227', today, 'DMY'), [day('2027-02-21'), day('2027-12-02')])
-    sameDays(datesOf('24102026', today, 'DMY'), [day('2026-10-24')])
+    sameDays(datesOf('241026', today, 'DMY'), [day('2026-10-24')])
     sameDays(datesOf('2902', today, 'DMY'), [day('2028-02-29'), day('2002-09-02')])
     sameDays(datesOf('31', today, 'DMY'), [day('2026-10-31'), day('2027-01-03')])
     sameDays(datesOf('24', today, 'DMY'), [day('2026-10-24'), day('2027-04-02')])
@@ -140,7 +140,7 @@ describe('datesOf', () => {
     sameDays(datesOf('111', today, 'MDY'), [day('2026-11-01'), day('2027-01-11')])
     sameDays(datesOf('0305', today, 'MDY'), [day('2027-03-05')])
     sameDays(datesOf('12227', today, 'MDY'), [day('2027-01-22'), day('2027-12-02')])
-    sameDays(datesOf('10242026', today, 'MDY'), [day('2026-10-24')])
+    sameDays(datesOf('102426', today, 'MDY'), [day('2026-10-24')])
     sameDays(datesOf('0229', today, 'MDY'), [day('2028-02-29')])
     sameDays(datesOf('4040', today, 'MDY'), [])
   })
@@ -151,7 +151,8 @@ describe('datesOf', () => {
     sameDays(datesOf('111', today, 'YMD'), [day('2026-11-01'), day('2027-01-11')])
     sameDays(datesOf('0305', today, 'YMD'), [day('2027-03-05')])
     sameDays(datesOf('27122', today, 'YMD'), [day('2027-01-22'), day('2027-12-02')])
-    sameDays(datesOf('20261024', today, 'YMD'), [day('2026-10-24')])
+    sameDays(datesOf('261024', today, 'YMD'), [day('2026-10-24')])
+    sameDays(datesOf('2026102', today, 'YMD'), [])
     sameDays(datesOf('4040', today, 'YMD'), [])
   })
 })
@@ -226,23 +227,28 @@ describe('canComplete', () => {
     expect(canComplete('', today, 'DMY', allowed)).toBe(true)
     expect(canComplete('0', today, 'DMY', allowed)).toBe(true)
     expect(canComplete('24102', today, 'DMY', allowed)).toBe(true)
-    expect(canComplete('241020', today, 'DMY', allowed)).toBe(true)
-    expect(canComplete('2410202', today, 'DMY', allowed)).toBe(true)
-    expect(canComplete('290220', today, 'DMY', allowed)).toBe(true)
-    expect(canComplete('2902202', today, 'DMY', allowed)).toBe(true)
-    expect(canComplete('2902202', today, 'DMY', onOrAfter(day('2030-01-01')))).toBe(false)
+    expect(canComplete('241026', today, 'DMY', allowed)).toBe(true)
+    expect(canComplete('29022', today, 'DMY', allowed)).toBe(true)
+    expect(canComplete('290228', today, 'DMY', allowed)).toBe(true)
+    expect(canComplete('29022', today, 'DMY', onOrAfter(day('2030-01-01')))).toBe(false)
+    expect(canComplete('290228', today, 'DMY', onOrAfter(day('2030-01-01')))).toBe(false)
     expect(canComplete('00', today, 'DMY', allowed)).toBe(false)
     expect(canComplete('4040', today, 'DMY', allowed)).toBe(false)
-    expect(canComplete('2310201', today, 'DMY', allowed)).toBe(false)
-    expect(canComplete('23102026', today, 'DMY', allowed)).toBe(false)
+    expect(canComplete('24101', today, 'DMY', allowed)).toBe(false)
+    expect(canComplete('231026', today, 'DMY', allowed)).toBe(false)
+    expect(canComplete('2410262', today, 'DMY', allowed)).toBe(false)
     expect(canComplete('2a', today, 'DMY', allowed)).toBe(false)
   })
 })
 
 describe('digitsOf', () => {
-  test('names its day alone, in every order, from any today', () => {
+  test('names its day alone, for a day of this century, in every order, from any today', () => {
+    const ofThisCentury = anyDay.filter((date) => {
+      const { year } = Day.toParts(date)
+      return year >= 2000 && year <= 2099
+    })
     assertProperty(
-      [anyDay, anyDay, order],
+      [ofThisCentury, anyDay, order],
       (date, now, order) =>
         Equal.equals(datesOf(digitsOf(date, order), now, order), [date])
         && digitsOf(date, order).length === MAX_DIGITS,
@@ -250,8 +256,8 @@ describe('digitsOf', () => {
   })
 
   test('writes the day, the month and the year where the order puts them', () => {
-    expect(digitsOf(day('2027-03-05'), 'DMY')).toBe('05032027')
-    expect(digitsOf(day('2027-03-05'), 'MDY')).toBe('03052027')
-    expect(digitsOf(day('2027-03-05'), 'YMD')).toBe('20270305')
+    expect(digitsOf(day('2027-03-05'), 'DMY')).toBe('050327')
+    expect(digitsOf(day('2027-03-05'), 'MDY')).toBe('030527')
+    expect(digitsOf(day('2027-03-05'), 'YMD')).toBe('270305')
   })
 })

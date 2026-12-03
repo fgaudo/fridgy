@@ -242,10 +242,7 @@ const erasing = removing(DigitDateEntry.eraseDigit)
 
 const clearing = removing(DigitDateEntry.clear)
 
-/**
- * The parts of `date` as `digits` read it in `order`: what was typed, a day or a month in two digits, and what the
- * reading adds, a year in its last two.
- */
+/** The parts of `date` as `digits` read it in `order`, each in two digits: what was typed, and what the reading adds. */
 const partsOf = (digits: string, date: Day.Day, today: Day.Day, order: DateOrder.DateOrder) => {
   const fields = Opt.getOrElse(
     DigitDates.readingOf(digits, date, today, order),
@@ -255,7 +252,7 @@ const partsOf = (digits: string, date: Day.Day, today: Day.Day, order: DateOrder
   return DateOrder.fieldsIn[order].map((field): DatePart =>
     fields[field] === ''
       ? { _tag: 'Added', field, digits: String(values[field] % 100).padStart(2, '0') }
-      : { _tag: 'Typed', field, digits: field === 'year' ? fields[field] : fields[field].padStart(2, '0') }
+      : { _tag: 'Typed', field, digits: fields[field].padStart(2, '0') }
   )
 }
 

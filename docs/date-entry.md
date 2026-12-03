@@ -45,7 +45,10 @@ room:
 - **Each day the digits name is a toggle**, Material's outlined toggle scaled to the date it holds, as numbers in
   the order in use: `12 / 12 / 26`, `01 / 02 / 27`. The parts typed are in `onSurface`, those the reading adds (a
   year, or a month for a day alone) dimmer (`outline`), so that the toggle says what was typed and what was
-  inferred. A day and a month are two digits, a year two or as typed.
+  inferred. Every part is two digits, the year too.
+- **A year is typed in two digits**, of this century, and only so: a date is six digits at most (`DDMMYY`). No
+  expiration is a century away, and the year then looks the same wherever it is shown, typed or inferred. Decided
+  with the owner on 3 December 2026. The stored date spelled out in Edit keeps its four, as text.
 - **One day: its toggle is chosen** already, in `secondaryContainer`: a date typed in full takes no tap more.
   **Two days** (the most digits name, `DigitDates.datesOf`): neither is chosen until a tap picks one, and "Add" waits.
 - **No day yet**: the order's placeholders, `DD / MM / YY`, dimmer, where the first toggle would be, not pressable.
@@ -145,4 +148,5 @@ for the room for two and the digits held back; the result is not yet seen there.
   then the room around a centered block; never a gap, and nothing that appears or vanishes with the height.
 - `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
   `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
+- `src/libs/dates/digit-dates.ts`: a year is two digits; `MAX_DIGITS` is six.
 - `edit-product.md`: the date's description ("The page", "The date"), and the clear key.

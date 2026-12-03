@@ -498,7 +498,7 @@ describe('the model', () => {
     })
   })
 
-  // The parts typed are those the day's reading cuts from the digits, a day or a month in two digits.
+  // The parts typed are those the day's reading cuts from the digits, each in two digits.
   test('shows each day offered as its day, month and year in the order, the parts typed apart from those its reading adds', () => {
     assertProperty([state], (s) => {
       const { result } = makeModel(s)
@@ -514,13 +514,12 @@ describe('the model', () => {
           DateOrder.fieldsIn[order].map((field) =>
             fields[field] === ''
               ? addedPart(field, String(values[field] % 100).padStart(2, '0'))
-              : typedPart(field, field === 'year' ? fields[field] : fields[field].padStart(2, '0'))
+              : typedPart(field, fields[field].padStart(2, '0'))
           ),
         ) && parts.every((part, index) => {
           const field = DateOrder.fieldsIn[order][index]
-          return field !== undefined && Number(part.digits) === (part.digits.length === 2 && field === 'year'
-                ? values.year % 100
-                : values[field])
+          return field !== undefined && part.digits.length === 2
+            && Number(part.digits) === (field === 'year' ? values.year % 100 : values[field])
         })
       })
     })
@@ -578,29 +577,27 @@ describe('the model', () => {
 
     // A day typed with its year may be past: a typo corrected, or a product bought past its date.
     test('offers a stored product a day between the creation day and today, and never a day before the creation day', () => {
-      expect(strip(typed('22102026'))).toEqual({
+      expect(strip(typed('221026'))).toEqual({
         _tag: 'Choosing',
         choices: [
-          choice(day('2026-10-22'), [typedPart('day', '22'), typedPart('month', '10'), typedPart('year', '2026')]),
+          choice(day('2026-10-22'), [typedPart('day', '22'), typedPart('month', '10'), typedPart('year', '26')]),
         ],
       })
-      expect(strip(typed('20102026'))._tag).toBe('Choosing')
-      expect(strip(typed('19102026'))).toEqual({ _tag: 'NamingNothing' })
+      expect(strip(typed('201026'))._tag).toBe('Choosing')
+      expect(strip(typed('191026'))).toEqual({ _tag: 'NamingNothing' })
     })
 
     test('offers a product to be today and the days after, and never a day before today', () => {
-      expect(strip(typed('28102026', toBe))._tag).toBe('Choosing')
-      expect(strip(typed('27102026', toBe))).toEqual({ _tag: 'NamingNothing' })
-      expect(program.output(typed('28102026', toBe))).toEqual(Out.On({ day: day('2026-10-28') }))
+      expect(strip(typed('281026', toBe))._tag).toBe('Choosing')
+      expect(strip(typed('271026', toBe))).toEqual({ _tag: 'NamingNothing' })
+      expect(program.output(typed('281026', toBe))).toEqual(Out.On({ day: day('2026-10-28') }))
     })
 
-    // Typing a date with its year, the fifth to the seventh digit name no day: a year of one or three digits, or
-    // one of two already past.
+    // Typing a date with its year, the fifth digit names no day: a year of one digit. The sixth may name one past.
     test('shows the placeholders while more digits can name a day, and that the digits name none once none can', () => {
       expect(strip(typed('06112'))).toEqual({ _tag: 'Placeholder', order: 'DMY' })
-      expect(strip(typed('061120'))).toEqual({ _tag: 'Placeholder', order: 'DMY' })
-      expect(strip(typed('0611202'))).toEqual({ _tag: 'Placeholder', order: 'DMY' })
-      expect(strip(typed('0611201'))).toEqual({ _tag: 'NamingNothing' })
+      expect(strip(typed('061120'))).toEqual({ _tag: 'NamingNothing' })
+      expect(strip(typed('06111'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })
     })
 

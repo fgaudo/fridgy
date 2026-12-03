@@ -104,9 +104,10 @@ and sharing it would take parameters that describe the caller.
   typed is not shown as a wrong one. It tries, for each way to cut the digits and each day and month they agree
   with, only the latest year, which is enough because a later day is allowed wherever an earlier one is
   (**verified** against every way of typing more digits after five or more). `digit-dates.ts` has the inverse of `datesOf` for a date's longest form, `digitsOf`
-  (`DDMMYYYY` in `DMY`), with the property that `datesOf(digitsOf(date, order), today, order)` is `[date]` for
-  every date, order and today (**verified** on `datesOf`: of the four ways to cut eight digits, only two digits
-  of day and two of month leave the year 0, 2 or 4 digits, so eight digits name one day at most). In the date's
+  (`DDMMYY` in `DMY`), with the property that `datesOf(digitsOf(date, order), today, order)` is `[date]` for
+  every date of this century, order and today (**verified** on `datesOf`: of the four ways to cut six digits, only
+  two digits of day and two of month leave the year 0 or 2 digits, so six digits name one day at most). A year is
+  two digits, of this century, since 3 December 2026 (`date-entry.md`): no expiration is a century away. In the date's
   program, a rule answering `None` is `reject` in `update` and a key withheld in the model, so that the model
   agrees with `update` by construction; `dispatchViolations` checks it on the real view.
 - **The date's state machine, its model and its view** (the date as stored or typed, the order and its
