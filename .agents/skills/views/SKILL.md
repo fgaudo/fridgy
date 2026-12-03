@@ -131,7 +131,9 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   as an icon does, when text that grows says the same (the row's supporting text);
 - icons are Material Symbols, drawn by name (`icon('more_vert', color.onSurface)`), 24dp as they come, whatever the
   font, as Android's own: decoration, so the element that holds an icon carries the label
-  (`accessibilityLabel='More options'`), and an icon beside a label adds nothing;
+  (`accessibilityLabel='More options'`), and an icon beside a label adds nothing. A control pointed at from a line of
+  text is drawn there in miniature, scaled whole from its own sizes, never redrawn at the text's (the scan button in
+  Add's supporting line);
 - what can be pressed is Gesture Handler's `Touchable`, with its role (`accessibilityRole='button'`), its state
   (`accessibilityState={{ disabled, selected }}`), `disabled` while it takes nothing, and a ripple in the state layer
   of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is `iconRipple(…)`, Material's

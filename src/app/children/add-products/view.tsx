@@ -21,6 +21,28 @@ const bottomEdge = { top: 'off', right: 'off', bottom: 'maximum', left: 'off' } 
 
 const otherEdges = { top: 'additive', right: 'additive', bottom: 'off', left: 'additive' } as const
 
+/** The scan button's miniature in the supporting line: the line's 16dp over the button's 56dp. */
+const miniature = 16 / 56
+
+/** The scan button's shape and label at a scale, so that its miniature is the button, every size with it. */
+const scanShape = (scale: number) =>
+  ({
+    minHeight: 56 * scale,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8 * scale,
+    paddingHorizontal: 24 * scale,
+    borderRadius: shape.full,
+  }) as const
+
+const scanLabel = (scale: number) =>
+  ({
+    fontSize: type.labelLarge.fontSize * scale,
+    lineHeight: type.labelLarge.lineHeight * scale,
+    letterSpacing: type.labelLarge.letterSpacing * scale,
+    fontWeight: type.labelLarge.fontWeight,
+  }) as const
+
 const styles = StyleSheet.create({
   // The whole window, which the fridge's layer and the snackbar's frame cover.
   window: { flex: 1 },
@@ -63,8 +85,17 @@ const styles = StyleSheet.create({
   trailing: { position: 'absolute', right: 4 },
   // The circular indicator around the cancel's icon.
   spinner: { position: 'absolute' },
-  supporting: { ...type.bodySmall, minHeight: 16, paddingTop: 4, paddingHorizontal: 16, color: color.onSurfaceVariant },
+  // The supporting text, and after it the scan button's miniature, centered on its line.
+  supportingLine: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingHorizontal: 16 },
+  supporting: { ...type.bodySmall, flexShrink: 1, minHeight: 16, color: color.onSurfaceVariant },
   link: { color: color.primary, textDecorationLine: 'underline' },
+  // The scan button scaled to the supporting line's 16dp, every size with it: a picture of the button, not a text.
+  miniature: { ...scanShape(miniature), backgroundColor: color.tertiaryContainer },
+  // The miniature and the period after it, with no space between, as after a word.
+  miniatureEnd: { flexDirection: 'row', alignItems: 'center' },
+  period: { ...type.bodySmall, color: color.onSurfaceVariant },
+  miniatureIcon: { fontSize: 24 * miniature, lineHeight: 24 * miniature },
+  miniatureLabel: { ...scanLabel(miniature), color: color.onTertiaryContainer },
   // Under the keypad, on the panel's color, 12dp over and under the buttons, as Material's bottom app bar. The 12dp
   // above are the dock's: the keypad scrolls away under the keyboard.
   dock: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surfaceContainer },
@@ -78,14 +109,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   // Material's medium button with a leading icon, as tall and as round as "Add" beside it.
-  scan: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    borderRadius: shape.full,
-  },
+  scan: scanShape(1),
   buttonLabel: { ...type.labelLarge },
   scanner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 32 },
   scannerText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
@@ -202,23 +226,43 @@ const appBar = (
 
 /** The field's supporting text. The line is there even when empty, so that a text appearing moves nothing. */
 const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>) => (
-  <Text style={styles.supporting}>
-    {Match.valueTags(supporting, {
-      Nothing: () => '',
-      TypeOrScan: () => 'Type it, or scan its barcode',
-      CameraUnavailable: () => 'Camera not available. Type the name',
-      LookingUp: ({ barcode }) => `Looking up ${barcode}…`,
-      // The attribution Open Food Facts' licence asks for, with the product's page.
-      FromOpenFoodFacts: ({ open }) => [
-        'From ',
-        <Text key='link' style={styles.link} accessibilityRole='link' onPress={handlers(dispatch).on(open)}>
-          Open Food Facts
-        </Text>,
-      ],
-      NotOnOpenFoodFacts: ({ barcode }) => `${barcode} isn't on Open Food Facts. Type the name`,
-      LookupFailed: () => 'Couldn\'t reach Open Food Facts. Type the name',
-    })}
-  </Text>
+  <Box style={styles.supportingLine}>
+    <Text
+      style={styles.supporting}
+      accessibilityLabel={supporting._tag === 'TypeOrScan'
+        ? 'Type it, or scan its barcode with the Scan button.'
+        : undefined}
+    >
+      {Match.valueTags(supporting, {
+        Nothing: () => '',
+        TypeOrScan: () => 'Type it, or scan its barcode with',
+        CameraUnavailable: () => 'Camera not available. Type the name',
+        LookingUp: ({ barcode }) => `Looking up ${barcode}…`,
+        // The attribution Open Food Facts' licence asks for, with the product's page.
+        FromOpenFoodFacts: ({ open }) => [
+          'From ',
+          <Text key='link' style={styles.link} accessibilityRole='link' onPress={handlers(dispatch).on(open)}>
+            Open Food Facts
+          </Text>,
+        ],
+        NotOnOpenFoodFacts: ({ barcode }) => `${barcode} isn't on Open Food Facts. Type the name`,
+        LookupFailed: () => 'Couldn\'t reach Open Food Facts. Type the name',
+      })}
+    </Text>
+    {supporting._tag === 'TypeOrScan' ? scanMiniature : null}
+  </Box>
+)
+
+/** The scan button in miniature, after the line that names it: it ties the line to the button. */
+// The line's label reads it: on its own, a screen reader would read "Scan" and the period apart.
+const scanMiniature = (
+  <Box importantForAccessibility='no-hide-descendants' style={styles.miniatureEnd}>
+    <Box style={styles.miniature}>
+      {icon('barcode_scanner', color.onTertiaryContainer, styles.miniatureIcon)}
+      <Text allowFontScaling={false} style={styles.miniatureLabel}>Scan</Text>
+    </Box>
+    <Text style={styles.period}>.</Text>
+  </Box>
 )
 
 /** The field's trailing button: the clearing one, or, during the lookup, its cancel inside the circular indicator. */

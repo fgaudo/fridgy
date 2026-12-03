@@ -57,8 +57,14 @@ stay when the column scrolls the keypad away.
 - The keyboard's key says "Done" and closes the keyboard. So does a tap on the date, which the scroll gives for
   free (`keyboardShouldPersistTaps='handled'`).
 - **The supporting line says how a name comes**, while there is none and the device can scan: "Type it, or scan
-  its barcode". It ties the scan button, at the bottom, to the field it fills. The other texts stand: the lookup's
-  ("Looking up …", the attribution, not found, failed) and "Camera not available. Type the name".
+  its barcode with [Scan]." It ties the scan button, at the bottom, to the field it fills. The other texts stand:
+  the lookup's ("Looking up …", the attribution, not found, failed) and "Camera not available. Type the name".
+- **[Scan] is the scan button in miniature**, the line's 16dp over its 56dp, every size with it, and its colors:
+  a picture of the button, not a text to read. It is not pressed: the only green thing on the page, it points at
+  the button. It ends the line, centered on it as Material centers an icon on a line, which puts it on the capitals.
+  It does not grow with the font, as an icon does not. A screen reader reads "with the Scan button". Decided with
+  the owner on 3 December 2026, after a symbol alone in the text, and a button in small that kept the text legible
+  but not the button's proportions. "by tapping" did not fit the reference's line with the period.
 
 ### The date
 
