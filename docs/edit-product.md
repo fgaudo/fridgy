@@ -48,7 +48,7 @@ decided".
    selects or deselects it, `Invalid` rows included, and opens nothing; the contextual bar's close button ends the
    selection and gives taps their meaning back. While nothing is selected, a tap does nothing on a row that is
    leaving and on an `Invalid` row (it can only be deleted), and while a deletion is in progress.
-2. **The page.** Material's full-screen dialog, laid out as the second step of `add-products` is, read from the
+2. **The page.** Material's full-screen dialog, laid out as the page that adds products is, read from the
    top: the app bar with its close button and the title "Edit product"; the name's outlined text field, with
    the product's name in it and a clear button, not focused (the keyboard would cover the keypad, and the user
    may have come for the date); under it, "Expires on" over the stored date spelled out ("No expiration" for a
@@ -266,8 +266,7 @@ on `SettingStore`, and gives the order's `changes` and a `set`, as `ProductStore
   a FLIP of the rows, measured in hooks as `gatherAndFly` measures, is in "Later".
 - **The keyboard over the keypad.** While the name field is focused, the keyboard takes the bottom of the
   viewport (the WebView shrinks: `innerHeight` 914 to 578 on a Pixel 6, seen in the emulator on 2026-10-28), so
-  the keypad's panel and the button are below the fold, as the first step's buttons are on the page that adds
-  products; a tap on the date field (read-only, `inputMode: 'none'`) dismisses it, and the column scrolls
+  the keypad's panel and the button are below the fold; a tap on the date field (read-only, `inputMode: 'none'`) dismisses it, and the column scrolls
   meanwhile.
 
 ## Verified, and not

@@ -8,7 +8,7 @@ import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
 import { color, duration, easing, icon, shape, type } from '#styles'
-import type { DateChoice, DatePart, Digit, Message, Model, Tone } from './program.ts'
+import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -52,44 +52,54 @@ const styles = StyleSheet.create({
   digits: { ...type.titleLarge, letterSpacing: 2, color: color.onSurface },
   typingText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
   // As tall as "Expires on" and two dates, the most offered: nothing moves as a second comes or goes.
-  result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 56), gap: 8 },
+  result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 44), gap: 8 },
   dates: { gap: 8 },
   // The chosen toggle's container, a layer of its own: it fades in and out as the choice moves.
   fill: { ...StyleSheet.absoluteFill, borderRadius: shape.large, backgroundColor: color.surfaceContainerHighest },
-  big: { ...type.dateDisplay, textAlign: 'center' },
-  // Material's outlined toggle, scaled to the date it holds.
+  big: { ...type.headlineLarge, textAlign: 'center' },
+  // Material's outlined toggle, scaled to the date it holds. Its touch target is 48dp, by its `hitSlop`.
   toggle: {
     alignSelf: 'stretch',
-    minHeight: 56,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 4,
     borderRadius: shape.large,
     borderWidth: 1,
   },
-  error: { ...type.titleMedium, minHeight: 56, textAlignVertical: 'center', color: color.error },
-  // The top of the page's panel: the page docks its button under it, on the same color. Its keys are 56dp on the
+  error: { ...type.titleMedium, minHeight: 44, textAlignVertical: 'center', color: color.error },
+  // The top of the page's panel: the page docks its buttons under it, on the same color. Its keys are 48dp on the
   // reference, 80dp at the most, and take two thirds of the height a screen has beyond it (`docs/date-entry.md`),
   // against the one third of the room above, which grows by 1. Its basis is its content's: Yoga, in a scroll's
   // content, ignored a `flexBasis` and grew the panel from its padding.
   keypad: {
     flexGrow: 2,
-    maxHeight: 16 + 28 + 8 + 4 * 80 + 3 * 8 + 16,
-    paddingTop: 16,
-    paddingBottom: 16,
+    maxHeight: 12 + 28 + 8 + 4 * 80 + 3 * 8 + 12,
+    paddingTop: 12,
+    paddingBottom: 12,
     paddingHorizontal: 24,
     borderTopLeftRadius: shape.extraLarge,
     borderTopRightRadius: shape.extraLarge,
     backgroundColor: color.surfaceContainer,
   },
-  keys: { flexGrow: 1, minHeight: 28 + 8 + 4 * 56 + 3 * 8, gap: 8, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  row: { flex: 1, flexDirection: 'row', gap: 8 },
-  key: { flex: 1, minHeight: 56, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
+  keys: { flexGrow: 1, minHeight: 28 + 8 + 4 * 48 + 3 * 8, gap: 8, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  // From its keys' height: a row that shrank under it, as a large font's hint on two lines made it, overlapped the next.
+  row: { flexGrow: 1, minHeight: 48, flexDirection: 'row', gap: 8 },
+  key: { flex: 1, minHeight: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   keyLabel: { ...type.headlineSmall },
   // At its size, whatever the font: a key's width is fixed, and the display shows the same order in its placeholders,
   // which grow.
   orderLabel: { ...type.labelLarge },
 })
+
+/** Whether a control is drawn on: one held is drawn as it will take. */
+const isOn = (control: Control) => control._tag !== 'Off'
+
+/** What a control sends when pressed: only one that takes. */
+const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
+  control._tag === 'Takes' ? handlers(dispatch).on(control.message) : undefined
+
+// Pressed, a toggle's 44dp reach Material's 48dp of touch.
+const toggleSlop = { top: 2, bottom: 2 } as const
 
 /**
  * A day offered, as a toggle: spelled out, what was typed in full, what the day adds dimmer. The separators were not
@@ -101,8 +111,7 @@ const toggle = (
   isLocked: boolean,
   dispatch: Tea.Dispatch<Message>,
 ) => {
-  const { on } = handlers(dispatch)
-  const maybeChoose = choice._tag === 'Offered' ? choice.maybeChoose : Opt.none()
+  const choose: Control = choice._tag === 'Offered' ? choice.choose : { _tag: 'Off' }
   const isChosen = choice._tag === 'Chosen'
   // The same whether chosen or not: the choice is the container's color alone, which fades. Both read on either
   // ground, in both schemes: the added digits at 4.9:1 at the least.
@@ -127,9 +136,10 @@ const toggle = (
       key={date}
       accessibilityRole='button'
       accessibilityLabel={formatDay(date)}
-      accessibilityState={{ selected: isChosen, disabled: isLocked }}
+      accessibilityState={{ selected: isChosen, disabled: choose._tag !== 'Takes' }}
+      hitSlop={toggleSlop}
       style={[styles.toggle, { borderColor: color.outlineVariant }]}
-      onPress={Opt.match(maybeChoose, { onNone: () => undefined, onSome: on })}
+      onPress={onPress(choose, dispatch)}
     >
       {isChosen ? <Animated.View key='fill' {...fade} pointerEvents='none' style={styles.fill} /> : null}
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.big}>
@@ -182,68 +192,64 @@ export const result: View<Model, Message> = (model, dispatch) => {
  * The order's key, a function key as on a calculator, shows the order in use and reads the digits in the next.
  */
 export const keypad: View<Model, Message> = (model, dispatch) => {
-  const { on } = handlers(dispatch)
+  const off: Control = { _tag: 'Off' }
   const key = (
     id: string,
     label: ReactNode,
     title: string,
     look: Readonly<{ container: typeof color.onSurface }>,
-    maybePress: Opt.Option<Message>,
-    maybeHold: Opt.Option<Message> = Opt.none(),
+    press: Control,
+    hold: Control = off,
   ) => (
     <Pressable
       key={id}
       accessibilityRole='button'
       accessibilityLabel={title}
-      accessibilityState={{ disabled: Opt.isNone(maybePress) }}
-      style={[styles.key, { backgroundColor: Opt.isSome(maybePress) ? look.container : color.disabledContainer }]}
-      onPress={Opt.match(maybePress, { onNone: () => undefined, onSome: on })}
-      onLongPress={Opt.match(maybeHold, { onNone: () => undefined, onSome: on })}
+      accessibilityState={{ disabled: press._tag !== 'Takes' }}
+      style={[styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }]}
+      onPress={onPress(press, dispatch)}
+      onLongPress={onPress(hold, dispatch)}
     >
       {label}
     </Pressable>
   )
-  const tintOf = (maybe: Opt.Option<unknown>) => (Opt.isSome(maybe) ? color.onSurface : color.disabledContent)
+  const tintOf = (control: Control) => (isOn(control) ? color.onSurface : color.disabledContent)
   const tonal = { container: color.surfaceContainerHighest }
+  const keyOf = (of: (keys: Keys) => Control) => Opt.match(model.maybeKeys, { onNone: () => off, onSome: of })
   const digitKey = (digit: Digit) => {
-    const maybeMessage = Opt.flatMap(model.maybeKeys, ({ typeDigit }) => typeDigit[digit])
-    return key(
-      digit,
-      <Text style={[styles.keyLabel, { color: tintOf(maybeMessage) }]}>{digit}</Text>,
-      digit,
-      tonal,
-      maybeMessage,
-    )
+    const press = keyOf(({ typeDigit }) => typeDigit[digit])
+    return key(digit, <Text style={[styles.keyLabel, { color: tintOf(press) }]}>{digit}</Text>, digit, tonal, press)
   }
   const orderKey = Match.valueTags(model.order, {
-    Unknown: () => key('order', null, 'Date order', tonal, Opt.none()),
-    Known: ({ order, maybeNext }) =>
+    Unknown: () => key('order', null, 'Date order', tonal, off),
+    Known: ({ order, next }) =>
       key(
         'order',
         <Text
           allowFontScaling={false}
-          style={[styles.orderLabel, {
-            color: Opt.isSome(maybeNext) ? color.onSecondaryContainer : color.disabledContent,
-          }]}
+          style={[styles.orderLabel, { color: isOn(next) ? color.onSecondaryContainer : color.disabledContent }]}
         >
           {DateOrder.fieldsIn[order].map((field) => placeholders[field]).join('/')}
         </Text>,
         `Date order: ${orderTitles[order]}. Change`,
         { container: color.secondaryContainer },
-        maybeNext,
+        next,
       ),
   })
-  const erase = Opt.flatMap(model.maybeKeys, ({ maybeEraseDigit }) => maybeEraseDigit)
-  const clear = Opt.flatMap(model.maybeKeys, ({ maybeClearDate }) => maybeClearDate)
+  const erase = keyOf(({ eraseDigit }) => eraseDigit)
+  const clear = keyOf(({ clearDate }) => clearDate)
   return (
     <Box key='keypad' style={styles.keypad}>
       <Box style={styles.keys}>
         <Box style={styles.typing}>
+          {/* Keyed by what it shows: Fabric keeps a label that a reused text no longer gives. */}
           {Match.valueTags(model.typing, {
             Blank: () => null,
-            Hint: ({ order }) => <Text style={styles.typingText}>{hints[order]}</Text>,
-            Digits: ({ digits }) => <Text accessibilityLabel={`Typed ${digits}`} style={styles.digits}>{digits}</Text>,
-            TypeToChange: () => <Text style={styles.typingText}>Type a new date to change it</Text>,
+            Hint: ({ order }) => <Text key='hint' style={styles.typingText}>{hints[order]}</Text>,
+            Digits: ({ digits }) => (
+              <Text key='digits' accessibilityLabel={`Typed ${digits}`} style={styles.digits}>{digits}</Text>
+            ),
+            TypeToChange: () => <Text key='change' style={styles.typingText}>Type a new date to change it</Text>,
           })}
         </Box>
         {rows.map((row) => <Box key={row.join('')} style={styles.row}>{row.map(digitKey)}</Box>)}

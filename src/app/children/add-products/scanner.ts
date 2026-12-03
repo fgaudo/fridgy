@@ -1,5 +1,5 @@
-// The scanner of `AddProducts`: the camera, checked once per visit of the page, and its dialog over the first step
-// (the phase `Scanning`), which reads one barcode and gives it to the lookup.
+// The scanner of `AddProducts`: the camera, checked once per visit of the page, and its dialog over the page (the
+// phase `Scanning`), which reads one barcode and gives it to the lookup.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
@@ -15,7 +15,7 @@ export type Camera = 'Checking' | 'Available' | 'Unavailable'
 
 export type Message = Data.TaggedEnum<{
   // From the view.
-  /** The name field's scan button: opens the scanner's dialog. */
+  /** The scan button: opens the scanner's dialog. */
   ScanRequested: object
   /** The scanner's close button. */
   ScanClosed: object
@@ -66,15 +66,15 @@ export const checkCamera = Effect.fn('CheckCamera')(
 
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
   ScanRequested: () => (state) =>
-    state.phase._tag === 'Naming' && canScan(state)
+    state.phase._tag === 'Editing' && canScan(state)
       ? { state: { ...state, phase: { _tag: 'Scanning' } } }
       : Tea.reject,
 
   ScanClosed: () => (state) =>
-    state.phase._tag === 'Scanning' ? { state: { ...state, phase: { _tag: 'Naming' } } } : Tea.reject,
+    state.phase._tag === 'Scanning' ? { state: { ...state, phase: { _tag: 'Editing' } } } : Tea.reject,
 
   // The first barcode read closes the scanner, with a vibration: the phone is pointed at the product, not
-  // looked at. Scanning again is how a failed lookup is retried.
+  // looked at. The digits stay. Scanning again is how a failed lookup is retried.
   Scanned: ({ barcode }) => (state) =>
     isScanning(state)
       ? Tea.andThen(

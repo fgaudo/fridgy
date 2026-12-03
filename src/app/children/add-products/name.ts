@@ -36,7 +36,7 @@ export type Message = Data.TaggedEnum<{
   NameTyped: { value: string }
   /** The name field's clear button: empties the name. */
   NameCleared: object
-  /** The first step's "Cancel", while a scanned barcode is looked up: the name stays empty. */
+  /** The field's cancel, while a scanned barcode is looked up: the name stays empty. */
   LookupCancelled: object
   /** The attribution's link, which opens `url` on every press. */
   LinkPressed: { url: string }
@@ -55,9 +55,11 @@ const LookupKey = Data.taggedEnum<LookupKey>()
 
 export type Key = LookupKey
 
-/** The line under the name field: what the lookup found, or that the name can only be typed. */
+/** The line under the name field: how a name comes, what the lookup found, or that the name can only be typed. */
 export type Supporting = Data.TaggedEnum<{
   Nothing: object
+  /** No name yet, and the device can scan: the scan button, far from the field, fills it. */
+  TypeOrScan: object
   CameraUnavailable: object
   LookingUp: Readonly<{ barcode: string }>
   /** The name comes from Open Food Facts: `open` opens the product's page there. */
@@ -121,18 +123,18 @@ export const lookingUp = (state: State, barcode: string): Tea.Step<State, Comman
 })
 
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
-  // Its place is there in every phase but the lookup's, whose name is the scan's. Covered or disabled (scanner,
-  // second step, submitting), it still takes a key typed in the frame before. Validity is decided when going on
-  // or adding. A name that changes is no longer the lookup's, whose answer is dropped.
+  // Under the scanner, the field still takes a key typed in the frame before. Not during a lookup, whose name is the
+  // scan's, nor while the page waits, the product taken as it was. Validity is decided when adding. A name that
+  // changes is no longer the lookup's, whose answer is dropped.
   NameTyped: ({ value }) => (state) =>
-    state.phase._tag === 'LookingUp'
+    state.phase._tag !== 'Editing' && state.phase._tag !== 'Scanning'
       ? Tea.reject
       : value === nameOf(state)
       ? { state }
       : { state: { ...state, maybeName: Opt.some(value), lookup: { _tag: 'Idle' } } },
 
   NameCleared: () => (state) =>
-    state.phase._tag === 'Naming' && hasName(state)
+    state.phase._tag === 'Editing' && hasName(state)
       ? {
         state: { ...state, maybeName: Opt.none(), lookup: { _tag: 'Idle' } },
       }
@@ -147,16 +149,16 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
         'LookedUp for a barcode that is not being looked up: only the lookup subscription sends it, while its key is in the state',
       )
     }
-    const naming: State = { ...state, phase: { _tag: 'Naming' } }
+    const editing: State = { ...state, phase: { _tag: 'Editing' } }
     return {
       state: Match.valueTags(outcome, {
         Found: ({ name, url }): State => ({
-          ...naming,
+          ...editing,
           maybeName: Opt.some(name),
           lookup: { _tag: 'Found', url },
         }),
-        NotFound: (): State => ({ ...naming, lookup: { _tag: 'NotFound', barcode } }),
-        Failed: (): State => ({ ...naming, lookup: { _tag: 'Failed' } }),
+        NotFound: (): State => ({ ...editing, lookup: { _tag: 'NotFound', barcode } }),
+        Failed: (): State => ({ ...editing, lookup: { _tag: 'Failed' } }),
       }),
     }
   },
@@ -164,7 +166,7 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
   // The lookup stops: the runtime interrupts its subscription, whose answer never arrives. The name stays
   // empty.
   LookupCancelled: () => (state) =>
-    state.phase._tag === 'LookingUp' ? { state: { ...state, phase: { _tag: 'Naming' } } } : Tea.reject,
+    state.phase._tag === 'LookingUp' ? { state: { ...state, phase: { _tag: 'Editing' } } } : Tea.reject,
 })
 
 /** Empties the name, while there is one. */
@@ -176,7 +178,12 @@ export const supportingOf = (state: State): Supporting =>
   state.phase._tag === 'LookingUp'
     ? { _tag: 'LookingUp', barcode: state.phase.barcode }
     : Match.valueTags(state.lookup, {
-      Idle: (): Supporting => state.camera === 'Unavailable' ? { _tag: 'CameraUnavailable' } : { _tag: 'Nothing' },
+      Idle: (): Supporting =>
+        state.camera === 'Unavailable'
+          ? { _tag: 'CameraUnavailable' }
+          : state.camera === 'Available' && !hasName(state)
+          ? { _tag: 'TypeOrScan' }
+          : { _tag: 'Nothing' },
       Found: ({ url }): Supporting => ({ _tag: 'FromOpenFoodFacts', open: Message.LinkPressed({ url }) }),
       NotFound: ({ barcode }): Supporting => ({ _tag: 'NotOnOpenFoodFacts', barcode }),
       Failed: (): Supporting => ({ _tag: 'LookupFailed' }),

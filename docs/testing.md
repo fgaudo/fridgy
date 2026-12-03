@@ -70,8 +70,8 @@ reaches triggers that make every write of a product or a setting fail, while rea
 debug build: the script goes through `run-as`, which a release refuses. It stops the app, which is then opened
 again. Then:
 
-- add a product, on either step of the page that adds products: `Couldn't add the product`, 16dp above the
-  scan FAB on the first step and above "Add" on the second, which do not move;
+- add a product on the page that adds products: `Couldn't add the product`, 16dp above the dock, which does not
+  move, the name and the digits kept;
 - edit a product and save it: `Couldn't save the product`, 16dp above "Save";
 - pick another date order, on either page: `Couldn't save the date order`;
 - select a product on Home and delete it: `Couldn't delete the products`.
@@ -109,3 +109,11 @@ module, and after the first release of each of those. Its result is written in t
   reference. The pass found three bugs at 200%, fixed the same day: the day and month spilled out of a product's
   disc; the label of an outlined field covered its text; on the first step of the page that adds products, its two
   docked buttons left the name 13dp under the app bar, with the keyboard open.
+- Verified on 2026-12-03, in the emulator on API 37, with the debug build, on the reference and at 200%, in both
+  themes: the page that adds products on one screen (`add-products.md`), a name typed with the keyboard open, one
+  day offered and two, a product added with a date and without, the acknowledgement taking every touch, the back
+  button during it, a failed add with `bun run failing-storage`; and the page that edits a product, at the date's
+  new sizes. Both fit the reference with no scroll. The pass found three bugs, fixed the same day: a day offered was
+  2dp taller than its 44dp; at 200% the keypad's rows shrank under their keys and overlapped; the hint over the keys
+  kept the label of the digits it replaced, for a screen reader. Not seen: a scan and its lookup, which the
+  emulator's camera cannot read without a webcam.

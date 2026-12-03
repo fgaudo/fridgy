@@ -1,8 +1,7 @@
-// The fridge that the products added enter (`docs/product-flight.md`): away, open while any is on its way, then
-// closing behind the last. Its page tells it each product added, with the day of the page's clock. Its timers end
-// the phases.
+// The fridge that a product added enters (`docs/product-flight.md`): away, open while the product is on its way, then
+// closing behind it, and away again, which it tells the page. The page tells it each product added, with the day of
+// its clock, one at a time. Its timers end the phases.
 import * as Tea from '@fgaudo/effect-tea'
-import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Match from 'effect/Match'
@@ -12,22 +11,18 @@ import * as Day from '#libs/dates/day.ts'
 import { duration } from '#libs/material/durations.ts'
 import { after } from '#libs/timers/timers.ts'
 
-/** Whether the fridge appeared with a product, or was there already. */
-export type Entrance = 'WithFridge' | 'IntoOpenFridge'
-
 /**
- * A product added, on its way into the fridge. `id` is its number among those added. `addedOn` is the day of the
- * page's clock as it was added.
+ * A product added, on its way into the fridge. `id` is its number among those added, which names the visit of the
+ * fridge: one that comes back is drawn anew. `addedOn` is the day of the page's clock as it was added.
  */
-export type Arrival = Readonly<{ id: number; product: Product.Product; addedOn: Day.Day; entrance: Entrance }>
+export type Arrival = Readonly<{ id: number; product: Product.Product; addedOn: Day.Day }>
 
-/** A visit is named by the first product's id, so that a fridge that comes back is drawn anew. */
 export type Fridge = Data.TaggedEnum<{
   Away: object
-  /** `opening` says whether the door opens as the fridge appears, or again, as it was closing. */
-  Open: Readonly<{ visit: number; opening: 'WithFridge' | 'Again'; arrivals: Arr.NonEmptyReadonlyArray<Arrival> }>
-  /** The door closes behind `last` and the fridge settles; then it goes. */
-  Closing: Readonly<{ visit: number; last: Arrival }>
+  /** The fridge appears, its door opens, and the product flies in. */
+  Open: Readonly<{ arrival: Arrival }>
+  /** The door closes behind the product, and the fridge settles; then it goes. */
+  Closing: Readonly<{ arrival: Arrival }>
 }>
 
 export type State = Readonly<{
@@ -49,12 +44,16 @@ export type Message = Data.TaggedEnum<{
 
 const Message = Data.taggedEnum<Message>()
 
-/**
- * An arrival's timer is keyed by its id, with its entrance, which says how long it lasts; the closing's by the last
- * arrival's id. The next one starts it anew.
- */
+export type Event = Data.TaggedEnum<{
+  /** The fridge has gone, with the product in it. */
+  Gone: object
+}>
+
+const Event = Data.taggedEnum<Event>()
+
+/** A phase's timer, keyed by the product's id: the next visit starts it anew. */
 export type Key = Data.TaggedEnum<{
-  Arriving: { id: number; entrance: Entrance }
+  Arriving: { id: number }
   Closing: { id: number }
 }>
 
@@ -73,23 +72,16 @@ export type Due = Data.TaggedEnum<{
   Later: Readonly<{ expirationDate: Day.Day }>
 }>
 
-/** A product on its way into the fridge, as its disc. */
-export type ArrivalShown = Readonly<{ id: number; product: Product.Product; entrance: Entrance; due: Due }>
-
+/** `visit` is the product's id; `due` colors its disc. */
 export type Model = Data.TaggedEnum<{
   Away: object
-  Open: Readonly<{ visit: number; opening: 'WithFridge' | 'Again'; arrivals: Arr.NonEmptyReadonlyArray<ArrivalShown> }>
-  /** `last` is the product the door closes behind. */
-  Closing: Readonly<{ visit: number; last: Product.Product }>
+  Open: Readonly<{ visit: number; product: Product.Product; due: Due }>
+  Closing: Readonly<{ visit: number; product: Product.Product }>
 }>
 
 // The phases of `docs/product-flight.md`, which the view's motion must fit in: what it draws is removed when they
-// end. A product's flight comes after the fridge's appearance when it brings the fridge. The door closes, then the
-// fridge settles.
-const ARRIVAL_DURATIONS: Readonly<Record<Entrance, Duration.Duration>> = {
-  WithFridge: Duration.millis(duration.medium2 + duration.long2),
-  IntoOpenFridge: Duration.millis(duration.long2),
-}
+// end. The product's flight comes after the fridge's appearance. The door closes, then the fridge settles.
+const ARRIVAL_DURATION = Duration.millis(duration.medium2 + duration.long2)
 
 const CLOSING_DURATION = Duration.millis(duration.short4 + duration.medium1)
 
@@ -107,57 +99,38 @@ const dueOf = (today: Day.Day, { maybeExpirationDate }: Product.Product): Due =>
     },
   })
 
-/** The fridge with a product added: it appears with the first, stays open for the next, and opens again for one. */
-const admitted = (fridge: Fridge, coming: Omit<Arrival, 'entrance'>): Fridge =>
-  Match.valueTags(fridge, {
-    Away: (): Fridge => ({
-      _tag: 'Open',
-      visit: coming.id,
-      opening: 'WithFridge',
-      arrivals: [{ ...coming, entrance: 'WithFridge' }],
-    }),
-    Open: (open): Fridge => ({
-      ...open,
-      arrivals: Arr.append(open.arrivals, { ...coming, entrance: 'IntoOpenFridge' }),
-    }),
-    Closing: ({ visit }): Fridge => ({
-      _tag: 'Open',
-      visit,
-      opening: 'Again',
-      arrivals: [{ ...coming, entrance: 'IntoOpenFridge' }],
-    }),
-  })
-
-const { make } = Tea.program<{ state: State; model: Model; message: Message; external: External; key: Key }>()
+const { make } = Tea.program<{
+  state: State
+  model: Model
+  message: Message
+  event: Event
+  external: External
+  key: Key
+}>()
 
 export const program = make({
   init: { state: { added: 0, fridge: { _tag: 'Away' } } },
 
-  // Two products added within a second have the same creation date: their numbers tell them apart.
-  external: ({ product, today }) => (state) => ({
-    state: { added: state.added + 1, fridge: admitted(state.fridge, { id: state.added, product, addedOn: today }) },
-  }),
-
-  update: Match.typeTags<Message, (state: State) => Tea.Transition<State>>()({
-    // The door stays open while another product is on its way.
-    Arrived: ({ id }) => (state) => {
-      const { fridge } = state
-      const maybeArrival = fridge._tag === 'Open'
-        ? Arr.findFirst(fridge.arrivals, (arrival) => arrival.id === id)
-        : Opt.none()
-      if (fridge._tag !== 'Open' || Opt.isNone(maybeArrival)) {
-        return Tea.defect('Arrived for a product not on its way: its timer runs only while it is, keyed by its id')
+  // The page waits for the fridge to go before it adds the next product.
+  external: ({ product, today }) => (state) =>
+    state.fridge._tag === 'Away'
+      ? {
+        state: {
+          added: state.added + 1,
+          fridge: { _tag: 'Open', arrival: { id: state.added, product, addedOn: today } },
+        },
       }
-      const arrivals = Arr.filter(fridge.arrivals, (arrival) => arrival.id !== id)
-      const next: Fridge = Arr.isReadonlyArrayNonEmpty(arrivals)
-        ? { ...fridge, arrivals }
-        : { _tag: 'Closing', visit: fridge.visit, last: maybeArrival.value }
-      return { state: { ...state, fridge: next } }
-    },
+      : Tea.defect('Admitted while the fridge is there: the page adds a product only once the fridge has gone'),
+
+  update: Match.typeTags<Message, (state: State) => Tea.Transition<State, never, Event>>()({
+    Arrived: ({ id }) => (state) =>
+      state.fridge._tag === 'Open' && state.fridge.arrival.id === id
+        ? { state: { ...state, fridge: { _tag: 'Closing', arrival: state.fridge.arrival } } }
+        : Tea.defect('Arrived for a product not on its way: its timer runs only while it is, keyed by its id'),
 
     FridgeClosed: ({ id }) => (state) =>
-      state.fridge._tag === 'Closing' && state.fridge.last.id === id
-        ? { state: { ...state, fridge: { _tag: 'Away' } } }
+      state.fridge._tag === 'Closing' && state.fridge.arrival.id === id
+        ? { state: { ...state, fridge: { _tag: 'Away' } }, events: [Event.Gone()] }
         : Tea.defect(
           'FridgeClosed while the fridge is not closing behind that product: its timer runs only while it is',
         ),
@@ -166,12 +139,12 @@ export const program = make({
   subscriptions: (state) =>
     Match.valueTags(state.fridge, {
       Away: (): ReadonlyArray<Key> => [],
-      Open: ({ arrivals }): ReadonlyArray<Key> => arrivals.map(({ id, entrance }) => Key.Arriving({ id, entrance })),
-      Closing: ({ last }): ReadonlyArray<Key> => [Key.Closing({ id: last.id })],
+      Open: ({ arrival }): ReadonlyArray<Key> => [Key.Arriving({ id: arrival.id })],
+      Closing: ({ arrival }): ReadonlyArray<Key> => [Key.Closing({ id: arrival.id })],
     }),
 
   listen: Match.typeTags<Key, Tea.Subscription<Message>>()({
-    Arriving: ({ id, entrance }) => after(ARRIVAL_DURATIONS[entrance], Message.Arrived({ id })),
+    Arriving: ({ id }) => after(ARRIVAL_DURATION, Message.Arrived({ id })),
     Closing: ({ id }) => after(CLOSING_DURATION, Message.FridgeClosed({ id })),
   }),
 
@@ -179,17 +152,12 @@ export const program = make({
   makeModel: (state) =>
     Match.valueTags(state.fridge, {
       Away: (): Model => ({ _tag: 'Away' }),
-      Open: ({ visit, opening, arrivals }): Model => ({
+      Open: ({ arrival: { id, product, addedOn } }): Model => ({
         _tag: 'Open',
-        visit,
-        opening,
-        arrivals: Arr.map(arrivals, ({ id, product, entrance, addedOn }) => ({
-          id,
-          product,
-          entrance,
-          due: dueOf(addedOn, product),
-        })),
+        visit: id,
+        product,
+        due: dueOf(addedOn, product),
       }),
-      Closing: ({ visit, last }): Model => ({ _tag: 'Closing', visit, last: last.product }),
+      Closing: ({ arrival: { id, product } }): Model => ({ _tag: 'Closing', visit: id, product }),
     }),
 })

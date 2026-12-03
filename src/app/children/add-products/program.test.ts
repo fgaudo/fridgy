@@ -21,15 +21,15 @@ import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import * as Fridge from './children/fridge/program.ts'
 import {
+  acknowledging,
+  adding,
   barcode,
-  dating,
+  editing,
   keyboardInset,
   lookingUp,
   message,
-  naming,
   scanning,
   state,
-  submitting,
   type Whole,
 } from './program.test_arbitrary.ts'
 import { type Command, type Event, type Failure, type Message, type Model, program, type State } from './program.ts'
@@ -50,11 +50,7 @@ const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8
 const typed = (value: string): Message => ({ _tag: 'NameTyped', value })
 
 /** A message of the date's view, as the page receives it. */
-const toDate = (instance: number) => (message: Expiration.Message): Message => ({
-  _tag: 'Expiration',
-  instance,
-  message,
-})
+const toDate = (message: Expiration.Message): Message => ({ _tag: 'Expiration', message })
 
 /** The name as the field shows it. */
 const nameOf = (s: Whole) => Opt.getOrElse(s.own.maybeName, () => '')
@@ -62,44 +58,8 @@ const nameOf = (s: Whole) => Opt.getOrElse(s.own.maybeName, () => '')
 /** The page's own state of a step's, changed. */
 const withOwn = (s: Whole, change: Partial<State>): State => ({ ...s.own, ...change })
 
-/** Whether the model draws the name's field to type into: on the first step, while it takes input and while it adds. */
-const isNameEditable = (model: Model) =>
-  model._tag === 'Naming' || (model._tag === 'Adding' && model.step._tag === 'Naming')
-
-/** Whether the second step is shown: while it takes the date, and while a product is added from it. */
-const showsDate = ({ own: { phase } }: Whole) =>
-  phase._tag === 'Dating' || (phase._tag === 'Submitting' && phase.from === 'Dating')
-
-/** The date's state, where the second step is shown. */
-const dateOf = (s: Whole) => Opt.map(s.children.Expiration, ({ state }) => state)
-
-/** The day the date concludes, when it names one. */
-const concludedDay = (s: Whole) =>
-  Opt.flatMap(dateOf(s), (date) => {
-    const output = Expiration.program.output(date)
-    return output._tag === 'On' ? Opt.some(output.day) : Opt.none()
-  })
-
-/** The product the name describes, created at the clock's time, with that expiration. */
-const productOf = (s: Whole, maybeExpirationDate: Opt.Option<Day.Day>) =>
-  Opt.flatMap(
-    Opt.all([s.own.maybeName, s.own.maybeNow]),
-    ([name, creationDate]) => Product.make({ name, creationDate, maybeExpirationDate }),
-  )
-
-/** The product a step describes: never expiring on the first, expiring on the day the date concludes on the second. */
-const productOfStep = (s: Whole) =>
-  s.own.phase._tag === 'Naming'
-    ? productOf(s, Opt.none())
-    : s.own.phase._tag === 'Dating'
-    ? Opt.flatMap(concludedDay(s), (day) => productOf(s, Opt.some(day)))
-    : Opt.none()
-
-/** Whether the page reads the camera: while the scanner is open, until it fails. */
-const readsCamera = ({ own }: Whole) => own.phase._tag === 'Scanning' && own.camera === 'Available'
-
-/** Whether the page looks `barcode` up. */
-const looksUp = ({ own: { phase } }: Whole, code: string) => phase._tag === 'LookingUp' && phase.barcode === code
+/** The date's state. */
+const dateOf = (s: Whole) => Opt.getOrThrow(s.children.Expiration).state
 
 /** The snackbar's state. */
 const snackbarOf = (s: Whole) => Opt.getOrThrow(s.children.Snackbar)
@@ -107,20 +67,56 @@ const snackbarOf = (s: Whole) => Opt.getOrThrow(s.children.Snackbar)
 /** The fridge's state. */
 const fridgeOf = (s: Whole) => Opt.getOrThrow(s.children.Fridge).state
 
+/** Whether the page waits: for a product's write, or for its acknowledgement. */
+const isWaiting = ({ own: { phase } }: Whole) => phase._tag === 'Adding' || phase._tag === 'Acknowledging'
+
+/**
+ * The product the page describes, created at the clock's time: the name, never expiring with no digits, or expiring on
+ * the day the date concludes.
+ */
+const describedOf = (s: Whole) => {
+  const concluded = Expiration.program.output(dateOf(s))
+  const maybeExpiration = concluded._tag === 'Never'
+    ? Opt.some(Opt.none<Day.Day>())
+    : concluded._tag === 'On'
+    ? Opt.some(Opt.some(concluded.day))
+    : Opt.none()
+  return Opt.flatMap(maybeExpiration, (maybeExpirationDate) =>
+    Opt.flatMap(
+      Opt.all([s.own.maybeName, s.own.maybeNow]),
+      ([name, creationDate]) => Product.make({ name, creationDate, maybeExpirationDate }),
+    ))
+}
+
+/** Whether the page reads the camera: while the scanner is open, until it fails. */
+const readsCamera = ({ own }: Whole) => own.phase._tag === 'Scanning' && own.camera === 'Available'
+
+/** Whether the page looks `barcode` up. */
+const looksUp = ({ own: { phase } }: Whole, code: string) => phase._tag === 'LookingUp' && phase.barcode === code
+
 /**
  * A message that cannot arrive in that state: a completion while no product is being added, the camera's while the
  * page does not read it, a lookup's answer for a barcode it does not look up, or the camera's check once it is
  * known.
  */
 const cannotArrive = (msg: Message, before: Whole) =>
-  (msg._tag === 'Completed' && before.own.phase._tag !== 'Submitting')
+  (msg._tag === 'Completed' && before.own.phase._tag !== 'Adding')
   || ((msg._tag === 'Scanned' || msg._tag === 'CameraFailed') && !readsCamera(before))
   || (msg._tag === 'LookedUp' && !looksUp(before, msg.barcode))
   || (msg._tag === 'CameraChecked' && before.own.camera !== 'Checking')
 
-const onAStep = fc.oneof(naming, dating)
-
-const offAnyStep = fc.oneof(lookingUp, scanning, submitting)
+/** The ends of the fridge's timers, as it sends them in that state: the product in, and the fridge gone. */
+const fridgeEnds = (s: Whole): ReadonlyArray<Message> => {
+  const { fridge } = fridgeOf(s)
+  return fridge._tag === 'Open'
+    ? [{ _tag: 'Fridge', message: { _tag: 'Arrived', id: fridge.arrival.id } }, {
+      _tag: 'Fridge',
+      message: { _tag: 'FridgeClosed', id: fridge.arrival.id },
+    }]
+    : fridge._tag === 'Closing'
+    ? [{ _tag: 'Fridge', message: { _tag: 'FridgeClosed', id: fridge.arrival.id } }]
+    : []
+}
 
 describe('AddProducts update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -146,37 +142,24 @@ describe('AddProducts update', () => {
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string(), anyDay, (before, inputValue, date) => {
       const model = makeModel(before)
-      const named = model._tag === 'Dating' && model.expiration.model.result._tag === 'Choosing'
-        ? model.expiration.model.result.choices.map((choice) => choice.date)
-        : []
+      const named = model.date.result._tag === 'Choosing' ? model.date.result.choices.map((choice) => choice.date) : []
       // The order's key reads the digits in the next order, and no other.
-      const next = model._tag === 'Dating' && model.expiration.model.order._tag === 'Known'
-        ? [DateOrder.next(model.expiration.model.order.order)]
-        : []
-      // The view sends the date's messages by the instance it draws: a candidate names the one that is there, and
-      // there is none of a date that is not.
-      const toDateThere = Opt.map(before.children.Expiration, ({ instance }) => toDate(instance))
+      const next = model.date.order._tag === 'Known' ? [DateOrder.next(model.date.order.order)] : []
       const askable = [
         Msg.NameCleared(),
         Msg.ScanRequested(),
         Msg.ScanClosed(),
-        Msg.DateRequested(),
-        Msg.DateDismissed(),
         Msg.Closed(),
         Msg.LookupCancelled(),
         Msg.Started(),
-        ...Opt.match(toDateThere, {
-          onNone: () => [],
-          onSome: (toDateThere) =>
-            [
-              { _tag: 'DigitErased' } as const,
-              { _tag: 'DateCleared' } as const,
-              ...digits.map((digit) => ({ _tag: 'DigitTyped', digit } as const)),
-              // The days the digits name, and any other.
-              ...[date, ...named].map((day) => ({ _tag: 'DateChosen', date: day } as const)),
-              ...next.map((order) => ({ _tag: 'OrderPicked', order } as const)),
-            ].map(toDateThere),
-        }),
+        ...[
+          { _tag: 'DigitErased' } as const,
+          { _tag: 'DateCleared' } as const,
+          ...digits.map((digit) => ({ _tag: 'DigitTyped', digit } as const)),
+          // The days the digits name, and any other.
+          ...[date, ...named].map((day) => ({ _tag: 'DateChosen', date: day } as const)),
+          ...next.map((order) => ({ _tag: 'OrderPicked', order } as const)),
+        ].map(toDate),
       ]
       expect(dispatchViolations(program.update, {
         state: before,
@@ -191,19 +174,17 @@ describe('AddProducts update', () => {
   })
 
   // Another name than the one shown: held where the field is drawn to type into, a candidate wherever the name is
-  // stored. Covered by the scanner or the second step, the name still takes a key typed in the frame before, which
-  // nothing drawn sends: withheld there.
+  // stored. Under the scanner, the name still takes a key typed in the frame before, which nothing drawn sends:
+  // withheld there.
   test('draws the name to type into exactly where what is typed over it is stored, once', () => {
     fc.assert(fc.property(state, (before) => {
       const model = makeModel(before)
       const over = typed(`${model.name}1`)
       expect(dispatchViolations(program.update, {
         state: before,
-        held: isNameEditable(model) ? [over] : [],
+        held: model._tag === 'Editing' ? [over] : [],
         candidates: [over],
-        withheld: (_, s) =>
-          s.own.phase._tag === 'Scanning' || s.own.phase._tag === 'Dating'
-          || (s.own.phase._tag === 'Submitting' && s.own.phase.from === 'Dating'),
+        withheld: (_, s) => s.own.phase._tag === 'Scanning',
       })).toEqual([])
     }))
   })
@@ -214,15 +195,15 @@ describe('AddProducts update', () => {
       const sent: ReadonlyArray<Message> = messagesSentBy<Model, Message>(view, model, inputValue).filter((msg) =>
         msg._tag === 'NameTyped'
       )
-      expect(sent).toEqual(isNameEditable(model) ? [typed(inputValue)] : [])
+      expect(sent).toEqual(model._tag === 'Editing' ? [typed(inputValue)] : [])
     }))
   })
 
   describe('NameTyped', () => {
-    // Covered or disabled, the name still takes a key typed just before. The name is no longer the lookup's.
-    test('stores what is typed, as typed, and drops the lookup\'s answer, in any phase but the lookup\'s', () => {
-      assertProperty([state, fc.string()], (before, name) => {
-        fc.pre(before.own.phase._tag !== 'LookingUp' && name !== nameOf(before))
+    // Under the scanner, the name still takes a key typed just before. The name is no longer the lookup's.
+    test('stores what is typed, as typed, and drops the lookup\'s answer, while the page takes input and under the scanner', () => {
+      assertProperty([fc.oneof(editing, scanning), fc.string()], (before, name) => {
+        fc.pre(name !== nameOf(before))
         return Equal.equals(
           step(typed(name), before).after.own,
           withOwn(before, { maybeName: Opt.some(name), lookup: { _tag: 'Idle' } }),
@@ -231,17 +212,20 @@ describe('AddProducts update', () => {
     })
 
     test('of the name already there leaves the very same state, the lookup\'s answer kept', () => {
-      assertProperty([state], (before) => {
-        fc.pre(before.own.phase._tag !== 'LookingUp')
+      assertProperty([fc.oneof(editing, scanning)], (before) => {
         const { after, commands, events } = step(typed(nameOf(before)), before)
         return after.own === before.own && Equal.equals(after, before) && commands.length === 0
           && events.length === 0
       })
     })
 
-    // The field is drawn read-only meanwhile: the name is the scan's.
-    test('is rejected while the scanned barcode is looked up', () => {
-      assertProperty([lookingUp, fc.string()], (before, name) => rejects(typed(name), before))
+    // The name is the scan's during a lookup; while the page waits, the product is taken as it was, and the page
+    // under the fridge is the next product's.
+    test('is rejected while the scanned barcode is looked up and while the page waits', () => {
+      assertProperty(
+        [fc.oneof(lookingUp, adding, acknowledging), fc.string()],
+        (before, name) => rejects(typed(name), before),
+      )
     })
   })
 
@@ -249,16 +233,10 @@ describe('AddProducts update', () => {
     assertProperty(
       [state],
       (before) =>
-        before.own.phase._tag === 'Naming' && Opt.exists(before.own.maybeName, (name) => name !== '')
+        before.own.phase._tag === 'Editing' && Opt.exists(before.own.maybeName, (name) => name !== '')
           ? Equal.equals(step(Msg.NameCleared(), before), {
             rejected: false,
-            after: {
-              ...before,
-              own: withOwn(before, {
-                maybeName: Opt.none(),
-                lookup: { _tag: 'Idle' },
-              }),
-            },
+            after: { ...before, own: withOwn(before, { maybeName: Opt.none(), lookup: { _tag: 'Idle' } }) },
             commands: [],
             events: [],
           })
@@ -266,9 +244,9 @@ describe('AddProducts update', () => {
     )
   })
 
-  test('ScanRequested opens the scanner once the device can read barcodes, on the first step', () => {
+  test('ScanRequested opens the scanner once the device can read barcodes, while the page takes input', () => {
     assertProperty([state], (before) =>
-      before.own.phase._tag === 'Naming' && before.own.camera === 'Available'
+      before.own.phase._tag === 'Editing' && before.own.camera === 'Available'
         ? Equal.equals(step(Msg.ScanRequested(), before), {
           rejected: false,
           after: { ...before, own: withOwn(before, { phase: { _tag: 'Scanning' } }) },
@@ -283,7 +261,7 @@ describe('AddProducts update', () => {
       before.own.phase._tag === 'Scanning'
         ? Equal.equals(step(Msg.ScanClosed(), before), {
           rejected: false,
-          after: { ...before, own: withOwn(before, { phase: { _tag: 'Naming' } }) },
+          after: { ...before, own: withOwn(before, { phase: { _tag: 'Editing' } }) },
           commands: [],
           events: [],
         })
@@ -291,7 +269,7 @@ describe('AddProducts update', () => {
   })
 
   // Scanning again is how a failed lookup is retried. The answer of an earlier lookup is gone with it.
-  test('Scanned empties the name, closes the scanner with a vibration, and waits for the lookup of the barcode', () => {
+  test('Scanned empties the name, keeps the digits, closes the scanner with a vibration, and waits for the lookup of the barcode', () => {
     assertProperty([scanning, fc.oneof(fc.string(), barcode)], (before, scanned) => {
       fc.pre(readsCamera(before))
       const { after, commands, events } = step(Msg.Scanned({ barcode: scanned }), before)
@@ -303,6 +281,7 @@ describe('AddProducts update', () => {
           lookup: { _tag: 'Idle' },
         }),
       )
+        && Equal.equals(dateOf(after).date, dateOf(before).date)
         && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Confirm' })])
         && events.length === 0
     })
@@ -321,52 +300,51 @@ describe('AddProducts update', () => {
       return { own: after.own, quiet: commands.length === 0 && events.length === 0 }
     }
 
-    test('a product found names it, and says where the name came from, back on the first step', () => {
+    const codeOf = (before: Whole) => before.own.phase._tag === 'LookingUp' ? before.own.phase.barcode : ''
+
+    test('a product found names it, and says where the name came from', () => {
       assertProperty([lookingUp, fc.string({ minLength: 1 }), fc.webUrl()], (before, name, url) => {
-        const code = before.own.phase._tag === 'LookingUp' ? before.own.phase.barcode : ''
         const { own, quiet } = lookedUp(
           before,
-          Msg.LookedUp({ barcode: code, outcome: { _tag: 'Found', name, url } }),
+          Msg.LookedUp({ barcode: codeOf(before), outcome: { _tag: 'Found', name, url } }),
         )
         return quiet && Equal.equals(
           own,
-          withOwn(before, {
-            phase: { _tag: 'Naming' },
-            maybeName: Opt.some(name),
-            lookup: { _tag: 'Found', url },
-          }),
+          withOwn(before, { phase: { _tag: 'Editing' }, maybeName: Opt.some(name), lookup: { _tag: 'Found', url } }),
         )
       })
     })
 
-    test('a product unknown leaves the name empty, and says so with the barcode, back on the first step', () => {
+    test('a product unknown leaves the name empty, and says so with the barcode', () => {
       assertProperty([lookingUp], (before) => {
-        const code = before.own.phase._tag === 'LookingUp' ? before.own.phase.barcode : ''
+        const code = codeOf(before)
         const { own, quiet } = lookedUp(before, Msg.LookedUp({ barcode: code, outcome: { _tag: 'NotFound' } }))
         return quiet
           && Equal.equals(
             own,
-            withOwn(before, { phase: { _tag: 'Naming' }, lookup: { _tag: 'NotFound', barcode: code } }),
+            withOwn(before, { phase: { _tag: 'Editing' }, lookup: { _tag: 'NotFound', barcode: code } }),
           )
       })
     })
 
-    test('a failed lookup leaves the name empty, and says so, back on the first step', () => {
+    test('a failed lookup leaves the name empty, and says so', () => {
       assertProperty([lookingUp], (before) => {
-        const code = before.own.phase._tag === 'LookingUp' ? before.own.phase.barcode : ''
-        const { own, quiet } = lookedUp(before, Msg.LookedUp({ barcode: code, outcome: { _tag: 'Failed' } }))
-        return quiet && Equal.equals(own, withOwn(before, { phase: { _tag: 'Naming' }, lookup: { _tag: 'Failed' } }))
+        const { own, quiet } = lookedUp(
+          before,
+          Msg.LookedUp({ barcode: codeOf(before), outcome: { _tag: 'Failed' } }),
+        )
+        return quiet && Equal.equals(own, withOwn(before, { phase: { _tag: 'Editing' }, lookup: { _tag: 'Failed' } }))
       })
     })
   })
 
   // The runtime interrupts the lookup's subscription: its answer never arrives.
-  test('LookupCancelled stops the lookup, the name left empty, back on the first step, and is rejected otherwise', () => {
+  test('LookupCancelled stops the lookup, the name left empty, and is rejected otherwise', () => {
     assertProperty([state], (before) =>
       before.own.phase._tag === 'LookingUp'
         ? Equal.equals(step(Msg.LookupCancelled(), before), {
           rejected: false,
-          after: { ...before, own: withOwn(before, { phase: { _tag: 'Naming' } }) },
+          after: { ...before, own: withOwn(before, { phase: { _tag: 'Editing' } }) },
           commands: [],
           events: [],
         })
@@ -407,40 +385,12 @@ describe('AddProducts update', () => {
     })
   })
 
-  // The date is the product's: only a name that is one goes on to it.
-  test('DateRequested goes on to the date, started anew with no digit and told the time, while the name is a product\'s, on the first step', () => {
-    assertProperty([state], (before) => {
-      if (before.own.phase._tag !== 'Naming' || Opt.isNone(productOf(before, Opt.none()))) {
-        return rejects(Msg.DateRequested(), before)
-      }
-      const { after, commands, events } = step(Msg.DateRequested(), before)
-      return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Dating' } }))
-        && Opt.exists(dateOf(after), (date) =>
-          Opt.isNone(date.maybeStored) && date.date._tag === 'Kept'
-          && Equal.equals(date.page, { maybeNow: before.own.maybeNow, isLocked: false })
-          && Expiration.program.output(date)._tag === 'Never')
-        && commands.length === 0 && events.length === 0
-    })
-  })
-
-  test('DateDismissed goes back to the name, the date forgotten, and is rejected off the second step', () => {
-    assertProperty([state], (before) => {
-      if (before.own.phase._tag !== 'Dating') return rejects(Msg.DateDismissed(), before)
-      const { after, commands } = step(Msg.DateDismissed(), before)
-      return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Naming' } }))
-        && Opt.isNone(after.children.Expiration) && commands.length === 0
-    })
-  })
-
   // The date reads its days from the page's clock.
   test('TimeChanged keeps the time, and tells it to the date', () => {
     assertProperty([state, zoned], (before, now) => {
       const { after } = step(Msg.TimeChanged({ now }), before)
       return Equal.equals(after.own, withOwn(before, { maybeNow: Opt.some(now) }))
-        && Equal.equals(
-          Opt.map(dateOf(after), ({ page }) => page.maybeNow),
-          Opt.map(dateOf(before), () => Opt.some(now)),
-        )
+        && Equal.equals(dateOf(after).page.maybeNow, Opt.some(now))
     })
   })
 
@@ -452,128 +402,186 @@ describe('AddProducts update', () => {
     )
   })
 
+  // Under the fridge, the date already looks as it will once it has gone.
+  test('the date takes input but while the page waits, when it is held', () => {
+    assertProperty(
+      [state],
+      (s) => Equal.equals(dateOf(s).page, { maybeNow: s.own.maybeNow, input: isWaiting(s) ? 'Held' : 'Taken' }),
+    )
+  })
+
   describe('Started', () => {
     // The product is created at the time the page last heard: the rules of a product decide.
-    test('adds the product the step describes, never expiring from the first, on the day the date concludes from the second, and is rejected while it describes none', () => {
-      assertProperty([onAStep], (before) =>
-        Opt.match(productOfStep(before), {
+    test('adds the product the page describes, never expiring with no digits, on the day the date concludes otherwise, and is rejected while it describes none', () => {
+      assertProperty([editing], (before) =>
+        Opt.match(describedOf(before), {
           onNone: () => rejects(Msg.Started(), before),
           onSome: (product) => {
-            const from = before.own.phase._tag === 'Naming' ? 'Naming' : 'Dating'
             const { after, commands } = step(Msg.Started(), before)
-            return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Submitting', product, from } }))
+            const concluded = Expiration.program.output(dateOf(before))
+            return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Adding', product } }))
               && Equal.equals(commands, [Cmd.Add({ product })])
-              && Equal.equals(product.maybeExpirationDate, from === 'Naming' ? Opt.none() : concludedDay(before))
+              && Equal.equals(
+                product.maybeExpirationDate,
+                concluded._tag === 'On' ? Opt.some(concluded.day) : Opt.none(),
+              )
           },
         }))
     })
 
-    // A date step whose digits name no day, or that has none, adds nothing.
-    test('is rejected on the second step while the date concludes no day', () => {
-      assertProperty([dating], (before) => {
-        fc.pre(Opt.isNone(concludedDay(before)))
-        return rejects(Msg.Started(), before)
-      })
-    })
-
-    test('from the second step, tells the date the form is locked, and keeps it', () => {
-      assertProperty([dating], (before) => {
-        fc.pre(Opt.isSome(productOfStep(before)))
+    test('holds the date, its digits kept', () => {
+      assertProperty([editing], (before) => {
+        fc.pre(Opt.isSome(describedOf(before)))
         const { after } = step(Msg.Started(), before)
-        const model = makeModel(after)
-        return Equal.equals(Opt.map(dateOf(after), ({ page }) => page.isLocked), Opt.some(true))
-          && Equal.equals(Opt.map(dateOf(after), ({ date }) => date), dateOf(before).pipe(Opt.map(({ date }) => date)))
-          && model._tag === 'Adding' && model.step._tag === 'Dating'
-          && Opt.isNone(model.step.expiration.model.maybeKeys)
+        return dateOf(after).page.input === 'Held' && Equal.equals(dateOf(after).date, dateOf(before).date)
       })
     })
 
-    test('is rejected while the lookup goes on, under the scanner and while a product is being added', () => {
-      assertProperty([offAnyStep], (before) => rejects(Msg.Started(), before))
+    test('is rejected during a lookup, under the scanner and while the page waits', () => {
+      assertProperty([fc.oneof(lookingUp, scanning, adding, acknowledging)], (before) => rejects(Msg.Started(), before))
+    })
+  })
+
+  describe('Completed', () => {
+    // A name kept for a second package would leave "Add" lit on a product with no date.
+    test('success sends the product into the fridge on the day of the clock, starts the next under it with no name and no digits, and vibrates', () => {
+      assertProperty([adding], (before) => {
+        if (before.own.phase._tag !== 'Adding') return false
+        const { product } = before.own.phase
+        const today = Day.fromDateTime(Opt.getOrThrow(before.own.maybeNow))
+        const { after, commands } = step(Msg.Completed({ succeeded: true }), before)
+        return Equal.equals(
+          after.own,
+          withOwn(before, { phase: { _tag: 'Acknowledging' }, maybeName: Opt.none(), lookup: { _tag: 'Idle' } }),
+        )
+          && Equal.equals(dateOf(after), {
+            ...Expiration.program.external({ _tag: 'Restarted' })(dateOf(before)).state,
+            page: { maybeNow: before.own.maybeNow, input: 'Held' },
+          })
+          && Equal.equals(
+            fridgeOf(after),
+            Fridge.program.external({ _tag: 'Admitted', product, today })(fridgeOf(before)).state,
+          )
+          && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Confirm' })])
+      })
+    })
+
+    test('failure gives the page back, the date with its digits taking input, and says so with a snackbar and a vibration', () => {
+      assertProperty([adding], (before) => {
+        const { after, commands } = step(Msg.Completed({ succeeded: false }), before)
+        const { instance, state: snackbar } = snackbarOf(before)
+        return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
+          && Equal.equals(dateOf(after), { ...dateOf(before), page: { ...dateOf(before).page, input: 'Taken' } })
+          && Equal.equals(Snackbar.output(snackbarOf(after).state), Opt.some<Failure>('AddFailed'))
+          && Equal.equals(commands, [
+            Cmd.Vibrate({ feedback: 'Reject' }),
+            { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
+          ])
+      })
+    })
+  })
+
+  // Only a product added brings the fridge: its going ends the acknowledgement.
+  test('the fridge gone gives the page back, the date taking input, and nothing else', () => {
+    assertProperty([acknowledging], (before) => {
+      const { state: after, commands, events } = applyAll(program.update, fridgeEnds(before), before)
+      return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
+        && fridgeOf(after).fridge._tag === 'Away'
+        && Equal.equals(dateOf(after), { ...dateOf(before), page: { ...dateOf(before).page, input: 'Taken' } })
+        && commands.length === 0 && events.length === 0
+    })
+  })
+
+  // The date's setting answers its own command: a failure to keep the order is the page's to tell.
+  describe('the date\'s OrderNotKept', () => {
+    const keptAnswer = (succeeded: boolean) => toDate({ _tag: 'OrderKept', succeeded })
+
+    test('says so with a snackbar and a vibration, in any state', () => {
+      assertProperty([state], (before) => {
+        const { after, commands } = step(keptAnswer(false), before)
+        const { instance, state: snackbar } = snackbarOf(before)
+        return Equal.equals(after.own, before.own)
+          && Equal.equals(Snackbar.output(snackbarOf(after).state), Opt.some<Failure>('OrderNotKept'))
+          && Equal.equals(commands, [
+            Cmd.Vibrate({ feedback: 'Reject' }),
+            { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
+          ])
+      })
+    })
+
+    test('an order kept tells nothing', () => {
+      assertProperty([state], (before) => {
+        const { after, commands, events } = step(keptAnswer(true), before)
+        return Equal.equals(after, before) && commands.length === 0 && events.length === 0
+      })
+    })
+  })
+
+  test('Closed asks the parent to leave the page while it takes input, the lookup going on or not, and is rejected otherwise', () => {
+    assertProperty([state], (before) => {
+      const { phase } = before.own
+      if (phase._tag !== 'Editing' && phase._tag !== 'LookingUp') return rejects(Msg.Closed(), before)
+      const { after, commands, events } = step(Msg.Closed(), before)
+      return Equal.equals(after, before) && commands.length === 0 && Equal.equals(events, [Ev.LeaveRequested()])
+    })
+  })
+
+  // A product acknowledged is written: nothing is in the middle of anything.
+  test('the back button, which the root tells, closes the scanner first, leaves the page otherwise, and is held while adding', () => {
+    assertProperty([state], (before) => {
+      const { phase } = before.own
+      const { state: after, commands, events } = applyAll(program.external, [{ _tag: 'BackPressed' }], before)
+      const expected = phase._tag === 'Scanning'
+        ? { own: withOwn(before, { phase: { _tag: 'Editing' } }), events: [] }
+        : phase._tag === 'Adding'
+        ? { own: before.own, events: [] }
+        : { own: before.own, events: [Ev.LeaveRequested()] }
+      return Equal.equals(after.own, expected.own) && commands.length === 0 && Equal.equals(events, expected.events)
     })
   })
 
   // Guards against the properties above passing only on rejections.
-  test('the arbitrary steps describe a product at times, and at times not', () => {
-    const namings = fc.sample(naming, 1_000).map(makeModel)
-    const datings = fc.sample(dating, 1_000).map(makeModel)
-    expect(namings.some((model) => model._tag === 'Naming' && Opt.isSome(model.maybeAdd))).toBe(true)
-    expect(namings.some((model) => model._tag === 'Naming' && Opt.isNone(model.maybeAdd))).toBe(true)
-    expect(datings.some((model) => model._tag === 'Dating' && Opt.isSome(model.maybeAdd))).toBe(true)
-    expect(datings.some((model) => model._tag === 'Dating' && Opt.isNone(model.maybeAdd))).toBe(true)
+  test('the arbitrary states describe a product at times, and at times not', () => {
+    const models = fc.sample(editing, 1_000).map(makeModel)
+    expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.maybeAdd))).toBe(true)
+    expect(models.some((model) => model._tag === 'Editing' && Opt.isNone(model.maybeAdd))).toBe(true)
+    const dated = fc.sample(editing, 1_000).filter((s) =>
+      Opt.exists(describedOf(s), (p) => Opt.isSome(p.maybeExpirationDate))
+    )
+    expect(dated.length).toBeGreaterThan(0)
   })
 
   // What the view draws is decided here, so that it is checked for any state.
   describe('the model', () => {
-    test('offers both ways out of the first step exactly while the name is a product\'s', () => {
-      assertProperty([naming], (s) => {
+    test('offers to add exactly while the page describes a product, and the scanner once the device can read barcodes', () => {
+      assertProperty([editing], (s) => {
         const model = makeModel(s)
-        const maybeProduct = productOf(s, Opt.none())
-        return model._tag === 'Naming'
-          && Equal.equals(model.maybeRequestDate, Opt.map(maybeProduct, () => Msg.DateRequested()))
-          && Equal.equals(model.maybeAdd, Opt.map(maybeProduct, () => Msg.Started()))
-      })
-    })
-
-    test('offers to add the product on the second step exactly while the date concludes its day', () => {
-      assertProperty([dating], (s) => {
-        const model = makeModel(s)
-        return model._tag === 'Dating'
-          && Equal.equals(model.maybeAdd, Opt.map(productOfStep(s), () => Msg.Started()))
-      })
-    })
-
-    test('offers the scanner once the device can read barcodes', () => {
-      assertProperty([naming], (s) => {
-        const model = makeModel(s)
-        return model._tag === 'Naming'
+        return model._tag === 'Editing'
+          && Equal.equals(model.maybeAdd, Opt.map(describedOf(s), () => Msg.Started()))
           && Equal.equals(model.maybeScan, s.own.camera === 'Available' ? Opt.some(Msg.ScanRequested()) : Opt.none())
       })
     })
 
-    test('while adding from the first step, tells whether the scanner was offered, so that the step is drawn as it was', () => {
-      assertProperty([submitting], (s) => {
+    test('offers to clear the name exactly while update accepts it', () => {
+      assertProperty([editing], (s) => {
         const model = makeModel(s)
-        return model._tag === 'Adding'
-          && (model.step._tag !== 'Naming' || model.step.canScan === (s.own.camera === 'Available'))
-      })
-    })
-
-    // The scanner rises over the first step and the date step covers it: neither draws the fridge.
-    test('shows the fridge on the first step, while it takes input and while it adds, away during a lookup, and nowhere else', () => {
-      assertProperty([state], (s) => {
-        const model = makeModel(s)
-        const shown = model._tag === 'Naming' || model._tag === 'LookingUp'
-          ? Opt.some(model.fridge)
-          : model._tag === 'Adding' && model.step._tag === 'Naming'
-          ? Opt.some(model.step.fridge)
-          : Opt.none()
-        const { phase } = s.own
-        const expected = phase._tag === 'Naming' || (phase._tag === 'Submitting' && phase.from === 'Naming')
-          ? Opt.some(Fridge.program.makeModel(fridgeOf(s)))
-          : phase._tag === 'LookingUp'
-          ? Opt.some<Fridge.Model>({ _tag: 'Away' })
-          : Opt.none()
-        return Equal.equals(shown, expected)
-      })
-    })
-
-    test('shows the date as the child draws it, with the number of its instance, exactly while the second step is shown', () => {
-      assertProperty([state], (s) => {
-        const model = makeModel(s)
-        const shown = model._tag === 'Dating'
-          ? Opt.some(model.expiration)
-          : model._tag === 'Adding' && model.step._tag === 'Dating'
-          ? Opt.some(model.step.expiration)
-          : Opt.none()
-        return showsDate(s) === Opt.isSome(dateOf(s))
+        return model._tag === 'Editing'
           && Equal.equals(
-            shown,
-            Opt.map(s.children.Expiration, ({ instance, state }) => ({
-              instance,
-              model: Expiration.program.makeModel(state),
-            })),
+            model.maybeClearName,
+            rejects(Msg.NameCleared(), s) ? Opt.none() : Opt.some(Msg.NameCleared()),
           )
+      })
+    })
+
+    // Drawn on where they were, or where they will be once the page takes input again: nothing changes meanwhile.
+    test('under the scanner and while the page waits, says which of its controls are on', () => {
+      assertProperty([fc.oneof(scanning, adding, acknowledging)], (s) => {
+        const model = makeModel(s)
+        return (model._tag === 'Scanning' || model._tag === 'Waiting')
+          && model.hasName === Opt.exists(s.own.maybeName, (name) => name !== '')
+          && model.canScan === (s.own.camera === 'Available')
+          && model.canAdd === Opt.isSome(describedOf(s))
+          && (model._tag === 'Waiting') === isWaiting(s)
       })
     })
 
@@ -585,33 +593,37 @@ describe('AddProducts update', () => {
           ? Equal.equals(model, {
             _tag: 'LookingUp',
             keyboardInset: s.own.keyboardInset,
-            supporting: { _tag: 'LookingUp', barcode: phase.barcode },
             name: nameOf(s),
+            supporting: { _tag: 'LookingUp', barcode: phase.barcode },
+            date: Expiration.program.makeModel(dateOf(s)),
+            fridge: { _tag: 'Away' },
             snackbar: Snackbar.makeModel(snackbarOf(s).state),
             close: Msg.Closed(),
             cancelLookup: Msg.LookupCancelled(),
-            fridge: { _tag: 'Away' },
           })
           : model._tag !== 'LookingUp'
       })
     })
 
-    test('every state draws how far the page keeps clear of the keyboard', () => {
-      assertProperty([state], (s) => makeModel(s).keyboardInset === s.own.keyboardInset)
-    })
-
-    test('every state shows the name and the snackbar standing; the scanner the camera', () => {
+    test('every state draws how far the page keeps clear of the keyboard, the name, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
-        return model.name === nameOf(s)
+        return model.keyboardInset === s.own.keyboardInset
+          && model.name === nameOf(s)
+          && Equal.equals(model.date, Expiration.program.makeModel(dateOf(s)))
+          && Equal.equals(model.fridge, Fridge.program.makeModel(fridgeOf(s)))
           && Equal.equals(model.snackbar, Snackbar.makeModel(snackbarOf(s).state))
           && (model._tag !== 'Scanning' || model.camera === s.own.camera)
-          && (model._tag !== 'Dating' || model.name === nameOf(s))
       })
     })
 
+    // The fridge comes with a product added, and goes before the page takes input again.
+    test('shows the fridge exactly while a product added is acknowledged', () => {
+      assertProperty([state], (s) => (makeModel(s).fridge._tag !== 'Away') === (s.own.phase._tag === 'Acknowledging'))
+    })
+
     // A lookup's text comes from a scan, which needs the camera: it wins when the camera failed on a later opening.
-    test('the name\'s supporting text says what the lookup found, or else that the camera is unavailable, in every state', () => {
+    test('the name\'s supporting text says what the lookup found, that the camera is unavailable, or how a name comes while there is none, in every state', () => {
       assertProperty([state], (s) => {
         const { lookup, camera, phase } = s.own
         const expected = phase._tag === 'LookingUp'
@@ -624,19 +636,10 @@ describe('AddProducts update', () => {
           ? { _tag: 'LookupFailed' }
           : camera === 'Unavailable'
           ? { _tag: 'CameraUnavailable' }
+          : camera === 'Available' && nameOf(s) === ''
+          ? { _tag: 'TypeOrScan' }
           : { _tag: 'Nothing' }
         return Equal.equals(makeModel(s).supporting, expected)
-      })
-    })
-
-    test('offers to clear the name exactly while update accepts it', () => {
-      assertProperty([naming], (s) => {
-        const model = makeModel(s)
-        return model._tag === 'Naming'
-          && Equal.equals(
-            model.maybeClearName,
-            rejects(Msg.NameCleared(), s) ? Opt.none() : Opt.some(Msg.NameCleared()),
-          )
       })
     })
 
@@ -650,110 +653,10 @@ describe('AddProducts update', () => {
       }))
     })
   })
-
-  describe('Completed', () => {
-    // The second step leaves with its own transition.
-    test('success starts the next product at the name, this one\'s kept in the same field, forgets the date, sends the product into the fridge on the day of the clock, and vibrates', () => {
-      assertProperty([submitting], (before) => {
-        if (before.own.phase._tag !== 'Submitting') return false
-        const { product } = before.own.phase
-        const today = Day.fromDateTime(Opt.getOrThrow(before.own.maybeNow))
-        const { after, commands } = step(Msg.Completed({ succeeded: true }), before)
-        return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Naming' } }))
-          && Opt.isNone(after.children.Expiration)
-          && Equal.equals(
-            fridgeOf(after),
-            Fridge.program.external({ _tag: 'Admitted', product, today })(fridgeOf(before)).state,
-          )
-          && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Confirm' })])
-      })
-    })
-
-    test('failure gives the step back, the date with its digits, unlocked, and says so with a snackbar and a vibration', () => {
-      assertProperty([submitting], (before) => {
-        if (before.own.phase._tag !== 'Submitting') return false
-        const { from } = before.own.phase
-        const { after, commands } = step(Msg.Completed({ succeeded: false }), before)
-        const { instance, state: snackbar } = snackbarOf(before)
-        return Equal.equals(after.own, withOwn(before, { phase: { _tag: from } }))
-          && Equal.equals(
-            dateOf(after),
-            Opt.map(dateOf(before), (date) => ({ ...date, page: { ...date.page, isLocked: false } })),
-          )
-          && Equal.equals(Snackbar.output(snackbarOf(after).state), Opt.some<Failure>('AddFailed'))
-          && Equal.equals(commands, [
-            Cmd.Vibrate({ feedback: 'Reject' }),
-            { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
-          ])
-      })
-    })
-  })
-
-  // The date's setting answers its own command: a failure to keep the order is the page's to tell.
-  describe('the date\'s OrderNotKept', () => {
-    const keptAnswer = (s: Whole, succeeded: boolean): Message => ({
-      _tag: 'Expiration',
-      instance: Opt.getOrThrow(s.children.Expiration).instance,
-      message: { _tag: 'OrderKept', succeeded },
-    })
-
-    test('says so with a snackbar and a vibration, wherever the date is shown', () => {
-      assertProperty([fc.oneof(dating, submitting)], (before) => {
-        fc.pre(showsDate(before))
-        const { after, commands } = step(keptAnswer(before, false), before)
-        const { instance, state: snackbar } = snackbarOf(before)
-        return Equal.equals(after.own, before.own)
-          && Equal.equals(Snackbar.output(snackbarOf(after).state), Opt.some<Failure>('OrderNotKept'))
-          && Equal.equals(commands, [
-            Cmd.Vibrate({ feedback: 'Reject' }),
-            { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
-          ])
-      })
-    })
-
-    test('an order kept tells nothing', () => {
-      assertProperty([fc.oneof(dating, submitting)], (before) => {
-        fc.pre(showsDate(before))
-        const { after, commands, events } = step(keptAnswer(before, true), before)
-        return Equal.equals(after, before) && commands.length === 0 && events.length === 0
-      })
-    })
-  })
-
-  test('Closed asks the parent to leave the page on the first step, the lookup going on or not, and is rejected otherwise', () => {
-    assertProperty([state], (before) => {
-      const { phase } = before.own
-      if (phase._tag !== 'Naming' && phase._tag !== 'LookingUp') return rejects(Msg.Closed(), before)
-      const { after, commands, events } = step(Msg.Closed(), before)
-      return Equal.equals(after, before) && commands.length === 0 && Equal.equals(events, [Ev.LeaveRequested()])
-    })
-  })
-
-  test('the back button, which the root tells, leaves the page, closes the scanner or the second step first, and is held while adding', () => {
-    assertProperty([state], (before) => {
-      const { phase } = before.own
-      const { state: after, commands, events } = applyAll(program.external, [{ _tag: 'BackPressed' }], before)
-      const expected = phase._tag === 'Naming' || phase._tag === 'LookingUp'
-        ? { own: before.own, events: [Ev.LeaveRequested()] }
-        : phase._tag === 'Scanning' || phase._tag === 'Dating'
-        ? { own: withOwn(before, { phase: { _tag: 'Naming' } }), events: [] }
-        : { own: before.own, events: [] }
-      return Equal.equals(after.own, expected.own) && commands.length === 0 && Equal.equals(events, expected.events)
-    })
-  })
-
-  // A tap of a frame drawn for an earlier visit of the second step names the date that was there.
-  test('a message of the date for another instance than the one that is there is rejected', () => {
-    assertProperty([dating], (before) => {
-      const { instance } = Opt.getOrThrow(before.children.Expiration)
-      return rejects(toDate(instance + 1)({ _tag: 'DigitTyped', digit: '1' }), before)
-        && rejects(toDate(instance + 1)({ _tag: 'DateCleared' }), before)
-    })
-  })
 })
 
 // The back button is the root's, which tells the page each press.
-test('the page listens to the clock and the keyboard, to the camera while the scanner is open until it fails, to the lookup of the barcode it looks up, and to its children\'s: the snackbar, the fridge, and the date while it is shown', () => {
+test('the page listens to the clock and the keyboard, to the camera while the scanner is open until it fails, to the lookup of the barcode it looks up, and to its children\'s', () => {
   assertProperty([state], (s) => {
     const keys = program.subscriptions(s)
     const has = (key: Tea.KeyOf<typeof program>) => keys.some((listed) => Equal.equals(listed, key))
@@ -761,26 +664,18 @@ test('the page listens to the clock and the keyboard, to the camera while the sc
     const lookups = keys.filter((key) => typeof key === 'object' && key._tag === 'Lookup')
     const ofChild = <K>(
       name: 'Snackbar' | 'Fridge' | 'Expiration',
-      maybe: Opt.Option<Readonly<{ instance: number }>>,
+      { instance }: Readonly<{ instance: number }>,
       childKeys: ReadonlyArray<K>,
-    ) =>
-      Opt.match(maybe, {
-        onNone: () => !keys.some((key) => typeof key === 'object' && key._tag === name),
-        onSome: ({ instance }) =>
-          childKeys.every((key) => keys.some((listed) => Equal.equals(listed, { _tag: name, instance, key }))),
-      })
+    ) => childKeys.every((key) => keys.some((listed) => Equal.equals(listed, { _tag: name, instance, key })))
     const snackbar = snackbarOf(s)
     const fridge = Opt.getOrThrow(s.children.Fridge)
+    const date = Opt.getOrThrow(s.children.Expiration)
     return has('clock') && has('keyboard')
       && has('scanner') === readsCamera(s)
       && Equal.equals(lookups, phase._tag === 'LookingUp' ? [{ _tag: 'Lookup', barcode: phase.barcode }] : [])
-      && ofChild('Snackbar', Opt.some(snackbar), Snackbar.subscriptions(snackbar.state))
-      && ofChild('Fridge', Opt.some(fridge), Fridge.program.subscriptions(fridge.state))
-      && ofChild(
-        'Expiration',
-        s.children.Expiration,
-        Opt.match(dateOf(s), { onNone: () => [], onSome: Expiration.program.subscriptions }),
-      )
+      && ofChild('Snackbar', snackbar, Snackbar.subscriptions(snackbar.state))
+      && ofChild('Fridge', fridge, Fridge.program.subscriptions(fridge.state))
+      && ofChild('Expiration', date, Expiration.program.subscriptions(date.state))
   })
 })
 

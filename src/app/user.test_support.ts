@@ -121,12 +121,8 @@ export const hearTime = Effect.fnUntraced(function*(user: User, path: keyof type
  * it too, before its fields are shown.
  */
 const toExpiration = (message: Expiration.Message): Choice => ({ page }) =>
-  page._tag === 'AddProducts' && page.model._tag === 'Dating'
-    ? Opt.some({
-      _tag: 'AddProducts',
-      instance: page.instance,
-      message: { _tag: 'Expiration', instance: page.model.expiration.instance, message },
-    })
+  page._tag === 'AddProducts'
+    ? Opt.some({ _tag: 'AddProducts', instance: page.instance, message: { _tag: 'Expiration', message } })
     : page._tag === 'EditProduct'
     ? Opt.some({ _tag: 'EditProduct', instance: page.instance, message: { _tag: 'Expiration', message } })
     : Opt.none()
@@ -169,9 +165,9 @@ export const closeAbout = onAbout(({ back }) => Opt.some(back))
 /** The page that adds products is reached from Home's button. */
 export const openAddProducts = onHome(({ add }) => Opt.some(add))
 
-/** The close button of the page that adds products, on the first step. */
+/** The close button of the page that adds products, while it takes it. */
 export const closeAddProducts = onAddProducts((form) =>
-  form._tag === 'Naming' || form._tag === 'LookingUp' ? Opt.some(form.close) : Opt.none()
+  form._tag === 'Editing' || form._tag === 'LookingUp' ? Opt.some(form.close) : Opt.none()
 )
 
 /** The answer to the page that adds products, which asks when it opens whether the device can read barcodes. */
@@ -201,18 +197,15 @@ export const undoDeletion = onProducts(({ snackbar }) =>
   Opt.flatMap(snackbar, ({ notice }) => notice._tag === 'Deleted' ? notice.maybeUndo : Opt.none())
 )
 
-/** What the name field gives as the user types `name`, on the first step. */
+/** What the name field gives as the user types `name`, while it takes input. */
 export const typeName = (name: string) =>
-  onAddProducts((form) => form._tag === 'Naming' ? Opt.some({ ...form.nameTyped, value: name }) : Opt.none())
+  onAddProducts((form) => form._tag === 'Editing' ? Opt.some({ ...form.nameTyped, value: name }) : Opt.none())
 
 /** The name field's clear button, while there is a name. */
-export const clearName = onAddProducts((form) => form._tag === 'Naming' ? form.maybeClearName : Opt.none())
+export const clearName = onAddProducts((form) => form._tag === 'Editing' ? form.maybeClearName : Opt.none())
 
-/** The first step's "Set expiration", while the name is a product's. */
-export const requestDate = onAddProducts((form) => form._tag === 'Naming' ? form.maybeRequestDate : Opt.none())
-
-/** The name field's scan button, while the camera is on. */
-export const openScanner = onAddProducts((form) => form._tag === 'Naming' ? form.maybeScan : Opt.none())
+/** The scan button, while the camera is on. */
+export const openScanner = onAddProducts((form) => form._tag === 'Editing' ? form.maybeScan : Opt.none())
 
 /** Opens the scanner, which reads `barcode`: the page then looks it up. */
 export const scan = Effect.fnUntraced(function*(user: User, barcode: string) {
@@ -221,50 +214,56 @@ export const scan = Effect.fnUntraced(function*(user: User, barcode: string) {
   yield* hear(user, 'AddProducts › scanner', { _tag: 'AddProducts', instance, message: { _tag: 'Scanned', barcode } })
 })
 
-/** The first step's "Cancel", while a scanned barcode is looked up. */
+/** The name field's cancel, while a scanned barcode is looked up. */
 export const cancelLookup = onAddProducts((form) =>
   form._tag === 'LookingUp' ? Opt.some(form.cancelLookup) : Opt.none()
 )
 
-/** The button that adds the product the step describes: on the first step, one that never expires. */
-export const addProduct = onAddProducts((form) =>
-  form._tag === 'Naming' || form._tag === 'Dating' ? form.maybeAdd : Opt.none()
-)
+/** "Add", while the page describes a product: never expiring with no digits. */
+export const addProduct = onAddProducts((form) => form._tag === 'Editing' ? form.maybeAdd : Opt.none())
 
-/**
- * The expiration date's controls, on either page that shows them: the page's child, wrapped as its view wraps it, by
- * the number of its instance where the date comes and goes within the page.
- */
+/** The product added as the `id`th on the page, in the fridge and the fridge gone: the timers' ends, as they send them. */
+export const fridgeGone = Effect.fnUntraced(function*(user: User, id: number) {
+  yield* hearAs(
+    user,
+    'AddProducts › Fridge › Arriving',
+    onAddProducts(() => Opt.some({ _tag: 'Fridge', message: { _tag: 'Arrived', id } })),
+  )
+  yield* hearAs(
+    user,
+    'AddProducts › Fridge › Closing',
+    onAddProducts(() => Opt.some({ _tag: 'Fridge', message: { _tag: 'FridgeClosed', id } })),
+  )
+})
+
+/** The expiration date's controls, on either page that shows them: the page's child, wrapped as its view wraps it. */
 const onExpiration = (pick: (model: Expiration.Model) => Opt.Option<Expiration.Message>): Choice => (model) =>
   model.page._tag === 'AddProducts'
-    ? onAddProducts((form) =>
-      form._tag === 'Dating'
-        ? Opt.map(
-          pick(form.expiration.model),
-          (message) => ({ _tag: 'Expiration', instance: form.expiration.instance, message }),
-        )
-        : Opt.none()
-    )(model)
+    ? onAddProducts((form) => Opt.map(pick(form.date), (message) => ({ _tag: 'Expiration', message })))(model)
     : onEditProduct((form) =>
       form._tag === 'Editing'
         ? Opt.map(pick(form.expiration), (message) => ({ _tag: 'Expiration', message }))
         : Opt.none()
     )(model)
 
+/** What a control of the date sends, while it takes. */
+const takes = (control: Expiration.Control): Opt.Option<Expiration.Message> =>
+  control._tag === 'Takes' ? Opt.some(control.message) : Opt.none()
+
 /** The keypad's key of a digit, while it can be typed. */
 export const typeDigit = (digit: Expiration.Digit) =>
-  onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ typeDigit }) => typeDigit[digit]))
+  onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ typeDigit }) => takes(typeDigit[digit])))
 
 /** The keypad's backspace, held, while there is a date to clear. */
-export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ maybeClearDate }) => maybeClearDate))
+export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ clearDate }) => takes(clearDate)))
 
 /** The order's key, which reads the digits in the next order, once the order is known. */
-export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? order.maybeNext : Opt.none())
+export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? takes(order.next) : Opt.none())
 
 /** The expiration's model, on either page that shows it. */
 export const expirationShown = ({ page }: Model): Opt.Option<Expiration.Model> =>
-  page._tag === 'AddProducts' && page.model._tag === 'Dating'
-    ? Opt.some(page.model.expiration.model)
+  page._tag === 'AddProducts'
+    ? Opt.some(page.model.date)
     : page._tag === 'EditProduct' && page.model._tag !== 'Loading'
     ? Opt.some(page.model.expiration)
     : Opt.none()

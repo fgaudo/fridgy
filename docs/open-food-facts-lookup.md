@@ -24,12 +24,13 @@ linking a stored product to its barcode (see "Later").
 
 ## Decisions
 
-- **The first step is blocked while the lookup runs**, with a `Cancel` button. The lookup is a state of the page
+- **The name is blocked while the lookup runs**, with a cancel in the field. The lookup is a state of the page
   (the phase `LookingUp { barcode }`), as the runtime's guide asks of an operation; the page's state keeps only the
-  answer (`lookup: Idle | Found { url } | NotFound | Failed`). `update` rejects the step's other messages while
-  looking, instead of the view withholding them, so that a product is never added, nor dated, under a name about to
-  be replaced. The first design let the step work meanwhile ("Add without date" saving the product under the
-  barcode while the found name arrived a moment later); the blocked step was chosen as the simpler state.
+  answer (`lookup: Idle | Found { url } | NotFound | Failed`). `update` rejects "Add", the scan and the name while
+  looking, instead of the view withholding them, so that a product is never added under a name about to be
+  replaced. The date takes its digits meanwhile: it is typed while the name comes (`add-products.md`, "The
+  lookup"). The first design let the page work meanwhile, saving the product under the barcode while the found name
+  arrived a moment later; the blocked name was chosen as the simpler state.
 - **A scan empties the name**, and only a product found fills it. A barcode is no name anyone recognizes a
   product by, and a name typed before the scan, kept after an unknown product, could be added by a tap made
   before the user read the answer: an empty name cannot be added at all. The first design put the barcode in the
@@ -39,15 +40,14 @@ linking a stored product to its barcode (see "Later").
   barcode is in the text while looking it up and when it is unknown, so that a misread code shows.
 - **The lookup is a subscription, keyed by the barcode** (`Lookup { barcode }`, which the root's tests hear as
   `AddProducts › Lookup`). Work that must stop when the state no longer wants it is a subscription, not a command:
-  it stops when the user cancels or leaves the page. Cancelling returns to `Naming`: the runtime interrupts the
+  it stops when the user cancels or leaves the page. Cancelling returns to `Editing`: the runtime interrupts the
   subscription, which aborts the request, and nothing it sent reaches `update` afterwards, so no stale answer needs
   handling. While it looks up, the name field takes no input: the model holds no `nameTyped` there, and a key typed
   in a frame drawn before is rejected.
 - **The invariant** `update` keeps and the subscription relies upon: while `lookup` is not `Idle`, the name
   field's text is the one the lookup left there (the found name, or none). Every change of the name by any
-  other way resets `lookup` to `Idle`, a `NameTyped` included, unless it brings the name already there;
-  `Completed` keeps the name and so keeps `lookup` (after a product was added from a found name, the field still
-  says it comes from Open Food Facts, which is true).
+  other way resets `lookup` to `Idle`, a `NameTyped` included, unless it brings the name already there; a product
+  added empties the name, and so resets `lookup`.
 - **`LookedUp` for a barcode not being looked up is a defect**: only the subscription sends it, while its key is
   in the state, so a mismatch cannot happen in a running program.
 - **The timeout is 5 seconds** (`TIMEOUT` in the client), no retry: a second request a second later rarely helps
@@ -121,15 +121,14 @@ is **verified** unless marked otherwise.
 
 ## The user's experience
 
-On the first step of the page that adds products, after a scan:
+On the page that adds products, after a scan:
 
 1. The scanner closes, the name field is emptied, and its supporting text (the line under the field, where
-   "Camera not available. Type the name" goes) says `Looking up <barcode>…`. Until the answer comes, the
-   first step is blocked: the field is disabled, a circular progress indicator takes the place of its clear
-   button, "Set expiration" and the scanner's FAB are disabled, and a `Cancel` text button takes the place of
-   "Add without date". The app bar's close button and the back button leave the page as always. `Cancel` stops
-   the lookup: the name stays empty, with no supporting text, and the step works again. The lookup gives up after
-   5 seconds (step 4).
+   "Camera not available. Type the name" goes) says `Looking up <barcode>…`. The digits typed stay. Until the
+   answer comes, the name is blocked: the field is disabled, and its trailing place holds the circular progress
+   indicator with a clearing icon inside it, "Cancel lookup"; "Add" and "Scan" are off; the keypad takes digits.
+   The app bar's close button and the back button leave the page as always. The cancel stops the lookup: the name
+   stays empty, and the page works again. The lookup gives up after 5 seconds (step 4).
 2. **Known product**: the field shows the product's name, without the focus, which the field lost while
    disabled; the supporting text says
    `From Open Food Facts`, where "Open Food Facts" links to the product's page
@@ -139,14 +138,13 @@ On the first step of the page that adds products, after a scan:
    `<barcode> isn't on Open Food Facts. Type the name`.
 4. **Lookup failed** (offline, timeout, server error, bad answer): the name stays empty; the supporting text says
    `Couldn't reach Open Food Facts. Type the name`. The barcode is left out: it is not the cause.
-5. Once the lookup has answered or was cancelled, "Set expiration" and "Add without date" work as before the
-   scan, once a name is typed.
+5. Once the lookup has answered or was cancelled, "Add" works as before the scan, once there is a name.
 
 The camera's "Camera not available. Type the name" keeps its place: it shows when the camera is unavailable
 and no lookup text applies (a lookup text comes from a scan, which needs the camera, so the two rarely meet;
 when they do, after the camera failed on a later opening, the lookup's text wins). The supporting line stays in
-the layout always (an empty line of the same height), so that a text appearing does not move the field and the
-FAB. The product's link has no `target`: on Android, Capacitor's WebView hands an external URL to the system
+the layout always (an empty line of the same height), so that a text appearing does not move the page under it.
+While there is no name and the device can scan, it says how a name comes: "Type it, or scan its barcode". The product's link has no `target`: on Android, Capacitor's WebView hands an external URL to the system
 browser through an intent, as it does for About's links, and in the development browser the page is left.
 
 ## The lookup, from the scan to the cache

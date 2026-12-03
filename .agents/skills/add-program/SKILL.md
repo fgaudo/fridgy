@@ -146,10 +146,10 @@ export const program = withChildren({
 - A child that is always there is read as it is (`children.Products()`), one that may not be as an `Option`. Where
   the parent's state says that it is there, make the model from the `Option`, as the root does of its pages
   (`makeModel` draws the page that is there, and Home otherwise), so that no state needs a defect; where the model
-  is decided by the state first (`add-products`' second step), the `None` no state reaches is a `Tea.defect`.
+  is decided by the state first, the `None` no state reaches is a `Tea.defect`.
 - Each start of a child is an instance, with a number: an answer for an instance that is gone is rejected by the
   library. A message of a view names an instance only where its dispatch is given one. A child that comes and goes
-  while its parent stays (the root's pages, `add-products`' date) is drawn by its instance: the parent's model
+  while its parent stays (the root's pages) is drawn by its instance: the parent's model
   holds the number beside the child's model (`{ instance: children.About.instance(), model: children.About() }`,
   both an `Option`), and its view gives it to the dispatch and to the key, so that a tap of
   a frame drawn for an instance that is gone is rejected.

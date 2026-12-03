@@ -54,7 +54,7 @@ when chosen). The model holds exactly what the view draws: a field no view reads
 - An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each
   page by its name and its instance, which each visit has anew: React reuses an element of the same type in the
   same place, and a page drawn in another's, or in an earlier visit's, would keep its native views, and their
-  focus. `AddProducts` keys its date by its instance likewise.
+  focus.
 - A page draws itself whole: a `SafeAreaView` with the surface's color, keeping clear of the system bars (the app
   is drawn edge to edge), and a frame inside it, from which an absolute position is measured (a menu, a snackbar):
   an absolute position ignores the padding of its parent.
@@ -98,7 +98,7 @@ destinations); selected things turn the top app bar into a contextual one with t
 a few seconds (a deletion) gets a snackbar with its action, never a dialog; what only informs (a failure) is a
 snackbar without an action, drawn by the page, never Android's toast; a choice among a few values is a segmented
 button or a row of filter chips, the one taken drawn selected, and the action that commits a step is a filled
-button where the thumb rests, whose label says what it does ("Add without date"), never a chip nor a key of the
+button where the thumb rests, whose label says what it does ("Add", "Save"), never a chip nor a key of the
 keypad, which types the date's digits and picks the order they are read in, and nothing else. An empty state is an icon on a 96dp disc in a role's container
 colors (`primaryContainer` for what is merely missing, `errorContainer` for what could not be read), a
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
@@ -107,7 +107,7 @@ has a small bar, 64dp. A page is laid out for the reference screen, 320dp wide a
 (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
 a large font makes it. The height a screen has beyond the reference goes first to an element that grows up to a
-maximum (the date's keys, 56dp to 80dp), then to the room around a block centered in it: never to a gap, and
+maximum (the date's keys, 48dp to 80dp), then to the room around a block centered in it: never to a gap, and
 nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content is at most
 480dp wide, centered, and what is drawn edge to edge (a panel's color) still reaches both edges. Everything is in `src/styles.ts` (`#styles`):
 

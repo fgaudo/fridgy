@@ -69,9 +69,8 @@ Android's "normal" bucket and the narrowest phone still made; the height is that
 common use (Figma's "Android Small", 360×640dp), no phone narrower than that frame being taller than it.
 No height below the reference is guaranteed: the keyboard, the user's "Font size" and "Display size" settings (up
 to 200% of text) and split-screen shorten any phone's viewport, so a page's column scrolls when the screen is
-shorter than its content (the steps of `add-products`, the page that edits a product), while the page's main
-action stays docked under it, in sight ("Add" of the second step, "Save"). The first step of `add-products` docks
-nothing: its two buttons scroll with the name, which a short screen with the keyboard open would otherwise hide.
+shorter than its content (the page that adds products, the page that edits a product), while the page's main
+action stays docked under it, in sight ("Add" and "Scan", "Save").
 The manifest declares the width (`<supports-screens android:requiresSmallestWidthDp="320" />`), which only the Play
 Store reads, to hide the app from narrower devices: an APK installs anywhere, and today no phone is narrower. The
 activity is held upright (`android:screenOrientation="portrait"`): the pages are a column. From Android 16, an app

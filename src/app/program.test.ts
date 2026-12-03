@@ -28,6 +28,7 @@ import {
   deleteSelected,
   driven,
   expirationShown,
+  fridgeGone,
   hear,
   hearList,
   hearOrder,
@@ -44,7 +45,6 @@ import {
   pendingWork,
   perform,
   rehearsed,
-  requestDate,
   requestInfo,
   type State,
   saveProduct,
@@ -125,7 +125,7 @@ const daysNamed = (model: Model) =>
     onSome: ({ result }) => result._tag === 'Choosing' ? result.choices.map(({ date }) => date) : [],
   })
 
-/** Adds Milk, which never expires, from the first step, and leaves the page: Home lists it, under the first id. */
+/** Adds Milk, which never expires, with no digits, and leaves the page: Home lists it, under the first id. */
 const addMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Milk')])
   yield* checkCamera(user)
@@ -148,8 +148,9 @@ const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
   yield* hearTime(user, 'AddProducts › clock')
   yield* user.send(addProduct)
   const salt = productAdded(yield* user.run(isAdd))
-  yield* perform(user, [typeName('Milk'), requestDate])
-  // The date reads its order as the second step is shown.
+  yield* fridgeGone(user, 0)
+  // The page takes input again once the fridge has gone.
+  yield* user.send(typeName('Milk'))
   yield* hearOrder(user, 'DMY')
   yield* typeDay(user, day('2050-12-31'))
   yield* user.send(addProduct)
@@ -319,21 +320,30 @@ describe('Navigation', () => {
       expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
     })))
 
-  // The name stays once its product is added: a second package of it is one tap.
-  test('a product is added again from the first step by a second tap, created at the time the page knows then', () =>
+  // A name kept for a second package would leave "Add" lit on a product with no date.
+  test('a product added leaves the next with no name and no digits, added once the fridge has gone, created at the time the page knows then', () =>
     rehearsed(
       Effect.fnUntraced(function*(user) {
         yield* perform(user, [openAddProducts, typeName('Milk')])
         yield* checkCamera(user)
         yield* hearTime(user, 'AddProducts › clock')
+        yield* hearOrder(user, 'DMY')
+        yield* typeDay(user, day('2026-11-02'))
         yield* user.send(addProduct)
         const first = productAdded(yield* user.run(isAdd))
-        // A moment later, as a user taps it again.
+        expect(first.maybeExpirationDate).toEqual(Opt.some(day('2026-11-02')))
+        const { page } = yield* user.model
+        expect(page._tag === 'AddProducts' && [page.model._tag, page.model.name, page.model.date.result._tag])
+          .toEqual(['Waiting', '', 'NoExpiration'])
+        expect(typeName('Milk')(yield* user.model)).toEqual(Opt.none())
+        // A moment later, as the fridge goes.
         yield* TestClock.adjust(Duration.seconds(1))
+        yield* fridgeGone(user, 0)
         yield* hearTime(user, 'AddProducts › clock')
-        yield* user.send(addProduct)
+        yield* perform(user, [typeName('Milk'), addProduct])
         const second = productAdded(yield* user.run(isAdd))
         expect([nameOf(first), nameOf(second)]).toEqual(['Milk', 'Milk'])
+        expect(second.maybeExpirationDate).toEqual(Opt.none())
         expect(DateTime.isLessThan(first.creationDate, second.creationDate)).toBe(true)
       }),
       { maybeTime: Opt.some(DateTime.makeUnsafe('2026-10-30T09:00:00Z')) },
@@ -345,7 +355,6 @@ describe('Navigation', () => {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
-      yield* user.send(requestDate)
       yield* hearOrder(user, 'DMY')
       yield* user.send(nextOrder)
       expect(orderShown(yield* user.model)).toEqual(Opt.some('MDY'))
@@ -361,8 +370,6 @@ describe('Navigation', () => {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
-      yield* user.send(addProduct)
-      expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
       yield* perform(user, [clearName, typeName('Bread'), addProduct])
       expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Bread')
     })))
@@ -547,7 +554,7 @@ describe('Visits', () => {
       yield* user.runAll
       expect((yield* user.ignored).map(tagPath)).toEqual(['AddProducts › CameraChecked'])
       const { page } = yield* user.model
-      expect(page._tag === 'AddProducts' && page.model._tag === 'Naming' && Opt.isSome(page.model.maybeScan)).toBe(
+      expect(page._tag === 'AddProducts' && page.model._tag === 'Editing' && Opt.isSome(page.model.maybeScan)).toBe(
         true,
       )
     })))
@@ -625,7 +632,6 @@ describe('Days, in a zone far from UTC', () => {
           yield* perform(user, [openAddProducts, typeName('Milk')])
           yield* checkCamera(user)
           yield* hearTime(user, 'AddProducts › clock')
-          yield* user.send(requestDate)
           yield* hearOrder(user, 'DMY')
           yield* typeDay(user, october30)
           expect(daysNamed(yield* user.model)).toEqual([october30])
@@ -745,7 +751,7 @@ describe('The app, running', () => {
       (rows) => rows.length === names.length && rows.every(({ name }, index) => name === names[index]),
     )
 
-  /** Adds Milk from the first step, and closes the page. */
+  /** Adds Milk, never expiring, and closes the page once the fridge has gone. */
   const addMilk = Effect.fnUntraced(function*(driver: Driver<Model, Message>) {
     yield* driver.send(openAddProducts)
     yield* driver.send(typeName('Milk'))

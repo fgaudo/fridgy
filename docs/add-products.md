@@ -1,11 +1,11 @@
 # Design: products added on one screen
 
-Decided with the owner on 3 December 2026, from mockups at 320×640dp between the system bars. Not implemented yet:
-[`ROADMAP.md`](../ROADMAP.md) has the steps, and the step that implements a part says so here. Until then the code
-is the page in two steps, as [`date-entry.md`](date-entry.md), [`product-flight.md`](product-flight.md),
-[`open-food-facts-lookup.md`](open-food-facts-lookup.md) and [`motion.md`](motion.md) describe it. Read
-[`AGENTS.md`](../AGENTS.md), the `views` and `add-program` skills and the guide of the runtime before changing the
-page.
+Decided with the owner on 3 December 2026, from mockups at 320×640dp between the system bars, and implemented the
+same day, but for the acknowledgement's choreography and its blur: until the step of [`ROADMAP.md`](../ROADMAP.md)
+that draws them, the fridge on its layer plays the flight of [`product-flight.md`](product-flight.md), 96dp tall,
+over the scrim alone. The date's two pieces are those of [`date-entry.md`](date-entry.md), and the lookup that of
+[`open-food-facts-lookup.md`](open-food-facts-lookup.md). Read [`AGENTS.md`](../AGENTS.md), the `views` and
+`add-program` skills and the guide of the runtime before changing the page.
 
 ## Why
 
@@ -51,7 +51,11 @@ What makes it fit, against the sizes of `date-entry.md`:
 - **The panel's padding is 12dp** above and below, where it was 16dp.
 
 These are sizes of the date's own view (`src/app/programs/expiration/view.tsx`), so the page that edits a product
-takes them too. It has no supporting line, and fits with more to spare.
+takes them too. It has no supporting line, and its date takes the same room: 24dp under the name, centered down to
+the panel. Its optical centering (16dp above the date, 34dp under it) made it 6dp taller than the reference.
+
+A toggle has no vertical padding: its 40dp line and its border, inside its 44dp, made it 46dp with 2dp of padding,
+and the second day offered touched the panel.
 
 With the keyboard open on the name, the name and the date are both in sight above the dock: 64 + 80 + 24 + 120 +
 72 is 360dp, which leaves the keyboard 280dp.
@@ -163,30 +167,46 @@ With Android's "Remove animations" the layer appears, stays for the timers and g
 
 ## The program
 
-What changes in `src/app/children/add-products/`. The names are the step's to choose.
+`src/app/children/add-products/`: the page, and its modules by concern, the name with its lookup (`name.ts`), the
+scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
 
-- **The phases**: editing, looking a barcode up, scanning, adding, and acknowledging the product added. The second
-  step, `Dating`, goes, with `Step`, `DateRequested`, `DateDismissed` and what `Submitting` remembered of the step
-  it came from.
-- **The date** (`programs/expiration`) is there in every phase, under the scanner and during a lookup too. It
-  starts anew with each product added. How is the step's to choose by the guide, another instance of the child or
-  a message that forgets the digits; either way the digits are gone before the layer leaves, and the keypad is
-  drawn under the layer throughout. It is locked while a product is added and acknowledged.
+- **The phases** are `Editing`, `LookingUp { barcode }`, `Scanning`, `Adding { product }` and `Acknowledging`. The
+  model has a case for each that the view tells apart: `Editing`, `LookingUp`, `Scanning`, and `Waiting` for the
+  last two, which the fridge's model tells apart.
+- **The date** (`programs/expiration`) is one child for the visit of the page, always there, declared with `child`
+  and its flags. A product added tells it `Restarted`, which forgets the digits and keeps the order: a message, not
+  another instance, so that the date reads its order once.
+- **The date is held, not locked, while the page waits** (`input: 'Held'` in what the page tells it). Held, it
+  rejects every key and is drawn as it will take: each control of its model is `Takes`, `Held` or `Off`. Locked
+  (`'Locked'`, the page that edits a product, while it saves), it is drawn disabled. A locked keypad under the
+  fridge would have lit up as the layer faded.
 - **No digits are "No expiration"** for a product to be, in the date's model.
 - **The product** is the name with what the date concludes: `Never`, `On` a day, or `Undecided`, which adds nothing.
-- **The fridge** (`children/fridge`) holds one product, and tells the page when it has gone, which ends the
-  acknowledgement. Its model is drawn in every phase, on the layer.
+- **The fridge** (`children/fridge`) holds one product, and raises `Gone` once it has closed, which ends
+  `Acknowledging`. It is there exactly in that phase: the page tells it a product only from `Adding`, and its
+  `Admitted` while it is there is a defect. The page keeps the phase rather than reading the fridge's state because
+  it tells the date whether it is held, from its own state.
+- **The name** takes what is typed while editing, and under the scanner a key typed in the frame before. Read-only
+  under the scanner and while the page waits, it keeps its look; during the lookup it is drawn disabled.
 - **The back button**: closes the scanner; is held while a product is added; otherwise leaves the page.
 - **The close button** is under the layer during the acknowledgement, and takes nothing then.
-- **The snackbar** stands 16dp above the dock, over every layer.
+- **The snackbar** stands 16dp above the dock, over every layer: the page draws it in a frame of its own over the
+  window, which keeps clear of the keyboard and the system bars as the page does.
 
 ## Elsewhere
 
-- **The page that edits a product** takes the date's new sizes, and nothing else.
-- **`motion.md`**: the shared axis between the two steps goes.
-- **`AGENTS.md`**, **`src/README.md`**, the `views` skill and the documents named at the top say "the first step"
-  and "the second step" in places: the step that implements the page brings them up to date, and moves into this
-  document what is still true of theirs.
+- **The page that edits a product** takes the date's new sizes, and the room of its date (above).
+- **`motion.md`**: the shared axis between the two steps is gone.
+
+## Seen
+
+On 3 December 2026, on a debug build in the emulator (API 37), on the reference and at 200%, in both themes: the page
+as it opens, a name typed with the keyboard open (the name and the date in sight above the dock), one day offered and
+two, a product added with a date and without, the acknowledgement over the whole window taking every touch, the
+keyboard closed by "Add", the back button leaving during the acknowledgement, a failed add (`bun run
+failing-storage`), and the page that edits a product. Both pages fit the reference with no scroll. Of the 4dp to
+spare, the keys take two thirds, by the rule of `date-entry.md`: two days offered end about 1dp above the panel. Not
+seen: a scan and its lookup, which the emulator's camera cannot read; the owner's phone, `ROADMAP.md`.
 
 ## To check first
 

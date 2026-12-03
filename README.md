@@ -5,13 +5,13 @@ and drawn with [React Native](https://reactnative.dev), with a strictly function
 architecture.
 
 > **Status:** work in progress, in the middle of its move from a WebView (Capacitor) to React Native. The main
-> page (product list, selecting products, expiration tracking), the page that adds products one after another, in
-> two steps (the name is typed, and the product is added as it is or goes on to its expiration date, typed as
-> digits in the order of day, month and year the user keeps, from which the user picks the day they meant), the
+> page (product list, selecting products, expiration tracking), the page that adds products one after another, on
+> one screen (the name, typed or scanned, and the expiration date, typed as digits in the order of day, month and
+> year the user keeps, from which the user picks the day they meant), the
 > page that edits a product (opened with a tap on it, its name and its expiration date, typed on the same keypad)
 > and the About page (version, links, licenses) run on the current architecture, with navigation between them and
-> Android's back button, and the barcode scanner names a product from Open Food Facts. The pages, the menu, the steps
-> of the page that adds products, its scanner, the snackbars, and Home's top app bar and FAB move as in the web build; the rest is drawn without
+> Android's back button, and the barcode scanner names a product from Open Food Facts. The pages, the menu, the
+> scanner of the page that adds products, the snackbars, and Home's top app bar and FAB move as in the web build; the rest is drawn without
 > animations. What is still
 > missing is listed under "Known gaps" in [`AGENTS.md`](AGENTS.md).
 

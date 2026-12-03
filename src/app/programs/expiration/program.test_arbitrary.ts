@@ -13,7 +13,7 @@ import * as DigitDateEntry from '#libs/dates/digit-date-entry.ts'
 import * as DigitDates from '#libs/dates/digit-dates.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
-import { type DateForm, type External, type Message, program, type State } from './program.ts'
+import { type DateForm, type External, type Input, type Message, program, type State } from './program.ts'
 
 const Msg = Data.taggedEnum<Message>()
 
@@ -99,11 +99,14 @@ const typed = (
  * Any state the date can be in. A key is taken only once the order is known, and the order, once known, stays
  * known: digits are typed only with an order.
  */
-export const state: fc.Arbitrary<State> = fc.tuple(opened, fc.nat({ max: 3 }), fc.boolean(), maybe(order)).chain((
-  [{ maybeStored, now }, told, isLocked, maybeOrder],
+/** Whether the date takes input, as a page tells it. */
+const input = fc.constantFrom<Input>('Taken', 'Held', 'Locked')
+
+export const state: fc.Arbitrary<State> = fc.tuple(opened, fc.nat({ max: 3 }), input, maybe(order)).chain((
+  [{ maybeStored, now }, told, input, maybeOrder],
 ) => {
   // Most often, the page has told the time.
-  const page = { maybeNow: told === 0 ? Opt.none() : Opt.some(now), isLocked }
+  const page = { maybeNow: told === 0 ? Opt.none() : Opt.some(now), input }
   const kept = fc.constant<DateForm>({ _tag: 'Kept' })
   const date = Opt.match(maybeOrder, {
     onNone: () => kept,
@@ -121,10 +124,11 @@ export const undecided = state.filter((s) => program.output(s)._tag === 'Undecid
 /** A state whose date says the product never expires. */
 export const concludingNever = state.filter((s) => program.output(s)._tag === 'Never')
 
-/** What a page tells: at times the time, and whether its form is locked. */
-export const external: fc.Arbitrary<External> = fc.record({ maybeNow: maybe(zoned), isLocked: fc.boolean() }).map((
-  page,
-): External => ({ _tag: 'PageChanged', ...page }))
+/** What a page tells: at times the time, and whether the date takes input; or that it starts anew. */
+export const external: fc.Arbitrary<External> = fc.oneof(
+  fc.record({ maybeNow: maybe(zoned), input }).map((page): External => ({ _tag: 'PageChanged', ...page })),
+  fc.constant<External>({ _tag: 'Restarted' }),
+)
 
 export const message: fc.Arbitrary<Message> = fc.oneof(
   digit.map((digit) => Msg.DigitTyped({ digit })),

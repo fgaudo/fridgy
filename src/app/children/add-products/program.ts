@@ -1,7 +1,7 @@
-// The page that adds products, one after another, in two steps: the name, typed or scanned, then the expiration
-// date, which the child `Expiration` holds. A product added enters the child `Fridge`, and starts the next at the
-// name. A failure is told by the child `Snackbar`. The concerns are modules: the name with its lookup, the scanner,
-// and the product with its submission; the page itself is here.
+// The page that adds products, one after another, on one screen (`docs/add-products.md`): the name, typed or scanned,
+// and the expiration date, which the child `Expiration` holds. A product added enters the child `Fridge`, over the
+// page, which then starts the next. A failure is told by the child `Snackbar`. The concerns are modules: the name
+// with its lookup, the scanner, and the product with its submission; the page itself is here.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
@@ -22,26 +22,26 @@ import * as Submission from './submission.ts'
 /** What failed: the snackbar says so. */
 export type Failure = 'AddFailed' | 'OrderNotKept'
 
-/** The step a product is being added from, to come back to. */
-export type Step = 'Naming' | 'Dating'
-
 export type Phase = Data.TaggedEnum<{
-  /** The first step: the name. */
-  Naming: object
+  /** The name and the date take input. */
+  Editing: object
   /**
-   * The first step while the scanned barcode is looked up, the name emptied and the lookup's: it takes nothing
-   * typed. Left by the answer or a cancel.
+   * The scanned barcode is looked up, the name emptied and the lookup's: it takes nothing typed, and the date
+   * takes digits. Left by the answer or a cancel.
    */
   LookingUp: Readonly<{ barcode: string }>
-  /** The scanner's dialog, over the first step. */
+  /** The scanner's dialog, over the page. */
   Scanning: object
-  /** The second step: the expiration date, which the child `Expiration` holds. */
-  Dating: object
-  /** The product is being added, from a step's button, after which the next product starts at the name. */
-  Submitting: Readonly<{ product: Product.Product; from: Step }>
+  /** The product is being added: the page takes nothing. */
+  Adding: Readonly<{ product: Product.Product }>
+  /**
+   * The product added enters the fridge, over the page, which is already the next product's and takes nothing. Only
+   * the fridge's going leaves it.
+   */
+  Acknowledging: object
 }>
 
-/** The phase, and what is kept in every one: a product being added does not interrupt the next one. */
+/** The phase, and what is kept in every one. */
 export type State = Readonly<{
   phase: Phase
   /** The name, as typed. */
@@ -57,7 +57,7 @@ export type State = Readonly<{
 /** The page's own messages. */
 type Page = Data.TaggedEnum<{
   // From the view.
-  /** The page's close button, on the first step. */
+  /** The page's close button. */
   Closed: object
   // From subscriptions.
   TimeChanged: { now: DateTime.Zoned }
@@ -94,32 +94,35 @@ type Key = 'clock' | 'keyboard' | Scanner.Key | Name.Key
 /** The snackbar over the page: the failure told, drawn anew for each id. */
 export type SnackbarShown = SnackbarProgram.Model<Failure>
 
-/** What every phase draws: how far the page keeps clear of the keyboard, which covers whatever is under it. */
-type PageShown = Readonly<{ keyboardInset: number }>
-
-/** The first step, drawn in every phase: under the scanner, and under the second step. */
-export type NameShown = Readonly<{
-  supporting: Name.Supporting
+/** What every phase draws. */
+export type PageShown = Readonly<{
+  /** How far the page keeps clear of the keyboard, which covers whatever is under it. */
+  keyboardInset: number
   /** The name field's text. */
   name: string
-  /** Over every step, and over the scanner. */
+  supporting: Name.Supporting
+  /** The date's two pieces, which the child draws. */
+  date: Expiration.Model
+  /** Over the whole page while a product added enters it, and away otherwise. */
+  fridge: Fridge.Model
+  /** Over everything. */
   snackbar: SnackbarShown
 }>
 
-/** The second step, over the first. */
-export type DateShown = Readonly<{
-  name: string
-  /**
-   * The orders, the date's field, the strip under it and the keypad, which the child draws. Each visit of the step
-   * is another instance of the child: its view is drawn, and sent to, by the instance's number.
-   */
-  expiration: Readonly<{ instance: number; model: Expiration.Model }>
+/**
+ * The page's controls, while it takes nothing: under the scanner and while it waits. Each is drawn on where it was,
+ * or where it will be once the page takes input again, so that nothing changes meanwhile.
+ */
+export type HeldShown = Readonly<{
+  /** The name's clearing button. */
+  hasName: boolean
+  canScan: boolean
+  canAdd: boolean
 }>
 
 export type Model = Data.TaggedEnum<{
-  Naming:
+  Editing:
     & PageShown
-    & NameShown
     & Readonly<{
       close: Own
       nameTyped: Name.NameTyped
@@ -127,59 +130,25 @@ export type Model = Data.TaggedEnum<{
       maybeClearName: Opt.Option<Own>
       /** Opens the scanner, once the device can read barcodes. */
       maybeScan: Opt.Option<Own>
-      /** Goes on to the date, once the name is a product's. */
-      maybeRequestDate: Opt.Option<Own>
-      /** Adds the product, never expiring, once the name is a product's. */
+      /** Adds the product the page describes, once it describes one. */
       maybeAdd: Opt.Option<Own>
-      fridge: Fridge.Model
     }>
-  /** The first step during the lookup: only cancelling it and leaving the page take, and the name is read-only. */
-  LookingUp:
-    & PageShown
-    & NameShown
-    & Readonly<{
-      close: Own
-      cancelLookup: Own
-      /** Always away: the fridge is not drawn during a lookup, and its live region is silent. */
-      fridge: Fridge.Model
-    }>
-  /** The scanner's dialog, over the first step, which takes nothing until it closes. */
+  /** The name is read-only, and only cancelling the lookup and leaving the page take, but for the date's keys. */
+  LookingUp: PageShown & Readonly<{ close: Own; cancelLookup: Own }>
+  /** The scanner's dialog, over the page, which takes nothing until it closes. */
   Scanning:
     & PageShown
-    & NameShown
+    & HeldShown
     & Readonly<{
       /** Once unavailable, the scanner says that the name can only be typed. */
       camera: Scanner.Camera
       closeScanner: Own
     }>
-  Dating:
-    & PageShown
-    & NameShown
-    & DateShown
-    & Readonly<{
-      back: Own
-      /** Adds the product, expiring on the day the date concludes, once it concludes one. */
-      maybeAdd: Opt.Option<Own>
-    }>
   /**
-   * The product is being added: the step it is added from, its controls taking nothing. On the first step, the name
-   * still takes what is typed, and keeps the focus and the keyboard, and the products added before go on entering
-   * the fridge.
+   * A product is added, or acknowledged under the fridge: the page takes nothing. The name is read-only, which
+   * closes the keyboard.
    */
-  Adding:
-    & PageShown
-    & NameShown
-    & Readonly<{
-      step: Data.TaggedEnum<{
-        Naming: Readonly<{
-          fridge: Fridge.Model
-          /** Whether the scanner opened before: the step is drawn as it was. */
-          canScan: boolean
-          nameTyped: Name.NameTyped
-        }>
-        Dating: DateShown
-      }>
-    }>
+  Waiting: PageShown & HeldShown
 }>
 
 const Snackbar = SnackbarProgram.make<Failure>()
@@ -187,7 +156,7 @@ const Snackbar = SnackbarProgram.make<Failure>()
 // Refreshed often, so that the creation date is close to when the user adds the product.
 const clock = every('1 second', (now) => Page.TimeChanged({ now }))
 
-// Observed as long as the page is shown: the keyboard covers the step shown, whichever it is.
+// Observed as long as the page is shown.
 const keyboard: Tea.Subscription<Page, Keyboard> = insetsAs((inset) => Page.KeyboardMoved({ inset }))
 
 const { withChildren } = Tea.program<{
@@ -200,17 +169,20 @@ const { withChildren } = Tea.program<{
   key: Key
 }>()
 
+/** Whether the page waits: for a product's write, or for its acknowledgement. */
+const isWaiting = (state: State) => state.phase._tag === 'Adding' || state.phase._tag === 'Acknowledging'
+
 const children = {
   Snackbar: Tea.child(Snackbar),
   Fridge: Tea.child(Fridge.program),
-  // There while the second step is shown: a failed add gives the step back with its digits, and a product added, or
-  // the step dismissed, forgets them. The next visit of the step starts anew.
-  Expiration: Tea.childWhen(Expiration.program, {
-    there: (state: State) => Submission.showsDate(state) ? Opt.some(Submission.newDate) : Opt.none(),
+  // One for the visit of the page: each product added tells it to start anew. It is held, not disabled, while the
+  // page waits: the date under the fridge already looks as it will once the fridge has gone.
+  Expiration: Tea.child(Expiration.program, {
+    flags: () => Submission.newDate,
     tell: (state: State) => ({
       _tag: 'PageChanged',
       maybeNow: state.maybeNow,
-      isLocked: state.phase._tag === 'Submitting',
+      input: isWaiting(state) ? 'Held' : 'Taken',
     }),
   }),
 }
@@ -223,15 +195,19 @@ export type Outputs = Tea.OutputsOf<typeof children>
 
 export type Transition = Tea.Transition<State, Command, Event, Tell>
 
+/** Whether the page is left by its close button and the back button: not while it is covered, nor while it writes. */
+const leaves = (state: State) =>
+  state.phase._tag === 'Editing' || state.phase._tag === 'LookingUp' || state.phase._tag === 'Acknowledging'
+
 const updatePage = Match.typeTags<Page, (state: State) => Transition>()({
   TimeChanged: ({ now }) => (state) => ({ state: { ...state, maybeNow: Opt.some(now) } }),
 
   KeyboardMoved: ({ inset }) => (state) => ({ state: { ...state, keyboardInset: inset } }),
 
   // Each press asks the parent to leave, which removes the page on the first one. Leaving while the barcode is
-  // looked up interrupts the lookup, with the page.
+  // looked up interrupts the lookup, with the page. The button is under the fridge's layer while it acknowledges.
   Closed: () => (state) =>
-    state.phase._tag === 'Naming' || state.phase._tag === 'LookingUp'
+    state.phase._tag === 'Editing' || state.phase._tag === 'LookingUp'
       ? { state, events: [Event.LeaveRequested()] }
       : Tea.reject,
 })
@@ -239,7 +215,7 @@ const updatePage = Match.typeTags<Page, (state: State) => Transition>()({
 export const program = withChildren(children).make({
   init: {
     state: {
-      phase: { _tag: 'Naming' },
+      phase: { _tag: 'Editing' },
       maybeName: Opt.none(),
       camera: 'Checking',
       lookup: { _tag: 'Idle' },
@@ -267,25 +243,24 @@ export const program = withChildren(children).make({
       case 'CameraFailed':
       case 'CameraChecked':
         return Scanner.update(message)(state)
-      case 'DateRequested':
-      case 'DateDismissed':
       case 'Started':
       case 'Completed':
         return Submission.update(message)(state, children)
     }
   },
 
-  // The back button closes the scanner or the second step first, then leaves the page. The press is held while a
-  // product is being added: the page is not left in the middle of a write.
+  // The back button closes the scanner first, then leaves the page. The press is held while a product is being
+  // added: the page is not left in the middle of a write. Once it is written, nothing is in the middle of anything.
   external: () => (state) =>
-    state.phase._tag === 'Naming' || state.phase._tag === 'LookingUp'
+    leaves(state)
       ? { state, events: [Event.LeaveRequested()] }
-      : state.phase._tag === 'Scanning' || state.phase._tag === 'Dating'
-      ? { state: { ...state, phase: { _tag: 'Naming' } } }
+      : state.phase._tag === 'Scanning'
+      ? { state: { ...state, phase: { _tag: 'Editing' } } }
       : { state },
 
   onEvent: {
     Expiration: () => Submission.orderNotKept,
+    Fridge: () => Submission.fridgeGone,
     Snackbar: () => (state) => ({ state }),
   },
 
@@ -312,67 +287,45 @@ export const program = withChildren(children).make({
   ),
 
   makeModel: (state, children): Model => {
-    const name = Name.nameOf(state)
-    const pageShown: PageShown = { keyboardInset: state.keyboardInset }
-    const nameShown: NameShown = {
+    const output = children.Expiration.output()
+    const pageShown: PageShown = {
+      keyboardInset: state.keyboardInset,
+      name: Name.nameOf(state),
       supporting: Name.supportingOf(state),
-      name,
+      date: children.Expiration(),
+      fridge: children.Fridge(),
       snackbar: children.Snackbar(),
     }
-    const maybeAdd = (step: Step) => Submission.maybeAddOf(state, step, children.Expiration.output())
-    // The library starts the date in the step that shows it.
-    const dateShown = (): DateShown => ({
-      name,
-      expiration: Opt.getOrElse(
-        Opt.all({ instance: children.Expiration.instance(), model: children.Expiration() }),
-        () => Tea.defect('The second step is shown, and its date is not there'),
-      ),
+    const heldShown = (): HeldShown => ({
+      hasName: Name.hasName(state),
+      canScan: Scanner.canScan(state),
+      canAdd: Opt.isSome(Submission.maybeAddOf(state, output)),
     })
     return Match.valueTags(state.phase, {
-      // Both ways out need the product the name describes, never expiring: the date is that product's.
-      Naming: (): Model => ({
-        _tag: 'Naming',
+      Editing: (): Model => ({
+        _tag: 'Editing',
         ...pageShown,
-        ...nameShown,
         close: Page.Closed(),
         nameTyped: Name.nameTyped,
         maybeClearName: Name.maybeClearNameOf(state),
         maybeScan: Scanner.maybeScanOf(state),
-        maybeRequestDate: Submission.maybeRequestDateOf(state),
-        maybeAdd: maybeAdd('Naming'),
-        fridge: children.Fridge(),
+        maybeAdd: Submission.maybeAddOf(state, output),
       }),
       LookingUp: (): Model => ({
         _tag: 'LookingUp',
         ...pageShown,
-        ...nameShown,
         close: Page.Closed(),
         cancelLookup: Name.cancelLookup,
-        fridge: { _tag: 'Away' },
       }),
       Scanning: (): Model => ({
         _tag: 'Scanning',
         ...pageShown,
-        ...nameShown,
+        ...heldShown(),
         camera: state.camera,
         closeScanner: Scanner.closeScanner,
       }),
-      Dating: (): Model => ({
-        _tag: 'Dating',
-        ...pageShown,
-        ...nameShown,
-        ...dateShown(),
-        back: Submission.back,
-        maybeAdd: maybeAdd('Dating'),
-      }),
-      Submitting: ({ from }): Model => ({
-        _tag: 'Adding',
-        ...pageShown,
-        ...nameShown,
-        step: from === 'Naming'
-          ? { _tag: 'Naming', fridge: children.Fridge(), canScan: Scanner.canScan(state), nameTyped: Name.nameTyped }
-          : { _tag: 'Dating', ...dateShown() },
-      }),
+      Adding: (): Model => ({ _tag: 'Waiting', ...pageShown, ...heldShown() }),
+      Acknowledging: (): Model => ({ _tag: 'Waiting', ...pageShown, ...heldShown() }),
     })
   },
 })

@@ -42,9 +42,6 @@ export const type = StyleSheet.create({
   labelLarge: { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, fontWeight: '500' },
   labelMedium: { fontSize: 12, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500' },
   labelSmall: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500' },
-  // The app's own, between Material's display sizes: a calculator's display, whose line hugs its digits
-  // (`docs/date-entry.md`).
-  dateDisplay: { fontSize: 40, lineHeight: 44 },
 })
 
 /** Material's shape scale: corner radii in dp. */

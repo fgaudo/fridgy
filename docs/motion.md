@@ -5,7 +5,7 @@ seen in the emulator the same day (see "Verified, and not"). Read [`AGENTS.md`](
 ("Motion") and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing it.
 
 These are the motions of the web build that React Native draws again (`AGENTS.md`, "Known gaps"): how a page
-enters and leaves, how Home's menu opens and closes, AddProducts' steps and scanner, the snackbars, and Home's rows
+enters and leaves, how Home's menu opens and closes, AddProducts' scanner, the snackbars, and Home's rows
 arriving and leaving. The other
 motions are listed in "Later", each to be designed here, or in a doc of its own, before it is drawn.
 
@@ -97,7 +97,7 @@ Nothing is in the model. The web build turned its motions into fades, as `prefer
 here would need the setting as a source of the platform, observed by the root, and a tag in every model that
 animates, for a look the platform already decides.
 
-## AddProducts' steps and scanner, and the snackbars
+## AddProducts' scanner, and the snackbars
 
 Designed on 2026-10-30, after the pages and the menu, with the same decisions: the platform drives them, as
 Reanimated's layout animations on `transform` and `opacity`, with Material's tokens, instant under "Remove
@@ -119,16 +119,11 @@ from the model of its page's child `Snackbar` (`src/app/programs/snackbar/`).
 
 ### Decisions
 
-1. **Each step and the scanner are a layer of AddProducts' frame**, in this order: the name step, the date step,
-   the scanner, then the snackbar. Each is drawn in a `collapsable={false}` layer, as the root's pages are, so that
-   what leaves stays above what is drawn under it: the date step and the scanner leave over the name step drawn
-   again. A step is an `Animated.View` that fills its layer with the surface's color, keyed by the step
-   (`naming`, `dating`, `scanner`). Its states keep the same key: `Naming`, `LookingUp` and an `Adding` from the
-   name step are one name step, and do not play anything between them.
-2. **The name step is held under what covers it, as Home is under a page.** The model has no state for "the name
-   step under the date step". Drawing it there would need controls that take nothing, and a screen reader would
-   read it. It leaves instead, holding still for `medium4` and then vanishing in `short1`, by when the date step
-   or the scanner covers it. It enters with no motion: going back, it is drawn at once under what leaves.
+1. **AddProducts is one screen** (`add-products.md`), drawn the same in every phase: nothing plays between them. The
+   scanner is a `collapsable={false}` layer over it, as the root's pages are, so that it leaves over the page. The
+   page stays under the scanner, its controls as they were and hidden from a screen reader. Over the window, the
+   fridge's layer (`product-flight.md`), and over everything, the snackbar's frame.
+2. **The two steps' shared axis is gone**, with the second step, on 3 December 2026.
 3. **The scanner moves as the full-screen dialogs do.** Its two worklets are the pages' (`motion.fullScreenDialog`, now
    in `src/styles.ts`, a look of Material's that the root and AddProducts both draw). The camera's area holds a cover
    of the surface's color, over the camera and under the viewfinder's frame. It fades out on entering, after
@@ -147,26 +142,14 @@ from the model of its page's child `Snackbar` (`src/app/programs/snackbar/`).
 
 ### The choreographies
 
-| What                     | Enters                                                                | Leaves                                                           |
-| ------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| The date step's surface  | opacity from 0 to 1 by 35% of `medium4`, standard                     | opacity from 1 to 0 after 35% of `short4`, standard              |
-| The date step's controls | from opacity 0 after 35% and `translateX` 32dp, `medium4`, emph. dec. | to opacity 0 by 35% and 32dp, `short4`, emphasized accelerate    |
-| The name step            | no motion                                                             | opacity to 0 in `short1`, after a delay of `medium4`             |
-| The scanner              | as the dialogs                                                        | as the dialogs                                                   |
-| The scanner's cover      | opacity from 1 to 0, after `medium4`, over `short4`, standard         | (leaves with the scanner)                                        |
-| A snackbar               | from opacity 0 and `translateY` 8dp, `short3`, standard decelerate    | to opacity 0 and `translateY` 8dp, `short2`, standard accelerate |
-| A snackbar after another | the same, after a delay of `short2`                                   | the same                                                         |
+| What                     | Enters                                                             | Leaves                                                           |
+| ------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| The scanner              | as the dialogs                                                     | as the dialogs                                                   |
+| The scanner's cover      | opacity from 1 to 0, after `medium4`, over `short4`, standard      | (leaves with the scanner)                                        |
+| A snackbar               | from opacity 0 and `translateY` 8dp, `short3`, standard decelerate | to opacity 0 and `translateY` 8dp, `short2`, standard accelerate |
+| A snackbar after another | the same, after a delay of `short2`                                | the same                                                         |
 
-The steps are Material's shared axis X, its fade through included: the two steps never show together. The web
-build's date step faded in over the name step, which showed through it. The name step cannot fade out itself: it is
-removed as it was last drawn, before the model knows whether the date step or the scanner comes next, and under the
-scanner it must hold. So the date step does both halves. Its surface covers the name step by 35% of the way, the
-threshold of Material's fade through, and its controls fade in only after. Leaving, its controls are gone by 35%, and
-its surface uncovers the name step drawn again. The surface and the controls are siblings, each a `Keyframe`, for that
-threshold. Nested, they would hold back every change above them until both had left: Reanimated plays an exit inside
-another exit that way, and the page's room for the keyboard, rising as the name step comes back, would follow the
-keyboard instead of moving with it. The
-snackbar leaves by a `Keyframe`, for its 8dp: `FadeOutDown`'s 25dp would be
+The snackbar leaves by a `Keyframe`, for its 8dp: `FadeOutDown`'s 25dp would be
 three times what it rises. The cover is a `Keyframe` too, for its delay before it fades.
 
 The new tokens, Material's:
@@ -362,9 +345,7 @@ token ×10), and at the real speed:
 Seen on 2026-10-30, on the same image and on Vulkan, for AddProducts' steps and scanner and the snackbars (in a
 build with every token ×10, then at the real speed):
 
-- **The steps (verified).** The date step comes from the right in fading in, over the name step, which holds still
-  under it and is gone once it is covered. Going back, the date step leaves to the right over the name step drawn
-  again.
+- **The steps (verified)**, gone since 3 December 2026 with the second step.
 - **The scanner (verified).** It rises opaque over the name step, the viewfinder's frame already drawn. The cover
   holds the surface's color until the scanner is in place, then fades to the camera (the emulator's webcam). It
   sinks back over the name step drawn again, with the camera still in it.

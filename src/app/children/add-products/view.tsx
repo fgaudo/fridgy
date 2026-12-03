@@ -1,53 +1,43 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ActivityIndicator, View as Box, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
-import Animated, { FadeOut, Keyframe } from 'react-native-reanimated'
+import Animated, { Keyframe } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import CameraPreview from '#infrastructure/barcode-camera/BarcodeCameraPreviewNativeComponent.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
 import { color, duration, easing, elevation, icon, motion, shape, type } from '#styles'
-import type * as FridgeProgram from './children/fridge/program.ts'
 import * as Fridge from './children/fridge/view.tsx'
 import type { NameTyped, Supporting } from './name.ts'
-import type { DateShown, Failure, Message, Model, NameShown, SnackbarShown } from './program.ts'
+import type { Failure, Message, Model, PageShown, SnackbarShown } from './program.ts'
 
 // The page's bottom is held clear of the keyboard or of the navigation bar, whichever reaches further up: the
-// keyboard's inset is the window's own, and covers the bar. It is drawn in the date's panel's color while the panel
-// is shown. The other edges only keep clear of their bar, on the surface's color.
+// keyboard's inset is the window's own, and covers the bar. It is drawn in the panel's color, which the dock is on.
+// The other edges only keep clear of their bar, on the surface's color.
 const bottomEdge = { top: 'off', right: 'off', bottom: 'maximum', left: 'off' } as const
 
 const otherEdges = { top: 'additive', right: 'additive', bottom: 'off', left: 'additive' } as const
 
 const styles = StyleSheet.create({
+  // The whole window, which the fridge's layer and the snackbar's frame cover.
+  window: { flex: 1 },
   // Edge to edge: the page keeps clear of the system bars, and draws its surface under them.
-  page: { flex: 1 },
+  page: { flex: 1, backgroundColor: color.surfaceContainer },
   surface: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside what the page keeps clear of.
   frame: { flex: 1 },
+  over: StyleSheet.absoluteFill,
   layer: StyleSheet.absoluteFill,
-  // Opaque: it covers the step under it.
-  step: { ...StyleSheet.absoluteFill, backgroundColor: color.surface },
+  dialog: { ...StyleSheet.absoluteFill, backgroundColor: color.surface },
   bar: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   title: { ...type.titleLargeEmphasized, flex: 1, paddingHorizontal: 4, color: color.onSurface },
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  column: { flexGrow: 1, gap: 12, paddingHorizontal: 24, paddingTop: 8 },
-  dateColumn: { flexGrow: 1 },
-  // The cluster, centered optically: between the bottom of the title's line, 18dp over the bar's edge, and the
-  // panel (`docs/date-entry.md`).
-  room: {
-    flexGrow: 1,
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 34,
-  },
-  heading: { marginBottom: 16 },
-  headingLabel: { ...type.labelMedium, color: color.onSurfaceVariant },
-  headingName: { ...type.headlineSmall, color: color.onSurface },
+  column: { flexGrow: 1 },
+  name: { width: '100%', maxWidth: 480 + 2 * 24, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8 },
+  // The date, centered between the name, 24dp under it, and the panel.
+  room: { flexGrow: 1, alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 24 },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -69,38 +59,30 @@ const styles = StyleSheet.create({
   },
   input: { ...type.bodyLarge, paddingVertical: 0, paddingRight: 40 },
   trailing: { position: 'absolute', right: 4 },
+  // The circular indicator around the cancel's icon.
+  spinner: { position: 'absolute' },
   supporting: { ...type.bodySmall, minHeight: 16, paddingHorizontal: 16, color: color.onSurfaceVariant },
   link: { color: color.primary, textDecorationLine: 'underline' },
-  // The FAB's margin is Material's, and leaves its shadow inside the scroll, which clips what it holds.
-  fridgeRoom: { flex: 1, minHeight: 80 },
-  scanFab: {
-    position: 'absolute',
-    right: 0,
-    bottom: 16,
-    width: 56,
-    height: 56,
-    borderRadius: shape.large,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
+  // Under the keypad, on the panel's color: the keypad's padding gives the 12dp above.
   dock: { paddingHorizontal: 24, paddingBottom: 16, backgroundColor: color.surfaceContainer },
-  docked: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  // The dock, inside the column: its padding and gap already give the sides and 12dp of the top.
-  nameDock: { gap: 12, paddingTop: 4, paddingBottom: 16 },
-  filledButton: {
+  docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
+  add: {
+    flex: 1,
     minHeight: 56,
     borderRadius: shape.full,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
-  textButton: {
-    minHeight: 40,
-    borderRadius: shape.full,
+  // Material's extended FAB, lowered: it lies flat in the dock, as in Material's bottom app bar.
+  scan: {
+    minHeight: 56,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 20,
+    borderRadius: shape.large,
   },
   buttonLabel: { ...type.labelLarge },
   scanner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 32 },
@@ -115,9 +97,11 @@ const styles = StyleSheet.create({
   },
   cover: { ...StyleSheet.absoluteFill, opacity: 0, backgroundColor: color.surface },
   scannerHint: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 24 },
+  // 16dp above the dock.
   snackbar: {
     position: 'absolute',
     right: 16,
+    bottom: 56 + 16 + 16,
     left: 16,
     minHeight: 48,
     justifyContent: 'center',
@@ -129,39 +113,6 @@ const styles = StyleSheet.create({
   snackbarText: { ...type.bodyMedium, paddingVertical: 14, color: color.inverseOnSurface },
 })
 
-// The choreographies of `docs/motion.md`. The name step is held under the date step or the scanner until it covers it.
-const heldUnder = FadeOut.delay(duration.medium4).duration(duration.short1)
-
-// Material's shared axis X: forward as the date step enters, backward as it leaves. The two steps never show
-// together. The date step's surface covers the name step by 35% of the way, and only then do its controls appear;
-// leaving, its controls are gone by then, and its surface uncovers the name step.
-const sharedAxis = {
-  surface: {
-    entering: new Keyframe({
-      0: { opacity: 0 },
-      35: { opacity: 1, easing: easing.standard },
-      100: { opacity: 1 },
-    }).duration(duration.medium4),
-    exiting: new Keyframe({
-      0: { opacity: 1 },
-      35: { opacity: 1 },
-      100: { opacity: 0, easing: easing.standard },
-    }).duration(duration.short4),
-  },
-  controls: {
-    entering: new Keyframe({
-      0: { opacity: 0, transform: [{ translateX: 32 }] },
-      35: { opacity: 0 },
-      100: { opacity: 1, transform: [{ translateX: 0 }], easing: easing.emphasizedDecelerate },
-    }).duration(duration.medium4),
-    exiting: new Keyframe({
-      0: { opacity: 1, transform: [{ translateX: 0 }] },
-      35: { opacity: 0, easing: easing.standard },
-      100: { transform: [{ translateX: 32 }], easing: easing.emphasizedAccelerate },
-    }).duration(duration.short4),
-  },
-}
-
 // The scanner rises opaque, then shows the camera.
 const reveal = new Keyframe({
   0: { opacity: 1 },
@@ -170,33 +121,58 @@ const reveal = new Keyframe({
   .delay(duration.medium4)
   .duration(duration.short4)
 
-/** What the first step is doing, and which of its controls take. */
-type NameActivity =
-  | { _tag: 'Editing'; controls: Model & { _tag: 'Naming' } }
-  | { _tag: 'LookingUp'; controls: Model & { _tag: 'LookingUp' } }
-  | { _tag: 'Adding'; canScan: boolean; nameTyped: NameTyped }
-
-type DateActivity = Readonly<
-  { _tag: 'Editing'; controls: Model & { _tag: 'Dating' } } | { _tag: 'Adding' }
->
-
 /**
- * A control that takes a tap, or takes none. One that takes none is drawn disabled, or as it was while a product is
- * added from the first step (`Held`): the add is over in a frame or two, and controls greyed for them would flash.
- * `Running` is the button whose action runs, drawn with the circular indicator.
+ * A control that takes a tap, or takes none. One that takes none is drawn disabled, or as it was while the page takes
+ * nothing for a moment (`Held`), so that nothing changes meanwhile.
  */
-type Control = Readonly<{ _tag: 'Takes'; message: Message } | { _tag: 'Held' } | { _tag: 'Running' } | { _tag: 'Off' }>
+type Control = Readonly<{ _tag: 'Takes'; message: Message } | { _tag: 'Held' } | { _tag: 'Off' }>
 
-const held: Control = { _tag: 'Held' }
+const off: Control = { _tag: 'Off' }
 
 const control = (maybeMessage: Opt.Option<Message>): Control =>
   Opt.match(maybeMessage, {
-    onNone: (): Control => ({ _tag: 'Off' }),
-    onSome: (message) => ({ _tag: 'Takes', message }),
+    onNone: () => off,
+    onSome: (message): Control => ({ _tag: 'Takes', message }),
   })
+
+const heldIf = (isOn: boolean): Control => isOn ? { _tag: 'Held' } : off
 
 const pressed = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
   shown._tag === 'Takes' ? handlers(dispatch).on(shown.message) : undefined
+
+/** What the name's field does: it takes what is typed, waits for the lookup, or is read-only. */
+type Field =
+  | { _tag: 'Editing'; nameTyped: NameTyped; clear: Control }
+  | { _tag: 'LookingUp'; cancel: Message }
+  | { _tag: 'ReadOnly'; clear: Control }
+
+/** The page's controls, by the model's case. */
+type Controls = Readonly<{ close: Control; field: Field; add: Control; scan: Control }>
+
+const controlsOf = (model: Model): Controls =>
+  Match.valueTags(model, {
+    Editing: (editing): Controls => ({
+      close: control(Opt.some(editing.close)),
+      field: { _tag: 'Editing', nameTyped: editing.nameTyped, clear: control(editing.maybeClearName) },
+      add: control(editing.maybeAdd),
+      scan: control(editing.maybeScan),
+    }),
+    LookingUp: (lookingUp): Controls => ({
+      close: control(Opt.some(lookingUp.close)),
+      field: { _tag: 'LookingUp', cancel: lookingUp.cancelLookup },
+      add: off,
+      scan: off,
+    }),
+    Scanning: (held): Controls => heldControls(held),
+    Waiting: (held): Controls => heldControls(held),
+  })
+
+const heldControls = ({ hasName, canAdd, canScan }: Model & { _tag: 'Scanning' | 'Waiting' }): Controls => ({
+  close: { _tag: 'Held' },
+  field: { _tag: 'ReadOnly', clear: heldIf(hasName) },
+  add: heldIf(canAdd),
+  scan: heldIf(canScan),
+})
 
 /** The top app bar of Material's full-screen dialog: its leading icon button and its title. */
 const appBar = (
@@ -220,34 +196,12 @@ const appBar = (
   </Box>
 )
 
-/** Material's filled or text button. The circular indicator replaces the label while the action runs. */
-const button = (label: string, shown: Control, kind: 'Filled' | 'Text', dispatch: Tea.Dispatch<Message>) => {
-  const isEnabled = shown._tag !== 'Off'
-  const tint = kind === 'Filled'
-    ? (isEnabled ? color.onPrimary : color.disabledContent)
-    : (isEnabled ? color.primary : color.disabledContent)
-  return (
-    <Pressable
-      accessibilityRole='button'
-      accessibilityState={{ disabled: shown._tag !== 'Takes', busy: shown._tag === 'Running' }}
-      style={[
-        kind === 'Filled' ? styles.filledButton : styles.textButton,
-        kind === 'Filled' && { backgroundColor: isEnabled ? color.primary : color.disabledContainer },
-      ]}
-      onPress={pressed(shown, dispatch)}
-    >
-      {shown._tag === 'Running'
-        ? <ActivityIndicator accessibilityLabel='Adding the product' color={tint} />
-        : <Text style={[styles.buttonLabel, { color: tint }]}>{label}</Text>}
-    </Pressable>
-  )
-}
-
 /** The field's supporting text. The line is there even when empty, so that a text appearing moves nothing. */
 const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>) => (
   <Text style={styles.supporting}>
     {Match.valueTags(supporting, {
       Nothing: () => '',
+      TypeOrScan: () => 'Type it, or scan its barcode',
       CameraUnavailable: () => 'Camera not available. Type the name',
       LookingUp: ({ barcode }) => `Looking up ${barcode}…`,
       // The attribution Open Food Facts' licence asks for, with the product's page.
@@ -263,179 +217,125 @@ const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>)
   </Text>
 )
 
+/** The field's trailing button: the clearing one, or, during the lookup, its cancel inside the circular indicator. */
+const trailing = (field: Field, dispatch: Tea.Dispatch<Message>) =>
+  field._tag === 'LookingUp'
+    ? (
+      <Pressable
+        accessibilityRole='button'
+        accessibilityLabel='Cancel lookup'
+        style={[styles.iconButton, styles.trailing]}
+        onPress={handlers(dispatch).on(field.cancel)}
+      >
+        <ActivityIndicator size={40} color={color.primary} style={styles.spinner} />
+        {icon('close', color.onSurfaceVariant, { fontSize: 20, lineHeight: 20 })}
+      </Pressable>
+    )
+    : field.clear._tag === 'Off'
+    ? null
+    : (
+      <Pressable
+        accessibilityRole='button'
+        accessibilityLabel='Clear name'
+        accessibilityState={{ disabled: field.clear._tag !== 'Takes' }}
+        style={[styles.iconButton, styles.trailing]}
+        onPress={pressed(field.clear, dispatch)}
+      >
+        {icon('cancel', color.onSurfaceVariant)}
+      </Pressable>
+    )
+
 /**
- * Material's outlined text field of the name, which shows the model's name and sends what is typed. Focused as the
- * step opens, unless it opens on a scan's lookup. It stays editable while a product is added: a disabled field would
- * close the keyboard.
+ * Material's outlined text field of the name, which shows the model's name and sends what is typed. Never focused by
+ * the page: the keyboard would cover the keypad. Read-only, it keeps its look but during the lookup, whose name it
+ * waits for, and closes the keyboard.
  */
-const nameField = (shown: NameShown, activity: NameActivity, dispatch: Tea.Dispatch<Message>) => {
-  const isEditing = activity._tag !== 'LookingUp'
-  const maybeTyped = activity._tag === 'Editing'
-    ? Opt.some(activity.controls.nameTyped)
-    : activity._tag === 'Adding'
-    ? Opt.some(activity.nameTyped)
-    : Opt.none()
-  // A product is added only with a name, which the clearing button stays on.
-  const clearName: Control = activity._tag === 'Editing'
-    ? control(activity.controls.maybeClearName)
-    : activity._tag === 'Adding'
-    ? held
-    : { _tag: 'Off' }
+const nameField = (shown: PageShown, field: Field, dispatch: Tea.Dispatch<Message>) => {
+  const looksEnabled = field._tag !== 'LookingUp'
   return (
     <Box>
-      <Box style={[styles.field, { borderColor: isEditing ? color.outline : color.disabledContainer }]}>
-        <Text style={[styles.label, { color: isEditing ? color.onSurfaceVariant : color.disabledContent }]}>Name</Text>
+      <Box style={[styles.field, { borderColor: looksEnabled ? color.outline : color.disabledContainer }]}>
+        <Text style={[styles.label, { color: looksEnabled ? color.onSurfaceVariant : color.disabledContent }]}>
+          Name
+        </Text>
         <TextInput
           accessibilityLabel='Name'
           value={shown.name}
-          editable={isEditing}
-          autoFocus={isEditing}
+          editable={field._tag === 'Editing'}
           enterKeyHint='done'
           cursorColor={color.primary}
-          style={[styles.input, { color: isEditing ? color.onSurface : color.disabledContent }]}
-          onChangeText={Opt.match(maybeTyped, {
-            onNone: () => undefined,
-            onSome: (typed) => (value: string) => dispatch({ ...typed, value }),
-          })}
+          style={[styles.input, { color: looksEnabled ? color.onSurface : color.disabledContent }]}
+          onChangeText={field._tag === 'Editing' ? (value) => dispatch({ ...field.nameTyped, value }) : undefined}
         />
-        {activity._tag === 'LookingUp'
-          ? (
-            <Box style={[styles.iconButton, styles.trailing]}>
-              <ActivityIndicator accessibilityLabel='Looking up the product' color={color.primary} />
-            </Box>
-          )
-          : clearName._tag === 'Off'
-          ? null
-          : (
-            <Pressable
-              accessibilityRole='button'
-              accessibilityLabel='Clear name'
-              accessibilityState={{ disabled: clearName._tag !== 'Takes' }}
-              style={[styles.iconButton, styles.trailing]}
-              onPress={pressed(clearName, dispatch)}
-            >
-              {icon('cancel', color.onSurfaceVariant)}
-            </Pressable>
-          )}
+        {trailing(field, dispatch)}
       </Box>
       {supportingText(shown.supporting, dispatch)}
     </Box>
   )
 }
 
-/** Material's FAB that opens the scanner: the step's secondary action, in the tertiary's color, under the thumb. */
-const scanFab = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
-  const isEnabled = shown._tag !== 'Off'
+/** Material's filled button that adds the product, as wide as the scan button leaves it. */
+const addButton = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
+  const isOn = shown._tag !== 'Off'
+  return (
+    <Pressable
+      accessibilityRole='button'
+      accessibilityState={{ disabled: shown._tag !== 'Takes' }}
+      style={[styles.add, { backgroundColor: isOn ? color.primary : color.disabledContainer }]}
+      onPress={pressed(shown, dispatch)}
+    >
+      <Text style={[styles.buttonLabel, { color: isOn ? color.onPrimary : color.disabledContent }]}>Add</Text>
+    </Pressable>
+  )
+}
+
+/** Material's extended FAB that opens the scanner, in the tertiary's color: the first step of the page's flow. */
+const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) => {
+  const isOn = shown._tag !== 'Off'
+  const tint = isOn ? color.onTertiaryContainer : color.disabledContent
   return (
     <Pressable
       accessibilityRole='button'
       accessibilityLabel='Scan barcode'
       accessibilityState={{ disabled: shown._tag !== 'Takes' }}
-      style={[styles.scanFab, {
-        backgroundColor: isEnabled ? color.tertiaryContainer : color.disabledContainer,
-        // A disabled FAB lies flat: a shadow under a translucent container shows through it.
-        elevation: isEnabled ? elevation.level3 : 0,
-      }]}
+      style={[styles.scan, { backgroundColor: isOn ? color.tertiaryContainer : color.disabledContainer }]}
       onPress={pressed(shown, dispatch)}
     >
-      {icon('barcode_scanner', isEnabled ? color.onTertiaryContainer : color.disabledContent)}
+      {icon('barcode_scanner', tint)}
+      <Text style={[styles.buttonLabel, { color: tint }]}>Scan</Text>
     </Pressable>
   )
 }
 
 /**
- * The first step: the name under the app bar, the two ways out at the bottom, the scan FAB above them. The ways out
- * scroll with the name: docked, they would leave a short screen with the keyboard open no room to show it.
+ * The page (`docs/add-products.md`): the name under the app bar, the date centered under it, the keypad's panel at
+ * the bottom, and "Add" and "Scan" docked under it. The column scrolls when the screen is shorter (the keyboard open,
+ * a large font): the dock stays in sight.
  */
-const nameStep = (
-  shown: NameShown,
-  activity: NameActivity,
-  fridge: FridgeProgram.Model,
-  dispatch: Tea.Dispatch<Message>,
-) => {
-  const controls = activity._tag === 'Editing' ? Opt.some(activity.controls) : Opt.none()
-  // While a product is added, the controls are drawn as they were: both ways out took, since one started it.
-  const editing = (maybeMessage: Opt.Option<Message>) => activity._tag === 'Adding' ? held : control(maybeMessage)
-  const close = activity._tag === 'Adding' ? held : control(Opt.some(activity.controls.close))
-  const scan = activity._tag === 'Adding'
-    ? (activity.canScan ? held : control(Opt.none()))
-    : control(Opt.flatMap(controls, ({ maybeScan }) => maybeScan))
-  return (
-    <Animated.View key='naming' exiting={heldUnder} style={styles.step}>
-      {appBar('Add products', 'close', 'Close', close, dispatch)}
-      <ScrollView keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
-        {nameField(shown, activity, dispatch)}
-        <Box style={styles.fridgeRoom}>
-          {Fridge.view(fridge, Tea.forwardTo(dispatch, 'Fridge'))}
-          {scanFab(scan, dispatch)}
-        </Box>
-        <Box style={styles.nameDock}>
-          {button(
-            'Set expiration',
-            editing(Opt.flatMap(controls, ({ maybeRequestDate }) => maybeRequestDate)),
-            'Filled',
-            dispatch,
-          )}
-          {activity._tag === 'LookingUp'
-            ? button('Cancel', control(Opt.some(activity.controls.cancelLookup)), 'Text', dispatch)
-            : button('Add without date', editing(Opt.flatMap(controls, ({ maybeAdd }) => maybeAdd)), 'Text', dispatch)}
-        </Box>
-      </ScrollView>
-    </Animated.View>
-  )
+const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Message>) => {
+  const toDate = Tea.forwardTo(dispatch, 'Expiration')
+  return [
+    <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, dispatch)}</Box>,
+    <ScrollView key='column' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
+      <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
+      <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
+      {Expiration.keypad(shown.date, toDate)}
+    </ScrollView>,
+    <Box key='dock' style={styles.dock}>
+      <Box style={styles.docked}>
+        {addButton(controls.add, dispatch)}
+        {scanButton(controls.scan, dispatch)}
+      </Box>
+    </Box>,
+  ]
 }
 
 /**
- * The second step (`docs/date-entry.md`): the product and its date centered in the room under the app bar, the
- * keypad's panel at the bottom, and "Add" docked under it.
- */
-const dateStep = (shown: DateShown, activity: DateActivity, dispatch: Tea.Dispatch<Message>) => {
-  const controls = activity._tag === 'Editing' ? Opt.some(activity.controls) : Opt.none()
-  const { model, instance } = shown.expiration
-  const toDate = Tea.forwardTo(dispatch, { _tag: 'Expiration', instance })
-  // The surface and the controls are siblings. An exit inside another exit holds back every change above them
-  // until both end: the page's room for a keyboard rising as the name step comes back.
-  return (
-    <>
-      <Animated.View key='dating-surface' {...sharedAxis.surface} style={styles.step} />
-      <Animated.View key='dating' {...sharedAxis.controls} style={styles.layer}>
-        {appBar('Add products', 'arrow_back', 'Back', control(Opt.map(controls, ({ back }) => back)), dispatch)}
-        <ScrollView contentContainerStyle={styles.dateColumn}>
-          {/* By the instance of the date: a tap of a frame drawn for an earlier visit of the step is rejected. */}
-          <Fragment key={instance}>
-            <Box style={styles.room}>
-              <Box style={styles.heading}>
-                <Text style={styles.headingLabel}>Product</Text>
-                <Text accessibilityRole='header' numberOfLines={1} style={styles.headingName}>{shown.name}</Text>
-              </Box>
-              {Expiration.result(model, toDate)}
-            </Box>
-            {Expiration.keypad(model, toDate)}
-          </Fragment>
-        </ScrollView>
-        <Box style={styles.dock}>
-          <Box style={styles.docked}>
-            {button(
-              'Add',
-              activity._tag === 'Adding'
-                ? { _tag: 'Running' }
-                : control(Opt.flatMap(controls, ({ maybeAdd }) => maybeAdd)),
-              'Filled',
-              dispatch,
-            )}
-          </Box>
-        </Box>
-      </Animated.View>
-    </>
-  )
-}
-
-/**
- * Material's full-screen dialog over the first step: the camera under a frame to hold the code in, or why there is
- * none. The camera draws itself while the program reads it, under a cover that fades once the dialog is in place.
+ * Material's full-screen dialog over the page: the camera under a frame to hold the code in, or why there is none.
+ * The camera draws itself while the program reads it, under a cover that fades once the dialog is in place.
  */
 const scanner = (model: Model & { _tag: 'Scanning' }, dispatch: Tea.Dispatch<Message>) => (
-  <Animated.View key='scanner' {...motion.fullScreenDialog} style={styles.step}>
+  <Animated.View key='scanner' {...motion.fullScreenDialog} style={styles.dialog}>
     {appBar('Scan barcode', 'close', 'Close', control(Opt.some(model.closeScanner)), dispatch)}
     {model.camera === 'Available'
       ? [
@@ -462,17 +362,8 @@ const failureTexts: Readonly<Record<Failure, string>> = {
   OrderNotKept: 'Couldn\'t save the date order',
 }
 
-/**
- * The heights of the controls at the bottom of each step, and the 16dp above them: on the first step, its two buttons
- * (140) and the scan FAB, 16dp over them; on the second, the "Add" button.
- */
-const clearances = { Naming: 140 + 16 + 56 + 16, Dating: 88 } as const
-
-/**
- * Material's snackbar 16dp above the controls at the bottom of the step shown, drawn anew for each id. One that leaves
- * stays where it stood.
- */
-const snackbar = (shown: SnackbarShown, step: keyof typeof clearances) =>
+/** Material's snackbar 16dp above the dock, drawn anew for each id. One that leaves stays where it stood. */
+const snackbar = (shown: SnackbarShown) =>
   Opt.match(shown, {
     onNone: () => null,
     onSome: ({ id, notice, entrance }) => (
@@ -481,65 +372,49 @@ const snackbar = (shown: SnackbarShown, step: keyof typeof clearances) =>
         entering={motion.snackbar.entering[entrance]}
         exiting={motion.snackbar.exiting}
         accessibilityLiveRegion='polite'
-        style={[styles.snackbar, { bottom: clearances[step] }]}
+        style={styles.snackbar}
       >
         <Text style={styles.snackbarText}>{failureTexts[notice]}</Text>
       </Animated.View>
     ),
   })
 
-/** What each layer of the page draws: a step, or the scanner. */
-type Layers = Readonly<Record<'naming' | 'dating' | 'scanner', ReactNode>>
+/** What the page keeps clear of, for a frame drawn over it: the snackbar's, which follows the dock. */
+const clearOf = (keyboardInset: number, content: ReactNode) => (
+  <SafeAreaView edges={bottomEdge} pointerEvents='box-none' style={[styles.over, { paddingBottom: keyboardInset }]}>
+    <SafeAreaView edges={otherEdges} pointerEvents='box-none' style={styles.frame}>
+      <Box pointerEvents='box-none' style={styles.frame}>{content}</Box>
+    </SafeAreaView>
+  </SafeAreaView>
+)
 
-const nothing: Layers = { naming: null, dating: null, scanner: null }
-
-// What leaves stays where it was in the native tree, under what is drawn in its place. In a layer of its own, a step
-// leaving to the name step stays above it. Fabric drops a view that only lays out: `collapsable` keeps them.
-const layer = (name: keyof Layers, drawn: ReactNode) => (
+// What leaves stays where it was in the native tree, under what is drawn in its place: the scanner leaving stays
+// over the page. Fabric drops a view that only lays out: `collapsable` keeps it.
+const layer = (name: string, drawn: ReactNode) => (
   <Box key={name} collapsable={false} pointerEvents='box-none' style={styles.layer}>{drawn}</Box>
 )
 
-/** Material's full-screen dialog, as a page over the one that opened it: one step at a time. */
-export const view: View<Model, Message> = (model, dispatch) => {
-  const layers: Layers = Match.valueTags(model, {
-    Naming: (naming) => ({
-      ...nothing,
-      naming: nameStep(naming, { _tag: 'Editing', controls: naming }, naming.fridge, dispatch),
-    }),
-    LookingUp: (lookingUp) => ({
-      ...nothing,
-      naming: nameStep(lookingUp, { _tag: 'LookingUp', controls: lookingUp }, lookingUp.fridge, dispatch),
-    }),
-    Scanning: (scanning) => ({ ...nothing, scanner: scanner(scanning, dispatch) }),
-    Dating: (dating) => ({ ...nothing, dating: dateStep(dating, { _tag: 'Editing', controls: dating }, dispatch) }),
-    Adding: (adding) =>
-      Match.valueTags(adding.step, {
-        Naming: ({ fridge, canScan, nameTyped }) => ({
-          ...nothing,
-          naming: nameStep(adding, { _tag: 'Adding', canScan, nameTyped }, fridge, dispatch),
-        }),
-        Dating: (date) => ({ ...nothing, dating: dateStep(date, { _tag: 'Adding' }, dispatch) }),
-      }),
-  })
-  const step = model._tag === 'Dating' || (model._tag === 'Adding' && model.step._tag === 'Dating')
-    ? 'Dating'
-    : 'Naming'
-  return (
-    <SafeAreaView
-      edges={bottomEdge}
-      style={[styles.page, {
-        paddingBottom: model.keyboardInset,
-        backgroundColor: step === 'Dating' ? color.surfaceContainer : color.surface,
-      }]}
-    >
+/**
+ * Material's full-screen dialog, as a page over the one that opened it. Over it, the scanner's dialog; over the whole
+ * window, the fridge's layer, centered in it whatever the keyboard does; and over everything, the snackbar.
+ */
+export const view: View<Model, Message> = (model, dispatch) => (
+  <Box style={styles.window}>
+    <SafeAreaView edges={bottomEdge} style={[styles.page, { paddingBottom: model.keyboardInset }]}>
       <SafeAreaView edges={otherEdges} style={styles.surface}>
         <Box style={styles.frame}>
-          {layer('naming', layers.naming)}
-          {layer('dating', layers.dating)}
-          {layer('scanner', layers.scanner)}
-          {snackbar(model.snackbar, step)}
+          {/* Under the scanner, the page is hidden from a screen reader, as the dialog hides it from sight. */}
+          <Box
+            importantForAccessibility={model._tag === 'Scanning' ? 'no-hide-descendants' : 'auto'}
+            style={styles.frame}
+          >
+            {page(model, controlsOf(model), dispatch)}
+          </Box>
+          {layer('scanner', model._tag === 'Scanning' ? scanner(model, dispatch) : null)}
         </Box>
       </SafeAreaView>
     </SafeAreaView>
-  )
-}
+    {Fridge.view(model.fridge, Tea.forwardTo(dispatch, 'Fridge'))}
+    {clearOf(model.keyboardInset, snackbar(model.snackbar))}
+  </Box>
+)

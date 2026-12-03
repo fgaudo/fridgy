@@ -3,11 +3,12 @@
 Decided with the owner on 3 December 2026, from mockups at 320×640dp, 384×777dp and 412×843dp between the system
 bars, and implemented the same day; the date shown as toggles, and the digits on the panel, decided with the owner
 the same day on the phone, after the first try (see "Ruled out"); the toggles spelled out, and digits alone read as
-the part the order writes first, the same day. It changes the second step of `add-products` and
-the page that edits a product, which both draw the date's program, `src/app/programs/expiration/`: its view gives
-two pieces, the result (with "Expires on") and the keypad (with the digits), which each page places. What
-[`edit-product.md`](edit-product.md) decides of the program, its states and its rules stands, but for what this
-document changes.
+the part the order writes first, the same day. It changes the page that adds products and the page that edits a
+product, which both draw the date's program, `src/app/programs/expiration/`: its view gives two pieces, the result
+(with "Expires on") and the keypad (with the digits), which each page places. The page that adds products is laid
+out on one screen since the same day ([`add-products.md`](add-products.md)), which made the date's sizes smaller
+("On the reference" there). What [`edit-product.md`](edit-product.md) decides of the program, its states and its
+rules stands, but for what this document changes.
 
 ## Why
 
@@ -22,26 +23,23 @@ reference and adrift on a taller screen.
 Both pages, read from the top:
 
 1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
-2. **Edit product only: the name's field**, as today, at the top of the column.
-3. **The cluster**, centered in the room between the app bar and the panel.
-4. **The panel**: the digits as typed, the keypad, and the page's filled button ("Add", "Save") under it.
+2. **The name's field**, at the top of the column.
+3. **The cluster**, centered in the room between the name, 24dp under it, and the panel.
+4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save").
 
 ### The cluster
 
-Pairs of a label and a value, on the room's left edge, the block centered between the app bar and the panel:
+"Expires on" over the date, on the room's left edge.
 
-- **Add products**: "Product" over the name, then 16dp, then "Expires on" over the date. The name is
-  `headlineSmall` (24/32), on one line, cut with an ellipsis past the page's width.
-- **Edit product**: "Expires on" over the date. The name is the field above.
-- **The labels** are `labelMedium` in `onSurfaceVariant`, both alike. Not `primary`: tried and dropped by the owner.
-- **Optical centering.** The block is centered between the bottom of the title's text and the panel's top, not
-  between the bar's edge and the panel: the bar holds 18dp under its title's line (64dp, a 28dp line centered).
-  The room's bottom padding is 18dp more than its top.
+- **The label** is `labelMedium` in `onSurfaceVariant`. Not `primary`: tried and dropped by the owner.
+- **The page that adds products** showed "Product" over the name here, on a second step of its own, and centered
+  the block optically, 18dp lower, under the bar's title. On one screen the name is the field above, and the block
+  is centered in the room the name leaves.
 
 ### The date
 
-What the digits mean, large (40sp, `adjustsFontSizeToFit` on one line, never grown to fill the width), across the
-room:
+What the digits mean, large (32sp, `headlineLarge`, `adjustsFontSizeToFit` on one line, never grown to fill the
+width), across the room:
 
 - **Each day proposed is a toggle**, Material's outlined toggle scaled to the date it holds, spelled out with the
   month's short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
@@ -93,18 +91,21 @@ room:
 - **The chosen toggle** has the container `surfaceContainerHighest`, its text as when it is not. Measured on both
   schemes: the digits typed at 9.9:1 at the least on it, those inferred at 4.9:1, on it as on the surface.
   `secondaryContainer`, tried first, left the inferred digits at 1.4:1 in the dark scheme.
-- **No digits**: the order's placeholders, `DD / MM / YY`, dimmer, where the first toggle would be, not pressable.
-  But no digits on a stored product read "No expiration": it is saved never expiring, as the untouched date of a
-  product that never had one shows.
+- **No digits read "No expiration"**, on both pages: the product is added, or saved, never expiring, as the
+  untouched date of a product that never had one shows. The order is shown by its key, and how to type a date by the
+  hint over the keys. The order's placeholders, `DD / MM / YY`, dimmer, stay while digits name no day yet.
 - **No day possible**: "Not an upcoming date", in the error's color. Typing cannot reach it (see "The digits");
   the time passing can.
 - **Room for two, always**: the area is as tall as "Expires on" and two toggles, so nothing moves as a second day
-  comes or goes. One day, the placeholders or the error take the first place.
+  comes or goes. One day, "No expiration", the placeholders or the error take the first place.
+- **A toggle is 44dp tall**, its touch target 48dp (`hitSlop`), with no vertical padding: its 40dp line and its
+  border fill it.
 - **Edit product, the stored date untouched** (`Kept`): the date spelled out, "3 Feb 2027", or "No expiration", in
   the first place, not a toggle; the digits' line says "Type a new date to change it". The first key starts a new
   date: a digit begins it, and the backspace, pressed or held, removes the stored date, whose digits were never seen.
-- **Text, not a control**, but for the toggles: the date keeps its colors while the page's form is locked (a product
-  added, saved), so nothing flashes for the frame or two of an add.
+- **Text, not a control**, but for the toggles: the date keeps its colors while it takes no key, so nothing
+  flashes for the frame or two of a save. While the page that adds products waits, the date is held: every control
+  keeps the look it will have, the toggles and the keys too (`add-products.md`, "The program").
 
 ### The digits
 
@@ -122,11 +123,11 @@ is seen.
   navigation bar. The page is two `SafeAreaView`s: the outer one keeps the bottom edge (the keyboard's inset or the
   navigation bar's, the `views` skill's "maximum") and takes the panel's color while the panel is drawn; the inner
   one keeps the other edges on the surface's color, and holds the frame that absolute positions are measured from.
-  On the first step of `add-products` the bottom stays the surface's color.
-- **The keys grow on a taller screen**: 56dp on the reference, up to 80dp. Of the height beyond the reference, two
+  Its padding is 12dp above and below.
+- **The keys grow on a taller screen**: 48dp on the reference, up to 80dp. Of the height beyond the reference, two
   thirds go to the panel until its keys reach 80dp, one third to the cluster's room, and the rest to the room once
-  the keys are at their largest: about 24dp above and below the cluster on the owner's phone, 55dp on a 412×843dp
-  phone. A larger key is the one use of the room that helps.
+  the keys are at their largest. A larger key is the one use of the room that helps. A row grows from its keys'
+  height, never shrinks under it: at 200% the hint takes two lines, and rows that shared what was left overlapped.
 - **The keypad**: `1` to `9`; bottom row, the order's key, `0`, the backspace.
   - **The order's key** is labelled with the order in use as placeholders (`DD/MM/YY`), in `secondaryContainer`,
     a function key as on a calculator. The label keeps its 14sp whatever the font size: at 200% it would not fit
@@ -161,7 +162,9 @@ reference, one day and two, a digit that leads to no date off. The owner tried t
 for the room for two and the digits held back; the result is not yet seen there. The toggles spelled out, the same
 day: on the reference, in the light theme, `1`, `12`, `120` and `121` in `DMY` and in `MDY`, nothing cut, each piece
 in its tone (`Dec 03, 2026`: `Dec 0` typed, `3, 2026` added); `120` in `MDY` at 200% fits, its text made smaller.
-Not yet seen on the owner's phone.
+Not yet seen on the owner's phone. The sizes of `add-products.md`, the same day, on a debug build in the emulator
+(API 37): both pages on the reference with no scroll, one day and two, both themes, and at 200%, where the column
+scrolls with its keys whole.
 
 ## Ruled out
 

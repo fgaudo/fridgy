@@ -81,7 +81,7 @@ const savedProduct = (s: Whole, fields: Fields): Opt.Option<Product.Product> => 
 /** What the page tells its date in a state: the time, and that the form is locked unless it is edited. */
 const toldOf = (s: Whole) => ({
   maybeNow: Opt.map(fieldsOf(s), ({ now }) => now),
-  isLocked: s.own.form._tag !== 'Editing',
+  input: s.own.form._tag === 'Editing' ? 'Taken' : 'Locked',
 })
 
 /** The whole state with the page's own state changed, its children as they were. */
@@ -238,7 +238,7 @@ describe('EditProduct update', () => {
           ...before.own,
           form: { _tag: 'Editing', fields: { now, name: before.own.original.name } },
         })
-          && Equal.equals(dateOf(after), { ...dateOf(before), page: { maybeNow: Opt.some(now), isLocked: false } })
+          && Equal.equals(dateOf(after), { ...dateOf(before), page: { maybeNow: Opt.some(now), input: 'Taken' } })
       })
     })
 
@@ -463,7 +463,7 @@ describe('the model', () => {
       }, {
         Expiration: {
           maybeStored: Opt.some(original),
-          page: { maybeNow: Opt.some(now), isLocked: false },
+          page: { maybeNow: Opt.some(now), input: 'Taken' },
           maybeOrder: Opt.some<DateOrder.DateOrder>('DMY'),
           date,
         },

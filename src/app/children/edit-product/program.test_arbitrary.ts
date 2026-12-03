@@ -57,7 +57,7 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset,
   stateOf(program, { id, original, keyboardInset, form: { _tag: 'Loading' } }, {
     Expiration: {
       maybeStored: Opt.some(original),
-      page: { maybeNow: Opt.none(), isLocked: true },
+      page: { maybeNow: Opt.none(), input: 'Locked' },
       maybeOrder,
       date: { _tag: 'Kept' },
     },

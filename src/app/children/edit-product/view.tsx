@@ -27,16 +27,8 @@ const styles = StyleSheet.create({
   iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   column: { flexGrow: 1 },
   name: { width: '100%', maxWidth: 480 + 2 * 24, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8 },
-  // The date, centered optically: between the bottom of the title's line, 18dp over the bar's edge, and the panel
-  // (`docs/date-entry.md`).
-  room: {
-    flexGrow: 1,
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 34,
-  },
+  // The date, centered between the name, 24dp under it, and the panel (`docs/date-entry.md`).
+  room: { flexGrow: 1, alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 24 },
   field: {
     minHeight: 56,
     justifyContent: 'center',
@@ -58,7 +50,7 @@ const styles = StyleSheet.create({
   },
   input: { ...type.bodyLarge, paddingVertical: 0, paddingRight: 40, color: color.onSurface },
   clearName: { position: 'absolute', right: 4 },
-  // Under the keypad, on the panel's color: the keypad's padding gives the 16dp above.
+  // Under the keypad, on the panel's color: the keypad's padding gives the 12dp above.
   dock: { paddingHorizontal: 24, paddingBottom: 16, backgroundColor: color.surfaceContainer },
   docked: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   save: {

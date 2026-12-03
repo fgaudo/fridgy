@@ -227,7 +227,7 @@ const children = {
     tell: (state: State) => ({
       _tag: 'PageChanged',
       maybeNow: state.form._tag === 'Loading' ? Opt.none() : Opt.some(state.form.fields.now),
-      isLocked: state.form._tag !== 'Editing',
+      input: state.form._tag === 'Editing' ? 'Taken' : 'Locked',
     }),
   }),
   Snackbar: Tea.child(Snackbar),

@@ -14,7 +14,7 @@ import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as FridgeArbitrary from './children/fridge/program.test_arbitrary.ts'
 import type * as Fridge from './children/fridge/program.ts'
 import type { Lookup, LookupOutcome } from './name.ts'
-import { type Failure, type Message, type Phase, program, type State, type Step } from './program.ts'
+import { type Failure, type Message, type Phase, program, type State } from './program.ts'
 import type { Camera } from './scanner.ts'
 
 const Msg = Data.taggedEnum<Message>()
@@ -46,11 +46,25 @@ const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
 /** How far the keyboard covers the page: down most often, otherwise as tall as a keyboard. */
 export const keyboardInset = fc.oneof({ arbitrary: fc.constant(0), weight: 3 }, fc.integer({ min: 120, max: 400 }))
 
-/** What the page keeps in every phase, and its children that are always there. */
+/**
+ * The date of a product to be, and the page's time, which it was told. Digits are typed only once the clock has
+ * ticked: before, the date is as it started. Whether it takes input is the page's to tell: `stateOf` tells the date
+ * what the page's state gives.
+ */
+const dated: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, Expiration.State]> = ExpirationArbitrary.state
+  .filter((date) => Opt.isNone(date.maybeStored))
+  .map((date) =>
+    Opt.isSome(date.page.maybeNow)
+      ? [date.page.maybeNow, date] as const
+      : [Opt.none(), { ...date, date: { _tag: 'Kept' } }] as const
+  )
+
+/** What the page keeps in every phase, and its children. The fridge is there only while a product is acknowledged. */
 type World = Readonly<{
   facts: Omit<State, 'phase'>
   snackbar: Snackbar.State<Failure>
   fridge: Fridge.State
+  date: Expiration.State
 }>
 
 const world: fc.Arbitrary<World> = fc.tuple(
@@ -58,46 +72,30 @@ const world: fc.Arbitrary<World> = fc.tuple(
     maybeName: maybe(fc.oneof(fc.string(), fc.stringMatching(/^\d{8,13}$/))),
     camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
     lookup,
-    maybeNow: maybe(zoned),
     keyboardInset,
   }),
+  dated,
   SnackbarArbitrary.state(fc.constantFrom<Failure>('AddFailed', 'OrderNotKept')),
-  FridgeArbitrary.state,
-  fc.boolean(),
-).map(([facts, snackbar, fridge, keepsName]) => {
-  // The name is often the product's just added, as the page keeps it after adding one; when the lookup did not
-  // name the product, there is none.
-  const maybeName = facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed'
-    ? Opt.none()
-    : keepsName
-    ? Opt.orElse(Opt.map(FridgeArbitrary.lastIn(fridge.fridge), ({ name }) => name), () => facts.maybeName)
-    : facts.maybeName
-  return { facts: { ...facts, maybeName }, snackbar, fridge }
-})
+  FridgeArbitrary.away,
+).map(([facts, [maybeNow, date], snackbar, fridge]) => ({
+  // When the lookup did not name the product, there is none.
+  facts: {
+    ...facts,
+    maybeNow,
+    maybeName: facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed' ? Opt.none() : facts.maybeName,
+  },
+  snackbar,
+  fridge,
+  date,
+}))
 
-const whole = (
-  { facts, snackbar, fridge }: World,
-  phase: Phase,
-  maybeDate: Opt.Option<Expiration.State> = Opt.none(),
-): Whole =>
-  stateOf(program, { ...facts, phase }, {
-    Snackbar: snackbar,
-    Fridge: fridge,
-    ...Opt.match(maybeDate, { onNone: () => ({}), onSome: (date) => ({ Expiration: date }) }),
-  })
+const whole = ({ facts, snackbar, fridge, date }: World, phase: Phase): Whole =>
+  stateOf(program, { ...facts, phase }, { Snackbar: snackbar, Fridge: fridge, Expiration: date })
 
-/**
- * The date of a product to be, with the time its digits were typed around: a product is made, and the step reached,
- * only once the clock has ticked. Whether the form is locked is the page's to tell: `stateOf` tells the date what
- * the page's state gives.
- */
-const dated: fc.Arbitrary<readonly [DateTime.Zoned, Expiration.State]> = ExpirationArbitrary.state
-  .filter((date) => Opt.isNone(date.maybeStored) && Opt.isSome(date.page.maybeNow))
-  .map((date) => [Opt.getOrThrow(date.page.maybeNow), date] as const)
+/** The page once the clock has ticked: a product is made, and added, only then. */
+const ticked = world.filter(({ facts }) => Opt.isSome(facts.maybeNow))
 
-const ticked = (facts: World['facts'], now: DateTime.Zoned): World['facts'] => ({ ...facts, maybeNow: Opt.some(now) })
-
-export const naming = world.map((w) => whole(w, { _tag: 'Naming' }))
+export const editing = world.map((w) => whole(w, { _tag: 'Editing' }))
 
 // The scan emptied the name, and no answer has come yet. The scanner opened once the device could read barcodes,
 // and a camera that read the code has not failed.
@@ -113,28 +111,24 @@ export const scanning = fc.tuple(world, fc.constantFrom<Camera>('Available', 'Un
   whole({ ...w, facts: { ...w.facts, camera } }, { _tag: 'Scanning' })
 )
 
-export const dating = fc.tuple(world, dated).map(([w, [now, date]]) =>
-  whole({ ...w, facts: ticked(w.facts, now) }, { _tag: 'Dating' }, Opt.some(date))
+export const adding = fc.tuple(ticked, product).map(([w, product]) => whole(w, { _tag: 'Adding', product }))
+
+// The page under the fridge is the next product's: no name, no digits, which the page takes nothing to change.
+export const acknowledging = fc.tuple(ticked, FridgeArbitrary.there).map(([w, fridge]) =>
+  whole({
+    ...w,
+    facts: { ...w.facts, maybeName: Opt.none(), lookup: { _tag: 'Idle' } },
+    fridge,
+    date: { ...w.date, date: { _tag: 'Kept' } },
+  }, { _tag: 'Acknowledging' })
 )
 
-export const submitting = fc.tuple(world, dated, product, fc.constantFrom<Step>('Naming', 'Dating')).map((
-  [w, [now, date], product, from],
-) =>
-  whole(
-    { ...w, facts: ticked(w.facts, now) },
-    { _tag: 'Submitting', product, from },
-    from === 'Dating' ? Opt.some(date) : Opt.none(),
-  )
-)
-
-export const state: fc.Arbitrary<Whole> = fc.oneof(naming, lookingUp, scanning, dating, submitting)
+export const state: fc.Arbitrary<Whole> = fc.oneof(editing, lookingUp, scanning, adding, acknowledging)
 
 /** The page's own messages, as they may arrive. */
 export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.ScanRequested()),
   fc.constant(Msg.ScanClosed()),
-  fc.constant(Msg.DateRequested()),
-  fc.constant(Msg.DateDismissed()),
   fc.constant(Msg.Closed()),
   fc.constant(Msg.LookupCancelled()),
   fc.webUrl().map((url) => Msg.LinkPressed({ url })),
@@ -143,6 +137,7 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.string().map((value) => Msg.NameTyped({ value })),
   fc.constant(Msg.NameCleared()),
   fc.constant(Msg.Started()),
+  ExpirationArbitrary.message.map((message): Message => ({ _tag: 'Expiration', message })),
   zoned.map((now) => Msg.TimeChanged({ now })),
   keyboardInset.map((inset) => Msg.KeyboardMoved({ inset })),
   fc.string().map((barcode) => Msg.Scanned({ barcode })),
