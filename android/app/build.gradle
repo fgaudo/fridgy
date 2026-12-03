@@ -17,9 +17,9 @@ react {
     codegenDir = file("../../node_modules/@react-native/codegen")
     cliFile = file("../../node_modules/react-native/cli.js")
     entryFile = file("../../src/entrypoints/native.tsx")
-    // Every variant embeds its bundle, compiled by hermesc: a debug build runs without Metro's server, as a release
-    // does.
-    debuggableVariants = []
+    // Every variant but `dev` embeds its bundle, compiled by hermesc: a debug build runs without Metro's server, as a
+    // release does. `dev` loads the JavaScript from Metro.
+    debuggableVariants = ["dev"]
     autolinkLibrariesWithApp()
 }
 
@@ -61,6 +61,15 @@ android {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+        // Development on a device (`bun run start`): the JavaScript comes from Metro and reloads on a save. An app of its
+        // own, beside the app and its data. React Native's plugin sets the cleartext placeholder on its own build types
+        // only, and Metro's server is plain HTTP.
+        dev {
+            initWith debug
+            applicationIdSuffix ".dev"
+            matchingFallbacks = ["debug"]
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
         }
         // The storage's check on op-sqlite (`bun run storage-check`): an app of its own, beside the app and its data,
         // whose bundle is the check's entry. It is built as the release is, R8 included, so that op-sqlite is checked

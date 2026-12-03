@@ -61,9 +61,31 @@ cd android && ./gradlew assembleDebug
 ```
 
 builds `android/app/build/outputs/apk/debug/app-debug.apk`, which `adb install` puts on a phone or an emulator.
-Every build carries its JavaScript bundle, compiled to Hermes bytecode: the app runs without Metro's server.
-Gradle runs on `JAVA_HOME`'s JDK (Android Studio's `jbr` is one). Add `-PreactNativeArchitectures=x86_64` to build
+Every build but `dev` carries its JavaScript bundle, compiled to Hermes bytecode: the app runs without Metro's
+server. Gradle runs on `JAVA_HOME`'s JDK (Android Studio's `jbr` is one). Add `-PreactNativeArchitectures=x86_64` to build
 for the emulator only, in a fraction of the time.
+
+### Develop on a device
+
+The `dev` build loads the JavaScript from Metro, over USB, and reloads it when a file is saved: Gradle runs again
+only after a change of the native side. It is an app of its own, "Fridgy dev" (`net.gaudo.fridgy.dev`), beside the
+app and its data.
+
+```bash
+cd android && ./gradlew installDev
+```
+
+```bash
+adb reverse tcp:8081 tcp:8081
+```
+
+```bash
+bun run start
+```
+
+`adb reverse` lasts until the device is unplugged. A view is a function, not a React component, so a change to one
+reloads the whole app rather than refreshing it in place: the page shown and the text typed are lost, the stored
+products are not.
 
 The app needs Android 10 (API 29). Its pages are laid out for a screen 320dp wide with 640dp between the system
 bars, which every page fits without scrolling: a page scrolls when the screen is shorter than it, as the keyboard
@@ -78,6 +100,7 @@ is tested, and why a release is checked where it is, in [`docs/testing.md`](docs
 | `bun run typecheck`               | Type-check the project                                                                                  |
 | `bun run test`                    | Run the tests                                                                                           |
 | `bun run lint`                    | Lint, including the import boundaries and the order of imports, and warn about deprecated APIs          |
+| `bun run start`                   | Start Metro, which serves the JavaScript to the `dev` build                                             |
 | `bun run storage-check`           | Check op-sqlite, the phone's engine, on the device or emulator that `adb` reaches (`docs/testing.md`)   |
 | `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                     |
 | `bunx dprint fmt <files>`         | Format the files you changed; CI checks the whole tree with `bunx dprint check`                         |

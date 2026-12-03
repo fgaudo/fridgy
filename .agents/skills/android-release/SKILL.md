@@ -11,8 +11,8 @@ commands.
 ## Build
 
 The Android project is `android/`, React Native's own, whose Gradle plugin bundles the JavaScript of
-`src/entrypoints/native.tsx` with Metro and compiles it to Hermes bytecode. Every variant carries its bundle
-(`debuggableVariants = []` in `android/app/build.gradle`): no build needs Metro's server.
+`src/entrypoints/native.tsx` with Metro and compiles it to Hermes bytecode. Every variant but `dev` carries its bundle
+(`debuggableVariants = ["dev"]` in `android/app/build.gradle`): no other build needs Metro's server.
 
 ```bash
 cd android && ./gradlew assembleDebug
@@ -25,7 +25,10 @@ cd android && ./gradlew bundleRelease
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`, signed with React Native's public debug key;
 the release, an unsigned AAB in `android/app/build/outputs/bundle/release/`, minified by R8. A third build type,
 `storageCheck`, is the storage's check (`bun run storage-check`, `docs/testing.md`): the release's build, signed
-with the debug key, of `src/entrypoints/storage-check.tsx`, under its own application id, never released. Gradle
+with the debug key, of `src/entrypoints/storage-check.tsx`, under its own application id, never released. A
+fourth, `dev`, is the debug build without its bundle, under `.dev`: it loads the JavaScript from Metro (`bun run start`, after `adb reverse tcp:8081 tcp:8081`), at the module
+`src/entrypoints/native` that `MainApplication.kt` names, and reloads on a save (README, "Develop on a device"). It
+is for writing code, never for judging speed or a release. Gradle
 runs on `JAVA_HOME`'s JDK, a 21 (Android Studio's `jbr`, or a distribution's), and installs the NDK the native modules need
 on the first build. Without Android Studio, the SDK comes from its command-line tools: `android sdk install`
 (`sdkmanager` is deprecated; `--no-metrics` keeps it from reporting usage to Google) takes `platform-tools`,

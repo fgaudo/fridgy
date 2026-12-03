@@ -14,6 +14,8 @@ class MainApplication : Application(), ReactApplication {
   override val reactHost: ReactHost by lazy {
     getDefaultReactHost(
       context = applicationContext,
+      // Where Metro finds the entry, for the `dev` build. The other builds load their embedded bundle.
+      jsMainModulePath = "src/entrypoints/native",
       packageList =
         PackageList(this).packages.apply {
           // The app's own native code, which autolinking does not see: it links libraries.
