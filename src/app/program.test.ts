@@ -139,7 +139,7 @@ const addMilk = Effect.fnUntraced(function*(user: User) {
 })
 
 /**
- * Adds Salt, which never expires, then Milk, which expires at the end of 2099, under the first and the second id.
+ * Adds Salt, which never expires, then Milk, which expires at the end of 2050, under the first and the second id.
  * Home lists Milk first, as the storage orders them.
  */
 const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
@@ -151,7 +151,7 @@ const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [typeName('Milk'), requestDate])
   // The date reads its order as the second step is shown.
   yield* hearOrder(user, 'DMY')
-  yield* typeDay(user, day('2099-12-31'))
+  yield* typeDay(user, day('2050-12-31'))
   yield* user.send(addProduct)
   const milk = productAdded(yield* user.run(isAdd))
   yield* back(user)

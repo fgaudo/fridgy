@@ -69,7 +69,7 @@ const typedDigits = (maybeStored: Opt.Option<Product.Product>, now: DateTime.Zon
   })
 }
 
-// The day picked is often one the digits name, and sometimes one they no longer do, as after the time or the
+// The day picked is often one offered, and sometimes one no longer offered, as after the time or the
 // order changed, or none.
 const typed = (
   maybeStored: Opt.Option<Product.Product>,
@@ -79,12 +79,14 @@ const typed = (
   fc.tuple(typedDigits(maybeStored, now), fc.constantFrom('offered', 'other', 'none'), fc.nat(), day).map((
     [digits, picked, index, other],
   ): DateForm => {
-    const offered = DigitDateEntry.offered(
-      { ...DigitDateEntry.empty, digits },
-      Day.fromDateTime(now),
-      order,
-      isAllowed(maybeStored, now),
-    )
+    const offered = DigitDateEntry.readingsOf(
+      DigitDateEntry.offered(
+        { ...DigitDateEntry.empty, digits },
+        Day.fromDateTime(now),
+        order,
+        isAllowed(maybeStored, now),
+      ),
+    ).map(({ date }) => date)
     const maybeChosenDate = picked === 'offered' && offered.length > 0
       ? Opt.fromNullishOr(offered[index % offered.length])
       : picked === 'other'

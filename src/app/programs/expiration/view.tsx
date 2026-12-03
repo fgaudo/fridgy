@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
   typing: { minHeight: 28, alignItems: 'center', justifyContent: 'center' },
   digits: { ...type.titleLarge, letterSpacing: 2, color: color.onSurface },
   typingText: { ...type.bodyMedium, textAlign: 'center', color: color.onSurfaceVariant },
-  // As tall as "Expires on" and two dates, the most the digits name: nothing moves as a second comes or goes.
+  // As tall as "Expires on" and two dates, the most offered: nothing moves as a second comes or goes.
   result: { alignSelf: 'stretch', minHeight: 16 + 2 * (8 + 56), gap: 8 },
   dates: { gap: 8 },
   // The chosen toggle's container, a layer of its own: it fades in and out as the choice moves.
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
   orderLabel: { ...type.labelLarge },
 })
 
-/** A day the digits name, as a toggle: its parts typed in full, those its reading adds dimmer. */
+/** A day offered, as a toggle: its parts typed in full, those its reading adds dimmer. */
 const toggle = ({ date, parts, choice }: DateChoice, isLocked: boolean, dispatch: Tea.Dispatch<Message>) => {
   const { on } = handlers(dispatch)
   const maybeChoose = choice._tag === 'Offered' ? choice.maybeChoose : Opt.none()

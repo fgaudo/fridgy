@@ -82,11 +82,15 @@ const allows = (s: State, now: DateTime.Zoned) =>
   })
 
 /** The days the digits name, read in the order in use from the time the page told, that the product may expire on. */
-const offeredDates = (s: State): ReadonlyArray<Day.Day> =>
+const offeredOf = (s: State): DigitDateEntry.Offered =>
   Opt.match(Opt.all([s.page.maybeNow, s.maybeOrder]), {
-    onNone: () => [],
+    onNone: () => ({ _tag: 'Nothing' }),
     onSome: ([now, order]) => DigitDateEntry.offered(entryShown(s), Day.fromDateTime(now), order, allows(s, now)),
   })
+
+/** The days offered, in the order shown. */
+const offeredDates = (s: State): ReadonlyArray<Day.Day> =>
+  DigitDateEntry.readingsOf(offeredOf(s)).map(({ date }) => date)
 
 /** Whether more digits typed after those shown can name a day the product may expire on. */
 const canCompleteDate = (s: State) =>
@@ -103,7 +107,7 @@ const leadsToADay = (s: State, digits: string) =>
       DigitDateEntry.canComplete({ ...DigitDateEntry.empty, digits }, Day.fromDateTime(now), order, allows(s, now)),
   })
 
-const namedDate = (s: State) => DigitDateEntry.named(entryShown(s), offeredDates(s))
+const namedDate = (s: State) => DigitDateEntry.named(entryShown(s), offeredOf(s))
 
 /** Whether the keypad, the chips and the segments take a press: the form unlocked, the order known. */
 const takesInput = (s: State) => !s.page.isLocked && Opt.isSome(s.maybeOrder)
@@ -407,6 +411,12 @@ test('the arbitrary states cover every case', () => {
   expect(choices.some(({ parts }) => parts.every((part) => part.added === ''))).toBe(true)
   expect(choices.some(({ parts }) => parts.some((part) => part.typed !== '' && part.added !== ''))).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Chosen')).toBe(true)
+  expect(
+    models.some((model) =>
+      model.result._tag === 'Choosing' && model.result.choices.length === 2
+      && model.result.choices.some((choice) => choice.choice._tag === 'Chosen')
+    ),
+  ).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Offered' && Opt.isSome(choice.choice.maybeChoose)))
     .toBe(true)
   expect(states.some((s) => program.output(s)._tag === 'On')).toBe(true)
@@ -601,12 +611,12 @@ describe('the model', () => {
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })
     })
 
-    // Today is 28 October 2026: `1` names November 1 alone; `11` November 11, or January 1.
+    // Today is 28 October 2026: `10` names November 10 alone; `11` November 11, or January 1.
     test('shows the one day the digits name chosen, and the days to pick when they name several, their parts typed apart', () => {
-      expect(strip(typed('1'))).toEqual({
+      expect(strip(typed('10'))).toEqual({
         _tag: 'Choosing',
         choices: [
-          choice(day('2026-11-01'), [typedPart('day', '01'), addedPart('month', '11'), addedPart('year', '26')]),
+          choice(day('2026-11-10'), [typedPart('day', '10'), addedPart('month', '11'), addedPart('year', '26')]),
         ],
       })
       expect(strip(typed('11'))).toEqual({
@@ -622,6 +632,90 @@ describe('the model', () => {
           choice(day('2027-05-11'), [addedPart('year', '27'), typedPart('month', '05'), typedPart('day', '11')]),
         ],
       })
+    })
+
+    // `1` names November 1, and begins November 10 to 19; `121` names January 12, and begins November 12.
+    test('shows the day the digits name chosen, then the nearest day their last part of one digit begins, to pick', () => {
+      expect(strip(typed('1'))).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(day('2026-11-01'), [typedPart('day', '01'), addedPart('month', '11'), addedPart('year', '26')]),
+          choice(
+            day('2026-11-10'),
+            [begunPart('day', '1', '0'), addedPart('month', '11'), addedPart('year', '26')],
+            false,
+          ),
+        ],
+      })
+      expect(strip(typed('121'))).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(day('2027-01-12'), [typedPart('day', '12'), typedPart('month', '01'), addedPart('year', '27')]),
+          choice(
+            day('2026-11-12'),
+            [typedPart('day', '12'), begunPart('month', '1', '1'), addedPart('year', '26')],
+            false,
+          ),
+        ],
+      })
+      expect(strip({ ...typed('012'), maybeOrder: Opt.some('MDY') })).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(day('2027-01-02'), [typedPart('month', '01'), typedPart('day', '02'), addedPart('year', '27')]),
+          choice(
+            day('2027-01-20'),
+            [typedPart('month', '01'), begunPart('day', '2', '0'), addedPart('year', '27')],
+            false,
+          ),
+        ],
+      })
+      expect(strip({ ...typed('27011'), maybeOrder: Opt.some('YMD') })).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(day('2027-01-01'), [typedPart('year', '27'), typedPart('month', '01'), typedPart('day', '01')]),
+          choice(
+            day('2027-01-10'),
+            [typedPart('year', '27'), typedPart('month', '01'), begunPart('day', '1', '0')],
+            false,
+          ),
+        ],
+      })
+    })
+
+    test('concludes on the day the digits name until the day begun is picked, then on it', () => {
+      expect(program.output(typed('1'))).toEqual(Out.On({ day: day('2026-11-01') }))
+      const picked = step(Msg.DateChosen({ date: day('2026-11-10') }), typed('1')).after
+      expect(program.output(picked)).toEqual(Out.On({ day: day('2026-11-10') }))
+      expect(makeModel(picked).result).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(
+            day('2026-11-01'),
+            [typedPart('day', '01'), addedPart('month', '11'), addedPart('year', '26')],
+            false,
+          ),
+          choice(day('2026-11-10'), [begunPart('day', '1', '0'), addedPart('month', '11'), addedPart('year', '26')]),
+        ],
+      })
+    })
+
+    // A year of two digits is read from 50 years before today's to 49 after: in 2099, `01` is 2101.
+    test('at the turn of a century, takes the digits of a year of the next one, and not those of a year past', () => {
+      const late: State = {
+        ...toBe,
+        page: {
+          ...toBe.page,
+          maybeNow: Opt.some(DateTime.makeZonedUnsafe('2099-12-03T12:00:00Z', { timeZone: 'Europe/Rome' })),
+        },
+      }
+      expect(strip(typed('010201', late))).toEqual({
+        _tag: 'Choosing',
+        choices: [
+          choice(day('2101-02-01'), [typedPart('day', '01'), typedPart('month', '02'), typedPart('year', '01')]),
+        ],
+      })
+      expect(rejects(Msg.DigitTyped({ digit: '0' }), typed('0102', late))).toBe(false)
+      expect(rejects(Msg.DigitTyped({ digit: '9' }), typed('0102', late))).toBe(true)
     })
 
     test('spells the untouched stored date out in any order, and that a new date changes it', () => {

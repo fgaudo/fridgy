@@ -49,13 +49,26 @@ room:
 - **Which days** (`DigitDateEntry.offered`, decided with the owner on 3 December 2026):
   - **two only where the digits read as a day and a month either way, neither with a year**: `12` (the 12th or
     February 1), `112` (December 1 or February 11). Neither is chosen until a tap picks one, and "Add" waits;
-  - **otherwise one, chosen already**, so that the fewest taps add it: the nearest day the digits name (`1212` is
-    December 12, not February 1, 2012), or, while they name none, the nearest day ahead that more digits would
+  - **otherwise the nearest day the digits name, chosen already**, so that the fewest taps add it: `1212` is
+    December 12, not February 1, 2012. A single digit names the next such day of the month (`1`, the 1st);
+  - **then, where the part typed last is a day or a month of one digit, the day that part begins**: the nearest day
+    allowed that the same cut names with that part made two digits, beginning with that digit
+    (`DigitDates.nearestBegun`). On December 3, 2026, `1` offers January 1 and December 10 (`1▒`), `3` December 3
+    and 30, `121` January 12 and December 12 (`12/1▒`). Nothing is added where no day begins so (`4`: no day 40 to
+    49), nor where the part typed last is two digits (`10` is the 10th; `1/0▒` would be another cut). The day named
+    stays first and chosen, so the chosen toggle does not move and "Add" adds it; a tap picks the day begun;
+  - **while they name none, the nearest day ahead that more digits would**, chosen
     (`DigitDates.nearestCompletion`): `344` shows `03 / 04 / 40`, its `0` inferred, and "Add" adds April 3, 2040;
-    `12124` shows `12 / 12 / 40`. A single digit names the next such day of the month (`1`, the 1st).
-- **A year is typed in two digits**, of this century, and only so: a date is six digits at most (`DDMMYY`). No
-  expiration is a century away, and the year then looks the same wherever it is shown, typed or inferred. Decided
-  with the owner on 3 December 2026. The stored date spelled out in Edit keeps its four, as text.
+    `12124` shows `12 / 12 / 40`.
+  - **No reading has to be offered for its day to be reachable.** Six digits (`DDMMYY`) always read one way, so
+    every day allowed can be typed whole; the shorter forms are shortcuts. In 2099, `1201` shows January 12, 2100,
+    and February 1, 2101 is typed `010201`.
+- **A year is typed in two digits**, and only so: a date is six digits at most (`DDMMYY`). The two digits name the
+  year that ends in them from 50 years before today's year to 49 after it: in 2026, `27` is 2027, `12` is 2012 and
+  `76` is 1976; in 2099, `01` is 2101. The window slides with today, so a year can always be typed, and the year
+  looks the same wherever it is shown, typed or inferred. A past year is ruled out by the days the page allows, not
+  by the window: the page that edits a product still takes one, to correct a typo. Decided with the owner on
+  3 December 2026. The stored date spelled out in Edit keeps its four, as text.
 - **The chosen toggle** has the container `surfaceContainerHighest`, its text as when it is not. Measured on both
   schemes: the digits typed at 9.9:1 at the least on it, those inferred at 4.9:1, on it as on the surface.
   `secondaryContainer`, tried first, left the inferred digits at 1.4:1 in the dark scheme.
@@ -145,6 +158,8 @@ for the room for two and the digits held back; the result is not yet seen there.
   or February 1, still showed one reading before the user picked. Digits that read two ways have no one cut.
 - **Two digits a part** (`0304` for April 3), which makes every count of digits read one way: more taps for the
   dates typed most, which the owner ruled out.
+- **A year of this century** (`2000 + YY`), the first rule: from 2100 on, no date with a year could have been
+  typed.
 - **Spelling the date out in Add products**: the toggles show the parts typed apart from those inferred, which a
   spelled date cannot.
 
@@ -156,5 +171,8 @@ for the room for two and the digits held back; the result is not yet seen there.
   then the room around a centered block; never a gap, and nothing that appears or vanishes with the height.
 - `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
   `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
-- `src/libs/dates/digit-dates.ts`: a year is two digits; `MAX_DIGITS` is six.
+- `src/libs/dates/digit-dates.ts`: a year is two digits, read in a window that slides with today; `MAX_DIGITS` is
+  six.
+- `src/libs/dates/digit-date-entry.ts`: `offered` gives each day with how the digits fall in its parts, and the day
+  begun after the day named; `named` is the day named, first, no longer the only day offered.
 - `edit-product.md`: the date's description ("The page", "The date"), and the clear key.

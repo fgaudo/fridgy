@@ -14,7 +14,7 @@ import { DateOrderStore } from '#infrastructure/storage/date-order.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as DigitDateEntry from '#libs/dates/digit-date-entry.ts'
-import * as DigitDates from '#libs/dates/digit-dates.ts'
+import type * as DigitDates from '#libs/dates/digit-dates.ts'
 
 export type { Digit } from '#libs/dates/digit-date-entry.ts'
 
@@ -55,7 +55,7 @@ export type Message = Data.TaggedEnum<{
   DigitErased: object
   /** The backspace, held: erases every digit. */
   DateCleared: object
-  /** Picks, among the days the digits name, the one the product expires on. */
+  /** Picks, among the days offered, the one the product expires on. */
   DateChosen: { date: Day.Day }
   /** The order's key: the order the digits are read in, kept for every date to come. */
   OrderPicked: { order: DateOrder.DateOrder }
@@ -102,8 +102,7 @@ export type Key = 'date-order'
 export type DatePart = Readonly<{ field: DateOrder.Field; typed: string; added: string }>
 
 /**
- * A day the digits name, as its parts in the order in use: the chosen one, or one to pick while the date takes
- * input.
+ * A day offered, as its parts in the order in use: the chosen one, or one to pick while the date takes input.
  */
 export type DateChoice = Readonly<{
   date: Day.Day
@@ -142,7 +141,7 @@ export type Model = Readonly<{
   }>
   /**
    * The date they name: nothing until the order is known; the order's placeholders while they name no day yet; the
-   * untouched stored date; the days they name, the one named chosen; or that they name none, and no digits typed
+   * untouched stored date; the days offered, the one named chosen; or that they name none, and no digits typed
    * after them can.
    */
   result: Data.TaggedEnum<{
@@ -180,10 +179,10 @@ const isAllowed = (state: State, now: DateTime.Zoned): (date: Day.Day) => boolea
 /** What reading the digits needs: none until the page has told the time and the setting the order. */
 const maybeReading = (state: State) => Opt.all({ now: state.page.maybeNow, order: state.maybeOrder })
 
-/** The days the digits name, read in the order in use, on which the product may expire. */
-const offeredDates = (state: State): ReadonlyArray<Day.Day> =>
+/** The days offered, read in the order in use, among those the product may expire on. */
+const offeredOf = (state: State): DigitDateEntry.Offered =>
   Opt.match(maybeReading(state), {
-    onNone: () => [],
+    onNone: () => ({ _tag: 'Nothing' }),
     onSome: ({ now, order }) =>
       DigitDateEntry.offered(entryOf(state), Day.fromDateTime(now), order, isAllowed(state, now)),
   })
@@ -196,8 +195,8 @@ const canCompleteDate = (state: State): boolean =>
       DigitDateEntry.canComplete(entryOf(state), Day.fromDateTime(now), order, isAllowed(state, now)),
   })
 
-/** The day the typed digits name: the one picked, while they still name it, or else the only one they name. */
-const maybeNamedDate = (state: State): Opt.Option<Day.Day> => DigitDateEntry.named(entryOf(state), offeredDates(state))
+/** The day the typed digits name: the one picked, while they still name it, or else the one offered named. */
+const maybeNamedDate = (state: State): Opt.Option<Day.Day> => DigitDateEntry.named(entryOf(state), offeredOf(state))
 
 /**
  * Whether the keypad takes a key: while the page's form is not locked, once the order is known. The stored date
@@ -242,30 +241,8 @@ const erasing = removing(DigitDateEntry.eraseDigit)
 
 const clearing = removing(DigitDateEntry.clear)
 
-/**
- * The parts of `date` as the digits fall in them: as `digits` name it, or as they begin it, when it is the nearest
- * day more digits would name. A part typed whole is shown in two digits.
- */
-const partsOf = (
-  digits: string,
-  date: Day.Day,
-  today: Day.Day,
-  order: DateOrder.DateOrder,
-  isAllowed: (date: Day.Day) => boolean,
-): ReadonlyArray<DatePart> => {
-  const none: DigitDates.Part = { typed: '', length: 0 }
-  const parts = Opt.match(DigitDates.readingOf(digits, date, today, order), {
-    onSome: (fields): Readonly<Record<DateOrder.Field, DigitDates.Part>> => ({
-      day: { typed: fields.day, length: fields.day.length },
-      month: { typed: fields.month, length: fields.month.length },
-      year: { typed: fields.year, length: fields.year.length },
-    }),
-    onNone: () =>
-      Opt.match(DigitDates.nearestCompletion(digits, today, order, isAllowed), {
-        onNone: () => ({ day: none, month: none, year: none }),
-        onSome: (completion) => completion.parts,
-      }),
-  })
+/** The parts of a day offered, in the order in use, as the digits fall in them. A part typed whole is two digits. */
+const partsOf = ({ date, parts }: DigitDates.Reading, order: DateOrder.DateOrder): ReadonlyArray<DatePart> => {
   const values = Day.toParts(date)
   return DateOrder.fieldsIn[order].map((field): DatePart => {
     const { typed, length } = parts[field]
@@ -346,7 +323,7 @@ export const program = make({
 
     DateCleared: () => (state) => keyed(state, clearing),
 
-    DateChosen: ({ date }) => (state) => keyed(state, onEntry(DigitDateEntry.choose(date, offeredDates(state)))),
+    DateChosen: ({ date }) => (state) => keyed(state, onEntry(DigitDateEntry.choose(date, offeredOf(state)))),
 
     // Only another order than the one in use. The order applies at once, and is kept for the dates to come: the
     // setting then reports it back, unchanged. Typed digits are cleared: read in another order, they could name
@@ -394,24 +371,23 @@ export const program = make({
 
   makeModel: (state) => {
     const entry = entryOf(state)
-    const offered = offeredDates(state)
+    const offered = offeredOf(state)
     const maybeNamed = DigitDateEntry.named(entry, offered)
     const isTaking = takesInput(state)
     const held = <A>(maybeKeyed: Opt.Option<A>) => isTaking ? maybeKeyed : Opt.none()
-    const choices = Opt.match(state.page.maybeNow, {
+    const choices = Opt.match(state.maybeOrder, {
       onNone: () => [],
-      onSome: (now) =>
-        Opt.match(state.maybeOrder, {
-          onNone: () => [],
-          onSome: (order) =>
-            offered.map((day): DateChoice => ({
-              date: day,
-              parts: partsOf(entry.digits, day, Day.fromDateTime(now), order, isAllowed(state, now)),
-              choice: Opt.contains(maybeNamed, day)
-                ? { _tag: 'Chosen' }
-                : { _tag: 'Offered', maybeChoose: isTaking ? Opt.some(Message.DateChosen({ date: day })) : Opt.none() },
-            })),
-        }),
+      onSome: (order) =>
+        DigitDateEntry.readingsOf(offered).map((reading): DateChoice => ({
+          date: reading.date,
+          parts: partsOf(reading, order),
+          choice: Opt.contains(maybeNamed, reading.date)
+            ? { _tag: 'Chosen' }
+            : {
+              _tag: 'Offered',
+              maybeChoose: isTaking ? Opt.some(Message.DateChosen({ date: reading.date })) : Opt.none(),
+            },
+        })),
     })
     const isKept = state.date._tag === 'Kept' && Opt.isSome(state.maybeStored)
     return {

@@ -68,8 +68,11 @@ const expiresAt = (expirationDate: Day.Day, zone: DateTime.TimeZone) =>
   Day.startIn(Day.addDays(expirationDate, 1), zone)
 
 /** Whether a product created at `creationDate` may expire on `expirationDate`: not before its creation's day there. */
-export const canExpireOn = (creationDate: DateTime.Zoned) => (expirationDate: Day.Day): boolean =>
-  Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, Day.fromDateTime(creationDate))
+export const canExpireOn = (creationDate: DateTime.Zoned): (expirationDate: Day.Day) => boolean => {
+  // Read once: it is asked of many days in a row.
+  const creationDay = Day.fromDateTime(creationDate)
+  return (expirationDate) => Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, creationDay)
+}
 
 /**
  * A new product, from what the user entered, created at `creationDate` in the zone the expiration was named in;
@@ -95,9 +98,15 @@ export const make = (
  * Whether `product`, edited in `zone`, may expire on `expirationDate`: not before its creation's day there, nor
  * before the day it expires on already, which may have been set in a zone further west.
  */
-export const canBeEditedToExpireOn = (product: Product, zone: DateTime.TimeZone) => (expirationDate: Day.Day) =>
-  canExpireOn(DateTime.setZone(product.creationDate, zone))(expirationDate)
-  || Opt.exists(product.maybeExpirationDate, (date) => Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, date))
+export const canBeEditedToExpireOn = (
+  product: Product,
+  zone: DateTime.TimeZone,
+): (expirationDate: Day.Day) => boolean => {
+  const canExpire = canExpireOn(DateTime.setZone(product.creationDate, zone))
+  return (expirationDate) =>
+    canExpire(expirationDate)
+    || Opt.exists(product.maybeExpirationDate, (date) => Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, date))
+}
 
 /** `product` with the name and the expiration edited in `zone`; `None` when they break a rule of a product. */
 export const edit = (
