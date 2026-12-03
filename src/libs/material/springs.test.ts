@@ -48,10 +48,13 @@ describe('a spring curve', () => {
     }))
   })
 
-  test('jumps to its end by less than 2%, where it is cut on settling within 1%', () => {
+  test('jumps to its end by no more than its 1% threshold, grown over one point\'s interval', () => {
     fc.assert(fc.property(anySpring, (spring) => {
       const { points } = curveOf(spring)
-      expect(Math.abs(1 - (points.at(-2) ?? 0))).toBeLessThan(0.02)
+      // The point before the end is up to 1/120 s before settling.
+      // No spring's offset shrinks faster than its natural frequency, √stiffness.
+      const bound = 0.01 * Math.exp(Math.sqrt(spring.stiffness) / 120)
+      expect(Math.abs(1 - (points.at(-2) ?? 0))).toBeLessThan(bound)
     }))
   })
 
