@@ -454,6 +454,8 @@ export const snackbar = (model: Model, dispatch: Dispatch<Message>): ReactNode |
                 <Touchable
                   accessibilityRole='button'
                   androidRipple={{ color: pressed.inversePrimary }}
+                  // 40dp tall, as Material's text button; its touch target is 48dp, the snackbar's height.
+                  hitSlop={{ top: 4, bottom: 4 }}
                   style={styles.snackbarAction}
                   onPress={on(undo)}
                 >
