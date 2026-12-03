@@ -23,91 +23,11 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### 1. The date entry, seen on the owner's phone
-
-**Model and effort.** Opus 5.5, `medium`: a look, and what it finds.
-
-**Depends on** nothing. It comes before step 2, which sees the views as the steps before it leave them.
-
-**Why.** The date entry was redrawn on 3 December 2026 as [`docs/date-entry.md`](docs/date-entry.md) says: the days
-the digits name as toggles, the digits over the keys, a digit that leads to no date held back. The owner chose the
-toggles on their phone the same day; the last of it, the room for two and the digits held back, was installed there
-over the one before, its products kept, and is not yet seen.
-
-**How.** The owner looks at both pages on the phone, in both themes. Open:
-
-- **The sizes that fit the reference.** Both pages fit it since 3 December 2026, with a day offered 44dp tall in
-  32sp and a key 48dp on the reference, which the owner chose from mockups (`docs/add-products.md`, "On the
-  reference"). On the phone the keys grow, and the days do not: the owner judges them there.
-- **The page that adds products, on one screen** (`docs/add-products.md`): the keyboard that never opens by
-  itself, and the tap on the name that a typed product costs; "Scan" beside "Add"; the acknowledgement and its length
-  (`docs/product-flight.md`), seen on the emulator only.
-- **The fridge's inside in the dark theme.** `surfaceContainerLowest`, meant as the lightest surface under any disc,
-  is the darkest there: the disc reads on it, on the emulator. The owner judges whether it should be lit.
-- **A scan and its lookup**, which the emulator's camera cannot read: the name read-only while it looks up, with
-  the cancel inside the circular indicator in the field's trailing place, the digits typed meanwhile, and "Scan"
-  and "Add" off.
-- **The backspace held clears without vibrating.** `docs/haptics.md` gives a long press `LongPress`; on a key,
-  whether it should is the owner's to decide.
-
-**Done when** the owner has looked on the phone, what was found is fixed or written here as a step, and the phone is
-added to "Seen" in `docs/date-entry.md` and to `docs/add-products.md`.
-
-### 2. The app on effect-tea 0.10.0, seen on the emulator
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** step 1. It comes last of the steps that change a view, as the owner decided on 26 November
-2026: the views are seen once, as the steps before it leave them.
-
-**Why.** The moves to 0.9.0 and to 0.10.0 changed every program and every view, and were checked by the tests,
-the typecheck, Metro's bundle and Hermes' bytecode alone. No test sees what a view draws, nor what the platform
-does with it (`docs/testing.md`).
-
-**How.** As the `android-release` skill says, on a debug build and then a release. What changed, and what to look
-at:
-
-- **Home's scroll.** The heights, the offset and the end of a scroll are messages that the view fills, where they
-  were inputs: the bar collapses and snaps, the add button shrinks while the list scrolls, a change of the font
-  size or of the screen draws the list anew at its top, and Home comes back from a page where it rested.
-- **The name's field**, in both pages, controlled since 2 December 2026 and typed into on the owner's phone (the
-  `views` skill): typing, a clearing that keeps the keyboard up, a scan that replaces the name, a key typed just
-  before "Add" and "Save". After a product found the field is no longer focused, where its key made it anew and
-  focused it before: the owner judges whether the keyboard should come up there.
-- **The date**, drawn in two pieces by one view for both pages (`src/app/programs/expiration/view.tsx`): the
-  result with "Expires on", and the keypad with the digits over it, which each page places as `docs/date-entry.md`
-  says, the keypad on a panel whose color reaches under the navigation bar. Its keys take nothing until the order
-  is read, a moment after the date is first shown: nothing should be seen of it, the result and the digits blank. On `EditProduct` the date is
-  there from the page's start, and reads the order while the page waits for the clock: the fields come at the
-  first tick. On `AddProducts` it is one child for the visit, which a product added starts anew (`Restarted`): the
-  next product has no digits, the order kept; and held while the page waits, its keys drawn as they will take.
-- **The fridge**, drawn by its own view (`src/app/children/add-products/children/fridge/view.tsx`) on a layer over
-  the window, as `docs/product-flight.md` draws it.
-- **The snackbars** of the three pages, and "Undo". One stands from when it was told: Home's, hidden under a page
-  past its time, is gone when Home is back.
-- **A page opened twice.** Each visit is another instance of the page, drawn under its number
-  (`src/app/view.tsx`): the second shows nothing of the first, its fields' text included.
-- **The back button**, which the root alone observes since 0.10.0, and tells to the page shown
-  (`src/app/program.ts`), where each program that had something to close observed it. On Home: it closes the menu,
-  clears the selection, is held while the selection is deleted, and with nothing open leaves the app. Over Home:
-  it closes the scanner of `AddProducts` first, leaves each page, the acknowledgement of a product added included,
-  and is held while a product is added or saved. To look at closely: the button is held by the platform exactly while the root observes it
-  (`back-button.react-native.ts`), so a press right after a page opens, right after the last thing on Home closes,
-  and the first press after the app comes back from the background.
-- **The links**, About's and the attribution of a product found: each opens its page, through a command
-  (`src/infrastructure/links/`).
-- **The root that draws.** The system theme changed while a page over Home is shown keeps that page
-  (`src/entrypoints/native.tsx` starts the program itself, for this). The crash screen, the cause it tells,
-  and its restart.
-
-**Done when** each item above was seen on the emulator, on a debug build and on a release, and what was found is
-fixed, or written here as a step; `docs/motion.md` and `docs/testing.md` say what was seen, and when.
-
-### 3. Home's scroll, seen on a phone
+### 1. Home's scroll, seen on a phone
 
 **Model and effort.** Opus 5.5, `medium`: a measurement, and no change to the code.
 
-**Depends on** step 2, for its release build and a scroll already seen on the emulator, and on the owner's phone.
+**Depends on** the owner's phone, and a release build made as the `android-release` skill says.
 
 **Why.** Every scroll event is a message through `update`, the root's `makeModel` and React; the twenty steps of
 `collapse` soften it. The runtime says what a step at each event costs, and that such a value is sent once, as its
@@ -199,7 +119,7 @@ The answers, so that they are not asked again:
   must be worked out before they can be followed ("A page over Home is a child by the number of its visit, never
   used again"). An agent reads the file at every session. To weigh: plain statements, one fact each, as the file
   asks of a comment. It is the owner's voice, so nothing changes it without the owner.
-- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet (step 2): the
+- **What the move to 0.9.0 changed for the user**, each decided in passing and seen on no screen yet: the
   keypad of a date takes no key until the order of its digits is read; the disc of a product entering the fridge
   is colored by the day it was added on, where it followed the clock during its flight.
 - **What the move to 0.10.0 changed for the user**, decided in passing too: on Home, with the menu open over a
