@@ -8,7 +8,8 @@ import * as Effect from 'effect/Effect'
 import * as FetchHttpClient from 'effect/http/FetchHttpClient'
 import * as Layer from 'effect/Layer'
 import * as References from 'effect/References'
-import { AppRegistry } from 'react-native'
+import { AppRegistry, StyleSheet } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import * as AppLayer from '#app/layer.ts'
@@ -73,14 +74,17 @@ start()
 // One provider measures the system bars and the other the keyboard, which the pages keep clear of. Both bars are
 // translucent, the app drawing under them: the keyboard's height is then the window's own inset, the navigation
 // bar it hides included, and a page keeps clear of the larger of the two. `preserveEdgeToEdge` keeps the library
-// from ever padding the content itself, even when disabled: the pages do.
+// from ever padding the content itself, even when disabled: the pages do. Gesture Handler's root lets each key of the
+// date's keypad follow its own finger (`docs/date-entry.md`).
 AppRegistry.registerComponent(
   'Fridgy',
   () => () => (
-    <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
-      <SafeAreaProvider>
-        <Root />
-      </SafeAreaProvider>
-    </KeyboardProvider>
+    <GestureHandlerRootView style={StyleSheet.absoluteFill}>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+        <SafeAreaProvider>
+          <Root />
+        </SafeAreaProvider>
+      </KeyboardProvider>
+    </GestureHandlerRootView>
   ),
 )

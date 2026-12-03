@@ -42,6 +42,7 @@
     "material-symbols": "^0.48.2",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-gesture-handler": "3.5.1",
     "react-native-keyboard-controller": "^1.22.9",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "^5.11.0",

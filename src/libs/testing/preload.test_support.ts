@@ -60,6 +60,8 @@ mock.module('react-native-reanimated', () => ({
   withTiming: (to: number) => to,
 }))
 
+mock.module('react-native-gesture-handler', () => ({ Touchable: 'GestureHandler.Touchable' }))
+
 mock.module('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }))
 
 mock.module('react-native-svg', () => ({ default: 'Svg', Circle: 'Circle' }))

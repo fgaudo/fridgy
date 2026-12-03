@@ -129,7 +129,9 @@ nothing appears or vanishes with the height (`docs/date-entry.md`). Wider than a
   font, as Android's own: decoration, so the element that holds an icon carries the label
   (`accessibilityLabel='More options'`), and an icon beside a label adds nothing;
 - what can be pressed is a `Pressable` with its role (`accessibilityRole='button'`) and its state
-  (`accessibilityState={{ disabled, selected }}`).
+  (`accessibilityState={{ disabled, selected }}`). Keys typed in a run, with two fingers (the date's keypad), are
+  Gesture Handler's `Touchable`, not `exclusive`: React Native's `Pressable` follows one finger at a time
+  (`docs/date-entry.md`).
 
 A look that Material or the app fixes is written once in `src/styles.ts`, never in a component under `src/libs/`,
 which knows nothing of the app. A line of layout stays in the view, written twice where two views draw it (the

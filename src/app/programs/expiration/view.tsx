@@ -3,6 +3,7 @@ import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
 import { View as Box, type ColorValue, Pressable, StyleSheet, Text } from 'react-native'
+import { Touchable } from 'react-native-gesture-handler'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
@@ -202,13 +203,15 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
     press: Control,
     hold: Control = off,
   ) => (
-    <Pressable
+    // Gesture Handler's button, not exclusive, on touch: each key follows its own finger, where React Native's
+    // `Pressable` follows one at a time and lost a key typed as the last one lifted (`docs/date-entry.md`). A screen
+    // reader's double tap is the one action declared, so it needs no reading of the event.
+    <Touchable
       key={id}
+      exclusive={false}
       accessibilityRole='button'
       accessibilityLabel={title}
       accessibilityState={{ disabled: press._tag !== 'Takes' }}
-      // On touch: a press on release was cancelled by a second finger (`docs/date-entry.md`). A screen reader's
-      // double tap is the one action declared, so it needs no reading of the event.
       accessibilityActions={activate}
       onAccessibilityAction={onPress(press, dispatch)}
       style={[styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }]}
@@ -216,7 +219,7 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
       onLongPress={onPress(hold, dispatch)}
     >
       {label}
-    </Pressable>
+    </Touchable>
   )
   const tintOf = (control: Control) => (isOn(control) ? color.onSurface : color.disabledContent)
   const tonal = { container: color.surfaceContainerHighest }

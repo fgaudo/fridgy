@@ -30,7 +30,7 @@ on the first build. Without Android Studio, the SDK comes from its command-line 
 `emulator`, `platforms/android-37.0`, `build-tools/37.0.0` and the AVD's image,
 `system-images/android-37.0/google_apis_playstore/x86_64`.
 `-PreactNativeArchitectures=x86_64` builds for the emulator only, in a fraction of the time. The native modules
-(op-sqlite, the safe area, the SVG of Home's rings) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
+(op-sqlite, the safe area, the SVG of Home's rings, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
 repository's root. The app's own, the camera that reads barcodes (CameraX and zxing-cpp, in
 `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`, registered in `MainApplication.kt`), is written on the
 interfaces that React Native's codegen makes from the specs in `src/infrastructure/barcode-camera`

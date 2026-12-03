@@ -14,7 +14,7 @@
         "name": "@effect/sql-sqlite-react-native",
         "description": "A SQLite toolkit for Effect"
     },
-    "@fgaudo/effect-tea@0.11.0": {
+    "@fgaudo/effect-tea@0.12.0": {
         "licenses": "MIT",
         "repository": "https://github.com/fgaudo/effect-tea",
         "publisher": "Francesco Gaudenzi",
@@ -111,6 +111,15 @@
         "copyright": "Copyright (c) 2014 Forbes Lindesay",
         "name": "promise",
         "description": "Bare bones Promises/A+ implementation"
+    },
+    "react-native-gesture-handler@3.5.1": {
+        "licenses": "MIT",
+        "repository": "https://github.com/software-mansion/react-native-gesture-handler",
+        "publisher": "Krzysztof Magiera",
+        "email": "krzys.magiera@gmail.com",
+        "copyright": "Copyright (c) 2016 Software Mansion <swmansion.com>",
+        "name": "react-native-gesture-handler",
+        "description": "Declarative API exposing native platform touch and gesture system to React Native"
     },
     "react-native-is-edge-to-edge@1.3.1": {
         "licenses": "MIT",
