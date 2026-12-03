@@ -52,10 +52,14 @@ src/
 │                        sources, timers (a zoned clock, a one-shot timer), Material's durations, branded numbers,
 │                        dates (a day of the calendar, with no zone; the orders of a date's digits, the days they
 │                        name, the rules of typing them on a keypad), test helpers, …
+├─ material/             Material's components, and the app's own, each drawn once (`#material/…`): functions that
+│                        draw one component from their arguments and its handlers, and know no model; and the
+│                        widgets that keep what a widget of the platform keeps (the `views` skill, "What is drawn
+│                        once"). Not there yet: `AGENTS.md`, "Known gaps"
 ├─ palette.generated.ts  the names of Material 3's color roles, whose values, per theme, are Android's resources;
 │                        both written by `bun run update-palette`
-└─ styles.ts             Material's look, which every view uses (`#styles`): the color roles, as Android's
-                         resources of the theme in use, the type scale, shapes, elevation and the icons
+└─ styles.ts             Material's tokens, which every view and component uses (`#styles`): the color roles, as
+                         Android's resources of the theme in use, the type scale, shapes, elevation and the icons
 ```
 
 The runtime of the Elm architecture is a library, an npm dependency:
@@ -79,9 +83,13 @@ file's name. A view draws an icon by its name (`icon` in `styles.ts`), which the
 
 ## Visibility
 
-Dependencies point inwards: `domain/` imports only `libs/`; `infrastructure/` the domain and `libs/`; `app/`
-all three, and `styles.ts` (`#styles`); the entrypoints everything; `libs/` knows nothing of the app. Within `app/`, visibility follows the
-role a file's name gives it. Biome's `noRestrictedImports` rule (`biome.json`) enforces all of it:
+Dependencies point inwards: `domain/` imports only `libs/`; `infrastructure/` the domain and `libs/`; `material/`
+only `libs/` and `styles.ts` (`#styles`); `app/` all of them; the entrypoints everything; `libs/` knows nothing of
+the app. Within `app/`, visibility follows the role a file's name gives it. Biome's `noRestrictedImports` rule
+(`biome.json`) is to enforce all of it, and what it lets through today is under "Known gaps" in `AGENTS.md`:
+
+- `styles.ts` is imported only by `app/`, `material/` and the entrypoints, and `material/` only by a `view.tsx`
+  and by the entrypoints: a program's other modules draw nothing;
 
 - inside `app/`, imports go downwards only: a program uses its own children, never a parent or a sibling, and a
   child only through its `program.ts` and `view.tsx`, at every depth, never through the modules of its concerns; and the infrastructure's services, which it

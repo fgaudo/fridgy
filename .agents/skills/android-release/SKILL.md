@@ -52,6 +52,22 @@ On Windows, a path longer than 260 characters breaks the native build (`ninja: F
 characters`): the C++ of a module is compiled under `android/app/.cxx`, with the module's own path in the object's.
 Keep the checkout's path short (a worktree under `.claude/worktrees/` is too deep for `react-native-safe-area-context`).
 
+## What the app is checked on
+
+Only what can be tested is supported (`AGENTS.md`). Every dimension the app varies along has here the value it is
+checked at. One that a user can reach and nothing checks is under "Known gaps" in `AGENTS.md`, with its step in
+`ROADMAP.md`, until it is checked or the app is kept from it.
+
+| Dimension                   | Checked at                                                                                                                                  | Where                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| The Android version         | the target's image at every release; `minSdkVersion`'s after a change of it, of React Native or of a native module                          | "Supported Android versions" |
+| The screen                  | the reference, 320dp wide with 640dp between the system bars, upright                                                                       | "Supported screen sizes"     |
+| The font                    | 100% and 200%, on the reference                                                                                                             | "Supported screen sizes"     |
+| How many products           | no number is named: Home's frames were measured with 26 (`docs/motion.md`)                                                                  | not checked                  |
+| An activity recreated       | a change of the theme with a page open; the keyboard, after a change of the theme or of the font size; never with the scanner's camera open | "The emulator"               |
+| A screen reader             | nothing                                                                                                                                     | not checked                  |
+| A screen wider than a phone | nothing: at 600dp or more the app is shown, and turns with the screen                                                                       | "Supported screen sizes"     |
+
 ## Supported Android versions
 
 The app needs Android 10 (API 29). An Android version is supported only if the app can be tested on it, in the
@@ -79,9 +95,14 @@ shorter than its content (the page that adds products, the page that edits a pro
 action stays docked under it, in sight ("Add" and "Scan", "Save" and "Reset").
 The manifest declares the width (`<supports-screens android:requiresSmallestWidthDp="320" />`), which only the Play
 Store reads, to hide the app from narrower devices: an APK installs anywhere, and today no phone is narrower. The
-activity is held upright (`android:screenOrientation="portrait"`): the pages are a column. From Android 16, an app
-that targets API 36 or later turns anyway on a screen 600dp wide or more (a tablet, an unfolded phone), where it is
-not checked. The
+activity is held upright (`android:screenOrientation="portrait"`): the pages are a column. The lock holds only on
+a screen whose smallest width is under 600dp. On a wider one (a tablet, an unfolded phone) Android ignores
+`screenOrientation`, `resizeableActivity` and the aspect ratios of an app that targets API 36 or later, in full
+screen and in a window: the app fills the display, and turns with it. The opt-out that API 36 had
+(`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`) is gone at target 37, and the only exceptions are a game and the
+user's own choice in the device's aspect ratio settings (Android's "Restrictions on orientation and resizability
+are ignored", read on 4 December 2026; not tried on the emulator). So the app is shown there, and nothing of it
+was checked there: "Known gaps" in `AGENTS.md`. The
 sizes move only as the versions above do: checked in the emulator first, with `README.md`, `AGENTS.md`, the `views`
 skill and this file.
 

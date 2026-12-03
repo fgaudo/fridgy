@@ -1,16 +1,27 @@
 ---
 name: views
-description: How Fridgy's views are written - TSX drawn by React Native as a pure function of the model, messages attached from the model, Material 3 through src/styles.ts (color roles, type scale, shapes, elevation, icons). Use when creating or editing a view.tsx, src/styles.ts or the palette, or how a page keeps clear of the keyboard.
+description: How Fridgy's views are written - TSX drawn by React Native as a pure function of the model, messages attached from the model, Material 3 through the tokens of src/styles.ts (color roles, type scale, shapes, elevation, icons) and the components of src/material/. Use when creating or editing a view.tsx, src/styles.ts, a component of src/material/ or the palette, or how a page keeps clear of the keyboard.
 ---
 
 # Views
 
-Only `view.tsx` files and the entrypoint that mounts React hold TSX; React Native draws the views through
-effect-tea's bridge to React (`@fgaudo/effect-tea/react`). A view is a pure function of the model: no state, no
-hooks, no effects, no reading of the clock or of the platform. It is never a component: React calls nothing of
-the app's but `Root`, which `#libs/tea-react/renderer.ts` makes, and every view below is a function that returns
-elements. `Root` draws the app with the bridge's `Draw`, inside an error boundary that gives what a view throws to
-`app.die`, or the screen a crash leaves in its place.
+TSX is held by the `view.tsx` files, by `src/material/` ("What is drawn once") and by the entrypoint that mounts
+React; React Native draws the views through effect-tea's bridge to React (`@fgaudo/effect-tea/react`). A view is a
+pure function of the model: no state, no hooks, no effects, no reading of the clock or of the platform. `Root`,
+which `#libs/tea-react/renderer.ts` makes, draws the app with the bridge's `Draw`, inside an error boundary that
+gives what a view throws to `app.die`, or the screen a crash leaves in its place.
+
+Nothing in a `view.tsx` is a React component, and nothing in it calls a hook: every view is a function that
+returns elements. That is the rule of a `view.tsx`, not of everything React draws. Two things are no state of the
+app, and it forbids neither:
+
+- **a view drawn again only when its model is a new one.** The guide foresees a view memoized on its model and
+  its dispatch ("Children's views", in "Composition"): a child's model is the same object while the child keeps
+  its state, and `Tea.forwardTo` gives the same dispatch in every draw. The memoizing is the bridge's, or
+  `#libs/tea-react`'s: a `view.tsx` stays as it is;
+- **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus. It is a component of
+  `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
+  the program is to know of it reaches the handlers the view gives it.
 
 ## The model decides, the view draws
 
@@ -19,9 +30,12 @@ ask whether it reads a tag the model gives (`model.result._tag === 'NamingNothin
 data (`model.digits === ''`, `choices.length === 0`, `text.trim().length > 0`, a fallback such as "the name, or
 else the id": deciding). A decision moves to `makeModel`, as a case named for what the screen shows
 (`Placeholder | Choosing | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
-never as a boolean tag, and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
+and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
 days they name, the one named chosen, the placeholders while they name none yet, or that no more digits can name
-one"). What stays in the view: texts, formatting (`formatDay`; a month's name, drawn in the tone the model gives),
+one"). A boolean in a model is a fact the view draws two ways, and nothing more: a row's `isSelected`, About's
+`isAtTop`. It is a tag instead when the view would turn it back into cases, or combine it with another boolean,
+and when one of its cases carries a message (the date's `Control`, `Takes { message } | Held | Off`).
+What stays in the view: texts, formatting (`formatDay`; a month's name, drawn in the tone the model gives),
 styles and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and filled
 when chosen). The model holds exactly what the view draws: a field no view reads is removed.
 
@@ -74,14 +88,22 @@ when chosen). The model holds exactly what the view draws: a field no view reads
 The motions are told in `docs/motion.md`, and the product entering the fridge in `docs/product-flight.md`. A motion
 takes two choices, in this order:
 
-- **Who drives it.** When the start, the end and the duration are known as the movement starts, and nothing can
-  change them on the way, the platform interpolates, on the UI thread: an entering or exiting animation declared
-  on the element (Reanimated's layout animations take one as a prop, which a pure view can give), on `transform`
-  and `opacity`. The state keeps the phase ("open", "closing": AddProducts' `Fridge`, Products' `presence`), never
-  a position. When the state depends on time or on input while the movement runs (a spring that follows a finger, a
-  physics, a destination that moves), the program drives it: a subscription sends `Tick({ delta })` on every frame,
-  and `update` integrates it. The question is "is the destination known at the start?", never "can the platform be
-  made to do it?".
+- **Who drives it.** The question is the guide's, in "Structuring a program" ("Leave to the platform what it keeps
+  by itself", "Move by equal steps an animation that the program decides by"): does the program decide by the
+  motion? It does when where the motion stands changes what `update` does, what it accepts or what comes next.
+  - A motion the program decides by is state, and moves by equal steps: a subscription sends one message for each
+    step, only while something moves, and the message carries no time. No motion of the app is one today.
+  - A motion that decides nothing is the platform's, on the UI thread: an entering or exiting animation declared on
+    the element (Reanimated's layout animations take one as a prop, which a pure view can give), on `transform` and
+    `opacity`, or a widget of `src/material/` that keeps its motion as a field keeps its focus. The state keeps the
+    phase the program decides by ("open", "closing": AddProducts' `Fridge`, Products' `presence`), never a
+    position.
+  - Where the platform can keep it and the program could too, either is right, and in the state a test sees it.
+
+  Whether the destination is known as the motion starts is not the question, nor whether the platform is easily
+  made to do it. The fades of Home's top app bar decide nothing and the program draws them, step by step of the
+  scroll: kept as measured on a phone, not asked for by this rule (`docs/motion.md`, "Home's top app bar and its
+  FAB").
 - **What it says.** A motion tells what happened (a product entering the fridge, a row closing its place), and is
   designed once, in `docs/`, with its phases and durations, before it is drawn. Durations, curves and springs are
   Material's tokens, named in `src/styles.ts` from `src/libs/material/` (the durations, which a program's timer that
@@ -112,7 +134,8 @@ rethought, never shrunk under Material's sizes, and no control grows to fill a t
 has beyond the reference is left where the page's composition puts it (on the pages that type a date, up to 16dp
 between the name and the date, the rest centering them between the app bar and the panel), and nothing appears or
 vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content is at most
-480dp wide, centered, and what is drawn edge to edge (a panel's color) still reaches both edges. Everything is in `src/styles.ts` (`#styles`):
+480dp wide, centered, and what is drawn edge to edge (a panel's color) still reaches both edges. The tokens are in
+`src/styles.ts` (`#styles`):
 
 - colors are Material's roles (`color.primaryContainer`), Android's color resources of both schemes
   (`palette.generated.xml` in `values/` and `values-night/`), which Android picks by the system's theme, named by
@@ -144,9 +167,25 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`).
 
-A look that Material or the app fixes is written once in `src/styles.ts`, never in a component under `src/libs/`,
-which knows nothing of the app. A line of layout stays in the view, written twice where two views draw it (the
-snackbar, which each page that has one places over its own controls).
+## What is drawn once
+
+A look that Material's spec or the app's design fixes is written once: never in each view that draws it, and never
+under `src/libs/`, which knows nothing of the app.
+
+- **A token** (a color role, a size of the type scale, a shape, an elevation, a duration, a curve) is in
+  `src/styles.ts`.
+- **A component** (an icon button, a small top app bar, a snackbar's container and text, an outlined text field,
+  a dock's button, an empty state's disc, a product's disc) is in `src/material/`, reached as `#material/…`: a
+  function that draws one component from its arguments and its handlers. It takes what it draws (a label, an
+  icon's name, whether it is disabled) and what each of its events calls. It knows no model, no message and no
+  dispatch: the view matches its model and gives it `on(model.close)`. It names the tokens of `src/styles.ts`,
+  and no view writes its sizes again.
+- **A widget that keeps something** is a React component there, with state or hooks, only for what a widget of the
+  platform keeps: a field's focus, a motion that decides nothing. It holds no data of the app and decides nothing.
+  The test: it could ship in a UI library as it is.
+
+"Written twice" is for what two views may legitimately differ in: a line of layout, where a page puts its
+snackbar over its own controls, how it composes its column. What Material's spec fixes may not differ.
 
 ## Checking
 

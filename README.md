@@ -12,8 +12,9 @@ architecture.
 > and the About page (version, links, licenses) run on the current architecture, with navigation between them and
 > Android's back button, and the barcode scanner names a product from Open Food Facts. The pages, the menu, the
 > scanner of the page that adds products, the snackbars, and Home's top app bar and FAB move as in the web build; the rest is drawn without
-> animations. What is still
-> missing is listed under "Known gaps" in [`AGENTS.md`](AGENTS.md).
+> animations. What is
+> to be done is in [`ROADMAP.md`](ROADMAP.md), and what these documents say that is not so yet, under "Known gaps"
+> in [`AGENTS.md`](AGENTS.md).
 
 **Privacy:** scanning a barcode sends the barcode, and the phone's IP address, to Open Food Facts; nothing else
 leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md), the policy the store listing links to.
@@ -151,12 +152,15 @@ How the code is organized:
   back button), owned by the program that uses it, with the adapters that provide it. Two programs that both
   touch products each have their own.
 - **Shared code moves up**: the entities (`Product`) to `src/domain/`, how things are done (the database's
-  schema, how a product is written) to `src/infrastructure/`, Material's look to `src/styles.ts`, a whole program
-  two programs use to the root's `programs/` (the snackbar, and the expiration date typed on a keypad).
+  schema, how a product is written) to `src/infrastructure/`, Material's tokens to `src/styles.ts` and its
+  components to `src/material/`, a whole program two programs use to the root's `programs/` (the snackbar, and the
+  expiration date typed on a keypad).
 - **The entrypoint** (`src/entrypoints/native.tsx`) picks what has alternatives: the database's engine, the HTTP
   client and the platform's back button and keyboard. The tests pick their own.
 - **Views** are TSX, following Material 3, drawn by the runtime's bridge to React (`@fgaudo/effect-tea/react`);
-  `src/libs/tea-react/` adds the views' handlers and what shows the app, or the crash screen in its place.
+  `src/libs/tea-react/` adds the views' handlers and what shows the app, or the crash screen in its place. A view
+  is a function and never a component; a component is only a widget of `src/material/` that keeps what the
+  platform's own widgets keep, as a field its focus, and nothing of the app.
 
 See [`src/README.md`](src/README.md) for a map of the source tree, a suggested reading order and the import
 boundaries.

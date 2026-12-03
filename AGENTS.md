@@ -7,13 +7,13 @@ Read "Known gaps" before working.
 Procedures live in skills, plain Markdown that any agent or person reads, under `.agents/skills/`, and the design
 of a feature in `docs/`. Read the one for the task before starting it:
 
-| Before…                                                                                       | read                                                         |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| adding a page or a child, changing how a parent declares one, or who hears the back button    | [`add-program`](.agents/skills/add-program/SKILL.md)         |
-| adding a service, an adapter or a migration                                                   | [`add-service`](.agents/skills/add-service/SKILL.md)         |
-| editing a `view.tsx`, `src/styles.ts`, the palette, or how a page keeps clear of the keyboard | [`views`](.agents/skills/views/SKILL.md)                     |
-| building for Android, upgrading React Native, releasing                                       | [`android-release`](.agents/skills/android-release/SKILL.md) |
-| touching a date, a day or the clock                                                           | [`docs/dates.md`](docs/dates.md)                             |
+| Before…                                                                                                                       | read                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| adding a page or a child, changing how a parent declares one, or who hears the back button                                    | [`add-program`](.agents/skills/add-program/SKILL.md)         |
+| adding a service, an adapter or a migration                                                                                   | [`add-service`](.agents/skills/add-service/SKILL.md)         |
+| editing a `view.tsx`, `src/styles.ts`, a component of `src/material/`, the palette, or how a page keeps clear of the keyboard | [`views`](.agents/skills/views/SKILL.md)                     |
+| building for Android, upgrading React Native, releasing                                                                       | [`android-release`](.agents/skills/android-release/SKILL.md) |
+| touching a date, a day or the clock                                                                                           | [`docs/dates.md`](docs/dates.md)                             |
 
 Before changing a program, read the runtime's guide, which the package holds at the version installed:
 `node_modules/@fgaudo/effect-tea/skills/effect-tea/SKILL.md` says where each thing is, and the guide itself,
@@ -44,6 +44,10 @@ enforces the strict typing of views (`dispatch` only takes the program's own mes
 or timers inside Effect; hashed service keys). Oxlint warns about deprecated APIs. When one of them reports an
 error, the rule is intended: fix the code, do not work around the check.
 
+A rule is said to be enforced, here or in another document, only once its tool has been seen to fail on a breach
+of it, tried in a scratch file that is not committed: a configuration that reads right proves nothing. A rule no
+tool checks is a review's, and says so where it is written.
+
 ## Architecture rules
 
 Every program has the same shape, whatever its depth: a folder holding `program.ts` and its tests, `view.tsx`
@@ -61,8 +65,11 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   view's: what a view draws, the motion and the hit-testing included, rules no message out, so a tap and an
   event raised for one are rejected, never a defect.
 - **One global state, no local view state, no mutable singletons.** Effects only in commands and subscriptions:
-  `update`, `makeModel` and views are pure. A view is a function of its model, never a React component with
-  state or hooks; what the platform holds itself (a list's scroll, a field's focus) is left to it.
+  `update`, `makeModel` and views are pure. A view is a function of its model: a `view.tsx` holds no React
+  component and calls no hook. What the platform keeps by itself (a list's scroll, a field's focus, a motion the
+  program does not decide by) is left to it, and is no state of the app. So the rule of a `view.tsx` forbids
+  neither a view drawn again only when its model is a new one, nor a widget of `src/material/` that keeps what a
+  widget of the platform keeps (the `views` skill, "Views").
 - **A service says in its type how its data ends.** One value is an `Effect<A, E>`; values over time are a
   `Source<A, Done, E>` (`libs/source`), `Done` being `never` for one that never ends. Only on-going observation
   is a `Source`; a one-off read is an `Effect`.
@@ -87,8 +94,12 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   schema, how a product is written, a platform call longer than a line) to `src/infrastructure`. A program never
   imports a sibling; an adapter stays a thin wrapper on what backs it. A thing
   two programs have in common moves up when its truth lies outside them, so that a copy changed on its own
-  would be a bug (a rule of the domain, a look of Material's, in `src/styles.ts`); where they may
-  legitimately differ, it is written twice, never shared through parameters that describe the caller. The one
+  would be a bug: a rule of the domain; a token of Material's (a color role, a size of the type scale, a
+  duration), in `src/styles.ts`; a component whose look Material's spec or the app's design fixes (an icon
+  button, a top app bar, a snackbar, a text field), in `src/material/`, as a function that draws it from its
+  arguments and its handlers, and knows no model. Where they may legitimately differ (where a page puts its
+  snackbar, how it composes its column), it is written twice, never shared through parameters that describe the
+  caller; what Material's spec fixes may not differ, and is never written twice. The one
   thing of the app that moves up as it is, is a whole program: used by two programs, it lives in the root's
   `programs/`, whatever their depth, so that a third user elsewhere moves nothing. Each uses it as a child,
   through the modules at its root, never as fragments of model or view. They are `snackbar` and `expiration`.
@@ -106,10 +117,15 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   (`Schema.Int.pipe(Schema.brand(…))`, `.check(…)`), with its type, `make` (an `Option`) and `makeUnsafe`
   (only for values valid by construction) derived from it; `Brand.make` only for a generic type,
   `Brand.nominal` for a brand without a rule. A constructor that converts its input first is named after it
-  (`NormalizedString.fromString`). Export only what is used, plus a library module's intended API.
-- **Only what can be tested is supported.** `minSdkVersion`, the target SDK and the reference screen (320dp
-  wide, 640dp between the system bars, which every page fits without scrolling) move only as the
-  `android-release` skill says, checked in the emulator first, with the docs.
+  (`NormalizedString.fromString`). Export only what is used, plus a library module's intended API: no tool checks
+  it, a review does.
+- **Only what can be tested is supported.** Every dimension the app varies along has the value it is checked at,
+  in the `android-release` skill ("What the app is checked on"): the Android version (`minSdkVersion`, the target
+  SDK), the screen (the reference, 320dp wide, 640dp between the system bars, which every page fits without
+  scrolling), the font, how many products, an activity recreated while a native resource is open, a screen
+  reader, a screen wider than a phone. A value moves only as the skill says, checked in the emulator first, with
+  the docs. What a user can reach and no check covers is not supported: it is a known gap until it is checked, or
+  the app is kept from it.
 
 ## Tests
 
@@ -172,13 +188,32 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   the program logs nothing of its own. Commands carry `Effect.withLogSpan`.
 - Documentation is part of the change: update `README.md`, `src/README.md`, this file and the skills when what
   they describe changes, and remove what is no longer true.
+- A document says what is, and git what was. A design in `docs/` says what is drawn and why, with the facts it
+  relies on and the day each was checked. When its subject is drawn again it is rewritten, never headed by a
+  note, and it tells nothing of an earlier build.
 
 ## Known gaps (verify before working)
 
+A known gap is something these documents say that is not so yet, or that nothing has checked: a rule the code does
+not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
+step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
+
+- The tools let through part of what "Tooling enforces a lot", and "Visibility" in `src/README.md`, say they
+  enforce: a relative import from `src/libs` into another part, `#styles` from outside `app/`, the boundaries of
+  its part in a test file, an adapter written as `.tsx`, the boundary of `src/material/`, and a deprecated API,
+  which only warns (`ROADMAP.md`, "The tools enforce what the documents say they do").
+- `src/material/` does not exist yet. Material's components are written in each view that draws them, and some
+  have drifted apart: none is a model for a new view (`ROADMAP.md`, "Material's components are drawn in one
+  place").
+- Some views break the `views` skill: a bar of a fixed height that holds text, curves written as numbers, content
+  wider than 480dp, booleans the view turns back into cases (`HeldShown`), a bar that keeps the surface's color
+  with its column scrolled under it (`ROADMAP.md`, "The views keep the rules of their own skill").
+- Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
+  products than the 26 Home's frames were measured with, the scanner open while its activity is recreated, a
+  screen reader, and a screen 600dp wide or more, where Android ignores the portrait lock. Each has its step in
+  `ROADMAP.md`.
 - A debug build takes about five seconds on the emulator before its JavaScript runs; a release, a tenth of a
   second. The release has been run on the emulator only (API 37 and API 29), signed with the debug key.
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.
-
-When an item is resolved, remove it.

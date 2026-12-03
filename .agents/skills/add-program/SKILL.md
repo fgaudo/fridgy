@@ -211,7 +211,8 @@ A child whose view only draws pieces the parent places (Products) has its `updat
 ## A program two programs use
 
 What two programs have in common moves up when its truth lies outside them (a rule, to `src/libs/` or
-`src/domain/`; a look of Material's, to `src/styles.ts`), and is written twice where they may legitimately
+`src/domain/`; a token of Material's, to `src/styles.ts`, and a component of its, to `src/material/`, as the
+`views` skill says in "What is drawn once"), and is written twice where they may legitimately
 differ (a line of layout, the composition of a page): never a module of model fragments or view pieces
 generic in the caller's message. When what they share is a whole program, a state machine with its view where
 it has one, it moves up as it is: into the root's `programs/<program>/`, whatever the depth of its users, of the

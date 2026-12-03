@@ -12,57 +12,30 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. Seven rules change
+### 1. The owner reads the seven rules
 
-**Model and effort.** Fable 5.2, `high`: rules that constrain each other, and the steps below.
+**Model and effort.** None: it is the owner's.
 
-**Depends on** no other step. It changes documents only: the code that follows from a rule is the step that names
-it. Decided by the owner on 4 December 2026, all seven.
+**Depends on** no other step, and holds none up: the steps below take the rules as decided.
 
-**The changes.**
+**Why.** Seven rules changed on 4 December 2026, as the owner decided, in documents only: the part for what is
+drawn once (`src/material/`), what "never a component, never a hook" forbids, who drives a motion, the dimensions
+the app is checked on, when a tool is said to enforce a rule, what a document of `docs/` tells, and when a model
+holds a boolean. They are in `AGENTS.md`, `README.md`, `src/README.md`, the `views`, `add-program` and
+`android-release` skills, and two decisions of `docs/motion.md`. "Known gaps" in `AGENTS.md` lists what the code
+does not keep of them yet.
 
-1. **A part for what is drawn once.** Only `view.tsx` holds TSX, a look is written once in `src/styles.ts`, never in a
-   component under `src/libs/`, and the one thing of the app that moves up as it is, is a whole program. A Material
-   component is neither a token nor a program, so it is copied (step 4 lists them). A part of its own
-   (`src/material/`, unless the owner names it otherwise) holds functions that draw one component from their
-   arguments and its handlers, and know no model. "Written twice" is for what may legitimately differ: what
-   Material's spec fixes may not. In `AGENTS.md` ("Shared things move up"), `src/README.md` (the map, "Visibility")
-   and the `views` skill.
-2. **"Never a component, never a hook" is the rule of a `view.tsx`.** It forbids today two things that are no state
-   of the app: a view drawn again only when its model is a new one, which the guide foresees ("Composition", a view
-   memoized on its model and its dispatch), and a widget that keeps what a widget of the platform keeps, as a field
-   its focus. The new part may hold a component that keeps no data of the app and decides nothing: one that could
-   ship in a UI library as it is. In the `views` skill and `AGENTS.md` ("One global state…").
-3. **Who drives a motion is the guide's question.** The `views` skill asks whether the destination is known at the
-   start, and forbids asking whether the platform can do it. The guide, whose advice `AGENTS.md` makes rules, asks
-   whether the program decides by the motion ("Leave to the platform what it keeps by itself", "Move by equal steps
-   an animation that the program decides by"). The skill takes the guide's question. Home's bar stays driven by the
-   program, as measured: `docs/motion.md` says it is kept, not that the rule asks for it, and "How many products
-   Home holds", below, may reopen it.
-4. **"Only what can be tested is supported" names every dimension.** It names the screen and the font. It also
-   names how much data (that same step), an activity recreated while a native resource is open, a screen reader,
-   and a screen wider than a phone. To check first: what Android does with `screenOrientation="portrait"` at the
-   app's target on a screen 600dp wide or more (from Android 16 the lock is ignored there). If the app is shown
-   where the rule says it is not, a step is written here. In `AGENTS.md` and the `android-release` skill.
-5. **A rule a tool enforces has been seen to fail.** "Tooling enforces a lot" claims what step 2 tried. A rule no
-   tool checks says that a review does: "Export only what is used" is one, unless a tool is added for it.
-6. **A design says what is, and git what was.** A document of `docs/` says what is drawn and why, with the facts it
-   relies on and the day each was checked. One whose subject is drawn again is rewritten, not headed by a note, and
-   none tells of an earlier build. "Known gaps" is defined in one sentence. In `AGENTS.md` ("Conventions"); "The
-   documents say what the code does", below, applies it.
-7. **A boolean in a model is a fact the view draws two ways.** The skill's "never as a boolean tag" is for a boolean
-   the view turns back into cases or combines with another, and for a case that carries a message: those are tags.
-   `isSelected` and `isAtTop` stand; `HeldShown` is step 6's.
-
-**Done when** `AGENTS.md`, `README.md`, `src/README.md` and the skills say the seven, and none contradicts another;
-each step below that rests on one says it is decided; the owner has read them.
+**Done when** the owner has read them. The step is then removed, and the steps below are numbered again.
 
 ### 2. The tools enforce what the documents say they do
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 1, which says which rules a tool enforces, and gives `src/material/` its boundary. It comes before
-the steps that write code: they move code across the boundaries it guards.
+**Depends on** no other step. It comes before the steps that write code: they move code across the boundaries it
+guards. Decided: a rule is said to be enforced only once its tool was seen to fail on a breach of it (`AGENTS.md`,
+"Tooling enforces a lot"), and `src/material/` has its boundary in "Visibility" (`src/README.md`): it imports only
+`libs/` and `styles.ts`, and only a `view.tsx` and the entrypoints import it, as `#material/…`. The part is made by
+step 4, so its boundary is tried on scratch files, as the others are.
 
 **Why.**
 
@@ -80,7 +53,8 @@ the steps that write code: they move code across the boundaries it guards.
 
 **Done when** `bun run lint` fails on a deprecated use and on each import above, each tried in a scratch file that is
 not committed; a test file keeps the boundaries of its part, with what only tests may import; `bun run lint` reports
-nothing; "Tooling enforces a lot" and "Visibility" claim what was tried, and no more.
+nothing; "Tooling enforces a lot" and "Visibility" claim what was tried, and no more, and the tools' item is gone
+from "Known gaps".
 
 ### 3. The freshness of a product is decided in the domain
 
@@ -106,9 +80,15 @@ of the classification; `docs/freshness.md` names where it is decided.
 
 **Model and effort.** Opus 5.5, `high`: no page may look different after it.
 
-**Depends on** step 3, for the cases of the product's disc, and on step 1, which gives them their part
-(`src/material/`): functions that take what they draw and its handlers, and know no model. `src/styles.ts` keeps the
-tokens.
+**Depends on** step 3, for the cases of the product's disc, and on step 2, which guards the part's boundary. The
+part is decided (`AGENTS.md`, "Shared things move up"; the `views` skill, "What is drawn once"): `src/material/`,
+functions that take what they draw and its handlers, and know no model. `src/styles.ts` keeps the tokens. This step
+makes the part, and its alias, `#material/*`, in the `imports` of `package.json`.
+
+**To decide here.** The part imports `libs/` and `styles.ts` only. The product's disc is colored by the domain's
+status: either the view gives the disc the colors of its case, which `src/styles.ts` names once for both views, or
+the disc takes the status, and then `src/material/` imports the domain, which "Visibility" and `biome.json` are to
+say.
 
 **Why.** The `views` skill writes a look that Material or the app fixes once. These are written in each view, and
 some have drifted:
@@ -126,7 +106,8 @@ some have drifted:
 
 **Done when** each is written once, and every view draws it from there; the bar's title has one inset, checked against
 Compose's `TopAppBar`; every program's tests pass unchanged; on the emulator's reference screen, in both themes, no
-page looks different but for that title.
+page looks different but for that title; the item on `src/material/` is gone from "Known gaps", and the map of
+`src/README.md` no longer says "Not there yet".
 
 ### 5. The colors of the days left
 
@@ -167,12 +148,13 @@ the emulator in both themes.
 - `overScrollMode='never'` on Home's and About's lists, with no reason written: removed, or its reason goes to
   `docs/motion.md`.
 - `HeldShown` in `add-products` gives three booleans (`hasName`, `canScan`, `canAdd`) that the view turns back into
-  `Held | Off`: `makeModel` gives the control, as the date's model does.
+  `Held | Off`: `makeModel` gives the control, as the date's model does. Decided: a boolean the view turns back
+  into cases is a tag (the `views` skill, "The model decides, the view draws"); `isSelected` and `isAtTop` stand.
 - The bars of `add-products` and `edit-product` never take `surfaceContainer` when their column scrolls under them,
   as the skill asks of every top app bar.
 
 **Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
-wider than a phone.
+wider than a phone; the views' item is gone from "Known gaps".
 
 ### 7. The text field's focus, and the colors of a selection
 
@@ -180,9 +162,9 @@ wider than a phone.
 
 **Depends on** step 4. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
 outline and a label in `primary` when focused, and the platform keeps the focus without drawing it. Either the page
-holds it (the field's focus and blur fill messages of the model), or a widget of step 4's part keeps it as React
-Native's own widgets keep theirs, which step 1 allows and the review recommends, or it is a deviation the `views`
-skill states.
+holds it (the field's focus and blur fill messages of the model), or a widget of `src/material/` keeps it as React
+Native's own widgets keep theirs, which the `views` skill allows ("What is drawn once") and the review recommends,
+or it is a deviation the `views` skill states.
 
 **Why.** The field looks the same with and without the keyboard's focus. `AppTheme` sets no `colorAccent` nor
 `colorControlActivated`, so the handles and the highlight of a selection are AppCompat's default, not the theme's (to
@@ -210,7 +192,9 @@ both schemes, on a phone.
 - To check: whether a snackbar is announced (each is a new view that carries its own live region); whether a page
   that opens is; whether "Name" is read twice, as the label and as the field's `accessibilityLabel`.
 
-**Done when** each is reached and heard with TalkBack, and the `views` skill says how a view declares them.
+**Done when** each is reached and heard with TalkBack, and the `views` skill says how a view declares them; the
+`android-release` skill names TalkBack in "What the app is checked on", with its pass, and "Known gaps" no longer
+lists a screen reader.
 
 ## Any time
 
@@ -242,12 +226,15 @@ None of these holds the steps above up. One that waits for a step says so.
     layer and services of its own and says that two programs each own theirs, against `AGENTS.md` and the code; what
     the entrypoint picks (it names four, and `native.tsx` picks more); Node 22.11, where React Native asks for
     22.13; the commands' table, without `bundle` and `failing-storage`.
-  - "Known gaps": `README.md`, `docs/motion.md`, `docs/testing.md` and the `android-release` skill send to it for
-    what is missing and for doubts to settle, and it holds two items of neither kind. One says the release ran on
-    the emulator only, where the `views` skill and `docs/motion.md` record a Galaxy S21. Step 1 says what the
-    section is for: fix what points to it. A doubt that belongs there: the restore of a backup with
-    op-sqlite's database, which the `android-release` skill has as not verified and `data_extraction_rules.xml` as a
-    fact.
+  - "Known gaps": the section now says what it is for (what the documents say that is not so yet, or that nothing
+    has checked), and `README.md` points to it so. `docs/motion.md` and `docs/testing.md` still send to it for what
+    is missing: fix them. Its two oldest items are to be read against it: one says the release ran on the emulator
+    only, where the `views` skill and `docs/motion.md` record a Galaxy S21. A doubt that belongs there: the restore
+    of a backup with op-sqlite's database, which the `android-release` skill has as not verified and
+    `data_extraction_rules.xml` as a fact.
+  - Decided: a document of `docs/` says what is, and git what was (`AGENTS.md`, "Conventions"). So the sections
+    of `docs/motion.md` on what the web build did go, with every other tale of an earlier build, and a fact
+    without the day it was checked gets one, or is checked.
   - `docs/motion.md` has "Remove animations" both verified and not yet seen. `docs/date-entry.md` has the date's
     result both seen and not seen on the owner's phone, and a section ("Rules that change") of changes already made.
   - `docs/edit-product.md`, `docs/open-food-facts-lookup.md` and `docs/search-products.md` open with "Written for
@@ -268,8 +255,8 @@ None of these holds the steps above up. One that waits for a step says so.
   destroyed lifecycle, which throws on the main thread, where the crash screen catches nothing. To check with it:
   `start()` runs inside `acquireRelease`'s acquire (`barcode-camera.react-native.ts`), which cannot be interrupted
   while the permission's dialog waits. Done when a recreated activity leaves the scanner reading, or telling
-  `CameraFailed`, and the emulator pass of the `android-release` skill tries it; or, when it cannot be reproduced,
-  the step is removed, with what was tried in the commit.
+  `CameraFailed`, the emulator pass of the `android-release` skill tries it, and its "What the app is checked on"
+  and "Known gaps" say so; or, when it cannot be reproduced, the step is removed, with what was tried in the commit.
 
 - **AddProducts' name has one form, and one answer with EditProduct's.** Opus 5.5, `medium`.
   `maybeName: Option<string>` has two forms for no name, `None` and `Some('')`, which `hasName`, `nameOf` and
@@ -301,10 +288,12 @@ None of these holds the steps above up. One that waits for a step says so.
   every row mounted, each step of the bar's collapse draws every row, and its frames were measured with 26 products
   (`docs/motion.md`). A way to fill the storage of a device is part of the step. Done when `docs/testing.md` and the
   `android-release` skill name the number of products the app is checked with, as they name the screen, with the
-  frames measured at it; if they are lost under a number a fridge may hold, a design step is written here. Step 1
-  lets the bar's fades be a widget's, where the program's draws are what loses them.
+  frames measured at it, and "Known gaps" no longer lists it; if they are lost under a number a fridge may hold, a
+  design step is written here. The bar's fades decide nothing, so they may be a widget's of `src/material/` (the
+  `views` skill, "Who drives it"), where the program's draws are what loses them.
 
-- **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Waits for step 1, which allows it.
+- **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Allowed: the rule of a `view.tsx`
+  does not forbid it, and the memoizing is written outside the views (the `views` skill, "Views").
   The bridge calls the root's view at every state, and each view calls its children's: a key typed in AddProducts
   computes the whole tree. A parent's `children.Home()` is the same object while the child keeps its state (the
   guide, "A child's model is kept"), so a child's view can be skipped. To decide first: whether this belongs to the
@@ -321,6 +310,19 @@ None of these holds the steps above up. One that waits for a step says so.
   page is computed at every key typed over it, until "A view is drawn again only when its model is a new one",
   above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
+
+- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 6, which bounds the content's
+  width. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
+  ignores `screenOrientation="portrait"`, `resizeableActivity` and the aspect ratios on a screen whose smallest width
+  is 600dp or more, with no opt-out (the `android-release` skill, "Supported screen sizes"; read in Android's
+  documents on 4 December 2026, not tried): on a tablet or an unfolded phone the app fills the display, turns with
+  it, and is resized in a window, and no page was ever seen so. The manifest's `configChanges` holds `orientation`
+  and `screenSize`, so a turn recreates nothing and lays the pages out again. To try first, on the target's image
+  of a tablet and of a foldable: each page upright and turned, a turn with the keyboard up, with the scanner open and
+  with the fridge playing, and a window narrower than 320dp. To check: whether the Play Console can keep an app from
+  tablets and foldables, and what Android does for a device older than 16. Done when the `android-release` skill
+  names the screen the app is checked on beyond a phone, with its pass, or says how the app is kept from it, and
+  "Known gaps" no longer lists it.
 
 - **What nothing uses.** Opus 5.5, `medium`. Each is checked by a search again before it goes.
   - Exports no other file names: `BackButtonError`, `NOT_FOUND_DAYS` (the lookup's test writes "a week" itself),

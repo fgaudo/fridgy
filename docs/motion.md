@@ -27,9 +27,9 @@ until that page covers it, so the page never rises over nothing.
 
 ## Decisions
 
-1. **The platform drives every one of them.** The start, the end and the duration are known when the movement
-   starts, and nothing changes them on the way. This is the first case of "Who drives it" in the `views` skill. No
-   state gains a phase. A page that the root stops drawing leaves. A menu that the model closes leaves.
+1. **The platform drives every one of them.** The program decides by none of them: where a page or the menu
+   stands on its way changes nothing of what `update` does. That is the question of "Who drives it" in the `views`
+   skill. No state gains a phase. A page that the root stops drawing leaves. A menu that the model closes leaves.
 2. **Reanimated's layout animations draw them.** An element takes its entering and exiting animations as props
    (`entering`, `exiting`), which a pure view can give. The exiting animation keeps a removed element on screen
    until it ends. That is the `remove` hook the web build relied on. React Native's own `Animated` holds its values
@@ -225,9 +225,13 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    `headlineMediumEmphasized` with its subtitle. Android scrolls it out from under the bar's icons, on the UI
    thread. This is what Compose's medium bar does (`TwoRowsTopAppBar`): its lower row, with the large title, goes up
    and out. The bar above the list is the small one, 64dp: its icons, and its title.
-2. **The fades follow the finger, and the program drives them.** The second case of "Who drives it": what they
-   show depends on the scroll while it runs. The state holds how far the bar has collapsed (`collapse`, from 0 to
-   1): how much of the headline is out of view. The headline fades out by half the collapse, quickly at first (standard decelerate). The list's edge cuts its top
+2. **The fades follow the finger, and the program draws them.** What the program decides by is whether the bar
+   is collapsed: a new size of the list under a collapsed bar draws it anew (decision 3). The fades between the two shapes decide nothing: by "Who drives it" in
+   the `views` skill they could be the platform's, on the UI thread. They are kept in the program because they
+   were measured and seen on a phone ("The bar's frames" and "The lag", below), not because the rule asks for it.
+   A number of products at which those frames are lost reopens it (`ROADMAP.md`, "How many products Home holds").
+   The state holds how far the bar has collapsed (`collapse`, from 0 to 1): how much of the headline is out of
+   view. The headline fades out by half the collapse, quickly at first (standard decelerate). The list's edge cuts its top
    from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator). The
    fades also follow the scroll a frame or two late, since the program draws them: the quicker fade hides that too.
    The small title fades in
