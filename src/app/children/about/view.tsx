@@ -122,6 +122,8 @@ export const view: View<Model, Message> = (model, dispatch) => {
           renderItem={({ item }) => card(on, item)}
           // A screen above and below. The default, ten of each, still mounted most cards as the page rose.
           windowSize={3}
+          // One card a batch: ten at once kept the UI thread past a frame (`docs/motion.md`, "About's batches").
+          maxToRenderPerBatch={1}
           ListHeaderComponent={intro(model, on)}
         />
       </Box>

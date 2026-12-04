@@ -437,6 +437,19 @@ products. Each gesture was sent by `adb shell input swipe` three times, with `du
 - **The lag (seen).** The owner, on the same phone, saw no reason to change how the bar follows the scroll. So the
   scroll stays a message, and nothing moves to the UI thread.
 
+Measured on 2026-12-04, on the same phone, in a release signed with the debug key, on About from its top: four
+fast flings down, then four up, three times, by `adb shell input swipe`, with `dumpsys gfxinfo` reset before each
+run:
+
+- **About's batches (measured).** The list mounting up to ten cards at a time, React Native's default: 4.4 to
+  5.2% of the frames late, the 99th percentile 27 to 28 ms. Nearly every late frame was the UI thread's, which
+  creates the new cards' views. Two at a time: 2.5 to 3.2% late, 16 to 17 ms. One at a time: 1.0 to 1.35% late,
+  13 ms. No missed vsync in any run. Screen captures during longer flings, down and back to the top, found every
+  card drawn. Slow drags and gentle flings, one card a batch: 0.45 to 1.2% late, the 99th percentile 12 ms.
+- **No wobble (seen).** Recordings frame by frame on the emulator (API 37, release, Vulkan) found no card moving
+  against a fast fling, and, in a slow drag at full resolution, no text moving within its card. The jolts the owner
+  felt on the phone with ten cards a batch were the late frames above, and fewer with one.
+
 Not yet seen:
 
 - **How the FAB's width moves at the real speed**, and its frames.
