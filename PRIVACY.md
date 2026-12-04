@@ -41,8 +41,8 @@ receives is in [its privacy policy](https://world.openfoodfacts.org/privacy). Ty
 - **Camera**: only for the scanner, only while its dialog is open.
 - **Internet**: only for the lookup on Open Food Facts.
 - **Vibration**: for the short vibrations that answer a long press, or confirm or refuse an action.
-- **Network state**: declared by a library that React Native includes (AndroidX Media3), and granted at install.
-  Fridgy does not use it, and it sends nothing.
+- **Network state**: declared by AndroidX Media3, a library that the camera's preview brings with it for video,
+  and granted at install. Fridgy records no video and does not use it.
 
 ## Your data
 

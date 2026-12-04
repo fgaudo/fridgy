@@ -21,7 +21,7 @@ None of these holds the steps above up. One that waits for a step says so.
 - **The privacy policy says everything that leaves the phone.** Opus 5.5, `medium`. `PRIVACY.md` and the
   README's "Privacy" now name the device's language a lookup sends (`product_name_<language>`), and the policy's
   "Permissions" lists `VIBRATE` and `ACCESS_NETWORK_STATE`, which `androidx.media3` adds to the release's merged
-  manifest (seen on 4 December 2026). Done when the owner has read the new text, which the store listing links to.
+  manifest (seen on 4 December 2026), through `camera-view` → `camera-video`. Done when the owner has read the new text, which the store listing links to.
 
 - **The documents say what the code does.** Opus 5.5, `medium`. Each claim is checked against the code again, then
   corrected or removed:
