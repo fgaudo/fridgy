@@ -104,6 +104,7 @@ is tested, and why a release is checked where it is, in [`docs/testing.md`](docs
 | `bun run start`                   | Start Metro, which serves the JavaScript to the `dev` build                                                |
 | `bun run bundle`                  | Write Metro's bundle of the app into `out/`, which CI compiles with Hermes (`docs/testing.md`)             |
 | `bun run failing-storage <mode>`  | Make the debug build's writes fail on the device `adb` reaches, to see their snackbars (`docs/testing.md`) |
+| `bun run fill-storage <count>`    | Replace the debug build's products with `count` others on the device `adb` reaches (`docs/testing.md`)     |
 | `bun run storage-check`           | Check op-sqlite, the phone's engine, on the device or emulator that `adb` reaches (`docs/testing.md`)      |
 | `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                        |
 | `bunx dprint fmt <files>`         | Format the files you changed; CI checks the whole tree with `bunx dprint check`                            |

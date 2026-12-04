@@ -3,6 +3,7 @@ import * as EffBun from '@effect/platform-bun'
 import * as Console from 'effect/Console'
 import * as Cli from 'effect/cli'
 import * as Data from 'effect/Data'
+import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as FS from 'effect/FileSystem'
 import * as Opt from 'effect/Option'
@@ -14,6 +15,7 @@ import * as Woff2 from 'wawoff2'
 import { Entries } from '#infrastructure/licenses/licenses.ts'
 import * as StorageCheck from '#infrastructure/storage/check.ts'
 import { ProductExpirationSchema, ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
+import * as Day from '#libs/dates/day.ts'
 import * as Licenses from './licenses.ts'
 import { colorResources, paletteModule, surface } from './palette.ts'
 
@@ -227,8 +229,6 @@ const assetsCommand = Cli.Command.make(
   }),
 )
 
-class FailingStorageFailed extends Data.TaggedError('FailingStorageFailed')<{ readonly cause: unknown }> {}
-
 const appId = 'net.gaudo.fridgy'
 
 // What op-sqlite opens: `fridgy.sqlite` in the app's `databases/`, with the journal of its WAL mode beside it.
@@ -264,55 +264,136 @@ const failingTriggers = (operations: ReadonlyArray<string>) => {
   ]
 }
 
-// The debug build's database on the device or emulator that `adb` reaches, given triggers that make its writes
-// fail, so that each failure's snackbar can be looked at (`docs/testing.md`). The app is stopped first, and the
-// file goes through `/data/local/tmp`, which `run-as` cannot write but the shell's redirections can. A release is
-// not debuggable: `run-as` refuses it.
+class DeviceStorageFailed extends Data.TaggedError('DeviceStorageFailed')<{ readonly cause: unknown }> {}
+
+// The debug build's database on the device or emulator that `adb` reaches, edited on this machine and put back.
+// The app is stopped first, and the file goes through `/data/local/tmp`, which `run-as` cannot write but the shell's
+// redirections can. A release is not debuggable: `run-as` refuses it.
+const editDeviceDatabase = Effect.fn('editDeviceDatabase')(function*(name: string, edit: (db: Database) => void) {
+  const resolve = yield* root
+  const fs = yield* FS.FileSystem
+  const local = resolve('out', name)
+  const remote = `/data/local/tmp/${name}`
+  yield* fs.remove(local, { recursive: true, force: true })
+  yield* fs.makeDirectory(resolve('out'), { recursive: true })
+  // Fails here, with its exit code, when the app is missing or is a release.
+  yield* adbShell(`run-as ${appId} true`)
+  yield* adbShell(`am force-stop ${appId}`)
+  // A journal is missing when the app closed the database cleanly: only the files there are copied.
+  yield* adbShell(
+    [
+      `rm -rf ${remote}`,
+      `mkdir ${remote}`,
+      ...databaseFiles.map((file) =>
+        `(run-as ${appId} cat databases/${file} > ${remote}/${file} 2>/dev/null || rm ${remote}/${file})`
+      ),
+    ].join('; '),
+  )
+  yield* run('adb', ['pull', remote, resolve('out')], '.')
+  // Closing the database checkpoints the journal into the file and removes it: the file alone goes back.
+  yield* Effect.try({
+    try: () => {
+      // Never created: an app that has not opened its database yet would get an empty one.
+      const db = new Database(`${local}/fridgy.sqlite`, { readwrite: true, create: false })
+      edit(db)
+      db.close()
+    },
+    catch: (cause) => new DeviceStorageFailed({ cause }),
+  })
+  yield* run('adb', ['push', `${local}/fridgy.sqlite`, `${remote}/fridgy.sqlite`], '.')
+  yield* adbShell(
+    [
+      `chmod 644 ${remote}/fridgy.sqlite`,
+      `run-as ${appId} rm -f databases/fridgy.sqlite-wal databases/fridgy.sqlite-shm`,
+      `run-as ${appId} sh -c 'cat > databases/fridgy.sqlite' < ${remote}/fridgy.sqlite`,
+      `rm -rf ${remote}`,
+    ].join(' && '),
+  )
+})
+
+// Triggers that make the debug build's writes fail, so that each failure's snackbar can be looked at
+// (`docs/testing.md`).
 const failingStorageCommand = Cli.Command.make(
   'failing-storage',
   { mode: Cli.Argument.Literals('mode', ['writes', 'writes-but-deletes', 'off']) },
   Effect.fn('failingStorageCommand')(function*({ mode }) {
-    const resolve = yield* root
-    const fs = yield* FS.FileSystem
-    const local = resolve('out/failing-storage')
-    const remote = '/data/local/tmp/failing-storage'
-    yield* fs.remove(local, { recursive: true, force: true })
-    yield* fs.makeDirectory(resolve('out'), { recursive: true })
-    // Fails here, with its exit code, when the app is missing or is a release.
-    yield* adbShell(`run-as ${appId} true`)
-    yield* adbShell(`am force-stop ${appId}`)
-    // A journal is missing when the app closed the database cleanly: only the files there are copied.
-    yield* adbShell(
-      [
-        `rm -rf ${remote}`,
-        `mkdir ${remote}`,
-        ...databaseFiles.map((file) =>
-          `(run-as ${appId} cat databases/${file} > ${remote}/${file} 2>/dev/null || rm ${remote}/${file})`
-        ),
-      ].join('; '),
-    )
-    yield* run('adb', ['pull', remote, resolve('out')], '.')
-    // Closing the database checkpoints the journal into the file and removes it: the file alone goes back.
-    yield* Effect.try({
-      try: () => {
-        // Never created: an app that has not opened its database yet would get an empty one.
-        const db = new Database(`${local}/fridgy.sqlite`, { readwrite: true, create: false })
-        for (const statement of failingTriggers(failingOperations[mode])) db.run(statement)
-        db.close()
-      },
-      catch: (cause) => new FailingStorageFailed({ cause }),
+    yield* editDeviceDatabase('failing-storage', (db) => {
+      for (const statement of failingTriggers(failingOperations[mode])) db.run(statement)
     })
-    yield* run('adb', ['push', `${local}/fridgy.sqlite`, `${remote}/fridgy.sqlite`], '.')
-    yield* adbShell(
-      [
-        `chmod 644 ${remote}/fridgy.sqlite`,
-        `run-as ${appId} rm -f databases/fridgy.sqlite-wal databases/fridgy.sqlite-shm`,
-        `run-as ${appId} sh -c 'cat > databases/fridgy.sqlite' < ${remote}/fridgy.sqlite`,
-        `rm -rf ${remote}`,
-      ].join(' && '),
-    )
     yield* Effect.logInfo('Storage on the device ready', { failing: failingOperations[mode] })
   }),
+)
+
+const foods = [
+  'Milk',
+  'Greek yogurt',
+  'Butter',
+  'Parmigiano Reggiano',
+  'Eggs',
+  'Mozzarella di bufala',
+  'Ham',
+  'Smoked salmon',
+  'Spinach',
+  'Cherry tomatoes',
+  'Orange juice',
+  'Chicken breast',
+  'Ricotta',
+  'Pesto alla genovese',
+  'Carrots',
+  'Mascarpone',
+  'Tofu',
+  'Strawberries',
+  'Hummus',
+  'Minced beef',
+] as const
+
+/**
+ * The `index`th of the products that fill the storage: names of every length, and a day from five days ago to two
+ * months ahead, none on every seventh.
+ */
+const fillerProduct = (index: number, today: Day.Day) => {
+  const round = Math.floor(index / foods.length)
+  const food = foods[index % foods.length] ?? 'Food'
+  return {
+    name: round === 0 ? food : `${food} ${round + 1}`,
+    maybeDay: index % 7 === 6 ? Opt.none() : Opt.some(Day.addDays(today, ((index * 17) % 66) - 5)),
+  }
+}
+
+// The debug build's products replaced by `count` others, to look at Home with as many as a fridge may hold
+// (`docs/testing.md`). A release signed with the same key, installed over it with `adb install -r`, keeps them.
+const fillStorageCommand = Cli.Command.make(
+  'fill-storage',
+  {
+    count: Cli.Argument.Int('count').pipe(
+      Cli.Argument.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))),
+    ),
+  },
+  Effect.fn('fillStorageCommand')(function*({ count }) {
+    const now = yield* DateTime.nowInCurrentZone
+    const today = Day.fromDateTime(now)
+    const created = DateTime.formatIso(now)
+    const product = ProductSchema
+    const expiration = ProductExpirationSchema
+    yield* editDeviceDatabase('fill-storage', (db) => {
+      const insertProduct = db.prepare(
+        `INSERT INTO ${product.table}(${product.columns.name}, ${product.columns.creationDate}) VALUES (?, ?)`,
+      )
+      const insertExpiration = db.prepare(
+        `INSERT INTO ${expiration.table}(${expiration.columns.productId}, ${expiration.columns.date}) VALUES (?, ?)`,
+      )
+      db.transaction(() => {
+        // The trigger deletes the expirations with them.
+        db.run(`DELETE FROM ${product.table}`)
+        for (let index = 0; index < count; index++) {
+          const { name, maybeDay } = fillerProduct(index, today)
+          const { lastInsertRowid } = insertProduct.run(name, created)
+          if (Opt.isSome(maybeDay)) insertExpiration.run(lastInsertRowid, maybeDay.value)
+        }
+      })()
+    })
+    yield* Effect.logInfo('Storage on the device filled', { products: count })
+  }, Effect.provide(DateTime.layerCurrentZoneLocal)),
 )
 
 class StorageCheckFailed extends Data.TaggedError('StorageCheckFailed')<{ readonly line: string }> {
@@ -379,6 +460,7 @@ EffBun.BunRuntime.runMain(
       iconsCommand,
       assetsCommand,
       failingStorageCommand,
+      fillStorageCommand,
       storageCheckCommand,
     ]),
     Cli.Command.run({ version: '1.0' }),

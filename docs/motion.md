@@ -183,7 +183,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    is collapsed: a new size of the list under a collapsed bar draws it anew (decision 3). The fades between the two shapes decide nothing: by "Who drives it" in
    the `views` skill they could be the platform's, on the UI thread. They are kept in the program because they
    were measured and seen on a phone ("The bar's frames" and "The lag", below), not because the rule asks for it.
-   A number of products at which those frames are lost reopens it (`ROADMAP.md`, "How many products Home holds").
+   They hold up to 200 products ("Home drawn anew", below, is what does not).
    The state holds how far the bar has collapsed (`collapse`, from 0 to 1): how much of the headline is out of
    view. The headline fades out by half the collapse, quickly at first (standard decelerate). The list's edge cuts its top
    from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator, 30 October 2026). The
@@ -402,6 +402,20 @@ top, then four up. The gentle gestures: slow drags, then light flings, stopping 
   against a fast fling, and, in a slow drag at full resolution, no text moving within its card. The jolts the
   owner felt on the phone were the late frames above. `maintainVisibleContentPosition`, tried on the `FlatList`,
   changed nothing the owner saw.
+
+Measured on 2026-12-04, on the same phone at 120 Hz, in a release signed with the debug key, with 26, 50, 100
+and 200 products written by `bun run fill-storage` (`docs/testing.md`, "Many products"). The bar's gestures are
+those above, three runs each; a page leaving is AddProducts opened by its FAB and closed by Android's back button,
+five times:
+
+- **The bar's frames, up to 200 products (measured).** A slow drag across the headline: 0.7 to 1.9% of the frames
+  late, a median of 5 to 9 ms, the 99th percentile 10 to 20 ms. A fling from the top and back: 0.4 to 2.1% late,
+  the 99th percentile 9 to 15 ms. A drag under the collapsed bar: 0.9 to 2.7% late, the 99th percentile 11 to
+  21 ms. One missed vsync in all 36 runs, at 200. The medians grow from 5 to 9 ms with the rows, and still meet
+  the deadline.
+- **Home drawn anew (measured).** As a page leaves, Home mounts every row in one frame, which grows with them: 150
+  ms with 26 products, 250 to 300 ms with 50, 450 to 550 ms with 100, 850 to 950 ms with 200. The screen stands
+  still for that frame before the page sinks. The opening of the app mounts them too; its frames were not taken.
 
 Not yet seen:
 

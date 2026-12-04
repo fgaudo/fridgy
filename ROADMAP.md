@@ -12,19 +12,23 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-No step is in order now: the first of "Any time" is the next.
+- **Design: Home drawn anew in one frame.** Fable 5.2, `high`: a design, whose steps are then written here. Depends
+  on no other step, and is decided with "Design: Android's predictive back", below, or before it. As a page leaves,
+  Home mounts every row of its `ScrollView` in one frame, during which the screen stands still: 150 ms with 26
+  products, 250 to 300 ms with 50, 850 to 950 ms with 200, on the owner's Galaxy S21 (`docs/motion.md`, "Home
+  drawn anew", measured on 4 December 2026). The bar's frames hold at 200, so the scroll is not what to change.
+  Two ways pull apart. A list that mounts only what is near the screen, as About's FlashList does: Home's rows have
+  layout transitions (a row leaving, a row arriving as Home enters), the list is drawn from where it rests
+  (`contentOffset`) and snaps, and each step of the bar's collapse draws every row. Or Home kept mounted under the
+  page over it, which predictive back wants too: the root's model then draws two pages, and a Home under a page is
+  computed at every key typed over it until "A view is drawn again only when its model is a new one". The app's
+  opening mounts every row too, not measured. `bun run fill-storage <count>` fills the phone (`docs/testing.md`,
+  "Many products"). Done when `docs/motion.md` holds the decision and the facts it relies on, and the steps are
+  here.
 
 ## Any time
 
 None of these holds the steps above up. One that waits for a step says so.
-
-- **How many products Home holds.** Opus 5.5, `medium`, on the owner's phone. Home's list is a `ScrollView` with
-  every row mounted, each step of the bar's collapse draws every row, and its frames were measured with 26 products
-  (`docs/motion.md`). A way to fill the storage of a device is part of the step. Done when `docs/testing.md` and the
-  `android-release` skill name the number of products the app is checked with, as they name the screen, with the
-  frames measured at it, and "Known gaps" no longer lists it; if they are lost under a number a fridge may hold, a
-  design step is written here. The bar's fades decide nothing, so they may be a widget's of `src/material/` (the
-  `views` skill, "Who drives it"), where the program's draws are what loses them.
 
 - **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Allowed: the rule of a `view.tsx`
   does not forbid it, and the memoizing is written outside the views (the `views` skill, "Views").

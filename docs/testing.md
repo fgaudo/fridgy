@@ -111,6 +111,16 @@ With `writes-but-deletes`, a deletion goes through and its "Undo" fails: `Couldn
 the edit page is open, and only a tap on a row drawn between a deletion's end and the storage's change opens a
 product that is gone. The tests of the edit page's `Gone` state cover it, and the root's, which taps so.
 
+### Many products
+
+Home is checked with 200 products (the `android-release` skill, "What the app is checked on"). `bun run
+fill-storage 200` replaces the products of the debug build on the device `adb` reaches with 200 others: names of
+every length, days from five ago to two months ahead, one in seven without a day. It goes through `run-as`, as
+`failing-storage` does, and stops the app. Frames are measured on a release: one signed with the debug key
+(`android-release`, "The emulator") has the debug build's application id and key, and `adb install -r` of it over
+the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,
+as `docs/motion.md` says.
+
 ### The lowest Android
 
 The same pass, on the AVD of `minSdkVersion`, after a change of `minSdkVersion`, of React Native or of a native

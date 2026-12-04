@@ -201,8 +201,12 @@ A known gap is something these documents say that is not so yet, or that nothing
 not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
-- Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
-  products than the 26 Home's frames were measured with, and a screen 600dp wide or more, where Android ignores the portrait lock. Each has its step in `ROADMAP.md`.
+- Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): a
+  screen 600dp wide or more, where Android ignores the portrait lock, and more than 200 products. The screen has its
+  step in `ROADMAP.md`.
+- As a page leaves, Home mounts every row in one frame, during which the screen stands still: 150 ms with 26
+  products, 250 to 300 ms with 50, about 0.9 s with 200 (`docs/motion.md`, "Home drawn anew"). `ROADMAP.md`,
+  "Design: Home drawn anew in one frame".
 - A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
   TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

@@ -29,6 +29,7 @@
     "update-icons": "bun ./scripts/cli.ts icons",
     "update-assets": "bun ./scripts/cli.ts assets",
     "failing-storage": "bun ./scripts/cli.ts failing-storage",
+    "fill-storage": "bun ./scripts/cli.ts fill-storage",
     "storage-check": "bun ./scripts/cli.ts storage-check",
     "start": "react-native start",
     "bundle": "react-native bundle --platform android --dev false --entry-file src/entrypoints/native.tsx --bundle-output out/index.android.bundle --assets-dest out/assets",

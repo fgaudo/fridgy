@@ -60,15 +60,15 @@ Only what can be tested is supported (`AGENTS.md`). Every dimension the app vari
 checked at. One that a user can reach and nothing checks is under "Known gaps" in `AGENTS.md`, with its step in
 `ROADMAP.md`, until it is checked or the app is kept from it.
 
-| Dimension                   | Checked at                                                                                                                                                                          | Where                        |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| The Android version         | the target's image at every release; `minSdkVersion`'s after a change of it, of React Native or of a native module                                                                  | "Supported Android versions" |
-| The screen                  | the reference, 320dp wide with 640dp between the system bars, upright                                                                                                               | "Supported screen sizes"     |
-| The font                    | 100% and 200%, on the reference                                                                                                                                                     | "Supported screen sizes"     |
-| How many products           | no number is named: Home's frames were measured with 26 (`docs/motion.md`)                                                                                                          | not checked                  |
-| An activity recreated       | a change of the theme with a page open; the keyboard and the scanner, after a change of the theme or of the font size; the scanner's permission, asked across a change of the theme | "The emulator"               |
-| A screen reader             | TalkBack, on the target's image, on the reference                                                                                                                                   | "The emulator"               |
-| A screen wider than a phone | nothing: at 600dp or more the app is shown, and turns with the screen                                                                                                               | "Supported screen sizes"     |
+| Dimension                   | Checked at                                                                                                                                                                          | Where                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| The Android version         | the target's image at every release; `minSdkVersion`'s after a change of it, of React Native or of a native module                                                                  | "Supported Android versions"       |
+| The screen                  | the reference, 320dp wide with 640dp between the system bars, upright                                                                                                               | "Supported screen sizes"           |
+| The font                    | 100% and 200%, on the reference                                                                                                                                                     | "Supported screen sizes"           |
+| How many products           | 200, by `bun run fill-storage`, on a phone: the bar's frames hold; a page leaving does not (`docs/motion.md`, "Home drawn anew")                                                    | `docs/testing.md`, "Many products" |
+| An activity recreated       | a change of the theme with a page open; the keyboard and the scanner, after a change of the theme or of the font size; the scanner's permission, asked across a change of the theme | "The emulator"                     |
+| A screen reader             | TalkBack, on the target's image, on the reference                                                                                                                                   | "The emulator"                     |
+| A screen wider than a phone | nothing: at 600dp or more the app is shown, and turns with the screen                                                                                                               | "Supported screen sizes"           |
 
 ## Supported Android versions
 
