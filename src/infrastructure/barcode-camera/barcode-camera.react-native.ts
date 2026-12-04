@@ -11,9 +11,12 @@ import NativeBarcodeCamera from './NativeBarcodeCamera.ts'
 const listening = <A>(event: (listener: (value: A) => void) => EventSubscription, listener: (value: A) => void) =>
   Effect.acquireRelease(Effect.sync(() => event(listener)), (subscription) => Effect.sync(() => subscription.remove()))
 
-const camera = Effect.acquireRelease(
-  Effect.tryPromise({ try: () => NativeBarcodeCamera.start(), catch: (cause) => new BarcodeCameraError({ cause }) }),
-  () => Effect.sync(() => NativeBarcodeCamera.stop()),
+// The start can be interrupted, while the permission's dialog waits for instance: the stop after it makes the native
+// module open nothing, whenever the start ends.
+const camera = Effect.addFinalizer(() => Effect.sync(() => NativeBarcodeCamera.stop())).pipe(
+  Effect.andThen(
+    Effect.tryPromise({ try: () => NativeBarcodeCamera.start(), catch: (cause) => new BarcodeCameraError({ cause }) }),
+  ),
 )
 
 const read = Effect.fn('ReadBarcodes')(function*(queue: Queue.Queue<string, BarcodeCameraError | Cause.Done>) {

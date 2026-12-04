@@ -178,6 +178,17 @@ codes never pass through it. The first code read closes the scanner. The camera'
 the first time the scanner opens in a visit of the page. A refusal fails the stream, and the scanner says
 `Camera not available. Type the name`.
 
+Android recreates the activity on a change of the theme or of the font size, and the scanner outlives it:
+
+- CameraX is bound to a lifecycle of the module, not to an activity. It is started while React Native's host is
+  resumed, whichever activity that is. An activity's lifecycle ends with it, and CameraX then closes the camera
+  with no error, for good.
+- The answer to the permission's dialog reaches the activity in front, a new one if it was recreated meanwhile.
+  `MainActivity` hands it to the module. React Native keeps a request's listener on the activity that asked, which
+  the new one does not have.
+- The JavaScript stops the camera however `start` ends, and `start` can be interrupted. A stop makes the module
+  open nothing, should the permission or CameraX answer later.
+
 The codes come as zxing-cpp gives them, which is what Open Food Facts reads:
 
 - an EAN-13 and an EAN-8 as the digits printed under the bars, check digit included;
@@ -207,6 +218,16 @@ Once granted, the camera shows in the frame in about two seconds. `8076800195057
 named "Barilla Spaghetti Nº5", `From Open Food Facts`. The UPC-E `04963406` is looked up as `0049000006346` and
 named "Coca cola can cokes LG". The UPC-E `04252614`, unknown, shows `0042100005264 isn't on Open Food Facts. Type
 the name`. In airplane mode, `3017620422003` shows `Couldn't reach Open Food Facts. Type the name`.
+
+In the emulator on 2026-12-04 (API 37, the release build, the virtual scene as the back camera): with the scanner
+on, a change of the theme and one of the font size to 200% each leave the preview drawn, and CameraX opens the
+camera again with its two streams, the preview and the analysis. Before the fix the camera stayed closed, the
+frame black. With the permission's dialog up, a change of the theme, then "While using the app", opens the
+camera; "Don't allow" shows `Camera not available. Type the name`. Before the fix the scanner stayed black, and
+opened again it stayed so until the app restarted. Home, then back, closes the camera and opens it again, with no
+error. Not seen: a code read after a recreation, which the virtual scene cannot show (its posters,
+`-virtualscene-poster`, were in none of the views tried). CameraX takes about six seconds to open the first time
+there.
 
 Not yet tried: a phone's own camera. The preview leaves a dark band above and below the webcam's picture, which may
 be the emulator's frame.

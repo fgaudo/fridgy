@@ -18,17 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **The scanner outlives a recreated activity.** Opus 5.5, `high`: the cause is not confirmed. To confirm first, on
-  the emulator: with the scanner open, `adb shell cmd uimode night yes`, then a change of the font size. The
-  manifest's `configChanges` has neither `uiMode` nor `fontScale`, so both recreate the activity, and
-  `BarcodeCameraModule` binds CameraX to the activity of `start` (`bindToLifecycle(owner, …)`, kept in
-  `Bound.owner`) and outlives it. Expected: a scanner that reads nothing and says nothing, or a preview bound to a
-  destroyed lifecycle, which throws on the main thread, where the crash screen catches nothing. To check with it:
-  `start()` runs inside `acquireRelease`'s acquire (`barcode-camera.react-native.ts`), which cannot be interrupted
-  while the permission's dialog waits. Done when a recreated activity leaves the scanner reading, or telling
-  `CameraFailed`, the emulator pass of the `android-release` skill tries it, and its "What the app is checked on"
-  and "Known gaps" say so; or, when it cannot be reproduced, the step is removed, with what was tried in the commit.
-
 - **AddProducts' name has one form, and one answer with EditProduct's.** Opus 5.5, `medium`.
   `maybeName: Option<string>` has two forms for no name, `None` and `Some('')`, which `hasName`, `nameOf` and
   `Product.make` read as one: a `name: string`, as EditProduct has. And a key typed during the write is taken by

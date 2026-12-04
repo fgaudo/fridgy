@@ -9,13 +9,15 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
-import com.facebook.react.modules.core.PermissionAwareActivity
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import net.gaudo.fridgy.specs.NativeBarcodeCameraSpec
@@ -29,19 +31,47 @@ import zxingcpp.BarcodeReader
 class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCameraSpec(context) {
   private val mainExecutor = ContextCompat.getMainExecutor(context)
   private var analyzing: ExecutorService? = null
-  // Bumped by each start and stop: a provider that arrives after a stop binds nothing.
+  // Bumped by each start and stop: a provider or an answer that arrives after a stop binds nothing.
   private var session = 0
+  private var asking: Asking? = null
   private var bound: Bound? = null
   private var previewView: PreviewView? = null
 
+  // What the camera is bound to: started while the app's activity is in front, whichever activity that is.
+  // The activity's own lifecycle ends when Android recreates it (a change of the theme or of the font size).
+  // CameraX would then close the camera with no error, and never open it again.
+  private val inFront = object : LifecycleOwner {
+    override val lifecycle = LifecycleRegistry(this)
+  }
+
+  private val host = object : LifecycleEventListener {
+    override fun onHostResume() {
+      inFront.lifecycle.currentState = Lifecycle.State.RESUMED
+    }
+
+    override fun onHostPause() {
+      inFront.lifecycle.currentState = Lifecycle.State.CREATED
+    }
+
+    override fun onHostDestroy() {
+      inFront.lifecycle.currentState = Lifecycle.State.CREATED
+    }
+  }
+
+  private class Asking(val session: Int, val promise: Promise)
+
   private class Bound(
     val provider: ProcessCameraProvider,
-    val owner: LifecycleOwner,
     val analysis: ImageAnalysis,
     val cameraState: LiveData<CameraState>,
     val observer: Observer<CameraState>,
     var preview: Preview? = null,
   )
+
+  init {
+    mainExecutor.execute { inFront.lifecycle.currentState = Lifecycle.State.CREATED }
+    context.addLifecycleEventListener(host)
+  }
 
   override fun getName(): String = NAME
 
@@ -50,31 +80,43 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
 
   override fun start(promise: Promise) {
     mainExecutor.execute {
-      unbind()
+      close()
       val current = ++session
       val activity = reactApplicationContext.currentActivity
-      if (activity !is LifecycleOwner || activity !is PermissionAwareActivity) {
+      if (activity == null) {
         promise.reject("no_activity", "No activity to open the camera in")
         return@execute
       }
-      if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-        open(current, activity, promise)
+      if (isGranted()) {
+        open(current, promise)
         return@execute
       }
       // Android shows its dialog only while the permission is neither granted nor refused for good.
-      activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), PERMISSION_REQUEST) { code, _, results ->
-        if (code != PERMISSION_REQUEST) return@requestPermissions false
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-          open(current, activity, promise)
-        } else {
-          promise.reject("permission_denied", "The camera's permission was refused")
-        }
-        true
-      }
+      asking = Asking(current, promise)
+      activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), PERMISSION_REQUEST)
     }
   }
 
-  private fun open(current: Int, owner: LifecycleOwner, promise: Promise) {
+  /**
+   * The answer to a request of permissions, which `MainActivity` hands over. It reaches the activity in front, which
+   * is a new one when Android recreated the one that asked while its dialog was up.
+   */
+  fun permissionsAnswered(requestCode: Int) {
+    if (requestCode != PERMISSION_REQUEST) return
+    val asking = asking ?: return
+    this.asking = null
+    // An interrupted request answers with no results: the permission itself says what the user chose.
+    if (isGranted()) {
+      open(asking.session, asking.promise)
+    } else {
+      asking.promise.reject("permission_denied", "The camera's permission was refused")
+    }
+  }
+
+  private fun isGranted(): Boolean =
+    ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+  private fun open(current: Int, promise: Promise) {
     val future = ProcessCameraProvider.getInstance(reactApplicationContext)
     future.addListener({
       if (current != session) {
@@ -82,7 +124,7 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
         return@addListener
       }
       try {
-        bind(future.get(), owner)
+        bind(future.get())
         promise.resolve(null)
       } catch (error: Exception) {
         unbind()
@@ -94,12 +136,14 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
   override fun stop() {
     mainExecutor.execute {
       session++
-      unbind()
+      close()
     }
   }
 
   override fun invalidate() {
+    reactApplicationContext.removeLifecycleEventListener(host)
     stop()
+    mainExecutor.execute { inFront.lifecycle.currentState = Lifecycle.State.DESTROYED }
     super.invalidate()
   }
 
@@ -115,7 +159,7 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
     bound?.preview = null
   }
 
-  private fun bind(provider: ProcessCameraProvider, owner: LifecycleOwner) {
+  private fun bind(provider: ProcessCameraProvider) {
     val reader = BarcodeReader(
       BarcodeReader.Options(
         formats = setOf(
@@ -138,7 +182,7 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
       // is expanded first.
       image.use { reader.read(it) }.firstNotNullOfOrNull { it.text }?.let { emitOnRead(it) }
     }
-    val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
+    val camera = provider.bindToLifecycle(inFront, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
     // A camera CameraX closes with an error has given up: a recoverable one is retried, while opening.
     val observer = Observer<CameraState> { state ->
       val error = state.error
@@ -146,8 +190,8 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
         emitOnError("Camera closed with error ${error.code}")
       }
     }
-    camera.cameraInfo.cameraState.observe(owner, observer)
-    bound = Bound(provider, owner, analysis, camera.cameraInfo.cameraState, observer)
+    camera.cameraInfo.cameraState.observe(inFront, observer)
+    bound = Bound(provider, analysis, camera.cameraInfo.cameraState, observer)
     bindPreview()
   }
 
@@ -157,8 +201,15 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
     if (bound.preview != null) return
     val preview = Preview.Builder().build()
     preview.surfaceProvider = view.surfaceProvider
-    bound.provider.bindToLifecycle(bound.owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+    bound.provider.bindToLifecycle(inFront, CameraSelector.DEFAULT_BACK_CAMERA, preview)
     bound.preview = preview
+  }
+
+  // A start still waiting for the user's answer ends with nothing opened, as one whose provider comes too late.
+  private fun close() {
+    asking?.promise?.resolve(null)
+    asking = null
+    unbind()
   }
 
   private fun unbind() {

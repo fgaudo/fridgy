@@ -155,3 +155,8 @@ module, and after the first release of each of those. Its result is written in t
   in time (`ROADMAP.md`).
 - Verified on 2026-12-03, in the emulator on API 37, with `bun run storage-check`: the check passes on op-sqlite,
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
+- Verified on 2026-12-04, in the emulator on API 37, with the release build: the scanner across a recreated
+  activity, a change of the theme or of the font size with its camera on and with its permission's dialog up
+  (`open-food-facts-lookup.md`, "Verified, and not"). The pass found two bugs, fixed the same day: the camera
+  stayed closed, the frame black; and the permission's answer was lost, so the scanner never opened again until
+  the app restarted. Not seen: a code read after it, which the virtual scene cannot show.
