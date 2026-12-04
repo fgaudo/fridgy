@@ -18,10 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **The privacy policy says everything that leaves the phone.** Opus 5.5, `medium`. `PRIVACY.md` and the
-  README's "Privacy" now name the device's language a lookup sends (`product_name_<language>`), and the policy's
-  "Permissions" lists `VIBRATE`. Done when the owner has read the new text, which the store listing links to.
-
 - **The documents say what the code does.** Opus 5.5, `medium`. Each claim is checked against the code again, then
   corrected or removed:
   - `README.md`: the status ("in the middle of its move"); "How the code is organized", which gives each program a
