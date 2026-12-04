@@ -121,6 +121,12 @@ every length, days from five ago to two months ahead, one in seven without a day
 the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,
 as `docs/motion.md` says.
 
+The frames do not see the JavaScript, which draws before a frame mounts what it drew: with many rows it is the
+larger part, and a draw that makes no frame late still shows late. A scratch build, never committed, times it in
+`#libs/tea-react/renderer.ts`: the view given to `Draw` is wrapped in one that reads `performance.now()`, calls the
+view, and returns what it drew inside a component whose layout effect logs the time since
+(`adb logcat -s ReactNativeJS`). That is React's render and Fabric's commit and layout, for each state drawn.
+
 ### The lowest Android
 
 The same pass, on the AVD of `minSdkVersion`, after a change of `minSdkVersion`, of React Native or of a native

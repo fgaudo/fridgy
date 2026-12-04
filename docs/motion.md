@@ -183,7 +183,8 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    is collapsed: a new size of the list under a collapsed bar draws it anew (decision 3). The fades between the two shapes decide nothing: by "Who drives it" in
    the `views` skill they could be the platform's, on the UI thread. They are kept in the program because they
    were measured and seen on a phone ("The bar's frames" and "The lag", below), not because the rule asks for it.
-   They hold up to 200 products ("Home drawn anew", below, is what does not).
+   Their frames hold up to 200 products. Their steps do not: each is a draw of Home, which costs by the row, and
+   with 200 products four of the twenty are drawn ("A draw of Home", below).
    The state holds how far the bar has collapsed (`collapse`, from 0 to 1): how much of the headline is out of
    view. The headline fades out by half the collapse, quickly at first (standard decelerate). The list's edge cuts its top
    from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator, 30 October 2026). The
@@ -292,6 +293,44 @@ at once, typing being quick.
   - **The corners are numbers, never `shape.full`**: 28dp, half the toggle's 56dp. A transition needs two numbers,
     and Android scales every radius down when two on a side overflow it. A font large enough to grow the toggle
     past 40dp leaves its round corners a little short of a half circle.
+
+## Home under the page over it
+
+Designed on 4 December 2026, and not drawn yet: `ROADMAP.md` has its steps. Until they are done the pages are as
+told above: Home is held under a page that opens only until the page covers it, and is drawn anew as the page
+leaves.
+
+Drawn anew, Home costs by the row. With 200 products the screen stands still for about a second before the page
+sinks: 0.3 s while the JavaScript draws Home, then a frame of 0.6 to 0.75 s that mounts it ("Home drawn anew",
+below). Two things are wrong, and neither remedy does for the other: Home is mounted at every return, and a
+draw of Home costs by the row whatever is on screen.
+
+### Decisions
+
+1. **Home stays mounted under the page over it.** The root draws Home's layer always, and the page over it in the
+   layer above. A page that leaves uncovers a Home that is there: nothing is mounted, and the page sinks in the
+   frame after the tap (2 ms of JavaScript in a scratch build, "Home kept mounted", below). Home neither enters nor
+   leaves: its fade after `medium4` goes, and so does what it was held for. Android's predictive back, which
+   shows the page under during the gesture, needs the same.
+2. **Under a page, Home is there and nothing else.** It listens to nothing, as today, and the root still honours
+   none of its requests. It is to take no touch, the page covering it whole with its surface, and to be hidden
+   from a screen reader, its layer `no-hide-descendants`, as AddProducts' page is under its scanner: neither was
+   tried.
+3. **A Home that is not shown is not drawn again.** The bridge calls the root's view at every state, and each view
+   its children's. A Home under a page was drawn at every key typed over it: 140 to 160 ms of JavaScript with 200
+   products, where the key alone takes 14. So Home is kept mounted only once a view is drawn again only when its
+   model is a new one (`ROADMAP.md`): Home's model is the same object while Home keeps its state.
+4. **The rows are to be a list that mounts only what is near the screen, and that is a design of its own.**
+   Keeping Home mounted ends the standstill. It changes nothing of what the app's opening costs, nor a draw of Home
+   whose list did change: both grow with the rows. In a scratch build a FlashList made them the same at any count
+   ("The rows in a FlashList", below). Its price is the rows' motion ("Home's rows"): a list that places its cells
+   itself, and gives a cell to another row as it scrolls, has no row leaving in the flow, and wants to be told
+   before a layout animation, by a call on its ref that a view cannot make. It comes after Home is kept mounted:
+   the list then needs to be drawn from where it rests only when the activity is recreated.
+5. **The list alone was not enough.** With the FlashList and Home still drawn anew, a page leaving kept up to four
+   frames of 31 to 46 ms while it sank, as the list filled.
+6. **The product's disc is cut on its own.** It is half of what a row costs to draw and to mount ("What a row
+   costs", below), with or without the list.
 
 ## Verified, and not
 
@@ -413,9 +452,43 @@ five times:
   the 99th percentile 9 to 15 ms. A drag under the collapsed bar: 0.9 to 2.7% late, the 99th percentile 11 to
   21 ms. One missed vsync in all 36 runs, at 200. The medians grow from 5 to 9 ms with the rows, and still meet
   the deadline.
-- **Home drawn anew (measured).** As a page leaves, Home mounts every row in one frame, which grows with them: 150
-  ms with 26 products, 250 to 300 ms with 50, 450 to 550 ms with 100, 850 to 950 ms with 200. The screen stands
-  still for that frame before the page sinks. The opening of the app mounts them too; its frames were not taken.
+
+Measured on 2026-12-04, on the same phone, in releases signed with the debug key, with 26, 100 and 200 products,
+two or three runs each. A frame is taken from `dumpsys gfxinfo`'s `framestats`, from its intended vsync to its completion.
+The frames do not see the JavaScript: a scratch build timed it, from the call of the root's view to a layout
+effect of a component around what it returned, which is React's render and Fabric's commit and layout
+(`docs/testing.md`, "Many products"). A page leaving is AddProducts closed by Android's back button:
+
+- **Home drawn anew (measured).** As a page leaves, the JavaScript draws Home, then one frame mounts every row, and
+  the screen stands still for both before the page sinks. The app's opening does the same, with more of it in
+  the JavaScript:
+
+  | Products | A page leaving: JavaScript | Its frame     | The opening: JavaScript | Its frame     |
+  | -------- | -------------------------- | ------------- | ----------------------- | ------------- |
+  | 26       | 62 to 69 ms                | 85 to 105 ms  | 160 to 195 ms           | 47 to 55 ms   |
+  | 100      | 150 to 170 ms              | 305 to 380 ms | 315 to 320 ms           | 160 to 200 ms |
+  | 200      | 295 to 305 ms              | 560 to 750 ms | 510 to 530 ms           | 345 to 415 ms |
+
+- **A draw of Home (measured).** With no row changed, a draw of Home takes 18 to 29 ms of JavaScript with 26
+  products, 65 to 90 ms with 100, 130 to 190 ms with 200, and makes no frame late. Home is drawn so at every state
+  of its own and of its list: twice more right after it is drawn anew, and at each step of the bar's fade. A drag
+  across the headline in 600 ms drew 16 steps of the fade with 26 products, 5 or 6 with 100, 4 with 200.
+- **What a row costs (measured).** With 200 products, the JavaScript and the frame together, much the same at
+  the opening and as a page leaves: about 900 ms as the row is; 440 to 480 ms without its disc; 850 to 900 ms
+  with plain views for Reanimated's; 780 to 920 ms with a plain view for the `Touchable`; 340 to 390 ms with all
+  three gone. The disc is half of a row. What in it costs was not told apart: its ring is an SVG, and the month's
+  name is asked of `Intl` at every draw (`Day.format`).
+- **Home kept mounted (measured, in a scratch build).** The root drew Home's layer always and the page over it in
+  the layer above, and gave back the element it had drawn while Home's model was the same object. With 200
+  products: a page leaving took 1.5 to 2 ms of JavaScript, and no frame over 30 ms before Home's next draw;
+  AddProducts opening, 8 to 11 ms; a key of its keypad, 13 to 15 ms, its frames at a median of 9 ms. Without the
+  memo each of them drew Home too, and took 140 to 160 ms. Shown again, Home was drawn twice, 125 to 160 ms each,
+  and one of the two came with a frame of 100 to 115 ms as the page's exit ended: by which messages, and why the
+  frame, was not looked into.
+- **The rows in a FlashList (measured, in a scratch build).** The rows as they are, the headline as the list's
+  header, Home drawn anew as today, and no motion looked at. With 200 products: the opening took 91 to 95 ms of
+  JavaScript, and no frame over 31 ms; a page leaving, 8 to 17 ms, then up to four frames of 31 to 46 ms as the
+  list filled; a draw of Home, 15 ms, and a drag across the headline drew all twenty steps of the fade.
 
 Not yet seen:
 

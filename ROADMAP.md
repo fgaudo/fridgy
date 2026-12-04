@@ -9,44 +9,91 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
-check it again before working, and where a step says "to check", the review did not.
+These come from the design of Home under the page over it (`docs/motion.md`, 4 December 2026), which measured
+what they rest on. Where a step says "to check", nothing did.
 
-- **Design: Home drawn anew in one frame.** Fable 5.2, `high`: a design, whose steps are then written here. Depends
-  on no other step, and is decided with "Design: Android's predictive back", below, or before it. As a page leaves,
-  Home mounts every row of its `ScrollView` in one frame, during which the screen stands still: 150 ms with 26
-  products, 250 to 300 ms with 50, 850 to 950 ms with 200, on the owner's Galaxy S21 (`docs/motion.md`, "Home
-  drawn anew", measured on 4 December 2026). The bar's frames hold at 200, so the scroll is not what to change.
-  Two ways pull apart. A list that mounts only what is near the screen, as About's FlashList does: Home's rows have
-  layout transitions (a row leaving, a row arriving as Home enters), the list is drawn from where it rests
-  (`contentOffset`) and snaps, and each step of the bar's collapse draws every row. Or Home kept mounted under the
-  page over it, which predictive back wants too: the root's model then draws two pages, and a Home under a page is
-  computed at every key typed over it until "A view is drawn again only when its model is a new one". The app's
-  opening mounts every row too, not measured. `bun run fill-storage <count>` fills the phone (`docs/testing.md`,
-  "Many products"). Done when `docs/motion.md` holds the decision and the facts it relies on, and the steps are
-  here.
+- **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Depends on no other step, and the
+  next one waits for it. Allowed: the rule of a `view.tsx` does not forbid it, and the memoizing is written outside
+  the views (the `views` skill, "Views"). The bridge calls the root's view at every state, and each view calls its
+  children's: a key typed in AddProducts computes the whole tree. A parent's `children.Home()` is the same object
+  while the child keeps its state (the guide, "A child's model is kept"), so a child's view can be skipped. To
+  decide first: whether this belongs to the bridge, `@fgaudo/effect-tea/react` (made in the library, released and
+  upgraded to, never patched from here), or to `src/libs/tea-react`. In Home the rows are Products' piece
+  (`Products.list`): skipped while Products' model is the same, a state of Home's own (a step of the bar, the
+  menu, the FAB) draws no row. A draw of Home takes 130 to 190 ms of JavaScript with 200 products, and a drag
+  across the headline draws 4 of the fade's twenty steps, 16 with 26 products (`docs/motion.md`, "A draw of Home",
+  measured on 4 December 2026; how the JavaScript is timed is in `docs/testing.md`, "Many products"). Done when a
+  state that changes one child draws that child alone, which a test holds, `messagesSentBy` still sees every view,
+  and on a phone with 200 products that drag draws the steps it draws with 26.
+
+- **Home stays mounted under the page over it.** Opus 5.5, `high`: the root's model and view change, and so does
+  what Home's view and state relied on, being drawn anew. Depends on the step above: without it a Home under a
+  page is drawn at every key typed over it, 140 to 160 ms with 200 products. The design is `docs/motion.md`, "Home
+  under the page over it", decisions 1 to 3, with what a scratch build measured ("Home kept mounted").
+  - The root's model holds Home's always, and the page over it when there is one; its view draws Home's layer
+    always (the `add-program` skill, for how the root declares its pages).
+  - Under a page, Home's layer is `no-hide-descendants`. To check with TalkBack, under each page: nothing of Home
+    is reached. To check: a tap on a page, where a row of Home lies under it, does nothing.
+  - What goes, with a Home that neither enters nor leaves: its fade in the root's `motions`, and the reasons
+    written for it. To check, each on a phone: Home's snackbar under a page that opens and leaves (the root's
+    `LayoutAnimationConfig`), and a product added in AddProducts opening its place as AddProducts sinks (the rows'
+    own `LayoutAnimationConfig`; "Not yet seen" in `docs/motion.md`).
+  - `rest` and the list's `contentOffset` were for a Home drawn anew at every return. It is drawn anew only when
+    the activity is recreated, as a change of the theme does. To check: whether the list then starts at its top
+    under a bar still collapsed. They stay only if it does.
+  - To check first: which messages draw Home twice as it is shown again (its subscriptions start over: the list's
+    changes, the clock, the long press's delay), each 125 to 160 ms of JavaScript with 200 products, and what
+    made the frame of 100 to 115 ms seen with one of them. A message that changes nothing keeps the very same
+    state, as Home's layout messages do.
+  - Done when, on a phone with 200 products, a page leaving takes under 5 ms of JavaScript and no frame over
+    32 ms before it sinks, and a key typed over Home costs what it does today (13 to 15 ms); `docs/motion.md`
+    tells the pages as they are drawn, with no section of a design to come; "Known gaps" no longer lists the
+    standstill.
+
+- **Design: Home's rows in a list that mounts what is near the screen.** Fable 5.2, `high`: a design, whose steps
+  are then written here. Depends on the step above: the list then has to be drawn from where it rests only when
+  the activity is recreated. `docs/motion.md`, "Home under the page over it", decision 4. What stays wrong after
+  Home is kept mounted: the app's opening (0.9 s of JavaScript and frame with 200 products) and each draw of
+  Home whose list changed (a row selected, the clock's tick, a product deleted) cost by the row. In a scratch
+  build of 4 December 2026, with FlashList 2.3.3, which About uses, the rows as they are and no motion looked at,
+  the opening took 91 to 95 ms of JavaScript and no frame over 31 ms, and a draw of Home 15 ms ("The rows in a
+  FlashList"). To decide, each tried on a phone:
+  - the rows' motion ("Home's rows"): a row arriving, a row leaving, the rows that stay. FlashList places its cells
+    itself, at an absolute `top`, and gives a cell to another row as it scrolls. It asks to be told before a render
+    that animates the layout (`prepareForLayoutAnimationRender()`, on its ref): a call no view can make, so a
+    widget of `src/material/` (the `views` skill, "What is drawn once"). `CellRendererComponent` gives the cell's
+    own view, which Reanimated's `layout` would need. What of the motion is kept, and with the owner what is not;
+  - the list and the empty state as layers, the list fading over the empty state;
+  - the headline as the list's header, the snap, and the bar's collapse under a content size that the list
+    estimates until its rows are measured (`maintainVisibleContentPosition` is on by default);
+  - the selection's color, a CSS transition, on a cell given to another row;
+  - where the list rests, when the activity is recreated;
+  - the frames of a fling, as About's list was measured, with a row as costly as Home's;
+  - TalkBack on the rows, and what `messagesSentBy` sees of a list's rows.
+
+  Done when `docs/motion.md` holds the decisions and the facts they rely on, checked, and the steps are here; or
+  says why the rows stay as they are, and "Known gaps" then says up to how many products the app is checked.
 
 ## Any time
 
-None of these holds the steps above up. One that waits for a step says so.
+None of these holds the steps above up. One that waits for a step says so. Most come from a review of the whole
+app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
+where a step says "to check", the review did not.
 
-- **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Allowed: the rule of a `view.tsx`
-  does not forbid it, and the memoizing is written outside the views (the `views` skill, "Views").
-  The bridge calls the root's view at every state, and each view calls its children's: a key typed in AddProducts
-  computes the whole tree. A parent's `children.Home()` is the same object while the child keeps its state (the
-  guide, "A child's model is kept"), so a child's view can be skipped. To decide first: whether this belongs to the
-  bridge, `@fgaudo/effect-tea/react` (made in the library, released and upgraded to, never patched from here), or to
-  `src/libs/tea-react`. Done when a state that changes one child draws that child alone, which a test holds, and
-  `messagesSentBy` still sees every view.
+- **The product's disc costs half a row.** Opus 5.5, `high`: what in it costs is not known. Depends on no other
+  step. With 200 products, the JavaScript and the frame of the opening together take about 900 ms, and 440 to
+  480 ms with the rows drawn without their disc (`docs/motion.md`, "What a row costs", measured on 4 December
+  2026): of the frame alone, 345 to 415 ms against 90. To check first, by the same scratch builds: the ring, which
+  is an SVG (`Svg` and two `Circle`s on each disc with a ring, `#material/product-disc.tsx`), and the month's name,
+  which `Day.format` asks of `Intl` at every draw; the views' own functions take 40 to 65 ms of a draw of 200
+  rows, drawn with their disc or not. Done when the opening with 200 products takes under 650 ms, or
+  `docs/motion.md` says what keeps it from that; the disc looks as `docs/freshness.md` tells it, on the reference
+  and at 200%; `docs/motion.md` has the new figures.
 
-- **Design: Android's predictive back, and Home under the page over it.** Fable 5.2, `high`: a design, whose steps
-  are then written here. `docs/motion.md` has predictive back under "Later", and the app targets API 37. The root's
-  state keeps Home always there, and its model draws one page: Home is drawn anew as a page leaves, which is why
-  Home's state holds where its list rests (`rest`, the offset of `ScrollEnded`), why Home leaves late, and why two
-  `LayoutAnimationConfig`s say what plays as it enters. Predictive back shows the page under during the gesture. What
-  pulls the other way: the bridge draws the whole tree at every state and memoizes nothing, so a Home drawn under a
-  page is computed at every key typed over it, until "A view is drawn again only when its model is a new one",
-  above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
+- **Design: Android's predictive back.** Fable 5.2, `high`: a design, whose steps are then written here. Depends on
+  "Home stays mounted under the page over it", above: the gesture shows the page under, which is then there, and
+  the root's model then draws both. `docs/motion.md` has predictive back under "Later", and the app targets API 37.
+  Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
 
 - **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Depends on no other step: every page's content is
