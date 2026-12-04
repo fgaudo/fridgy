@@ -9,7 +9,7 @@ import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
 import * as UnitInterval from '#libs/numbers/unit-interval.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
 
-/** A product that follows every rule of a product: only `make` and `fromSnapshot` can make one. */
+/** A product that follows every rule of a product: only `make`, `edit` and `fromSnapshot` can make one. */
 export type Product = Brand.Branded<
   Readonly<{
     name: NormalizedString.NormalizedString

@@ -1,5 +1,5 @@
-// How Open Food Facts' answers are cached, for every adapter of the storage: one row per normalized barcode, as
-// the server gave it. What a row means for a lookup, how long it is trusted, is the adapter's own.
+// How Open Food Facts' answers are cached, on the storage's `SqlClient`: one row per normalized barcode, as the
+// server gave it. What a row means for a lookup, how long it is trusted, is the lookup's own.
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

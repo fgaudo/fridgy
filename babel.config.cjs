@@ -1,4 +1,4 @@
-// Only Metro reads it, for the React Native prototype: Bun and tsgo have their own transforms.
+// Only Metro reads it: Bun and tsgo have their own transforms.
 
 // Hermes rejects `import.meta`, which Effect's `ConfigProvider.fromEnv` reads (`import.meta?.env`): a bundle has
 // no module URL and no environment, so it becomes an empty object.

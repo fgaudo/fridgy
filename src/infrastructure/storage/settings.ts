@@ -1,5 +1,5 @@
-// How the user's settings are read and written, for every adapter of the storage: a text under a name. What a
-// setting means, and what its text stands for, is its adapter's own.
+// How the user's settings are read and written, on the storage's `SqlClient`: a text under a name. What a setting
+// means, and what its text stands for, is its store's own (`DateOrderStore`).
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

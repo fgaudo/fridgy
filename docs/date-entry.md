@@ -1,14 +1,12 @@
 # Design: the date entry, redrawn
 
 Decided with the owner on 3 December 2026, from mockups at 320×640dp, 384×777dp and 412×843dp between the system
-bars, and implemented the same day; the date shown as toggles, and the digits on the panel, decided with the owner
-the same day on the phone, after the first try (see "Ruled out"); the toggles spelled out, and digits alone read as
-the part the order writes first, the same day. It changes the page that adds products and the page that edits a
-product, which both draw the date's program, `src/app/programs/expiration/`: its view gives two pieces, the result
-(with "Expires on") and the keypad (with the digits), which each page places. The page that adds products is laid
-out on one screen since the same day ([`add-products.md`](add-products.md)), which made the date's sizes smaller
-("On the reference" there). What [`edit-product.md`](edit-product.md) decides of the program, its states and its
-rules stands, but for what this document changes.
+bars and from tries on the owner's phone (see "Ruled out"), and implemented the same day. It draws the date on the
+page that adds products and on the page that edits a product, which both draw the date's program,
+`src/app/programs/expiration/`: its view gives two pieces, the result (with "Expires on") and the keypad (with the
+digits), which each page places. The page that adds products is laid out on one screen
+([`add-products.md`](add-products.md), "On the reference"). [`edit-product.md`](edit-product.md) tells the rest of
+the program, its states and its rules.
 
 ## Why
 
@@ -200,27 +198,14 @@ is seen.
 
 ## Seen
 
-On 3 December 2026, on a release in the emulator (API 37). The first display, digits with their placeholders: both
-pages on the reference, on the AVD's own screen (411×842dp between the bars, keys at 80dp), at 200% (the column
-scrolls, the button stays docked, with the keyboard open on Edit's name too), in both themes. The toggles: on the
-reference, one day and two, a digit that leads to no date off. The owner tried the toggles on their phone, and asked
-for the room for two and the digits held back; the result is not yet seen there. The toggles spelled out, the same
-day: on the reference, in the light theme, `1`, `12`, `120` and `121` in `DMY` and in `MDY`, nothing cut, each piece
-in its tone (`Dec 03, 2026`: `Dec 0` typed, `3, 2026` added); `120` in `MDY` at 200% fits, its text made smaller.
-Not yet seen on the owner's phone. The sizes of `add-products.md`, the same day, on a debug build in the emulator
-(API 37): both pages on the reference with no scroll, one day and two, both themes, and at 200%, where the column
-scrolls with its keys whole. The cluster 12dp clear of the panel, the same day, on a debug build in the emulator
-(API 37): both pages on the AVD's own screen the same, pixel for pixel, as before; on the reference the panel where it
-was and the cluster 12dp above it; at 200%, nothing overlaps. The Material sizes, the same day, on a release: in
-the emulator (API 37) both pages on the reference with no scroll, no digits, one day and two side by side
-(`Jan 25, 2027` fits its half), and Add at 200%, where the column scrolls with its keys whole; on the owner's phone,
-the name and the date right over the panel.
+On 3 December 2026, in the emulator (API 37), on releases and debug builds: both pages on the reference with no
+scroll, with no digits, one day and two side by side (`Jan 25, 2027` fits its half), and on the AVD's own screen
+(411×842dp between the bars); `1`, `12`, `120` and `121` in `DMY` and in `MDY`, nothing cut, each piece in its tone
+(`Dec 03, 2026`: `Dec 0` typed, `3, 2026` added); at 200%, where the column scrolls with its keys whole, the button
+stays docked, with the keyboard open on Edit's name too, and two days wrap alike; in both themes.
 
-The toggles at Material's medium size, the cluster centered with its gap, and the dock at 12dp, the same evening, on
-the dev build (`README.md`, "Develop on a device"): in the emulator (API 37), Add on the reference with no scroll,
-two days side by side each on one line, and at 200%, where the column scrolls with its keys whole and both days wrap
-alike; on the owner's phone, Edit centered with the gap at
-32dp, and the medium toggles, which the owner chose there.
+The same evening, on the dev build (`README.md`, "Develop on a device"), on the owner's phone: Edit centered with the
+gap at 32dp, and the medium toggles, which the owner chose there. Add in this form was not seen on the phone.
 
 ## Ruled out
 
@@ -261,20 +246,3 @@ alike; on the owner's phone, Edit centered with the gap at
   only the day lit.
 - **Offering a day begun only in the same cut**, its last part of one digit made two, the first rule: `10` offered
   nothing, and `1` in `MDY` the 10th to the 19th, which a month alone no longer names.
-
-## Rules that change
-
-- The `views` skill's "the keypad, which types the date and nothing else": the keypad types the date's digits and
-  picks the order they are read in.
-- The `views` skill gains how a page uses the height beyond the reference: Material's sizes on every screen, and
-  what is left around the page's content; nothing that appears or vanishes with the height.
-- `src/app/programs/expiration/program.ts`, `OrderPicked`: typed digits are cleared, no longer read in the new order;
-  `DigitTyped`: a digit that leads to no date is rejected, where only a date's longest was.
-- `src/libs/dates/digit-dates.ts`: a year is two digits, read in a window that slides with today; `MAX_DIGITS` is
-  six. Digits alone are a day in `DMY` and a month in `MDY` and `YMD`; `nearestBegun` looks among every cut that more
-  digits would name.
-- `src/libs/dates/digit-date-entry.ts`: `offered` gives each day with how the digits fall in its parts, and the day
-  begun after the day named; `named` is the day named, first, no longer the only day offered.
-- `src/app/programs/expiration/`: the model gives each part of a day offered as the view draws it spelled out (the
-  day's digits, the month's tone, the year's century and digits), and the order its separators follow.
-- `edit-product.md`: the date's description ("The page", "The date"), and the clear key.

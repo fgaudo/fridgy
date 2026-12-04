@@ -4,35 +4,23 @@ Implemented on 2026-10-30, in `src/app/view.tsx` (the pages) and `src/app/childr
 seen in the emulator the same day (see "Verified, and not"). Read [`AGENTS.md`](../AGENTS.md), the `views` skill
 ("Motion") and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing it.
 
-These are the motions of the web build that React Native draws again (`AGENTS.md`, "Known gaps"): how a page
-enters and leaves, how Home's menu opens and closes, AddProducts' scanner, the snackbars, and Home's rows
-arriving and leaving. The other
-motions are listed in "Later", each to be designed here, or in a doc of its own, before it is drawn.
-
-## What the web build did
-
-Its stylesheet and views, before commit `70461d9`, give the reference. Every transition was symmetric: what
-enters decelerates, over Material's `medium-4`; what leaves accelerates, over `short-4`.
-
-| What                            | Enters                                                  | Leaves                                        |
-| ------------------------------- | ------------------------------------------------------- | --------------------------------------------- |
-| AddProducts, EditProduct        | rises from the bottom edge (`translateY(100%)`)         | sinks back to the bottom edge                 |
-| About                           | fades in and rises by 30px                              | fades out and sinks by 30px                   |
-| Home, when a page opens over it | (it is already there)                                   | stays for `medium-4`, then fades in `short-1` |
-| Home's menu                     | grows from the top right corner, from 80%, and fades in | shrinks to 80% and fades out                  |
+This document tells how the app moves: how a page enters and leaves, how Home's menu opens and closes,
+AddProducts' scanner, the snackbars, Home's rows, its top app bar and FAB, the selection's color and the date entry's
+toggles. A motion not told here is designed here, or in a doc of its own, before it is drawn ("Later").
 
 AddProducts and EditProduct are Material's full-screen dialogs: a task opened over the page, closed with "×". About
-is a page of its own, with a back arrow: Material's shared axis, on Y. Home is kept under the page that opens
-until that page covers it, so the page never rises over nothing.
+is a page of its own, with a back arrow: Material's shared axis, on Y. Home is kept under the page that opens until
+that page covers it, so the page never rises over nothing. What enters decelerates, over `medium4`; what leaves
+accelerates, over `short4`.
 
 ## Decisions
 
-1. **The platform drives every one of them.** The program decides by none of them: where a page or the menu
+1. **The platform drives the pages and the menu.** The program decides by none of them: where a page or the menu
    stands on its way changes nothing of what `update` does. That is the question of "Who drives it" in the `views`
    skill. No state gains a phase. A page that the root stops drawing leaves. A menu that the model closes leaves.
 2. **Reanimated's layout animations draw them.** An element takes its entering and exiting animations as props
    (`entering`, `exiting`), which a pure view can give. The exiting animation keeps a removed element on screen
-   until it ends. That is the `remove` hook the web build relied on. React Native's own `Animated` holds its values
+   until it ends. React Native's own `Animated` holds its values
    in mutable objects, and `LayoutAnimation` is a global call. Neither fits a view that is a function of its model.
    Reanimated 4.7.1, with `react-native-worklets` 0.13.1, is the release whose peers include React Native 0.88
    (checked on npm on 2026-10-30). The release builds compile a native module. That needs the emulator pass of
@@ -65,8 +53,6 @@ until that page covers it, so the page never rises over nothing.
 
 ## The choreographies
 
-The durations and curves are those of the web build.
-
 | What                     | Enters                                                                  | Leaves                                                      |
 | ------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------- |
 | AddProducts, EditProduct | from `translateY` the window's height, `medium4`, emphasized decelerate | to the window's height, `short4`, emphasized accelerate     |
@@ -88,8 +74,7 @@ leaving uncovers it.
 
 Decided with the owner on 2026-10-30: **instant, as Android's own transitions are.** Android's "Remove animations"
 sets the animator's duration scale to 0. Reanimated's `ReduceMotion.System`, its default, then skips to the end.
-Nothing is in the model. The web build turned its motions into fades, as `prefers-reduced-motion` asked. Fades
-here would need the setting as a source of the platform, observed by the root, and a tag in every model that
+Nothing is in the model. Fades in their place would need the setting as a source of the platform, observed by the root, and a tag in every model that
 animates, for a look the platform already decides.
 
 ## AddProducts' scanner, and the snackbars
@@ -100,37 +85,24 @@ animations". Implemented in `src/app/children/add-products/view.tsx`; the snackb
 which AddProducts, EditProduct and Home (drawn by `Products`) place, each from the model of its page's child
 `Snackbar` (`src/app/programs/snackbar/`).
 
-### What the web build did
-
-- **The steps.** The date step was drawn over the name step, which stayed under it. The date step came along
-  Material's shared axis X: from opacity 0 and `translateX(2rem)`, over `medium-4`, emphasized decelerate; and back
-  to them over `short-4`, emphasized accelerate. Going back, the date step left over the name step.
-- **The scanner.** Material's full-screen dialog over the name step, rising from the bottom edge as the pages do,
-  and sinking back. It rose opaque. Once in place (after `medium-4`), the surface's color left the camera's area
-  over `short-4`, on the standard curve, to show the camera drawn behind the page.
-- **The snackbars.** One rose by 0.5rem in fading in, over `short-3`, standard decelerate. One that came after
-  another (`entrance: 'AfterAnother'` in the model) waited `short-2` for that one to leave. One left by sinking
-  0.5rem in fading out, over `short-2`, standard accelerate.
-
 ### Decisions
 
 1. **AddProducts is one screen** (`add-products.md`), drawn the same in every phase: nothing plays between them. The
    scanner is a `collapsable={false}` layer over it, as the root's pages are, so that it leaves over the page. The
    page stays under the scanner, its controls as they were and hidden from a screen reader. Over the window, the
    fridge's layer (`product-flight.md`), and over everything, the snackbar's frame.
-2. **The two steps' shared axis is gone**, with the second step, on 3 December 2026.
-3. **The scanner moves as the full-screen dialogs do.** Its two worklets are the pages' (`motion.fullScreenDialog`, now
+2. **The scanner moves as the full-screen dialogs do.** Its two worklets are the pages' (`motion.fullScreenDialog`, now
    in `src/styles.ts`, a look of Material's that the root and AddProducts both draw). The camera's area holds a cover
    of the surface's color, over the camera and under the viewfinder's frame. It fades out on entering, after
    `medium4`, over `short4`, on the standard curve, and stays at opacity 0. It takes no touch.
-4. **The snackbar's motion is Material's, in `src/material/snackbar.tsx`**, which draws the snackbar of the three pages
+3. **The snackbar's motion is Material's, in `src/material/snackbar.tsx`**, which draws the snackbar of the three pages
    that show one: an entering animation for each `entrance`, and one exiting. The snackbar is keyed by its `id`, never
    used again, so the next one enters as the last one leaves, even when it tells the same.
-5. **A snackbar's ghost keeps its place.** A leaving element keeps its last frame in its parent. Home's snackbar
-   stood in a column that it sized, above the FAB: as it left, the column shrank and the ghost would have dropped
-   onto the FAB. Home now draws it at the bottom of a layer that ends 16dp above the FAB, whose size never changes.
+4. **A snackbar's ghost keeps its place.** A leaving element keeps its last frame in its parent. In a column above
+   the FAB that it sized, Home's snackbar would shrink the column as it left, and its ghost would drop onto the FAB.
+   So Home draws it at the bottom of a layer that ends 16dp above the FAB, whose size never changes.
    AddProducts' and EditProduct's stand at an absolute place in their frame already.
-6. **What a page draws is not played again by the page's own entrance or exit.** The root wraps each page in
+5. **What a page draws is not played again by the page's own entrance or exit.** The root wraps each page in
    Reanimated's `LayoutAnimationConfig`, with `skipEntering` and `skipExiting`. By default, a removed subtree plays
    the exiting animations of the elements in it: Home's snackbar would fade out as Home is held under a dialog, and
    would rise again as Home comes back.
@@ -147,7 +119,7 @@ which AddProducts, EditProduct and Home (drawn by `Products`) place, each from t
 The snackbar leaves by a `Keyframe`, for its 8dp: `FadeOutDown`'s 25dp would be
 three times what it rises. The cover is a `Keyframe` too, for its delay before it fades.
 
-The new tokens, Material's:
+Its tokens, Material's:
 
 | Token                | Value                        |
 | -------------------- | ---------------------------- |
@@ -159,17 +131,8 @@ The new tokens, Material's:
 
 ## Home's rows
 
-Designed on 2026-10-30, after the steps and the snackbars. Implemented in
+Designed on 2026-10-30, after the scanner and the snackbars. Implemented in
 `src/app/children/home/children/products/view.tsx`.
-
-### What the web build did
-
-- **A row arriving** opened its place as it faded in: its one grid track went from `0fr` to `1fr`, with its
-  opacity from 0 to 1, over `medium-4`, emphasized decelerate. The rows under it moved down with the track.
-- **A row leaving** closed its place as it faded out, over `short-4`, emphasized accelerate. The model keeps it
-  where it was until then (`Leaving`, in Products' `presence`), and takes no tap on it.
-- **The last row** did not close: the whole list faded out over the empty state, over `short-4`, emphasized
-  accelerate. The empty state faded out the same way over the rows put back.
 
 ### Decisions
 
@@ -179,7 +142,7 @@ Designed on 2026-10-30, after the steps and the snackbars. Implemented in
    the change. A height to `auto` is not a value that React Native, nor Reanimated's CSS, can interpolate.
 2. **Every row is clipped by its own frame.** The row's `Animated.View` has `overflow: hidden`, and its height is
    what Reanimated animates. The list item inside keeps its own height: the row's frame uncovers it from the top
-   as it opens, and covers it back as it closes, as the grid track did.
+   as it opens, and covers it back as it closes.
 3. **The rows that stay move by layout transitions.** A layout animation moves only its own view: the rows under
    one that opens are at their new place at once. Each row takes Reanimated's `LinearTransition`, so that it moves
    from where it was. Its duration and curve follow the row that changes: the model's `settling` says `Opening`
@@ -209,15 +172,6 @@ opens again with the transition of the rows that stay, and is drawn opaque at on
 
 Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/view.tsx` and `program.ts`.
 
-### What the web build did
-
-- **The bar** was Material's medium top app bar, collapsing to the small one over the first stretch of the scroll.
-  Its color and title slid up under the icons, the title shrinking from `headline-medium` to `title-large`, and its
-  color darkened to `surface-container`. Scroll-driven animations played it, on the browser's compositor.
-- **The snap.** A scroll that ended with the bar half collapsed scrolled on to the nearer shape. The program did
-  it, with the commands `ExpandBar` and `CollapseBar` of the `Viewport` service.
-- **The FAB** lost its label while the page scrolled (from `scroll` to `scrollend`), and got it back after.
-
 ### Decisions
 
 1. **The headline is the top of the list, and the platform scrolls it.** The title is not morphed, which would
@@ -232,7 +186,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    A number of products at which those frames are lost reopens it (`ROADMAP.md`, "How many products Home holds").
    The state holds how far the bar has collapsed (`collapse`, from 0 to 1): how much of the headline is out of
    view. The headline fades out by half the collapse, quickly at first (standard decelerate). The list's edge cuts its top
-   from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator). The
+   from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator, 30 October 2026). The
    fades also follow the scroll a frame or two late, since the program draws them: the quicker fade hides that too.
    The small title fades in
    late, and the bar's color early, by the curves of Compose's bar (`easing.topAppBarTitle`, its `TopTitleAlphaEasing`, and
@@ -241,17 +195,17 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
 3. **The scroll reaches the program as About's does.** The view sends the offset on every scroll event, filling
    the model's `Scrolled`, and `update` keeps only the collapse: the state changes only when the collapse reaches
    another step. The headline's height is sent by its layout (`HeadlineLaidOut`), since it grows with the user's
-   font size. Until it is measured, the bar is expanded and does not snap. The `Viewport` service goes: React
-   Native's scroll is the view's, and no service observes it.
+   font size. Until it is measured, the bar is expanded and does not snap. The scroll is the view's, and no service
+   observes it.
    The list's own height (`ListLaidOut`) and its content's (`ContentSized`) are measured too. Android moves the
    scroll with no scroll event in two cases. A list that gets shorter (products deleted) is pulled back within its
    end: the bar then collapses no further than the list can scroll. A new size of the screen or of the font (a new
-   height of the list or the headline) put the list back at its top on the emulator, under a bar still collapsed: a
+   height of the list or the headline) put the list back at its top on the emulator (30 October 2026), under a bar still collapsed: a
    headline row without its title, and the small title above it. The scroll is not known after that, so the program
    makes it known. Under a collapsed bar, such a change gives the list a new `key`: React draws it anew at its top,
    and the bar expands. An expanded bar needs nothing.
    Home itself is drawn anew when a page over it leaves, and its list started at its top under a bar still
-   collapsed (seen on a phone). So the end of a scroll sends where the list rests (`ScrollEnded { offset }`), and
+   collapsed (seen on a phone, 30 October 2026). So the end of a scroll sends where the list rests (`ScrollEnded { offset }`), and
    the list is drawn from there (`contentOffset`). Android scrolls to `contentOffset` whenever it changes, and it
    changes only to where the list already rests.
 4. **Android snaps.** The list snaps to `[0, height of the headline]` (`snapToOffsets`, with `snapToEnd` off), so
@@ -262,7 +216,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    title, which fades in late, has barely begun to show.
 5. **The color is a layer's opacity.** `PlatformColor` is not a value that can be mixed, so a layer of
    `surfaceContainer` lies under the content of both rows, the small bar and the headline, which are one surface.
-   Its opacity follows the collapse, as the web build's `bar-scrolled` did.
+   Its opacity follows the collapse.
 6. **The selection's bar has the same shape.** Its title, "2 selected", is the headline in the list, and the small
    title once the headline is gone. The headline and the bar take the selection's `secondaryContainer`, at rest and
    scrolled. Its color fades in and out with the rows' ("The selection's color", below).
@@ -313,17 +267,15 @@ fades, on the row and on the bar together, instead of changing at once.
 
 Designed with the owner on 3 December 2026. Implemented in `src/app/programs/expiration/view.tsx`.
 
-Nothing in the date entry moves or fades: what a key or a tap changes is drawn at once, typing being quick.
+Nothing in the date entry fades, and only the chosen toggle's shape moves: what a key or a tap changes is drawn
+at once, typing being quick.
 
-- **The kind of what the date shows** (the stored date spelled out, "No expiration", or the date being typed) used
-  to crossfade over 200 ms. The old kind, leaving on a standard accelerate curve, stayed nearly opaque for most of
-  it, which made a key's change look late. The pause the owner felt on the first key after "No expiration", and on
-  the way back, was mostly elsewhere: the days a single digit offers took the JavaScript thread 110 to 160 ms on a
-  Galaxy S21, until `DigitDates` stopped making every day it looked at.
-- **The chosen toggle's container** used to fade in and out, its text the same whether chosen or not. Since the
-  owner asked for a chosen toggle that stands out (3 December 2026), it is filled with `primary` and its text takes
-  the colors drawn on it (`date-entry.md`). A fade would change the text at once and the fill later: the dark
-  text of the chosen toggle would vanish for a moment on the dark scheme's surface.
+- **The kind of what the date shows** (the stored date spelled out, "No expiration", or the date being typed)
+  changes at once. A crossfade of 200 ms was tried: the old kind, leaving on a standard accelerate curve, stayed
+  nearly opaque for most of it, and a key's change looked late.
+- **The chosen toggle's container** changes at once. It is filled with `primary`, and its text takes the colors drawn
+  on it (`date-entry.md`). A fade would change the text at once and the fill later: the dark text of the chosen
+  toggle would vanish for a moment on the dark scheme's surface.
 - **The chosen toggle's shape is the one thing that moves** (asked by the owner on 3 December 2026). In Material's
   connected button group the chosen toggle is round, the others keep 8dp inner corners; drawn at once, a round
   toggle beside a square-cornered one looked odd. Its inner corners grow from 8dp to 28dp as it is chosen, and the
@@ -346,15 +298,14 @@ Nothing in the date entry moves or fades: what a key or a tap changes is drawn a
 Seen on 2026-10-30, on the emulator's API 37 image, in builds that slowed the motion (About's to 3 s, then every
 token ×10), and at the real speed:
 
-- **A leaving page is inert (verified).** The web build set `pointerEvents: 'none'` on what left. A removed element
-  cannot take new props, and needs none. A tap on About's back arrow while About sank over Home sent nothing. A tap
+- **A leaving page is inert (verified).** A removed element cannot take new props, and needs none. A tap on About's back arrow while About sank over Home sent nothing. A tap
   on the place of Home's row, under the leaving About, did not open the row either. The program does not rely on
   it: a tap that did arrive would be for a visit of About that is over, which the library rejects.
 - **About enters over Home, held under it (verified).** Home stays under About as it rises, with its menu, which
   Home's own leaving keeps as it was. Home's layer is under About's, and About's exit plays over the Home drawn
   again (decision 4).
 - **The dialogs and the menu (verified).** AddProducts and EditProduct rise over Home and sink back over it. Their
-  surface is Home's, as in the web build: no edge is seen, only the content moving. The menu grows from its top
+  surface is Home's: no edge is seen, only the content moving. The menu grows from its top
   right corner and shrinks back into it.
 - **An interrupted movement (verified).** EditProduct, closed with Android's back button while it rose, sank from
   where it was, without jumping to the top first.
@@ -375,20 +326,18 @@ token ×10), and at the real speed:
 - **The bundle (verified).** Worklets' plugin (`react-native-worklets/plugin`) is the last in `babel.config.cjs`.
   `bun run bundle` and `hermesc` compile it.
 
-Seen on 2026-10-30, on the same image and on Vulkan, for AddProducts' steps and scanner and the snackbars (in a
+Seen on 2026-10-30, on the same image and on Vulkan, for AddProducts' scanner and the snackbars (in a
 build with every token ×10, then at the real speed):
 
-- **The steps (verified)**, gone since 3 December 2026 with the second step.
-- **The scanner (verified).** It rises opaque over the name step, the viewfinder's frame already drawn. The cover
+- **The scanner (verified).** It rises opaque over the page, the viewfinder's frame already drawn. The cover
   holds the surface's color until the scanner is in place, then fades to the camera (the emulator's webcam). It
-  sinks back over the name step drawn again, with the camera still in it.
+  sinks back over the page, with the camera still in it.
 - **Home's snackbar (verified).** "Product deleted" rises 16dp above the FAB, and the FAB does not move. Undone, it
   sinks where it stood, and a second tap on "Undo" while it left sent nothing. A second deletion's snackbar waits
   for the first to leave, then rises in its place.
 - **"Remove animations" (verified).** With Android's three scales at 0, the scanner was in place, its cover gone,
   a quarter of a second after the tap.
-- **The frames (measured).** `dumpsys gfxinfo`, three times each, at the real speed. The steps, forth and back: a
-  median of 8 ms, 5 frames out of 132 over 16 ms, none over 24 ms. The scanner's closing: under 40 ms, most frames
+- **The frames (measured).** `dumpsys gfxinfo`, three times each, at the real speed. The scanner's closing: under 40 ms, most frames
   under 12 ms. Its opening: most frames under 12 ms, and one to three of 100 to 400 ms as the camera starts,
   which is the emulator's webcam: on a phone (Galaxy S21, Android 15, 2026-10-30) the rise loses nothing. Home's
   deletions and undos, with their snackbars: a median of 8 ms, none over 29 ms, with the list's rows changing too.
@@ -465,12 +414,12 @@ Not yet seen:
   (decision 4 of "Home's rows"); the frames were not caught.
 - **The frames of AddProducts' and EditProduct's snackbars.** Each was seen standing on 2026-10-31, with the
   failures of `bun run failing-storage` ("The failure snackbars" in `docs/testing.md`); their rise was not caught.
-- **A snackbar under a page that opens or leaves.** `LayoutAnimationConfig` keeps it still (decision 6 of the
-  second design); no frame was caught with a snackbar standing as a page opened.
+- **A snackbar under a page that opens or leaves.** `LayoutAnimationConfig` keeps it still (decision 5 of
+  "AddProducts' scanner, and the snackbars"); no frame was caught with a snackbar standing as a page opened.
 
 - **The feel at the real speed.** Each motion was seen in frames of the slowed builds. At 400 ms and 200 ms the
   screenshots catch only the end: whether they feel right is the owner's to judge, on the emulator or a phone.
-- **"Remove animations"**, which should make every motion instant.
+- **"Remove animations" on every motion but the scanner**, which alone was seen under it (above).
 - **The frames of the motions on `minSdkVersion`'s image.** The release ran on API 29 on 2026-10-30
   (`docs/testing.md`): the pages opened and left, the rows opened, the selection's bar took its color and the
   snackbar came, with nothing in logcat. Only the frames were not caught there, as they were on API 37.
@@ -479,7 +428,7 @@ Not yet seen:
 
 Each of these is designed before it is drawn:
 
-- Android's predictive back, which the web build never had.
+- Android's predictive back.
 
 ## What to check in the emulator
 

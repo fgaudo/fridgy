@@ -4,17 +4,14 @@ Fridgy keeps track of the food in your fridge and of when it expires. It is an A
 and drawn with [React Native](https://reactnative.dev), with a strictly functional, [Elm](https://elm-lang.org)-style
 architecture.
 
-> **Status:** work in progress, in the middle of its move from a WebView (Capacitor) to React Native. The main
-> page (product list, selecting products, expiration tracking), the page that adds products one after another, on
-> one screen (the name, typed or scanned, and the expiration date, typed as digits in the order of day, month and
-> year the user keeps, from which the user picks the day they meant), the
-> page that edits a product (opened with a tap on it, its name and its expiration date, typed on the same keypad)
-> and the About page (version, links, licenses) run on the current architecture, with navigation between them and
-> Android's back button, and the barcode scanner names a product from Open Food Facts. The pages, the menu, the
-> scanner of the page that adds products, the snackbars, and Home's top app bar and FAB move as in the web build; the rest is drawn without
-> animations. What is
-> to be done is in [`ROADMAP.md`](ROADMAP.md), and what these documents say that is not so yet, under "Known gaps"
-> in [`AGENTS.md`](AGENTS.md).
+> **Status:** work in progress. The main page (product list, selecting products, expiration tracking), the page
+> that adds products one after another, on one screen (the name, typed or scanned, and the expiration date, typed as
+> digits in the order of day, month and year the user keeps, from which the user picks the day they meant), the page
+> that edits a product (opened with a tap on it, its name and its expiration date, typed on the same keypad) and the
+> About page (version, links, licenses) are done, with navigation between them and Android's back button, and the
+> barcode scanner names a product from Open Food Facts. What moves, and how, is in [`docs/motion.md`](docs/motion.md).
+> What is to be done is in [`ROADMAP.md`](ROADMAP.md); what these documents say that is not so yet, or that nothing
+> has checked, under "Known gaps" in [`AGENTS.md`](AGENTS.md).
 
 **Privacy:** scanning a barcode sends the barcode, the phone's language and its IP address to Open Food Facts;
 nothing else leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md), the policy the store listing links to.
@@ -38,7 +35,7 @@ nothing else leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md),
 
 ## Getting started
 
-Requirements: [Bun](https://bun.com), Node.js 22.11 or later, a JDK 21 and the Android SDK (`ANDROID_HOME`), from
+Requirements: [Bun](https://bun.com), Node.js 22.13 or later, a JDK 21 and the Android SDK (`ANDROID_HOME`), from
 Android Studio or from its command-line tools; Gradle installs the NDK the native modules need. Node is a tool of React Native's build, as the JDK is: its command line, Metro, the
 autolinking and the codegen, which Gradle runs, are supported on Node only. Everything of the project's own (the
 tests, the scripts, the packages) runs on Bun.
@@ -99,20 +96,22 @@ is tested, and why a release is checked where it is, in [`docs/testing.md`](docs
 
 ## Development
 
-| Command                           |                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `bun run typecheck`               | Type-check the project                                                                                  |
-| `bun run test`                    | Run the tests                                                                                           |
-| `bun run lint`                    | Lint, including the import boundaries and the order of imports, and fail on deprecated APIs             |
-| `bun run start`                   | Start Metro, which serves the JavaScript to the `dev` build                                             |
-| `bun run storage-check`           | Check op-sqlite, the phone's engine, on the device or emulator that `adb` reaches (`docs/testing.md`)   |
-| `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                     |
-| `bunx dprint fmt <files>`         | Format the files you changed; CI checks the whole tree with `bunx dprint check`                         |
-| `bun run update-licenses`         | Regenerate the About page's list of the JavaScript's packages, from Metro's bundle                      |
-| `bun run update-android-licenses` | Regenerate its list of the Android libraries, with Gradle                                               |
-| `bun run update-palette`          | Regenerate the colors of both themes, Android's resources and their names, from `scripts/palette.ts`    |
-| `bun run update-icons`            | Write the Material Symbols font into the Android project's assets, as TrueType                          |
-| `bun run update-assets`           | Regenerate the Android launcher icons and the splash's color from `assets/logo.svg` and `logo-dark.svg` |
+| Command                           |                                                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `bun run typecheck`               | Type-check the project                                                                                     |
+| `bun run test`                    | Run the tests                                                                                              |
+| `bun run lint`                    | Lint, including the import boundaries and the order of imports, and fail on deprecated APIs                |
+| `bun run start`                   | Start Metro, which serves the JavaScript to the `dev` build                                                |
+| `bun run bundle`                  | Write Metro's bundle of the app into `out/`, which CI compiles with Hermes (`docs/testing.md`)             |
+| `bun run failing-storage <mode>`  | Make the debug build's writes fail on the device `adb` reaches, to see their snackbars (`docs/testing.md`) |
+| `bun run storage-check`           | Check op-sqlite, the phone's engine, on the device or emulator that `adb` reaches (`docs/testing.md`)      |
+| `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                        |
+| `bunx dprint fmt <files>`         | Format the files you changed; CI checks the whole tree with `bunx dprint check`                            |
+| `bun run update-licenses`         | Regenerate the About page's list of the JavaScript's packages, from Metro's bundle                         |
+| `bun run update-android-licenses` | Regenerate its list of the Android libraries, with Gradle                                                  |
+| `bun run update-palette`          | Regenerate the colors of both themes, Android's resources and their names, from `scripts/palette.ts`       |
+| `bun run update-icons`            | Write the Material Symbols font into the Android project's assets, as TrueType                             |
+| `bun run update-assets`           | Regenerate the Android launcher icons and the splash's color from `assets/logo.svg` and `logo-dark.svg`    |
 
 A file named `*.generated.*` is written by a command and never edited by hand: change what it is made from and
 run the command again.
@@ -146,18 +145,20 @@ What the app adds:
 
 How the code is organized:
 
-- **A tree of programs** (`src/app/children/`), all of the same shape: the root, its pages and their children
-  are each a folder with a program, its view, its layer, its services and its own `children/`. Each imports
-  nothing of a sibling; Biome enforces the boundaries.
-- **Services and adapters.** A service is what a program needs from outside (the product list, the scanner, the
-  back button), owned by the program that uses it, with the adapters that provide it. Two programs that both
-  touch products each have their own.
+- **A tree of programs** (`src/app/`), all of the same shape: the root, its pages and their children are each a
+  folder with a program, its view, a module for each of its concerns once it is split, and its own `children/`. Each
+  imports nothing of a sibling; Biome enforces the boundaries.
+- **Services and adapters** are the infrastructure's (`src/infrastructure/`), and a program asks for them as they
+  are. A store (the products', the order of a date's digits) has one implementation, on SQLite; what has alternatives
+  (the back button, the scanner, the lookup on Open Food Facts) is a service with an adapter for each. `src/app/`
+  holds no layer but the root's, which provides the stores.
 - **Shared code moves up**: the entities (`Product`) to `src/domain/`, how things are done (the database's
   schema, how a product is written) to `src/infrastructure/`, Material's tokens to `src/styles.ts` and its
   components to `src/material/`, a whole program two programs use to the root's `programs/` (the snackbar, and the
   expiration date typed on a keypad).
 - **The entrypoint** (`src/entrypoints/native.tsx`) picks what has alternatives: the database's engine, the HTTP
-  client and the platform's back button and keyboard. The tests pick their own.
+  client, the lookup on Open Food Facts, and the platform's back button, camera, vibrator, keyboard, long press and
+  links. The tests pick their own.
 - **Views** are TSX, following Material 3, drawn by the runtime's bridge to React (`@fgaudo/effect-tea/react`);
   `src/libs/tea-react/` adds the views' handlers and what shows the app, or the crash screen in its place. A view
   is a function and never a component; a component is only a widget of `src/material/` that keeps what the

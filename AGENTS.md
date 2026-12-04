@@ -146,8 +146,9 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   database in memory, and no subscription runs, so the test writes what each would send. A few use `drive`, which
   runs the whole app. What a subscription sends is tested with its store or its program. A view is drawn without being rendered (`messagesSentBy`, `libs/tea-react/view.test_support.ts`): `bun test` cannot load
   React Native, whose modules the preload replaces with their names (`libs/testing/preload.test_support.ts`).
-- Each implementation of a service has its own test (`products.test.ts`, `date-order.test.ts`,
-  `product-lookup.open-food-facts.test.ts`). What it needs beyond the service comes from the storage's own test
+- Each store, and each implementation of a service that `bun test` can load, has its own test (`products.test.ts`,
+  `date-order.test.ts`, `product-lookup.open-food-facts.test.ts`). An adapter of the platform is seen on the emulator
+  instead (the `add-service` skill). What a test needs beyond the service comes from the storage's own test
   support (`products.test_support.ts`, `settings.test_support.ts`, `barcodes.test_support.ts`): reads and writes
   that only tests need never go into a service.
 
@@ -205,8 +206,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   screen 600dp wide or more, where Android ignores the portrait lock. Each has its step in `ROADMAP.md`.
 - A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
   TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
-- A debug build takes about five seconds on the emulator before its JavaScript runs; a release, a tenth of a
-  second. The release has been run on the emulator only (API 37 and API 29), signed with the debug key.
+- No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
+  (API 37 and API 29) and on a Galaxy S21.
+- A backup's restore of op-sqlite's database has not been tried (the `android-release` skill, "The emulator").
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

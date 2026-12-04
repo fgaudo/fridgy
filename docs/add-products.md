@@ -98,7 +98,7 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
 
 After a scan, while the barcode is looked up (`open-food-facts-lookup.md`):
 
-- the name is read-only, and the field's trailing place holds the circular indicator with a clearing icon inside
+- the name is drawn disabled, and the field's trailing place holds the circular indicator with a close icon inside
   it, which cancels the lookup ("Cancel lookup");
 - the supporting line says "Looking up …";
 - **the keypad takes digits**: the date is typed while the name comes;

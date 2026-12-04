@@ -18,33 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **The documents say what the code does.** Opus 5.5, `medium`. Each claim is checked against the code again, then
-  corrected or removed:
-  - `README.md`: the status ("in the middle of its move"); "How the code is organized", which gives each program a
-    layer and services of its own and says that two programs each own theirs, against `AGENTS.md` and the code; what
-    the entrypoint picks (it names four, and `native.tsx` picks more); Node 22.11, where React Native asks for
-    22.13; the commands' table, without `bundle` and `failing-storage`.
-  - "Known gaps": the section now says what it is for (what the documents say that is not so yet, or that nothing
-    has checked), and `README.md` points to it so. `docs/motion.md` and `docs/testing.md` still send to it for what
-    is missing: fix them. Its two oldest items are to be read against it: one says the release ran on the emulator
-    only, where the `views` skill and `docs/motion.md` record a Galaxy S21. A doubt that belongs there: the restore
-    of a backup with op-sqlite's database, which the `android-release` skill has as not verified and
-    `data_extraction_rules.xml` as a fact.
-  - Decided: a document of `docs/` says what is, and git what was (`AGENTS.md`, "Conventions"). So the sections
-    of `docs/motion.md` on what the web build did go, with every other tale of an earlier build, and a fact
-    without the day it was checked gets one, or is checked.
-  - `docs/motion.md` has "Remove animations" both verified and not yet seen. `docs/date-entry.md` has the date's
-    result both seen and not seen on the owner's phone, and a section ("Rules that change") of changes already made.
-  - `docs/edit-product.md`, `docs/open-food-facts-lookup.md` and `docs/search-products.md` open with "Written for
-    the web build", and keep its snabbdom, `styles.css`, Capacitor and browser: rewritten for what is drawn now, or
-    removed. `edit-product.md` has the date's child both always there and started after the first tick; the lookup's
-    doc says "no headers", and the client sets `User-Agent`.
-  - `AGENTS.md`: "Each implementation of a service has its own test", where the platform's adapters have none (the
-    `add-service` skill has them seen on the emulator).
-  - Comments: `src/app/layer.ts` lists the platform's services without `LongPress`; `babel.config.cjs` says "the
-    React Native prototype"; `storage/settings.ts` and `storage/barcodes.ts` say "every adapter of the storage";
-    `domain/product.ts` says only `make` and `fromSnapshot` make a product, and `edit` does.
-
 - **The scanner outlives a recreated activity.** Opus 5.5, `high`: the cause is not confirmed. To confirm first, on
   the emulator: with the scanner open, `adb shell cmd uimode night yes`, then a change of the font size. The
   manifest's `configChanges` has neither `uiMode` nor `fontScale`, so both recreate the activity, and
@@ -59,8 +32,7 @@ None of these holds the steps above up. One that waits for a step says so.
 - **AddProducts' name has one form, and one answer with EditProduct's.** Opus 5.5, `medium`.
   `maybeName: Option<string>` has two forms for no name, `None` and `Some('')`, which `hasName`, `nameOf` and
   `Product.make` read as one: a `name: string`, as EditProduct has. And a key typed during the write is taken by
-  EditProduct in `Saving` and rejected by AddProducts in `Adding`, while `docs/edit-product.md` says "as
-  `add-products` does". The review's recommendation: AddProducts takes it too, since the field shows the key either
+  EditProduct in `Saving` and rejected by AddProducts in `Adding` (`docs/edit-product.md` says only EditProduct's). The review's recommendation: AddProducts takes it too, since the field shows the key either
   way and a failure gives the name back as the field shows it; a success still empties it. Done when both pages
   answer the same, their docs say it once, and each program's tests list what its model withholds.
 

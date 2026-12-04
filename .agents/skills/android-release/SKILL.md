@@ -260,7 +260,7 @@ log is `adb logcat -s ReactNativeJS` (the entrypoint logs from `Info` up). A vib
 `adb shell dumpsys vibrator_manager` lists each one with its usage and whether the system ignored it. The backup:
 `adb shell bmgr enable true`, `bmgr transport com.android.localtransport/.LocalTransport`,
 `bmgr backupnow net.gaudo.fridgy`, then uninstall and reinstall: `restoreAtInstall` is to bring `databases/`, with
-the products, back (verified for the web build's `app_webview` on 2026-10-28, not yet for op-sqlite's database).
+the products, back (not tried yet: "Known gaps" in `AGENTS.md`).
 
 ## Icons, splash and the icon font
 
