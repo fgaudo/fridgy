@@ -5,8 +5,9 @@ seen in the emulator the same day (see "Verified, and not"). Read [`AGENTS.md`](
 ("Motion") and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing it.
 
 This document tells how the app moves: how a page enters and leaves, how Home's menu opens and closes,
-AddProducts' scanner, the snackbars, Home's rows, its top app bar and FAB, the selection's color and the date entry's
-toggles. A motion not told here is designed here, or in a doc of its own, before it is drawn ("Later").
+AddProducts' scanner, the snackbars, Home's rows, its top app bar and FAB, the selection's color, the date entry's
+toggles, and what Android's back gesture previews. A motion not told here is designed here, or in a doc of its own,
+before it is drawn ("Later").
 
 AddProducts and EditProduct are Material's full-screen dialogs: a task opened over the page, closed with "×". About
 is a page of its own, with a back arrow: Material's shared axis, on Y. Home is always there, under the page over it:
@@ -377,6 +378,170 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
    rows", decision 5). With every row mounted, the app's opening and a draw of Home grew with the products ("The
    app's opening", "A draw of Home", below). The product's disc is half of what a row costs, and is cut on its own.
 
+## Android's predictive back
+
+Designed on 4 December 2026, and not drawn yet: its steps are in `ROADMAP.md`. Until they are done, on Android 16
+and later a swipe back shows nothing before it is released, out of the app too ("Known gaps" in `AGENTS.md`).
+
+Predictive back shows where a back gesture leads while the finger still holds it. Released, it goes there. Taken
+back to the edge, nothing has happened. Out of an app, Android draws it: the app's window shrinks over the launcher.
+Inside an app, the app draws it.
+
+### Decisions
+
+1. **From Android 16, where Android turns it on.** An app that targets API 36 or more has predictive back on
+   Android 16 and later with nothing in its manifest, and its activity's `onBackPressed` is not called there
+   (fact 1). On Android 13 to 15 the manifest has to ask for it (`android:enableOnBackInvokedCallback`), and the
+   app does not: a press arrives as it always did, and nothing is previewed (fact 10). The app is checked on the
+   target's image and on `minSdkVersion`'s (the `android-release` skill): the first has the gesture, the second has
+   not, and no version between them is checked. Asking for it on an earlier Android is the owner's to add, and
+   was not tried: there React Native registers no callback and `onBackPressed` is no longer called, so the app's
+   callback (decision 4) would be the press's only way.
+2. **Out of the app, Android's own preview.** The button is the app's only while it is observed, as the
+   `BackButton` service says: while no program takes the press, the platform leaves the app. Android has to know it
+   before the gesture starts, and not at the press: it previews the way out only for a window with no callback of
+   its own (fact 3). So holding and releasing the button reach the platform. The adapter's `hold` registers the
+   app's callback, and its `release` takes it away. React Native's own callback, always there, is removed
+   (decision 3).
+3. **React Native's callback is removed, by reflection, until React Native lets it be disabled.** From Android 16
+   `ReactActivity` registers a callback that is always enabled, kept in a private field (fact 2). `MainActivity`
+   finds it as it is created, among `ReactActivity`'s fields, by its type, and removes it from the dispatcher
+   (fact 4). R8 renames the field: a name is not looked for. Anything but one field of that type is a defect as the
+   app starts, on Android 16 and later, where the target's image sees it at every upgrade of React Native. A
+   proposal to React Native registers the callback disabled and gives it to the activity (fact 2): when a release
+   has it, the reflection goes. Rejected: an activity of the app's own in place of `ReactActivity`, about 150 lines
+   that follow each release; `android:enableOnBackInvokedCallback="false"`, which leaves React Native's callback
+   where it is.
+4. **The app's callback hears the gesture, and tells the press as today.** It is Android's
+   `OnBackAnimationCallback`, on the activity's `OnBackInvokedDispatcher`, at the default priority, there while the
+   button is held (fact 5). A release of the gesture is a press: it goes through React Native's
+   `hardwareBackPress`, which the adapter hears on every version. Below Android 16 nothing is registered, and the
+   press arrives through `onBackPressed`. The held state outlives an activity: one recreated has another window,
+   and registers its callback again (fact 9). The keyboard takes the gesture before the app, by itself (fact 8).
+5. **The platform drives the preview.** Where the gesture stands changes nothing of what `update` does. The
+   program hears of a press when the gesture is released, and of nothing when it is taken back. So the preview is
+   no state ("Who drives it", the `views` skill). A widget of `src/material/` keeps it, as a field keeps its focus:
+   native views that draw from the gesture's progress, with no JavaScript run while the finger moves. Material's
+   own components do the same (`MaterialBackOrchestrator`). Rejected: the progress in the model, a message at each
+   frame, which the program would decide by none of and draw at each; a Reanimated shared value fed by the gesture,
+   a component with a hook and the same native source, for what the native view draws alone.
+6. **A gesture previews only what its press does.** A press leaves the app, leaves the page over Home, closes
+   something in the page shown, or is held. The first is Android's to preview (decision 2). The second is the
+   app's: a page over Home says in its `output` whether a press leaves it (`backLeaves`), by the predicate its
+   `external` answers the press by, and the root's model gives it to the page's layer. While it is false
+   (AddProducts' scanner open, a write under way) the gesture shows nothing, and its release is the press of today.
+   Home previews nothing: its menu and its selection close at the release. A test of each page holds the two
+   together: a press asks to leave exactly while the output says so.
+7. **The page shrinks as a surface, over a scrim.** It is Android's pattern for a surface that detaches
+   (fact 11), and what Android draws of the whole app on the way out: the same gesture says the same at both
+   levels. Every page over Home previews so, a dialog or About. The page's surface is Home's color, so a scrim
+   under it tells the two apart, in both themes.
+8. **Released, the page leaves by its own exit, from where it stands.** The surface keeps its scale, its shift and
+   its corners, inside the element that plays the exit ("The choreographies"): the dialogs sink and About fades as
+   they do at a tap, smaller. Material's bottom sheet slides out at the scale of its preview too
+   (`MaterialBottomContainerBackHelper`). The scrim fades out over the exit's `short4`.
+9. **Taken back, Android brings the preview to rest.** After a release short of the threshold, Android keeps
+   sending the progress, down to 0 (fact 6). The widget follows it, and animates nothing itself.
+10. **A preview is never left standing.** The press of a release may find the page in another state: an answer
+    arrived first, and the press is now held. The page stays, and its `backLeaves` is false: a surface told so
+    goes back to rest, over `short2`, Material's time for a cancelled preview.
+11. **"Remove animations" leaves the preview.** With the setting on, Android's own preview still follows the
+    finger, and the progress arrives the same (fact 7). The preview is the finger's, and stays. The return and the
+    exit are instant, as "Reduced motion" says.
+12. **With three buttons, the same, without the shift.** On Android 17 a held back button previews: Android
+    sends a progress that it animates itself, from no edge (fact 7). The surface scales and does not shift.
+
+### The choreography
+
+The progress Android gives is linear with the finger. It is eased by `cubic-bezier(0.1, 0.1, 0, 1)`, the curve of
+Android's own previews, before anything is drawn by it (fact 11).
+
+| What        | At rest        | At the gesture's end                                                |
+| ----------- | -------------- | ------------------------------------------------------------------- |
+| The surface | scale 1        | scale 0.9, about its center                                         |
+|             | no shift       | X: 5% of its width less 8dp, away from the edge swiped              |
+|             |                | Y: toward the finger's vertical travel, at most 24dp, as Material's |
+|             | square corners | corners of 28dp, the shape scale's `extraLarge`                     |
+| The scrim   | opacity 0      | the `scrim` role at 32%, Material's scrim                           |
+
+The numbers of the scale and the shifts are `MaterialMainContainerBackHelper`'s, which leave the surface 8dp from
+the edge. They are the pattern's, and the native views hold them, as Material's own hold them. The corners and the
+scrim are the app's choice: 28dp is the corner of Material's dialogs and sheets.
+
+The scrim is the layer of the pages over Home, which never leaves. The surface is drawn inside the element that
+carries the page's entering and exiting animations, around the page: its transform and the exit's compose. Neither
+moves a view that React Native or Reanimated moves.
+
+### Facts
+
+Each was checked on 4 December 2026. "The emulator" is the API 37 image, with gesture navigation
+(`adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural`) and the
+release. What Android decides for a gesture is in the log, after `adb shell cmd protolog_configuration logcat
+enable WM_DEBUG_BACK_PREVIEW WM_SHELL_BACK_PREVIEW`: `CoreBackPreview` tells the callback of the window, with its
+priority, and `ShellBackPreview` the type of the navigation. A swipe slow enough to capture half way is
+`adb shell input swipe 2 1000 700 1000 4000`. One taken back is a sequence of `adb shell input motionevent`.
+
+1. **Android 16 turns predictive back on for an app that targets API 36 or more**: the system's animations play,
+   `onBackPressed` is not called and `KEYCODE_BACK` is not dispatched
+   ([Android 16's behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16)).
+   Android 17's behavior changes say nothing of back.
+2. **React Native 0.88.1 registers an `OnBackPressedCallback` that is always enabled**, in `ReactActivity`'s
+   `onCreate`, where the device and the target are both API 36 or more (`AndroidVersion.isAtLeastTargetSdk36`).
+   It calls `onBackPressed`, which sends `hardwareBackPress`. `BackHandler` has neither a way to disable it nor the
+   gesture's progress. A proposal registers it disabled, lets JavaScript ask for the press, gives the callback to
+   the activity and leaves the progress to libraries (the RFC
+   [react-native-community/discussions-and-proposals#1036](https://github.com/react-native-community/discussions-and-proposals/pull/1036)
+   and the draft [react/react-native#59292](https://github.com/react/react-native/pull/59292)): neither is merged.
+3. **With that callback, Android previews nothing (seen).** On Home, the window's callback has priority 0, and a
+   swipe is a `TYPE_CALLBACK`: half way, the window had not moved, and only Android's arrow was drawn. Android's
+   Settings, with the system's callback alone (priority -1), is a `TYPE_RETURN_TO_HOME`, and shrank over the
+   launcher.
+4. **Without it, Android previews the way out (seen, in a scratch build).** `ReactActivity` declares one field
+   whose type is `OnBackPressedCallback`, which R8 had named `r0`. With its `remove()` called after
+   `super.onCreate`, a swipe on Home was a `TYPE_RETURN_TO_HOME`, and Home shrank over the launcher.
+5. **A callback of the app's hears the gesture (seen, in the scratch build).** An `OnBackAnimationCallback`
+   registered on the activity's `onBackInvokedDispatcher` at `PRIORITY_DEFAULT`, over AddProducts: `onBackStarted`
+   with the edge and the touch, then `onBackProgressed` at every frame, 222 in 3.9 s, linear with the finger (0.63
+   at 631 of 960 pixels), and `onBackInvoked` at the release. `reactActivityDelegate.onBackPressed()` there sent
+   the press to the adapter, and the page left.
+6. **A gesture taken back comes to rest by itself (seen).** Dragged to the middle, back to the edge and released:
+   the progress went on down to 0, a frame at a time for about 170 ms, and `onBackCancelled` came after it.
+7. **Three buttons, and "Remove animations" (seen).** With three buttons, a back button held 2.5 s over
+   AddProducts: `onBackStarted` with the edge `EDGE_NONE` and the touch at 0 (the reference says `NaN`), a progress
+   that went from 0 to 0.99 in 0.7 s by itself, and `onBackInvoked` at the release. With Android's three scales at
+   0, and gestures: the progress came as with them at 1, and after a gesture taken back it was 0 at once. Android's
+   Settings still followed the finger half way.
+8. **The keyboard takes the gesture first (seen).** With the keyboard open over AddProducts, a swipe closed the
+   keyboard, and the app's callback heard nothing. The next swipe was the app's.
+9. **A callback is its window's.** A change of the navigation's overlay gave the activity another window (seen,
+   in `dumpsys window`), and a callback is registered on a window's dispatcher. The scratch build registered its
+   own again. Whether the first registration still heard was not tried.
+10. **On Android 15 the app has no predictive back (seen, on a Galaxy S21).** The release, at target 37, with
+    nothing in its manifest: Android's back button closed AddProducts. React Native registers no callback below
+    API 36, so the press came through `onBackPressed`.
+11. **Material's numbers.** `MaterialMainContainerBackHelper` scales to 0.9, shifts by half the width freed less
+    8dp, to the right for a swipe from the left edge, and vertically by the finger's travel over the height, up to
+    24dp. `MaterialBackAnimationHelper` eases the progress by `PathInterpolator(0.1f, 0.1f, 0, 1)`, and cancels
+    over `motionDurationShort2`
+    ([material-components-android](https://github.com/material-components/material-components-android/tree/master/lib/java/com/google/android/material/motion),
+    `master`). Android's design page gives the same scale, margin and curve for a surface
+    ([Predictive back](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)).
+
+### To check as it is drawn
+
+Nothing of these was tried: the scratch build scaled the window's content, and no view of React Native's.
+
+- **A draw of React over a surface that the gesture holds.** A snackbar that leaves, the clock's tick: the surface
+  keeps its preview.
+- **The page's exit from a preview**, in a build that slows the motion: no jump as the page starts to sink or to
+  fade.
+- **A page that leaves by itself during a gesture** (a save that completes): the button is released with the
+  gesture under way. What Android does of a gesture whose callback goes is not known.
+- **A change of the theme with a page open**: the gesture still previews the page, and its release leaves it.
+- **The frames of a preview**, on Vulkan, and on a phone with Android 16 or later: the owner's Galaxy S21 stops at
+  Android 15.
+- **`minSdkVersion`'s image**: the back button on every page, as before.
+
 ## Verified, and not
 
 Seen on 2026-10-30, on the emulator's API 37 image, in builds that slowed the motion (About's to 3 s, then every
@@ -680,7 +845,8 @@ Not yet seen:
 
 Each of these is designed before it is drawn:
 
-- Android's predictive back.
+- AddProducts' scanner under Android's predictive back. A press closes it, and it leaves as the dialogs do: it
+  could preview as a page does. Whether the camera's view follows a transform is not known.
 
 ## What to check in the emulator
 
