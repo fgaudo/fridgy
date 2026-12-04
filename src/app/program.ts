@@ -31,12 +31,14 @@ type Own = Readonly<{ _tag: 'BackPressed' }>
 type Key = 'back-button'
 
 /**
- * Only the page shown is drawn. A page over Home is another instance of its program at each visit: it is drawn, and
- * sent to, by the instance's number, which no later visit has.
+ * Home always, and the page shown: Home itself, or a page over it. A page over Home is another instance of its program
+ * at each visit: it is drawn, and sent to, by the instance's number, which no later visit has.
  */
 export type Model = Readonly<{
+  /** Kept as it is under a page, so that Home is drawn again only when its state changes. */
+  home: Home.Model
   page: Data.TaggedEnum<{
-    Home: { model: Home.Model }
+    Home: object
     AddProducts: { instance: number; model: AddProducts.Model }
     EditProduct: { instance: number; model: EditProduct.Model }
     About: { instance: number; model: About.Model }
@@ -107,6 +109,7 @@ export const program = withChildren({
   listen: () => backButton,
   // The page that is there, which the state lists one of at most.
   makeModel: (_, children) => ({
+    home: children.Home(),
     page: Opt.getOrElse(
       Opt.firstSomeOf<Model['page']>([
         Opt.zipWith(
@@ -125,7 +128,7 @@ export const program = withChildren({
           (instance, model) => PageModel.About({ instance, model }),
         ),
       ]),
-      () => PageModel.Home({ model: children.Home() }),
+      () => PageModel.Home(),
     ),
   }),
 })

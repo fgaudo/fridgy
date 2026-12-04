@@ -7,6 +7,7 @@ import type * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
 import type * as Duration from 'effect/Duration'
+import * as Equal from 'effect/Equal'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
@@ -116,8 +117,13 @@ export const program = withChildren(children).make({
         return Selection.update(message)(state, children)
       case 'TimeChanged':
         return Clock.update(message)(state)
+      // Told again as Home is shown again. The delay it already has is the very same state.
       case 'LongPressDelayChanged':
-        return { state: { ...state, maybeLongPressDelay: Opt.some(message.delay) } }
+        return {
+          state: Equal.equals(state.maybeLongPressDelay, Opt.some(message.delay))
+            ? state
+            : { ...state, maybeLongPressDelay: Opt.some(message.delay) },
+        }
     }
   },
 

@@ -204,8 +204,6 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
         <ScrollView
           key={model.listKey}
           importantForAccessibility={under}
-          // Android scrolls to it whenever it changes. It changes only to where the list already rests.
-          contentOffset={{ x: 0, y: model.rest }}
           scrollEnabled={model.menu._tag === 'Closed'}
           scrollEventThrottle={16}
           snapToOffsets={model.snap._tag === 'Snapping' ? model.snap.offsets : undefined}
@@ -214,7 +212,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
           onContentSizeChange={(_width, height) => dispatch({ ...model.contentSized, height })}
           onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
           onScrollBeginDrag={Opt.match(model.maybeStartScroll, { onNone: () => undefined, onSome: on })}
-          onMomentumScrollEnd={(event) => dispatch({ ...model.scrollEnded, offset: event.nativeEvent.contentOffset.y })}
+          onMomentumScrollEnd={on(model.scrollEnded)}
         >
           <Box
             style={styles.headline}

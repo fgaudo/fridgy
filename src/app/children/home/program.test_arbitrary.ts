@@ -30,7 +30,6 @@ export const own: fc.Arbitrary<State> = fc.record({
   isMenuOpen: fc.boolean(),
   layout,
   collapse,
-  rest: top,
   generation: fc.nat({ max: 5 }),
   isScrolling: fc.boolean(),
 }).map((state) => state.layout.headline > 0 ? state : { ...state, collapse: 0 })
@@ -51,7 +50,7 @@ export const reported: fc.Arbitrary<Message> = fc.oneof(
   height.map((height) => Msg.ListLaidOut({ height })),
   height.map((height) => Msg.ContentSized({ height })),
   top.map((offset) => Msg.Scrolled({ offset })),
-  top.map((offset) => Msg.ScrollEnded({ offset })),
+  fc.constant(Msg.ScrollEnded()),
 )
 
 /** Any message of the page, its child's included. */

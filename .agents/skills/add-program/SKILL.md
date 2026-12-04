@@ -145,7 +145,7 @@ export const program = withChildren({
   by rejecting its messages. `listening` says when its subscriptions run (Home's, only while it is shown).
 - A child that is always there is read as it is (`children.Products()`), one that may not be as an `Option`. Where
   the parent's state says that it is there, make the model from the `Option`, as the root does of its pages
-  (`makeModel` draws the page that is there, and Home otherwise), so that no state needs a defect; where the model
+  (`makeModel` gives the page that is there, and Home's tag otherwise), so that no state needs a defect; where the model
   is decided by the state first, the `None` no state reaches is a `Tea.defect`.
 - Each start of a child is an instance, with a number: an answer for an instance that is gone is rejected by the
   library. A message of a view names an instance only where its dispatch is given one. A child that comes and goes
@@ -228,8 +228,9 @@ root only, as for a child, its arbitraries from tests included.
 
 ## A page of the root
 
-Home is always there, and at most one page is shown over it. Covered, Home keeps its state and receives its
-completions, but its subscriptions run only while it is shown (`listening`, in the root), and its requests to show
+Home is always there, and at most one page is shown over it. Covered, Home is drawn under the page, hidden from
+a screen reader and taking no touch, and drawn again only when its model is a new one (its view is memoized). It
+keeps its state and receives its completions, but its subscriptions run only while it is shown (`listening`, in the root), and its requests to show
 a page are dropped: a tap of a frame already covered asks for what the user has moved past, and two taps in one
 frame would otherwise open a second page in the first one's place. A page over Home is a child that is there while
 the root's state shows it (`maybePage`), so each visit is another instance: a page left is gone with its state,
@@ -240,7 +241,7 @@ Declare it in `src/app/program.ts` as a child with `there` (`isShown('<Page>')`,
 with flags), a case of `Page`, its event in `onEvent` (`leave`), its case of the press in `update`, its model and
 its instance in `makeModel` and its view, keyed and sent to by its instance, in `src/app/view.tsx`, and add how a
 user reaches it to `src/app/user.test_support.ts`, where the root's tests pick each message from the shown page's
-model (`rehearse`), and write what each of its subscriptions would send (`hearTime`, `hearOrder`). A page is shown from Home's event, as `show(page)`. A page that cannot start the same way
+model (Home's from the model's `home`, while no page is over it) (`rehearse`), and write what each of its subscriptions would send (`hearTime`, `hearOrder`). A page is shown from Home's event, as `show(page)`. A page that cannot start the same way
 every time declares `flags` (`EditProduct`: the product tapped, and its id), carried by its case of `Page`; what
 it starts from comes in the event that asks for it, never from another program's state. The page answers the back
 button in `external`, as "`program.ts`" says.

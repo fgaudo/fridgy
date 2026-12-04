@@ -23,8 +23,6 @@ export type State = Readonly<{
    * (`docs/motion.md`, "Home's top app bar and its FAB"). In twentieths. The message `Scrolled`.
    */
   collapse: number
-  /** Where the list last came to rest, from the top: the message `ScrollEnded`. */
-  rest: number
   /** Counts the times the list was drawn anew, at its top. */
   generation: number
   /** From the drag to the end of its momentum. */
@@ -41,8 +39,8 @@ type Own = Data.TaggedEnum<{
   ScrollStarted: object
   /** How far the list has scrolled, in pixels from its top. */
   Scrolled: { offset: number }
-  /** The end of the scroll's momentum, with where the list rests. */
-  ScrollEnded: { offset: number }
+  /** The end of the scroll's momentum. */
+  ScrollEnded: object
   HeadlineLaidOut: { height: number }
   ListLaidOut: { height: number }
   ContentSized: { height: number }
@@ -75,20 +73,15 @@ export type Model = Readonly<{
   collapse: number
   /** A new key draws the list anew, at its top. */
   listKey: number
-  /**
-   * Where the list is drawn from: where it last rested. Home is drawn anew when a page over it leaves, and its list
-   * would be at its top under a bar still collapsed.
-   */
-  rest: number
   /** Where the list rests: at its top, or with the headline just out of view. Free until the headline is laid out. */
   snap: Data.TaggedEnum<{ Free: object; Snapping: { offsets: ReadonlyArray<number> } }>
   /** The add button is the icon alone while the user scrolls. */
   fab: Data.TaggedEnum<{ Extended: object; Icon: object }>
   /** Only while the user is not already scrolling. */
   maybeStartScroll: Opt.Option<Own>
+  scrollEnded: Own
   // Filled by the view with what the list reports.
   scrolled: Readonly<{ _tag: 'Scrolled' }>
-  scrollEnded: Readonly<{ _tag: 'ScrollEnded' }>
   headlineLaidOut: Readonly<{ _tag: 'HeadlineLaidOut' }>
   listLaidOut: Readonly<{ _tag: 'ListLaidOut' }>
   contentSized: Readonly<{ _tag: 'ContentSized' }>
@@ -114,7 +107,7 @@ const laidOut = (state: State, layout: Layout): State => {
   }
   const isResized = layout.headline !== state.layout.headline || layout.list !== state.layout.list
   if (isResized && state.collapse > 0) {
-    return { ...state, layout, collapse: 0, rest: 0, generation: state.generation + 1 }
+    return { ...state, layout, collapse: 0, generation: state.generation + 1 }
   }
   return { ...state, layout, collapse: Math.min(state.collapse, collapseAt(layout.content - layout.list, layout)) }
 }
@@ -137,7 +130,6 @@ export const program = withChildren({
       isMenuOpen: false,
       layout: { headline: 0, list: 0, content: 0 },
       collapse: 0,
-      rest: 0,
       generation: 0,
       isScrolling: false,
     },
@@ -172,9 +164,7 @@ export const program = withChildren({
         const collapse = collapseAt(offset, state.layout)
         return { state: collapse === state.collapse ? state : { ...state, collapse } }
       },
-      ScrollEnded: ({ offset }) => ({
-        state: offset === state.rest && !state.isScrolling ? state : { ...state, rest: offset, isScrolling: false },
-      }),
+      ScrollEnded: () => ({ state: state.isScrolling ? { ...state, isScrolling: false } : state }),
       HeadlineLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, headline: height }) }),
       ListLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, list: height }) }),
       ContentSized: ({ height }) => ({ state: laidOut(state, { ...state.layout, content: height }) }),
@@ -186,12 +176,11 @@ export const program = withChildren({
     add: Own.AddRequested(),
     collapse: state.collapse,
     listKey: state.generation,
-    rest: state.rest,
     snap: state.layout.headline > 0 ? { _tag: 'Snapping', offsets: [0, state.layout.headline] } : { _tag: 'Free' },
     fab: state.isScrolling ? { _tag: 'Icon' } : { _tag: 'Extended' },
     maybeStartScroll: state.isScrolling ? Opt.none() : Opt.some(Own.ScrollStarted()),
+    scrollEnded: Own.ScrollEnded(),
     scrolled: { _tag: 'Scrolled' },
-    scrollEnded: { _tag: 'ScrollEnded' },
     headlineLaidOut: { _tag: 'HeadlineLaidOut' },
     listLaidOut: { _tag: 'ListLaidOut' },
     contentSized: { _tag: 'ContentSized' },

@@ -12,8 +12,13 @@ import { isValidElement, type ReactNode } from 'react'
 import { nthId } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
 import * as Day from '#libs/dates/day.ts'
+import { viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
+import * as AboutView from './children/about/view.tsx'
+import * as AddProductsView from './children/add-products/view.tsx'
+import * as EditProductView from './children/edit-product/view.tsx'
 import * as Home from './children/home/program.ts'
+import * as HomeView from './children/home/view.tsx'
 import { type Command, type Message, type Model, program } from './program.ts'
 import type * as Expiration from './programs/expiration/program.ts'
 import {
@@ -90,7 +95,7 @@ const productSaved = (command: Command): Readonly<{ id: Product.ProductId; produ
 const shown = (user: User) => Effect.map(user.model, ({ page }) => page._tag)
 
 /** Home's model, while Home is shown. */
-const homeShown = ({ page }: Model): Opt.Option<Home.Model> => page._tag === 'Home' ? Opt.some(page.model) : Opt.none()
+const homeShown = ({ home, page }: Model): Opt.Option<Home.Model> => page._tag === 'Home' ? Opt.some(home) : Opt.none()
 
 /** Home's list, while Home is shown: each valid product's id, name and whether it expires, in order. */
 const rowsOf = (model: Model) =>
@@ -168,8 +173,7 @@ describe('Navigation', () => {
   })
 
   test('starts Home as Home starts, with no command', () => {
-    const { page } = program.makeModel(program.init.state)
-    expect(page._tag === 'Home' && page.model).toEqual(Home.program.makeModel(Home.program.init.state))
+    expect(program.makeModel(program.init.state).home).toEqual(Home.program.makeModel(Home.program.init.state))
     expect(program.init.commands ?? []).toEqual([])
     expect(Home.program.init.commands ?? []).toEqual([])
   })
@@ -199,7 +203,7 @@ describe('Navigation', () => {
 
   // React reuses an element of the same type in the same place: a page drawn in another's, or in an earlier visit's
   // of its own, would keep its native views, and the text of their fields.
-  test('each page is drawn in an element of its own, keyed by its name and its instance, which each visit has anew', () =>
+  test('Home is drawn always, and each page over it in an element of its own, keyed by its name and its instance, which each visit has anew', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const keysOf = (node: ReactNode): ReadonlyArray<string> =>
         typeof node === 'object' && node !== null && Symbol.iterator in node
@@ -215,13 +219,87 @@ describe('Navigation', () => {
       expect(yield* drawn).toEqual(['Home'])
       yield* perform(user, openAbout)
       const first = yield* instanceShown(user)
-      expect(yield* drawn).toEqual([`About-${first}`])
+      expect(yield* drawn).toEqual(['Home', `About-${first}`])
       yield* back(user)
+      expect(yield* drawn).toEqual(['Home'])
       yield* perform(user, openAbout)
       const second = yield* instanceShown(user)
       expect(second).not.toBe(first)
-      expect(yield* drawn).toEqual([`About-${second}`])
+      expect(yield* drawn).toEqual(['Home', `About-${second}`])
       yield* user.runAll
+    })))
+
+  test('under a page, Home is hidden from a screen reader and takes no touch, and on Home it is neither', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      const homeLayer = Effect.map(user.model, (model) => {
+        const drawn: ReactNode = view(model, () => undefined)
+        const layer = Arr.fromIterable(drawn as Iterable<ReactNode>).find((node) =>
+          isValidElement(node) && node.key === 'Home'
+        )
+        const { importantForAccessibility, pointerEvents } = isValidElement<Record<string, unknown>>(layer)
+          ? layer.props
+          : {}
+        return { importantForAccessibility, pointerEvents }
+      })
+      const shownLayer = { importantForAccessibility: 'auto', pointerEvents: 'box-none' }
+      const coveredLayer = { importantForAccessibility: 'no-hide-descendants', pointerEvents: 'none' }
+      expect(yield* homeLayer).toEqual(shownLayer)
+      yield* user.send(openAddProducts)
+      expect(yield* homeLayer).toEqual(coveredLayer)
+      yield* checkCamera(user)
+      yield* back(user)
+      expect(yield* homeLayer).toEqual(shownLayer)
+      yield* perform(user, openAbout)
+      expect(yield* homeLayer).toEqual(coveredLayer)
+      yield* user.runAll
+    })))
+
+  // Drawn under a page at each key typed over it, Home would cost by its rows (`docs/motion.md`, "Home under the page
+  // over it"). Its menu, which closes as About opens, is the one change of Home's own here.
+  test('Home is drawn again only when its model is a new one: not as a page opens over it, at each step of the page, nor as the page leaves', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      const views = {
+        Home: HomeView.view,
+        AddProducts: AddProductsView.view,
+        EditProduct: EditProductView.view,
+        About: AboutView.view,
+      }
+      const steps: Array<Readonly<{ isHomeNew: boolean; isHomeDrawn: boolean }>> = []
+      const step = Effect.fnUntraced(function*<E, R>(act: Effect.Effect<unknown, E, R>) {
+        const before = yield* user.model
+        yield* act
+        const after = yield* user.model
+        steps.push({
+          isHomeNew: after.home !== before.home,
+          isHomeDrawn: viewsDrawnAgain(view, before, after, views).includes('Home'),
+        })
+      })
+      yield* addMilk(user)
+      yield* step(user.send(openAddProducts))
+      yield* step(checkCamera(user))
+      yield* step(user.send(typeName('Salt')))
+      yield* step(hearTime(user, 'AddProducts › clock'))
+      yield* step(hearOrder(user, 'DMY'))
+      yield* step(user.send(typeDigit('3')))
+      yield* step(user.send(addProduct))
+      yield* step(user.run(isAdd))
+      yield* step(back(user))
+      yield* user.send(openMenu)
+      yield* step(user.send(requestInfo))
+      yield* step(user.runAll)
+      yield* step(back(user))
+      yield* step(user.send(tapFirstProduct))
+      yield* step(loadEditPage(user))
+      yield* step(user.send(typeEditedName('Oat milk')))
+      yield* step(back(user))
+      yield* step(hearList(user, []))
+      expect(steps.map(({ isHomeNew }) => isHomeNew)).toEqual([
+        ...Arr.replicate(false, 9),
+        true,
+        ...Arr.replicate(false, 6),
+        true,
+      ])
+      expect(steps.every(({ isHomeNew, isHomeDrawn }) => isHomeDrawn === isHomeNew)).toBe(true)
     })))
 
   test('back from About returns to Home, as it was', () =>

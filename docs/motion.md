@@ -9,9 +9,9 @@ AddProducts' scanner, the snackbars, Home's rows, its top app bar and FAB, the s
 toggles. A motion not told here is designed here, or in a doc of its own, before it is drawn ("Later").
 
 AddProducts and EditProduct are Material's full-screen dialogs: a task opened over the page, closed with "×". About
-is a page of its own, with a back arrow: Material's shared axis, on Y. Home is kept under the page that opens until
-that page covers it, so the page never rises over nothing. What enters decelerates, over `medium4`; what leaves
-accelerates, over `short4`.
+is a page of its own, with a back arrow: Material's shared axis, on Y. Home is always there, under the page over it:
+a page rises over it and sinks back to it. What enters decelerates, over `medium4`; what leaves accelerates, over
+`short4`.
 
 ## Decisions
 
@@ -25,15 +25,15 @@ accelerates, over `short4`.
    Reanimated 4.7.1, with `react-native-worklets` 0.13.1, is the release whose peers include React Native 0.88
    (checked on npm on 2026-10-30). The release builds compile a native module. That needs the emulator pass of
    the `android-release` skill, on `minSdkVersion`'s image too.
-3. **The root animates the pages; a page draws itself whole, as today.** The root wraps each page it draws in an
+3. **The root animates the pages; a page draws itself whole.** The root wraps each page over Home in an
    `Animated.View` that fills the screen and carries the page's entering and exiting animations. Which page plays
    which motion is a matter of which page is shown: "page" is a role that the root's state keeps, so it is in the
-   root. A page's view stays unaware of the motion. The wrapper is keyed by the page's name and its instance.
+   root. A page's view stays unaware of the motion. The wrapper is keyed by the page's name and its instance. Home
+   has no motion: it is there under every page ("Home under the page over it").
 4. **Pages over Home are drawn in a layer above Home's.** The root draws two layers that fill the screen, Home's
-   under the others'. A leaving element keeps its place in the native tree, under the element drawn in its place,
-   whatever its `zIndex`: drawn as siblings, About left under Home, and its exit was never seen. In its own layer, a
-   page leaving to Home stays above it. The layers are `collapsable={false}`: Fabric drops a view that only lays
-   out, and the pages were siblings again.
+   under the pages'. A leaving element keeps its place in the native tree, under the element drawn in its place,
+   whatever its `zIndex`. In its own layer, a page leaving to Home stays above it. The layers are
+   `collapsable={false}`: Fabric drops a view that only lays out, and the pages would be Home's siblings.
 5. **Home's view animates its menu.** The menu is drawn in an `Animated.View`, with its scale's origin at its top
    right (`transformOrigin`). The scrim has no motion: it is invisible.
 6. **Durations, curves and springs are Material's tokens, in `src/styles.ts`.** A view names a token
@@ -57,7 +57,6 @@ accelerates, over `short4`.
 | ------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------- |
 | AddProducts, EditProduct | from `translateY` the window's height, `medium4`, emphasized decelerate | to the window's height, `short4`, emphasized accelerate     |
 | About                    | from opacity 0 and `translateY` 30dp, `medium4`, emphasized decelerate  | to opacity 0 and 30dp, `short4`, emphasized accelerate      |
-| Home                     | no motion                                                               | opacity to 0 in `short1`, after a delay of `medium4`        |
 | Home's menu              | from opacity 0 and scale 0.8, `medium4`, emphasized decelerate          | to opacity 0 and scale 0.8, `short4`, emphasized accelerate |
 
 Every motion moves `transform` and `opacity` only, which Android composes without laying the page out again. The
@@ -67,8 +66,7 @@ page out on every frame. About rises with `FadeInUp`, from the initial values it
 `FadeOutDown`, by Reanimated's 25dp: a `Keyframe` would give 30dp, for a difference no one sees. `FadeOut` takes a
 delay. The menu is a `Keyframe`, for the scale from 0.8.
 
-Home enters with no motion: going back, it is drawn at once under the page that leaves over it. The page's own
-leaving uncovers it.
+Home has no motion: the page's own leaving uncovers it.
 
 ## Reduced motion
 
@@ -102,10 +100,11 @@ which AddProducts, EditProduct and Home (drawn by `Products`) place, each from t
    the FAB that it sized, Home's snackbar would shrink the column as it left, and its ghost would drop onto the FAB.
    So Home draws it at the bottom of a layer that ends 16dp above the FAB, whose size never changes.
    AddProducts' and EditProduct's stand at an absolute place in their frame already.
-5. **What a page draws is not played again by the page's own entrance or exit.** The root wraps each page in
-   Reanimated's `LayoutAnimationConfig`, with `skipEntering` and `skipExiting`. By default, a removed subtree plays
-   the exiting animations of the elements in it: Home's snackbar would fade out as Home is held under a dialog, and
-   would rise again as Home comes back.
+5. **What a page draws is not played again by the page's own entrance or exit.** The root wraps Home and each page
+   in Reanimated's `LayoutAnimationConfig`, with `skipEntering` and `skipExiting`. By default, a subtree mounted
+   plays the entering animations of the elements in it, and one removed their exiting animations: a page's snackbar
+   would fade out on its own as the page sinks, and Home's FAB would fade its label in as the app opens. Home is
+   mounted once, and its snackbar stands still under a page that opens and leaves.
 
 ### The choreographies
 
@@ -149,10 +148,10 @@ Designed on 2026-10-30, after the scanner and the snackbars. Implemented in
    while a row arrives, `Closing` while one leaves (the shorter motion wins when both happen), and `Still`
    otherwise, when no row has a layout transition. Reanimated publishes a changed `layout` prop before the commit
    that moves the views (`getSnapshotBeforeUpdate`), so the transition of a change is the one drawn with it.
-4. **A row arriving opens its place even as Home enters.** Home is drawn anew when the page over it leaves, and the
-   root skips the entering animations of what a page draws as it enters. A product added in AddProducts arrives
-   while AddProducts sinks back. So the list is wrapped in its own `LayoutAnimationConfig`, which does not skip
-   them: only a row the model says is arriving has an entering animation.
+4. **A product added on a page arrives once Home is shown again.** Home listens to nothing under a page: the
+   storage's change reaches its list as the page leaves, and the row opens its place in a list already mounted. The
+   root's `LayoutAnimationConfig` skips only what mounts with it, as the app opens: only a row the model says is
+   arriving has an entering animation.
 5. **The list and the empty state are layers.** The empty state is drawn in a layer at the top of the scroll's
    content, and the list in a layer above it, both `collapsable={false}`, as the root's pages are. The list leaving
    fades over the empty state. The empty state leaving fades under the rows put back, which cover it as they open.
@@ -205,10 +204,9 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    headline row without its title, and the small title above it. The scroll is not known after that, so the program
    makes it known. Under a collapsed bar, such a change gives the list a new `key`: React draws it anew at its top,
    and the bar expands. An expanded bar needs nothing.
-   Home itself is drawn anew when a page over it leaves, and its list started at its top under a bar still
-   collapsed (seen on a phone, 30 October 2026). So the end of a scroll sends where the list rests (`ScrollEnded { offset }`), and
-   the list is drawn from there (`contentOffset`). Android scrolls to `contentOffset` whenever it changes, and it
-   changes only to where the list already rests.
+   A recreated activity (a change of the theme) mounts Home anew. The safe area gives the system bars' insets a
+   moment after the first layout, so the list is laid out 76dp taller, then back: a new height, and Home draws the
+   list at its top under an expanded bar (seen on a phone, three times, 4 December 2026).
 4. **Android snaps.** The list snaps to `[0, height of the headline]` (`snapToOffsets`, with `snapToEnd` off), so
    that a scroll never ends with the headline cut, nor the fades halfway. No command scrolls. The price: a fling released before the
    headline is gone stops where the headline is gone, as React Native's snap clamps it there (`flingAndSnap`).
@@ -223,7 +221,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    scrolled. Its color fades in and out with the rows' ("The selection's color", below).
 7. **The FAB loses its label from the drag to the end of the momentum.** `onScrollBeginDrag` sends
    `ScrollStarted`, and `onMomentumScrollEnd`, which Android sends after every touch, even without a fling,
-   sends `ScrollEnded` with where the list rests (decision 3). The label fades. The FAB's width follows by a
+   sends `ScrollEnded`. The label fades. The FAB's width follows by a
    layout transition, which moves only the FAB.
 8. **One headline for a screen reader.** The headline in the list is the header. The small title repeats it, and is
    hidden from accessibility.
@@ -251,8 +249,8 @@ fades, on the row and on the bar together, instead of changing at once.
 2. **The platform drives it, with Reanimated's CSS transition on the opacity.** The start, the end and the duration
    are known when the selection changes. The state keeps no phase: the view gives the opacity, and the transition
    that the new value names. A transition starts from the opacity drawn, so a row deselected in mid-fade turns back
-   from where it is, where an entering and an exiting animation would jump. An element drawn anew (Home, as a page
-   over it leaves) takes its opacity at once.
+   from where it is, where an entering and an exiting animation would jump. An element drawn anew takes its opacity
+   at once.
 3. **The row's layer lies under its `Touchable`.** Android draws Gesture Handler's ripple as the item's background:
    a layer inside it would cover the ripple.
 4. **The text, the avatar's check and the bar's icons change at once.** `onSurface` and `onSecondaryContainer`
@@ -296,42 +294,30 @@ at once, typing being quick.
 
 ## Home under the page over it
 
-Designed on 4 December 2026, and not drawn yet: `ROADMAP.md` has its steps. Until they are done the pages are as
-told above: Home is held under a page that opens only until the page covers it, and is drawn anew as the page
-leaves.
-
-Drawn anew, Home costs by the row. With 200 products the screen stands still for about a second before the page
-sinks: 0.3 s while the JavaScript draws Home, then a frame of 0.6 to 0.75 s that mounts it ("Home drawn anew",
-below). Two things are wrong, and neither remedy does for the other: Home is mounted at every return, and a
-draw of Home whose list changed costs by the row whatever is on screen.
+Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view.tsx`.
 
 ### Decisions
 
-1. **Home stays mounted under the page over it.** The root draws Home's layer always, and the page over it in the
-   layer above. A page that leaves uncovers a Home that is there: nothing is mounted, and the page sinks in the
-   frame after the tap (2 ms of JavaScript in a scratch build, "Home kept mounted", below). Home neither enters nor
-   leaves: its fade after `medium4` goes, and so does what it was held for. Android's predictive back, which
-   shows the page under during the gesture, needs the same.
-2. **Under a page, Home is there and nothing else.** It listens to nothing, as today, and the root still honours
-   none of its requests. It is to take no touch, the page covering it whole with its surface, and to be hidden
-   from a screen reader, its layer `no-hide-descendants`, as AddProducts' page is under its scanner: neither was
-   tried.
+1. **Home stays mounted under the page over it.** The root's model holds Home's always, and the page over it when
+   there is one. The root draws Home's layer always, and the page in the layer above. A page that leaves uncovers a
+   Home that is there: nothing is mounted, and the page sinks in the frame after the tap. Home neither enters nor
+   leaves. Android's predictive back, which shows the page under during the gesture, needs the same.
+2. **Under a page, Home is there and nothing else.** It listens to nothing, and the root honours none of its
+   requests. Its layer takes no touch (`pointerEvents` `none`) and is hidden from a screen reader
+   (`no-hide-descendants`), as AddProducts' page is under its scanner.
 3. **A Home that is not shown is not drawn again.** The bridge calls the root's view at every state, and each view
    its children's. Home's view is memoized (the `views` skill, "Views"): React draws it again only when Home's
    model is a new one, and the model is the same object while Home keeps its state. Drawn under a page at every
-   key typed over it, Home would cost 140 to 160 ms of JavaScript with 200 products, where the key alone takes 14
-   ("Home kept mounted", below).
-4. **The rows are to be a list that mounts only what is near the screen, and that is a design of its own.**
-   Keeping Home mounted ends the standstill. It changes nothing of what the app's opening costs, nor a draw of Home
-   whose list did change: both grow with the rows. In a scratch build a FlashList made them the same at any count
-   ("The rows in a FlashList", below). Its price is the rows' motion ("Home's rows"): a list that places its cells
-   itself, and gives a cell to another row as it scrolls, has no row leaving in the flow, and wants to be told
-   before a layout animation, by a call on its ref that a view cannot make. It comes after Home is kept mounted:
-   the list then needs to be drawn from where it rests only when the activity is recreated.
-5. **The list alone was not enough.** With the FlashList and Home still drawn anew, a page leaving kept up to four
-   frames of 31 to 46 ms while it sank, as the list filled.
-6. **The product's disc is cut on its own.** It is half of what a row costs to draw and to mount ("What a row
-   costs", below), with or without the list.
+   key typed over it, Home would cost 140 to 160 ms of JavaScript with 200 products, where the key alone takes 5
+   to 17.
+4. **A message that changes nothing keeps the very same state.** As Home is shown again, its subscriptions start
+   over: the storage sends the list, and the system the delay of a long press, as they were. Neither changes
+   Products' state, and Home is not drawn. The clock's first tick is a new time: while a product expires, it draws
+   every row ("Home kept mounted", below).
+5. **What still costs by the row.** The app's opening mounts every row, and a draw of Home whose list changed
+   draws every row ("The app's opening", "A draw of Home", "What a row costs", below). In a scratch build a list
+   that mounts only what is near the screen made both the same at any count ("The rows in a FlashList"): its
+   design is a step of `ROADMAP.md`. The product's disc is half of what a row costs, and is cut on its own.
 
 ## Verified, and not
 
@@ -341,9 +327,9 @@ token ×10), and at the real speed:
 - **A leaving page is inert (verified).** A removed element cannot take new props, and needs none. A tap on About's back arrow while About sank over Home sent nothing. A tap
   on the place of Home's row, under the leaving About, did not open the row either. The program does not rely on
   it: a tap that did arrive would be for a visit of About that is over, which the library rejects.
-- **About enters over Home, held under it (verified).** Home stays under About as it rises, with its menu, which
-  Home's own leaving keeps as it was. Home's layer is under About's, and About's exit plays over the Home drawn
-  again (decision 4).
+- **About enters over Home (verified).** Home stays under About as it rises, and its menu closes under About.
+  Home's layer is under About's, and About's exit plays over Home (decision 4). Seen again on a phone on
+  4 December 2026, with Home kept mounted.
 - **The dialogs and the menu (verified).** AddProducts and EditProduct rise over Home and sink back over it. Their
   surface is Home's: no edge is seen, only the content moving. The menu grows from its top
   right corner and shrinks back into it.
@@ -460,36 +446,44 @@ The frames do not see the JavaScript: a scratch build timed it, from the call of
 effect of a component around what it returned, which is React's render and Fabric's commit and layout
 (`docs/testing.md`, "Many products"). A page leaving is AddProducts closed by Android's back button:
 
-- **Home drawn anew (measured).** As a page leaves, the JavaScript draws Home, then one frame mounts every row, and
-  the screen stands still for both before the page sinks. The app's opening does the same, with more of it in
-  the JavaScript:
+- **The app's opening (measured).** The JavaScript draws Home, then one frame mounts every row, and the screen
+  stands still for both:
 
-  | Products | A page leaving: JavaScript | Its frame     | The opening: JavaScript | Its frame     |
-  | -------- | -------------------------- | ------------- | ----------------------- | ------------- |
-  | 26       | 62 to 69 ms                | 85 to 105 ms  | 160 to 195 ms           | 47 to 55 ms   |
-  | 100      | 150 to 170 ms              | 305 to 380 ms | 315 to 320 ms           | 160 to 200 ms |
-  | 200      | 295 to 305 ms              | 560 to 750 ms | 510 to 530 ms           | 345 to 415 ms |
+  | Products | JavaScript    | Its frame     |
+  | -------- | ------------- | ------------- |
+  | 26       | 160 to 195 ms | 47 to 55 ms   |
+  | 100      | 315 to 320 ms | 160 to 200 ms |
+  | 200      | 510 to 530 ms | 345 to 415 ms |
 
 - **A draw of Home (measured).** Home's list is Products' `list`, memoized: a draw of Home whose list did not
   change draws no row. Such a draw took 2 to 12 ms of JavaScript with 26 products, and 2 to 11 ms with 200. A drag
   across the headline in 600 ms drew all twenty steps of the fade with either, and the scroll's start and end, in
   three runs each way. A draw whose list changed draws every row: 150 to 195 ms with 200 products. The list changes
   at each tick of its clock, every 30 seconds while a product expires (a ring's freshness moves with the time), and
-  twice more right after Home is drawn anew (its changes from the storage, the clock).
-- **What a row costs (measured).** With 200 products, the JavaScript and the frame together, much the same at
-  the opening and as a page leaves: about 900 ms as the row is; 440 to 480 ms without its disc; 850 to 900 ms
-  with plain views for Reanimated's; 780 to 920 ms with a plain view for the `Touchable`; 340 to 390 ms with all
-  three gone. The disc is half of a row. What in it costs was not told apart: its ring is an SVG, and the month's
+  at the clock's first tick as Home is shown again.
+- **What a row costs (measured).** With 200 products, the JavaScript and the frame of the opening together, and
+  much the same when Home was drawn anew as a page left: about 900 ms as the row is; 440 to 480 ms without its
+  disc; 850 to 900 ms with plain views for Reanimated's; 780 to 920 ms with a plain view for the `Touchable`; 340
+  to 390 ms with all three gone. The disc is half of a row. What in it costs was not told apart: its ring is an SVG, and the month's
   name is asked of `Intl` at every draw (`Day.format`).
-- **Home kept mounted (measured, in a scratch build).** The root drew Home's layer always and the page over it in
-  the layer above, and gave back the element it had drawn while Home's model was the same object. With 200
-  products: a page leaving took 1.5 to 2 ms of JavaScript, and no frame over 30 ms before Home's next draw;
-  AddProducts opening, 8 to 11 ms; a key of its keypad, 13 to 15 ms, its frames at a median of 9 ms. Without the
-  memo each of them drew Home too, and took 140 to 160 ms. Shown again, Home was drawn twice, 125 to 160 ms each,
-  and one of the two came with a frame of 100 to 115 ms as the page's exit ended: by which messages, and why the
-  frame, was not looked into.
+- **Home kept mounted (measured).** In a release of 4 December 2026, with 200 products and the JavaScript timed as
+  above. AddProducts leaving, eleven runs: 1.6 to 4.3 ms of JavaScript, and the page sank in the frame after the
+  press, its frames under 20 ms but for one of 39 ms in one run. Then the clock's first tick drew every row, 155
+  to 175 ms of JavaScript, and its frame, 78 to 110 ms, came as the exit ended, 190 to 210 ms after the press. No
+  other message drew Home. AddProducts opening: 8 to 18 ms, no frame over 32 ms. A key of its keypad, sixteen
+  presses: 5 to 17 ms, Home never drawn, the frames at a median of 9 ms, the 99th percentile 21 ms, no vsync
+  missed.
+- **A product added, as its page leaves (seen).** On the same phone, with 200 products, recorded at 15 frames a
+  second: AddProducts sank over Home, then Home stood as it was for about 0.3 s, and the row opened its place after
+  that, behind the clock's draw and the list's, each of every row.
+- **Under a page (verified).** On the same phone, under AddProducts, EditProduct and About: the accessibility tree
+  that a screen reader reads (`uiautomator dump --compressed`) holds nothing of Home, as it holds no row under
+  Home's open menu, hidden the same way and checked with TalkBack on the emulator (`docs/testing.md`, 4 December
+  2026). TalkBack itself was not driven over a page. Taps on AddProducts, over three of Home's rows, sent nothing.
+  Home's snackbar, "Product deleted", stood still under AddProducts as it rose and as it sank, and did not rise
+  again.
 - **The rows in a FlashList (measured, in a scratch build).** The rows as they are, the headline as the list's
-  header, Home drawn anew as today, and no motion looked at. With 200 products: the opening took 91 to 95 ms of
+  header, no motion looked at, and Home drawn anew as a page left. With 200 products: the opening took 91 to 95 ms of
   JavaScript, and no frame over 31 ms; a page leaving, 8 to 17 ms, then up to four frames of 31 to 46 ms as the
   list filled; a draw of Home, 15 ms, and a drag across the headline drew all twenty steps of the fade.
 
@@ -500,12 +494,8 @@ Not yet seen:
   captures every 70 ms caught the bar and the row halfway between the surface and `secondaryContainer`, in step,
   both when selected and when deselected, and a row's ripple drawn over its layer. Its feel is the owner's to judge.
 
-- **A row arriving as Home enters.** A product added in AddProducts should open its place as AddProducts sinks
-  (decision 4 of "Home's rows"); the frames were not caught.
 - **The frames of AddProducts' and EditProduct's snackbars.** Each was seen standing on 2026-10-31, with the
   failures of `bun run failing-storage` ("The failure snackbars" in `docs/testing.md`); their rise was not caught.
-- **A snackbar under a page that opens or leaves.** `LayoutAnimationConfig` keeps it still (decision 5 of
-  "AddProducts' scanner, and the snackbars"); no frame was caught with a snackbar standing as a page opened.
 
 - **The feel at the real speed.** Each motion was seen in frames of the slowed builds. At 400 ms and 200 ms the
   screenshots catch only the end: whether they feel right is the owner's to judge, on the emulator or a phone.

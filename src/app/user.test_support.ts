@@ -56,8 +56,8 @@ export type Choice = (model: Model) => Opt.Option<Message>
 
 // The models hold each program's own messages: wrapped here as the view's `forwardTo` wraps them, a page over Home
 // by the number of its instance.
-export const onHome = (pick: (model: Home.Model) => Opt.Option<Home.Message>): Choice => ({ page }) =>
-  page._tag === 'Home' ? Opt.map(pick(page.model), (message) => ({ _tag: 'Home', message })) : Opt.none()
+export const onHome = (pick: (model: Home.Model) => Opt.Option<Home.Message>): Choice => ({ home, page }) =>
+  page._tag === 'Home' ? Opt.map(pick(home), (message) => ({ _tag: 'Home', message })) : Opt.none()
 
 const onAddProducts = (pick: (model: AddProducts.Model) => Opt.Option<AddProducts.Message>): Choice => ({ page }) =>
   page._tag === 'AddProducts'

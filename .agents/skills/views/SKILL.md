@@ -23,7 +23,7 @@ app, and it forbids neither:
   parent reads of a child as values, as Products' `selectionBar` and `subtitle`, is computed at each draw of the
   parent. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
   in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
-  `LayoutAnimationConfig` with `skipExiting`, in the root's `page`), the child is a view of the parent's;
+  `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
 - **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus. It is a component of
   `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
   the program is to know of it reaches the handlers the view gives it.
@@ -68,7 +68,7 @@ when chosen). The model holds exactly what the view draws: a field no view reads
 - A parent's view hands each child's view its own dispatch, `Tea.forwardTo(dispatch, '<Child>')` (with its id
   for a child by id), and the child's model whole; it never reads the model's fields. The child draws its pieces
   where the parent leaves room (Products' list in Home, its subtitle and selection bar in Home's top app bar; the
-  date's result and its keypad, in each page that types a date), or its whole screen (the root draws the page shown). A child without
+  date's result and its keypad, in each page that types a date), or its whole screen (the root draws Home, and the page over it). A child without
   a view (the snackbar) is drawn by its parent's view from its model, which the parent's model holds.
 - An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each
   page by its name and its instance, which each visit has anew: React reuses an element of the same type in the

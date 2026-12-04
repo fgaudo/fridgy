@@ -153,6 +153,15 @@ describe('Products update', () => {
     })
   })
 
+  // Told again as Home is shown again: a new state would draw every row anew.
+  test('LongPressDelayChanged with the delay already stored keeps the very same state', () => {
+    assertProperty([state, delay], (before, delay) => {
+      const { after: told } = step(Msg.LongPressDelayChanged({ delay }), before)
+      const { after, commands } = step(Msg.LongPressDelayChanged({ delay }), told)
+      return after.own === told.own && commands.length === 0
+    })
+  })
+
   describe('ListChanged', () => {
     const changed = (products: ReadonlyArray<StoredProduct>) => Msg.ListChanged({ result: Result.succeed(products) })
 
@@ -216,6 +225,20 @@ describe('Products update', () => {
           ? HashSet.difference(HashSet.union(listedIds(before.own), departuresOf(before.own)), listedIds(after.own))
           : HashSet.empty<Domain.ProductId>()
         return Equal.equals(departuresOf(after.own), expected)
+      })
+    })
+
+    // Sent again as Home is shown again: a new state would draw every row anew. A row leaving is placed again by each
+    // change, after the row now before it.
+    test('a change that lists what is already listed, while no row leaves, or fails again, keeps the very same state', () => {
+      assertProperty([state, storedProducts, fc.boolean()], (before, stored, fails) => {
+        const message = fails
+          ? Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause: 'again' })) })
+          : changed(stored)
+        const { after: told } = step(message, before)
+        fc.pre(HashSet.size(departuresOf(told.own)) === 0)
+        const { after, commands } = step(message, told)
+        return after.own === told.own && commands.length === 0
       })
     })
 

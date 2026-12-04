@@ -124,7 +124,7 @@ describe('Home update', () => {
           Msg.ListLaidOut({ height: 0 }),
           Msg.ContentSized({ height: 0 }),
           Msg.Scrolled({ offset: 0 }),
-          Msg.ScrollEnded({ offset: 0 }),
+          Msg.ScrollEnded(),
           ...[
             ProductsMsg.SelectionCleared(),
             ProductsMsg.DeleteStarted(),
@@ -318,7 +318,6 @@ describe('scrolling', () => {
             ...before.own,
             layout,
             collapse: 0,
-            rest: 0,
             generation: before.own.generation + 1,
           })
             && commands.length === 0
@@ -378,11 +377,11 @@ describe('scrolling', () => {
     })
   })
 
-  test('the end of a scroll stores where the list rests and that the user no longer scrolls, keeping the very same state when both were so', () => {
-    assertProperty([state, top], (before, offset) => {
-      const { after, commands } = step(Msg.ScrollEnded({ offset }), before)
-      return Equal.equals(after.own, { ...before.own, rest: offset, isScrolling: false })
-        && (before.own.isScrolling || offset !== before.own.rest || after === before)
+  test('the end of a scroll stores that the user no longer scrolls, keeping the very same state when it was so', () => {
+    assertProperty([state], (before) => {
+      const { after, commands } = step(Msg.ScrollEnded(), before)
+      return Equal.equals(after.own, { ...before.own, isScrolling: false })
+        && (before.own.isScrolling || after === before)
         && commands.length === 0
     })
   })
@@ -393,11 +392,6 @@ describe('scrolling', () => {
         [state],
         (s) => makeModel(s).collapse === s.own.collapse && makeModel(s).listKey === s.own.generation,
       )
-    })
-
-    // Home is drawn anew when a page over it leaves: its list starts where it was, under the bar as it was.
-    test('draws the list from where it last rested', () => {
-      assertProperty([state], (s) => makeModel(s).rest === s.own.rest)
     })
 
     test('snaps the list to its top and to the end of the headline, once it is laid out', () => {
@@ -456,7 +450,6 @@ test('starts its child as the child starts, with its commands', () => {
     isMenuOpen: false,
     layout: { headline: 0, list: 0, content: 0 },
     collapse: 0,
-    rest: 0,
     generation: 0,
     isScrolling: false,
   })

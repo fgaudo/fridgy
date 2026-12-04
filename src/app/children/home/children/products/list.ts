@@ -7,6 +7,7 @@ import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
+import * as Equal from 'effect/Equal'
 import { pipe } from 'effect/Function'
 import * as HashSet from 'effect/HashSet'
 import * as Match from 'effect/Match'
@@ -207,7 +208,9 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
         }
       },
     })
-    return pipe({ state: { ...state, list } }, Tea.andThen(Selection.listChanged), Tea.andThen(Clock.listChanged))
+    const next = pipe({ state: { ...state, list } }, Tea.andThen(Selection.listChanged), Tea.andThen(Clock.listChanged))
+    // The storage sends the list again as Home is shown again. A change that changes nothing is the very same state.
+    return Equal.equals(next.state, state) ? { ...next, state } : next
   },
 
   // The clock may have run only for a product leaving.

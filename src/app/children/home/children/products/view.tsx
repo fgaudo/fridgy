@@ -9,7 +9,6 @@ import Animated, {
   type EntryAnimationsValues,
   FadeOut,
   type LayoutAnimation,
-  LayoutAnimationConfig,
   type LayoutAnimationsValues,
   LinearTransition,
   withTiming,
@@ -351,20 +350,18 @@ const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
 export const subtitle = (model: Model): string | undefined =>
   model.list._tag === 'Available' ? subtitleOf(model.list) : undefined
 
-/** The rows of the list, wrapped so that a row arriving opens its place even as Home enters. */
+/** The rows of the list, which fade over the empty state as the last of them leave. */
 const rows = (list: Data.TaggedEnum.Value<ListModel, 'Available'>, events: Handlers<Message>) => (
-  <LayoutAnimationConfig skipEntering={false}>
-    <Animated.View key='list' exiting={fadingOut} style={styles.list}>
-      {list.products.map((product) => {
-        switch (product._tag) {
-          case 'Valid':
-            return validItem(product, list.settling, list.maybeLongPressDelay, events)
-          case 'Invalid':
-            return invalidItem(product, list.settling, list.maybeLongPressDelay, events)
-        }
-      })}
-    </Animated.View>
-  </LayoutAnimationConfig>
+  <Animated.View key='list' exiting={fadingOut} style={styles.list}>
+    {list.products.map((product) => {
+      switch (product._tag) {
+        case 'Valid':
+          return validItem(product, list.settling, list.maybeLongPressDelay, events)
+        case 'Invalid':
+          return invalidItem(product, list.settling, list.maybeLongPressDelay, events)
+      }
+    })}
+  </Animated.View>
 )
 
 const missing = (list: ListModel) => {

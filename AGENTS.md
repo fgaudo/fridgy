@@ -204,12 +204,11 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): a
   screen 600dp wide or more, where Android ignores the portrait lock, and more than 200 products. The screen has its
   step in `ROADMAP.md`.
-- Home costs by the row, whatever is on screen (`docs/motion.md`, "Home drawn anew" and "A draw of Home"). As a
-  page leaves, Home is drawn and mounted whole while the screen stands still: about 0.15 s with 26 products, 0.5 s
-  with 100, 1 s with 200. `ROADMAP.md`, "Home stays mounted under the page over it". The app's opening costs as
-  much. A draw of Home whose list changed costs by the row too, as at each tick of the list's clock, every 30
-  seconds while a product expires: 150 to 195 ms of JavaScript with 200 products. `ROADMAP.md`, "Design: Home's
-  rows in a list that mounts what is near the screen".
+- Home costs by the row, whatever is on screen (`docs/motion.md`, "The app's opening" and "A draw of Home"). The
+  app's opening draws and mounts every row while the screen stands still: about 0.2 s with 26 products, 0.5 s with
+  100, 0.9 s with 200. A draw of Home whose list changed costs by the row too, as at each tick of the list's clock,
+  every 30 seconds while a product expires, and as Home is shown again: 150 to 195 ms of JavaScript with 200
+  products. `ROADMAP.md`, "Design: Home's rows in a list that mounts what is near the screen".
 - A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
   TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
