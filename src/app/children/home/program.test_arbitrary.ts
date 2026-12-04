@@ -4,7 +4,7 @@ import * as Data from 'effect/Data'
 import * as fc from 'fast-check'
 import * as Products from './children/products/program.test_arbitrary.ts'
 import type * as ProductsProgram from './children/products/program.ts'
-import { type Message, program, type State } from './program.ts'
+import { type Message, program, type Scroll, type State } from './program.ts'
 
 type ProductsMessage = ProductsProgram.Message
 
@@ -25,13 +25,20 @@ const layout = fc.record({ headline: height, list: height, content: fc.integer({
 /** A collapse of the bar, in twentieths. */
 const collapse = fc.integer({ min: 0, max: 20 }).map((step) => step / 20)
 
+/** Any phase of the user's scroll. */
+const scroll: fc.Arbitrary<Scroll> = fc.constantFrom<Scroll>(
+  { _tag: 'Resting' },
+  { _tag: 'Dragging' },
+  { _tag: 'Coasting' },
+)
+
 /** Any state of the page's own. The bar collapses only once the headline is laid out. */
 export const own: fc.Arbitrary<State> = fc.record({
   isMenuOpen: fc.boolean(),
   layout,
   collapse,
   generation: fc.nat({ max: 5 }),
-  isScrolling: fc.boolean(),
+  scroll,
 }).map((state) => state.layout.headline > 0 ? state : { ...state, collapse: 0 })
 
 /** The page's whole state: its own, and its child's. */
@@ -50,6 +57,8 @@ export const reported: fc.Arbitrary<Message> = fc.oneof(
   height.map((height) => Msg.ListLaidOut({ height })),
   height.map((height) => Msg.ContentSized({ height })),
   top.map((offset) => Msg.Scrolled({ offset })),
+  fc.constant(Msg.ScrollStarted()),
+  fc.constant(Msg.ScrollReleased()),
   fc.constant(Msg.ScrollEnded()),
 )
 
@@ -59,7 +68,6 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.MenuClosed()),
   fc.constant(Msg.InfoRequested()),
   fc.constant(Msg.AddRequested()),
-  fc.constant(Msg.ScrollStarted()),
   reported,
   Products.message.map(fromProducts),
 )

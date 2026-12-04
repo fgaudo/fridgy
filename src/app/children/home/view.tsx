@@ -1,6 +1,5 @@
 import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
-import * as Opt from 'effect/Option'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
@@ -231,7 +230,8 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
             onLayout={(event) => dispatch({ ...model.listLaidOut, height: event.nativeEvent.layout.height })}
             onContentSizeChange={(_width, height) => dispatch({ ...model.contentSized, height })}
             onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
-            onScrollBeginDrag={Opt.match(model.maybeStartScroll, { onNone: () => undefined, onSome: on })}
+            onScrollBeginDrag={on(model.scrollStarted)}
+            onScrollEndDrag={on(model.scrollReleased)}
             onMomentumScrollEnd={on(model.scrollEnded)}
             ListHeaderComponent={
               <Box

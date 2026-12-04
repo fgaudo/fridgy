@@ -221,6 +221,13 @@ A motion is judged frame by frame from a recording: `adb exec-out screenrecord -
 little-endian 32-bit integer, then RGB), only when the screen changes, and `--bugreport` stamps each frame with its
 time and number. Android 10's recorder keeps about 40 fps: `gfxinfo` says whether the app dropped a frame.
 
+A gesture timed to the millisecond goes through `uinput`. `adb shell input` takes about 50 ms a call, and SELinux
+keeps the shell from writing to `/dev/input`. `adb shell uinput file.jsonl` reads one JSON command a line: a
+`register` of a touchscreen (`INPUT_PROP_DIRECT`, the `ABS_MT_*` axes over the screen's pixels), then `inject` of
+the events and `delay` in ms, which it keeps to the millisecond (seen with `getevent -lt`, on a Galaxy S21,
+4 December 2026). Android adds the device about a second after the `register`. A scratch build that logs the
+list's events to `adb logcat -s ReactNativeJS` tells their order.
+
 The pass, on both screens of "Supported screen sizes":
 
 - the app starts: the splash on the surface's color, then Home, in the light and the dark theme

@@ -5,7 +5,6 @@ import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import * as Equal from 'effect/Equal'
 import * as Match from 'effect/Match'
-import * as Opt from 'effect/Option'
 import type * as Product from '#domain/product.ts'
 import * as Products from './children/products/program.ts'
 
@@ -14,6 +13,18 @@ import * as Products from './children/products/program.ts'
  * `HeadlineLaidOut`, `ListLaidOut` and `ContentSized`.
  */
 export type Layout = Readonly<{ headline: number; list: number; content: number }>
+
+/**
+ * The user's scroll: at rest, under the finger, or carried by its momentum. The messages `ScrollStarted`,
+ * `ScrollReleased` and `ScrollEnded`.
+ */
+export type Scroll = Data.TaggedEnum<{ Resting: object; Dragging: object; Coasting: object }>
+
+const resting: Scroll = { _tag: 'Resting' }
+
+const dragging: Scroll = { _tag: 'Dragging' }
+
+const coasting: Scroll = { _tag: 'Coasting' }
 
 export type State = Readonly<{
   isMenuOpen: boolean
@@ -25,8 +36,7 @@ export type State = Readonly<{
   collapse: number
   /** Counts the times the list was drawn anew, at its top. */
   generation: number
-  /** From the drag to the end of its momentum. */
-  isScrolling: boolean
+  scroll: Scroll
 }>
 
 /** The page's own messages: its child's are made by `withChildren`. */
@@ -36,10 +46,13 @@ type Own = Data.TaggedEnum<{
   MenuClosed: object
   InfoRequested: object
   AddRequested: object
+  /** The finger starts to drag the list. */
   ScrollStarted: object
+  /** The finger leaves the list. */
+  ScrollReleased: object
   /** How far the list has scrolled, in pixels from its top. */
   Scrolled: { offset: number }
-  /** The end of the scroll's momentum. */
+  /** The end of a momentum, which follows every release, even one without a fling. */
   ScrollEnded: object
   HeadlineLaidOut: { height: number }
   ListLaidOut: { height: number }
@@ -77,8 +90,10 @@ export type Model = Readonly<{
   snap: Data.TaggedEnum<{ Free: object; Snapping: { offsets: ReadonlyArray<number> } }>
   /** The add button is the icon alone while the user scrolls. */
   fab: Data.TaggedEnum<{ Extended: object; Icon: object }>
-  /** Only while the user is not already scrolling. */
-  maybeStartScroll: Opt.Option<Own>
+  // What the list reports, whatever the state: a report the model withheld would be lost by a view not yet drawn
+  // again.
+  scrollStarted: Own
+  scrollReleased: Own
   scrollEnded: Own
   // Filled by the view with what the list reports.
   scrolled: Readonly<{ _tag: 'Scrolled' }>
@@ -132,7 +147,7 @@ export const program = withChildren({
       layout: { headline: 0, list: 0, content: 0 },
       collapse: 0,
       generation: 0,
-      isScrolling: false,
+      scroll: resting,
     },
   },
   onEvent: {
@@ -159,13 +174,23 @@ export const program = withChildren({
           : Tea.reject,
       // Each tap asks: the parent opens the page once.
       AddRequested: () => ({ state, events: [Event.AddRequested()] }),
-      ScrollStarted: () => state.isScrolling ? Tea.reject : { state: { ...state, isScrolling: true } },
+      // A drag can catch a momentum.
+      ScrollStarted: () => ({
+        state: state.scroll._tag === 'Dragging' ? state : { ...state, scroll: dragging },
+      }),
+      ScrollReleased: () => ({
+        state: state.scroll._tag === 'Dragging' ? { ...state, scroll: coasting } : state,
+      }),
       // As far as the bar's collapse tells it apart.
       Scrolled: ({ offset }) => {
         const collapse = collapseAt(offset, state.layout)
         return { state: collapse === state.collapse ? state : { ...state, collapse } }
       },
-      ScrollEnded: () => ({ state: state.isScrolling ? { ...state, isScrolling: false } : state }),
+      // Only a momentum ends. An end during a drag is the previous release's, which React Native may send once the
+      // next drag has begun (`docs/motion.md`, "Home's top app bar and its FAB").
+      ScrollEnded: () => ({
+        state: state.scroll._tag === 'Coasting' ? { ...state, scroll: resting } : state,
+      }),
       HeadlineLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, headline: height }) }),
       ListLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, list: height }) }),
       ContentSized: ({ height }) => ({ state: laidOut(state, { ...state.layout, content: height }) }),
@@ -178,8 +203,9 @@ export const program = withChildren({
     collapse: state.collapse,
     listKey: state.generation,
     snap: state.layout.headline > 0 ? { _tag: 'Snapping', offsets: [0, state.layout.headline] } : { _tag: 'Free' },
-    fab: state.isScrolling ? { _tag: 'Icon' } : { _tag: 'Extended' },
-    maybeStartScroll: state.isScrolling ? Opt.none() : Opt.some(Own.ScrollStarted()),
+    fab: state.scroll._tag === 'Resting' ? { _tag: 'Extended' } : { _tag: 'Icon' },
+    scrollStarted: Own.ScrollStarted(),
+    scrollReleased: Own.ScrollReleased(),
     scrollEnded: Own.ScrollEnded(),
     scrolled: { _tag: 'Scrolled' },
     headlineLaidOut: { _tag: 'HeadlineLaidOut' },

@@ -272,10 +272,16 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
 6. **The selection's bar has the same shape.** Its title, "2 selected", is the headline in the list, and the small
    title once the headline is gone. The headline and the bar take the selection's `secondaryContainer`, at rest and
    scrolled. Its color fades in and out with the rows' ("The selection's color", below).
-7. **The FAB loses its label from the drag to the end of the momentum.** `onScrollBeginDrag` sends
-   `ScrollStarted`, and `onMomentumScrollEnd`, which Android sends after every touch, even without a fling,
-   sends `ScrollEnded`. The label fades. The FAB's width follows by a
-   layout transition, which moves only the FAB.
+7. **The FAB loses its label from the drag to the end of the momentum.** The scroll is at rest, under the finger, or
+   carried by its momentum. `onScrollBeginDrag` sends `ScrollStarted`, `onScrollEndDrag` sends `ScrollReleased`,
+   and `onMomentumScrollEnd` sends `ScrollEnded`. Android sends that end after every release, even without a fling.
+   The model holds the three in every state, and only a momentum ends. React Native may send the end of a momentum
+   after the next drag has begun. It waits for three still checks, 20 ms apart, before it sends the end. Only a touch
+   that the scroll view takes at once cancels the wait, as one on a fling still running. A finger on a row, once the
+   fling has stopped, leaves it waiting (`handlePostTouchScrolling` in `ReactScrollView.kt`, React
+   Native 0.88). Seen on a phone on 4 December 2026, once in about 140 pairs of flings timed by `uinput`: the end
+   came 2 ms after the drag's start, and the FAB kept its label to the end of the second fling. That end is
+   ignored. The label fades. The FAB's width follows by a layout transition, which moves only the FAB.
 8. **One headline for a screen reader.** The headline in the list is the header. The small title repeats it, and is
    hidden from accessibility.
 

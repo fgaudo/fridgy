@@ -62,7 +62,8 @@ const showsSelection = (state: Whole) => {
 /** What the list reports of its layout and its scroll: the view fills each with what the list gives. */
 const isReport = (msg: Message) =>
   msg._tag === 'HeadlineLaidOut' || msg._tag === 'ListLaidOut' || msg._tag === 'ContentSized'
-  || msg._tag === 'Scrolled' || msg._tag === 'ScrollEnded'
+  || msg._tag === 'Scrolled' || msg._tag === 'ScrollStarted' || msg._tag === 'ScrollReleased'
+  || msg._tag === 'ScrollEnded'
 
 describe('Home update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -124,6 +125,7 @@ describe('Home update', () => {
           Msg.ListLaidOut({ height: 0 }),
           Msg.ContentSized({ height: 0 }),
           Msg.Scrolled({ offset: 0 }),
+          Msg.ScrollReleased(),
           Msg.ScrollEnded(),
           ...[
             ProductsMsg.SelectionCleared(),
@@ -172,7 +174,6 @@ describe('Home update', () => {
           'MenuClosed',
           'InfoRequested',
           'AddRequested',
-          'ScrollStarted',
           'Products › ItemSelected',
           'Products › ItemDeselected',
           'Products › EditRequested',
@@ -370,22 +371,44 @@ describe('scrolling', () => {
     )
   })
 
-  test('ScrollStarted says that the user scrolls, or is rejected when they already do', () => {
+  test('a drag starts from any phase, a momentum too, keeping the very same state during a drag', () => {
     assertProperty([state], (before) => {
-      if (before.own.isScrolling) {
-        return rejects(Msg.ScrollStarted(), before)
-      }
       const { after, commands } = step(Msg.ScrollStarted(), before)
-      return Equal.equals(after.own, { ...before.own, isScrolling: true }) && commands.length === 0
+      return Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Dragging' } })
+        && (before.own.scroll._tag !== 'Dragging' || after === before)
+        && commands.length === 0
     })
   })
 
-  test('the end of a scroll stores that the user no longer scrolls, keeping the very same state when it was so', () => {
+  test('a release turns a drag into its momentum, keeping the very same state otherwise', () => {
+    assertProperty([state], (before) => {
+      const { after, commands } = step(Msg.ScrollReleased(), before)
+      return (before.own.scroll._tag === 'Dragging'
+        ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Coasting' } })
+        : after === before)
+        && commands.length === 0
+    })
+  })
+
+  test('the end of a momentum rests the scroll, keeping the very same state otherwise, during a drag too', () => {
     assertProperty([state], (before) => {
       const { after, commands } = step(Msg.ScrollEnded(), before)
-      return Equal.equals(after.own, { ...before.own, isScrolling: false })
-        && (before.own.isScrolling || after === before)
+      return (before.own.scroll._tag === 'Coasting'
+        ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Resting' } })
+        : after === before)
         && commands.length === 0
+    })
+  })
+
+  // Seen on a phone: a drag that begins as a fling stops gets the fling's end after its own start.
+  test('a drag that begins before the previous momentum has ended keeps the icon until its own momentum ends', () => {
+    assertProperty([changed((own) => ({ ...own, scroll: { _tag: 'Coasting' } }))], (from) => {
+      const fabAfter = (messages: ReadonlyArray<Message>) =>
+        makeModel(applyAll(program.update, messages, from).state).fab._tag
+      const drag = [Msg.ScrollStarted(), Msg.ScrollEnded()]
+      return fabAfter(drag) === 'Icon'
+        && fabAfter([...drag, Msg.ScrollReleased()]) === 'Icon'
+        && fabAfter([...drag, Msg.ScrollReleased(), Msg.ScrollEnded()]) === 'Extended'
     })
   })
 
@@ -407,12 +430,11 @@ describe('scrolling', () => {
         ))
     })
 
-    test('draws the add button as its icon alone while the user scrolls', () => {
-      assertProperty([state], (s) => makeModel(s).fab._tag === (s.own.isScrolling ? 'Icon' : 'Extended'))
-    })
-
-    test('starts a scroll only while the user is not already scrolling', () => {
-      assertProperty([state], (s) => Opt.isSome(makeModel(s).maybeStartScroll) === !s.own.isScrolling)
+    test('draws the add button as its icon alone from the drag to the end of its momentum', () => {
+      assertProperty(
+        [state],
+        (s) => makeModel(s).fab._tag === (s.own.scroll._tag === 'Resting' ? 'Extended' : 'Icon'),
+      )
     })
   })
 })
@@ -454,7 +476,7 @@ test('starts its child as the child starts, with its commands', () => {
     layout: { headline: 0, list: 0, content: 0 },
     collapse: 0,
     generation: 0,
-    isScrolling: false,
+    scroll: { _tag: 'Resting' },
   })
   expect(Opt.map(program.init.state.children.Products, ({ state }) => state)).toEqual(
     Opt.some(Products.program.init.state),

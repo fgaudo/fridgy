@@ -17,18 +17,6 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **The FAB stays extended during a swipe.** Opus 5.5, `high`: the cause is not known. Depends on no other step.
-  The owner saw it on a phone on 4 December 2026: at times the FAB keeps its label while the list is swiped, he
-  thinks when the swipe starts just before the FAB has grown back. `adb`'s gestures did not show it, the same day,
-  at the real speed and with every token ×10: a drag after a fling, a drag as the FAB began to grow back and as it
-  ended, a finger that caught a fling and moved by jumps. Each time the FAB lost its label. To check first, with
-  the owner's finger and the three events logged: whether `onMomentumScrollEnd` of one touch comes during the drag
-  of the next, whose `onScrollBeginDrag` sends nothing while the state says the list scrolls (`maybeStartScroll`
-  in Home's model); and whether the model says `Icon` while the FAB is drawn extended, its label's entering
-  animation cut by its exiting one. Done when the FAB is the icon alone for the whole of every drag, by a test of
-  Home's program if the events' order is the cause, and seen on a phone; `docs/motion.md` ("Home's top app bar and
-  its FAB", decision 7) tells what holds; "Known gaps" no longer lists it.
-
 - **Design: Android's predictive back.** Fable 5.2, `high`: a design, whose steps are then written here. Depends on
   no other step: the gesture shows the page under, and Home is there under every page, which the root's model draws
   with it. `docs/motion.md` has predictive back under "Later", and the app targets API 37.
