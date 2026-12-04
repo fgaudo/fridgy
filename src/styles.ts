@@ -98,18 +98,25 @@ const fullScreenDialog = {
   entering: (values: EntryAnimationsValues): LayoutAnimation => {
     'worklet'
     return {
-      initialValues: { translateY: values.windowHeight },
+      initialValues: { transform: [{ translateY: values.windowHeight }] },
       animations: {
-        translateY: withTiming(0, { duration: duration.medium4, easing: easing.emphasizedDecelerate }),
+        transform: [{ translateY: withTiming(0, { duration: duration.medium4, easing: easing.emphasizedDecelerate }) }],
       },
     }
   },
   exiting: (values: ExitAnimationsValues): LayoutAnimation => {
     'worklet'
     return {
-      initialValues: { translateY: 0 },
+      initialValues: { transform: [{ translateY: 0 }] },
       animations: {
-        translateY: withTiming(values.windowHeight, { duration: duration.short4, easing: easing.emphasizedAccelerate }),
+        transform: [
+          {
+            translateY: withTiming(values.windowHeight, {
+              duration: duration.short4,
+              easing: easing.emphasizedAccelerate,
+            }),
+          },
+        ],
       },
     }
   },
