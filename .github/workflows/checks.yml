@@ -47,3 +47,26 @@ jobs:
       - run: bun run update-licenses
       - name: Licenses up to date
         run: git diff --exit-code -- src/infrastructure/licenses/licenses.npm.generated.json
+
+  # A job of its own, so that the checks above stay fast: the Kotlin of the app's native modules, the codegen, the
+  # autolinking and the Gradle scripts, compiled for the emulator's architecture alone.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      # React Native's command line, which Gradle runs for the autolinking and the bundle, runs on Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: bun install --frozen-lockfile
+      - run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64
+        working-directory: android

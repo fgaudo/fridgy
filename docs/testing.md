@@ -9,10 +9,10 @@ the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`; the commands, and ho
 
 ## Decisions
 
-- **Three layers, each for what the others cannot reach.** The tests on every change cover the logic and what the
-  views send; the bundle check covers what Metro and Hermes make of the code; one pass in the emulator covers what
-  is drawn and what only Android has. A check that a lower layer can make is never made in a higher one, which
-  costs more and tells less.
+- **Layers, each for what the others cannot reach.** The tests on every change cover the logic and what the
+  views send; the bundle check covers what Metro and Hermes make of the code; the Android build covers what Gradle
+  compiles of the native side; one pass in the emulator covers what is drawn and what only Android has. A check
+  that a lower layer can make is never made in a higher one, which costs more and tells less.
 - **The views are tested as functions, not rendered.** A view is a pure function of its model, so its test draws
   it and calls every callback it holds (`messagesSentBy`), checking that it sends only what `update` accepts, and
   all of it. Nothing renders it: `bun test` cannot load React Native, whose modules are Flow, and the preload
@@ -21,6 +21,10 @@ the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`; the commands, and ho
   and Hermes' bytecode of it, and either can fail on code the typecheck accepts: a module Metro cannot resolve, a
   syntax Hermes rejects (`import.meta`, which `babel.config.cjs` replaces). CI makes both steps on every push, in a
   few seconds, without the NDK.
+- **The native side is compiled on every push, apart.** The app's own native modules are Kotlin, built on the
+  interfaces the codegen makes, beside the modules the autolinking takes from `node_modules`: none of it is in the
+  bundle, and a change of a spec, a dependency or a Gradle script breaks it. CI builds the debug APK for x86_64 in a
+  job of its own, so that the checks above stay fast.
 - **The lowest Android is tested only when what differs between Android versions changes.** From Android 10 to the
   target, what differs is the system: the insets, the back dispatcher, the permissions, the backup. Those change
   with `minSdkVersion`, with React Native and with its native modules, not with the app's pages. So a release is
@@ -37,6 +41,7 @@ the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`; the commands, and ho
 | --------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | The tests (`bun test`, typecheck, lint)       | every change                                                                                  | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
 | The bundle check (`bun run bundle`)           | every push (CI)                                                                               | that Metro resolves every module from the entrypoint, that Hermes compiles the result, and that the About page lists the bundle's packages, each under a license the app may ship with                                                                          | running it                                                                                |
+| The Android build (`./gradlew assembleDebug`) | every push (CI), for x86_64                                                                   | that the app's native modules, the codegen, the autolinking and the Gradle scripts compile, and that Gradle bundles the JavaScript                                                                                                                              | the other architectures, R8 and a release's build types; running it                       |
 | The storage's check (`bun run storage-check`) | before a release, and after a change of op-sqlite's client, of op-sqlite or of the migrations | on the device that `adb` reaches, that op-sqlite reads back a write and that its update hook tells every list of an insert, an update and a delete                                                                                                              | what the stores' own tests check, on wa-sqlite                                            |
 | The emulator, on the target image             | before a release, by hand                                                                     | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
 
@@ -50,6 +55,14 @@ first, and the layers above only confirm that the bundle and the platform carry 
 `bun run bundle` writes Metro's bundle of `src/entrypoints/native.tsx` into `out/`, and CI compiles it with the
 `hermesc` that React Native ships. It runs nothing: a module that fails when it is loaded (a global Hermes lacks,
 read at the top of a module) passes it, and shows on the emulator.
+
+### The Android build
+
+A job of `.github/workflows/checks.yml` runs `./gradlew assembleDebug -PreactNativeArchitectures=x86_64` from a
+fresh checkout, with Gradle's cache. It compiles what no other check does: the Kotlin of `barcodecamera/` and
+`longpress/`, the interfaces the codegen makes from the `Native*.ts` specs, the modules the autolinking links, and
+`build.gradle`. It runs nothing, and builds neither the release nor `storageCheck`, which the emulator pass and the
+storage's check build.
 
 ### The storage's check
 

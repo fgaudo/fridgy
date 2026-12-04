@@ -47,6 +47,8 @@ the configuration it made before the generated code existed, and the app then st
 The JavaScript alone, without Android's toolchain, is checked by `bun run bundle` (Metro's bundle into `out/`) and
 `hermesc` (`node_modules/hermes-compiler/hermesc/<platform>/hermesc -emit-binary -O -out out/index.android.hbc
 out/index.android.bundle`), as CI does: a module Metro cannot resolve, or a syntax Hermes rejects, fails there.
+CI also builds the debug APK for x86_64 on every push, in a job of its own (`docs/testing.md`, "The Android build"):
+the release and `storageCheck` are built only by hand.
 
 On Windows, a path longer than 260 characters breaks the native build (`ninja: Filename longer than 260
 characters`): the C++ of a module is compiled under `android/app/.cxx`, with the module's own path in the object's.
@@ -311,7 +313,7 @@ The version is `YEAR.MONTH.N`, N counting the releases of the month from 0 (`202
 2. regenerates the licenses shown on the About page, `bun run update-licenses` and `bun run update-android-licenses`
    ("Licenses" below), and commits the files when they change;
 3. runs `bun run typecheck`, `bun run test`, `bun run lint` and the bundle check; CI
-   (`.github/workflows/checks.yml`) runs the same checks on the push;
+   (`.github/workflows/checks.yml`) runs the same checks on the push, and the debug build for x86_64;
 4. runs the emulator pass above on the target image, on the release build; every item under "Known gaps" that the
    emulator can settle is settled then, and removed;
 5. is built (`./gradlew bundleRelease`) and uploaded to the Play Console as an AAB signed with the upload key of the
