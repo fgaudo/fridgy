@@ -36,6 +36,7 @@ import {
   fridgeGone,
   hear,
   hearList,
+  hearLongPressDelay,
   hearOrder,
   hearTime,
   instanceShown,
@@ -252,11 +253,19 @@ describe('Navigation', () => {
       yield* perform(user, openAbout)
       expect(yield* homeLayer).toEqual(coveredLayer)
       yield* user.runAll
+      yield* back(user)
+      yield* addMilk(user)
+      expect(yield* homeLayer).toEqual(shownLayer)
+      yield* user.send(tapFirstProduct)
+      expect(yield* homeLayer).toEqual(coveredLayer)
+      yield* loadEditPage(user)
+      expect(yield* homeLayer).toEqual(coveredLayer)
     })))
 
   // Drawn under a page at each key typed over it, Home would cost by its rows (`docs/motion.md`, "Home under the page
-  // over it"). Its menu, which closes as About opens, is the one change of Home's own here.
-  test('Home is drawn again only when its model is a new one: not as a page opens over it, at each step of the page, nor as the page leaves', () =>
+  // over it"). Its menu, which closes as About opens, is the one change of Home's own here. Shown again, Home hears
+  // its subscriptions anew: the storage and the system tell again what it has.
+  test('Home is drawn again only when its model is a new one: not as a page opens over it, at each step of the page, nor as the page leaves and Home hears again what it has', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const views = {
         Home: HomeView.view,
@@ -274,7 +283,13 @@ describe('Navigation', () => {
           isHomeDrawn: viewsDrawnAgain(view, before, after, views).includes('Home'),
         })
       })
-      yield* addMilk(user)
+      const milk = yield* addMilk(user)
+      const delay = Duration.millis(400)
+      yield* hearLongPressDelay(user, delay)
+      const hearAgain = Effect.fnUntraced(function*() {
+        yield* step(hearList(user, [stored(1, milk)]))
+        yield* step(hearLongPressDelay(user, delay))
+      })
       yield* step(user.send(openAddProducts))
       yield* step(checkCamera(user))
       yield* step(user.send(typeName('Salt')))
@@ -288,15 +303,17 @@ describe('Navigation', () => {
       yield* step(user.send(requestInfo))
       yield* step(user.runAll)
       yield* step(back(user))
+      yield* hearAgain()
       yield* step(user.send(tapFirstProduct))
       yield* step(loadEditPage(user))
       yield* step(user.send(typeEditedName('Oat milk')))
       yield* step(back(user))
+      yield* hearAgain()
       yield* step(hearList(user, []))
       expect(steps.map(({ isHomeNew }) => isHomeNew)).toEqual([
         ...Arr.replicate(false, 9),
         true,
-        ...Arr.replicate(false, 6),
+        ...Arr.replicate(false, 10),
         true,
       ])
       expect(steps.every(({ isHomeNew, isHomeDrawn }) => isHomeDrawn === isHomeNew)).toBe(true)

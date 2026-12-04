@@ -99,7 +99,8 @@ const collapseAt = (top: number, { headline }: Layout) =>
  * A new layout, which Android follows with no scroll event. A new size of the screen or of the font moves the scroll
  * where nothing tells: the list is drawn anew at its top, and the bar expands. A list that gets shorter is pulled back
  * within its end: the bar collapses no further than the list can scroll. The layout it already has is the very same
- * state.
+ * state. A recreated activity mounts the list anew, at its top. The safe area gives the system bars' insets after the
+ * first layout: the list's height changes, and the bar expands (`docs/motion.md`, "Home's top app bar").
  */
 const laidOut = (state: State, layout: Layout): State => {
   if (Equal.equals(layout, state.layout)) {

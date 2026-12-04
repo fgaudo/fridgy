@@ -7,6 +7,7 @@ import { type Driver, drive, type Rehearsal, rehearse } from '@fgaudo/effect-tea
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as DateTime from 'effect/DateTime'
+import type * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
@@ -178,6 +179,10 @@ type ProductsMessage = Extract<Home.Message, { _tag: 'Products' }>['message']
 
 const onProducts = (pick: (model: Home.Model['products']) => Opt.Option<ProductsMessage>): Choice =>
   onHome(({ products }) => Opt.map(pick(products), (message) => ({ _tag: 'Products', message })))
+
+/** `delay`, as the system tells it for a long press. */
+export const hearLongPressDelay = (user: User, delay: Duration.Duration) =>
+  hearAs(user, 'Home › Products › long-press', onProducts(() => Opt.some({ _tag: 'LongPressDelayChanged', delay })))
 
 /** A long press on the first product of the list, which selects it. */
 export const selectFirstProduct = onProducts(({ list }) =>
