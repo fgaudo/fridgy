@@ -18,11 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **Where `digit-date-entry` belongs.** Opus 5.5, `medium`. To check first: the review did not read it.
-  `src/libs/dates/digit-date-entry.ts` is said to hold the entry's state machine (`Entry`, `offered`, `choose`), and
-  only `src/app/programs/expiration` uses it outside tests. `src/libs/` knows nothing of the app. Done when it is a
-  module of that program, or `src/README.md` says in a line why it is generic.
-
 - **How many products Home holds.** Opus 5.5, `medium`, on the owner's phone. Home's list is a `ScrollView` with
   every row mounted, each step of the bar's collapse draws every row, and its frames were measured with 26 products
   (`docs/motion.md`). A way to fill the storage of a device is part of the step. Done when `docs/testing.md` and the

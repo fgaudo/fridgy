@@ -1,5 +1,5 @@
 // The rules of typing a date as digits on a keypad: which keys apply, which days the digits name, and which one
-// of them is the date. A page keeps an `Entry` in its state and asks these rules what a key does to it.
+// of them is the date. The caller keeps an `Entry` in its state and asks these rules what a key does to it.
 import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
 import * as Match from 'effect/Match'
@@ -80,7 +80,7 @@ export const offered = (
   })
 }
 
-/** The days offered, the one named first, as the page shows them. */
+/** The days offered, the one named first. */
 export const readingsOf = (offered: Offered): ReadonlyArray<DigitDates.Reading> =>
   Match.valueTags(offered, {
     Nothing: () => [],
@@ -108,8 +108,8 @@ export const named = (entry: Entry, offered: Offered): Opt.Option<Day.Day> =>
   )
 
 /**
- * The entry with `date` picked, or `None` when it is not offered or is the day already named: a tap on the chosen
- * chip does nothing.
+ * The entry with `date` picked, or `None` when it is not offered or is the day already named: choosing the day
+ * named again changes nothing.
  */
 export const choose = (date: Day.Day, offered: Offered) => (entry: Entry): Opt.Option<Entry> =>
   isAmong(offered)(date) && !Opt.contains(named(entry, offered), date)

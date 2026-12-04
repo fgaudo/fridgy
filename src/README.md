@@ -52,6 +52,8 @@ src/
 │                        sources, timers (a zoned clock, a one-shot timer), Material's durations, branded numbers,
 │                        dates (a day of the calendar, with no zone; the orders of a date's digits, the days they
 │                        name, the rules of typing them on a keypad), test helpers, …
+│                        The rules of typing a date have one user, the date entry (`app/programs/expiration`), and
+│                        stay here: they know only digits, an order, today and the days the caller allows
 ├─ material/             Material's components, and the app's own, each drawn once (`#material/…`): functions that
 │                        draw one component from their arguments and its handlers, and know no model; and the
 │                        widgets that keep what a widget of the platform keeps (the `views` skill, "What is drawn
