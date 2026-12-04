@@ -193,8 +193,10 @@ is seen.
   the name and under the cluster alike. On the owner's phone, about 133dp.
 - **Below the reference** (the keyboard open, a large font), the column scrolls and the button stays docked, as
   today.
-- **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app anyway and nothing is
-  checked): the content at most 480dp wide, centered; the panel's color reaches both edges.
+- **Wider than a phone** (an unfolded foldable, a tablet, where Android 16 turns the app with the screen): the
+  content at most 480dp wide, centered; the panel's color reaches both edges. Turned on a tablet, 800dp high, both
+  pages fit with no scroll; with the keyboard open the column scrolls, as below the reference (the
+  `android-release` skill, "Supported screen sizes").
 
 ## Seen
 

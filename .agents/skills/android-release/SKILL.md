@@ -69,7 +69,7 @@ checked at. One that a user can reach and nothing checks is under "Known gaps" i
 | How many products           | 200, by `bun run fill-storage`, on a phone: the bar's frames, a page leaving, the opening and a draw of Home hold; a fast fling loses more frames than asked (`docs/motion.md`, "Home's rows")                                                                                                           | `docs/testing.md`, "Many products" |
 | An activity recreated       | a change of the theme with a page open; a change of the theme with Home scrolled under its collapsed bar, which comes back at its top under an expanded bar; the keyboard and the scanner, after a change of the theme or of the font size; the scanner's permission, asked across a change of the theme | "The emulator"                     |
 | A screen reader             | TalkBack, on the target's image, on the reference                                                                                                                                                                                                                                                        | "The emulator"                     |
-| A screen wider than a phone | nothing: at 600dp or more the app is shown, and turns with the screen                                                                                                                                                                                                                                    | "Supported screen sizes"           |
+| A screen wider than a phone | the target's tablet and foldable, upright and turned, folded and unfolded; a window at least 320dp wide                                                                                                                                                                                                  | "Supported screen sizes"           |
 
 ## Supported Android versions
 
@@ -104,8 +104,11 @@ a screen whose smallest width is under 600dp. On a wider one (a tablet, an unfol
 screen and in a window: the app fills the display, and turns with it. The opt-out that API 36 had
 (`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`) is gone at target 37, and the only exceptions are a game and the
 user's own choice in the device's aspect ratio settings (Android's "Restrictions on orientation and resizability
-are ignored", read on 4 December 2026; not tried on the emulator). So the app is shown there, and nothing of it
-was checked there: "Known gaps" in `AGENTS.md`. The
+are ignored", read on 4 December 2026). Below Android 16 the lock holds there too: on a tablet of API 29 the whole
+display turned upright for the app. A window keeps the reference's width:
+`<layout android:minWidth="320dp" />` on the activity, which Android 16 honours at 600dp and more. A free window
+stays 320dp wide; without it, it went down to 220dp, where "Add" broke into a letter a line. In a split screen whose
+divider is dragged closer, Android lays the app out wider than its part and slides the rest off the screen. The
 sizes move only as the versions above do: checked in the emulator first, with `README.md`, `AGENTS.md`, the `views`
 skill and this file.
 
@@ -134,6 +137,31 @@ a layout. React Native keeps the text measurements it made at the old size while
 100% a page measured 9dp taller than its content and scrolled, from 100% to 200% 16dp shorter and cut the keypad's
 last row. A restart measures anew. Seen on 3 December 2026, React Native 0.88; a user who changes the font with the
 app open sees it until Android ends the process.
+
+A screen wider than a phone is checked on two AVDs of the target's image, made by `avdmanager` with
+`-d pixel_tablet` (1280×800dp) and `-d pixel_9_pro_fold` (852×883dp unfolded), with the GPU of "The emulator":
+
+- **turned**: `adb shell wm user-rotation lock 0` and `lock 1` turn the display, and `wm user-rotation free` gives it
+  back to the sensor. Each page upright and turned; a turn with the keyboard up, with the scanner on, with the
+  fridge playing, with a selection and with the snackbar up. The pages keep their content at most 480dp wide,
+  centered, and the bars and panels reach both edges. Turned, with the keyboard up, the column scrolls and the dock
+  stays above the keyboard, as below the reference. The scanner's preview stays fixed on the panel, as a camera does:
+  `wm` turns the display, not the device;
+- **folded and unfolded**: `adb shell cmd device_state state 0` folds, `state 2` unfolds. Folded, the emulator
+  sleeps whatever Android's "Continue using apps on fold" says: `adb shell input keyevent WAKEUP`, after
+  `adb shell locksettings set-disabled true`. The page, its text and the keyboard pass from one screen to the
+  other; folded, under 600dp, the lock holds again. The device has two displays: `screencap` takes one by `-d`,
+  with the ids of `adb shell dumpsys SurfaceFlinger --display-id`;
+- **a narrow window**: `adb shell settings put global enable_freeform_support 1`, then
+  `adb shell am start --windowingMode 5 -n net.gaudo.fridgy/.MainActivity` opens a free window, and
+  `adb shell am task resize <task> <left> <top> <right> <bottom>` (the task's id in `adb shell am stack list`)
+  asks for a narrower one: the window stays 320dp wide;
+- **a split screen**: `adb shell dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage <task> 0`
+  splits the screen with the app under it, and `exitSplitScreen <task>` ends it. Turned, the halves are side by
+  side; the divider dragged to 260dp left the app 1147dp wide, offset to show its right edge.
+
+Seen on 4 December 2026, on the release signed with the debug key, with 30 products: every page and state above, on
+both AVDs, with nothing in logcat.
 
 ## The emulator
 
@@ -224,7 +252,8 @@ The pass, on both screens of "Supported screen sizes":
   a product's row and the date's backspace with their held action ("Double-tap and hold to Select", "to Clear"),
   the digits as they are typed, the product added, the snackbar's text and "Undo" as it appears, nothing under
   Home's open menu and its item reached, each link of About and the 48dp of a card's repository (the `views` skill,
-  "Screen readers").
+  "Screen readers");
+- on the tablet and the foldable, the turns, the fold and the narrow window of "Supported screen sizes".
 
 TalkBack is driven from `adb` as a finger, through the emulator's console. Seen on API 37's image, TalkBack 17, on
 4 December 2026:

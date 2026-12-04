@@ -36,6 +36,8 @@
         android:screenOrientation="portrait"
         android:windowSoftInputMode="adjustResize"
         android:exported="true">
+        <!-- The same width, for a window: split screen and a free window keep the activity this wide. -->
+        <layout android:minWidth="320dp" />
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

@@ -35,19 +35,6 @@ where a step says "to check", the review did not.
   Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
 
-- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Depends on no other step: every page's content is
-  at most 480dp wide, centered, as seen on the emulator 640dp wide on 4 December 2026. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
-  ignores `screenOrientation="portrait"`, `resizeableActivity` and the aspect ratios on a screen whose smallest width
-  is 600dp or more, with no opt-out (the `android-release` skill, "Supported screen sizes"; read in Android's
-  documents on 4 December 2026, not tried): on a tablet or an unfolded phone the app fills the display, turns with
-  it, and is resized in a window, and no page was ever seen so. The manifest's `configChanges` holds `orientation`
-  and `screenSize`, so a turn recreates nothing and lays the pages out again. To try first, on the target's image
-  of a tablet and of a foldable: each page upright and turned, a turn with the keyboard up, with the scanner open and
-  with the fridge playing, and a window narrower than 320dp. To check: whether the Play Console can keep an app from
-  tablets and foldables, and what Android does for a device older than 16. Done when the `android-release` skill
-  names the screen the app is checked on beyond a phone, with its pass, or says how the app is kept from it, and
-  "Known gaps" no longer lists it.
-
 - **What nothing uses.** Opus 5.5, `medium`. Each is checked by a search again before it goes.
   - Exports no other file names: `BackButtonError`, `NOT_FOUND_DAYS` (the lookup's test writes "a week" itself),
     `HeldShown`, `isScanning`, `Form` in `edit-product`, `Settle`, `SelectionBar`, `MotionScheme`, `SpringCurve`.
