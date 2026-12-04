@@ -168,7 +168,8 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    The price is the scroll: a row nearing the screen creates its native views on the UI thread, in the frames of
    the fling, eight of them with a ring ("The disc on the phone", below). A fast fling loses 0.4 to 0.8% of its
    frames, where every row mounted in a `ScrollView` lost 0.2 to 0.4%, and 0.3 to 0.6% with the rows drawn without
-   their disc. About's list loses 0.9 to 1.4%, and the owner felt it smooth. Without the key, the views are recycled and a fling loses 0.4%. The motions were not tried so. By
+   their disc. The owner accepted it on 4 December 2026. About's list loses 0.9 to 1.4%, and the owner felt it
+   smooth. Without the key, the views are recycled and a fling loses 0.4%. The motions were not tried so. By
    how React and Reanimated work, each would need a guard of its own: a recycled row is no new element and plays no
    entering animation; its selection's color would fade as it scrolls in; a row given another's place during the
    500 ms that the rows settle would fly there by its layout transition. FlashList's remedy,
