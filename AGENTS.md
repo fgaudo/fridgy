@@ -208,7 +208,10 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   app's opening draws and mounts every row while the screen stands still: about 0.2 s with 26 products, 0.5 s with
   100, 0.9 s with 200. A draw of Home whose list changed costs by the row too, as at each tick of the list's clock,
   every 30 seconds while a product expires, and as Home is shown again: 150 to 195 ms of JavaScript with 200
-  products. `ROADMAP.md`, "Design: Home's rows in a list that mounts what is near the screen".
+  products. `ROADMAP.md`, "Home's rows in a FlashList".
+- Home's FAB keeps its label at times while the list is swiped, where `docs/motion.md` says it is the icon alone
+  from the drag to the end of the momentum: seen by the owner on a phone, and not reproduced. `ROADMAP.md`, "The
+  FAB stays extended during a swipe".
 - A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
   TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

@@ -315,9 +315,72 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
    Products' state, and Home is not drawn. The clock's first tick is a new time: while a product expires, it draws
    every row ("Home kept mounted", below).
 5. **What still costs by the row.** The app's opening mounts every row, and a draw of Home whose list changed
-   draws every row ("The app's opening", "A draw of Home", "What a row costs", below). In a scratch build a list
-   that mounts only what is near the screen made both the same at any count ("The rows in a FlashList"): its
-   design is a step of `ROADMAP.md`. The product's disc is half of what a row costs, and is cut on its own.
+   draws every row ("The app's opening", "A draw of Home", "What a row costs", below). A list that mounts only
+   what is near the screen makes both the same at any count: "Home's rows in a list", below. The product's disc is
+   half of what a row costs, and is cut on its own.
+
+## Home's rows in a list
+
+Designed on 4 December 2026, and not drawn yet: `ROADMAP.md` has its steps. Until they are done the rows are as
+"Home's rows" tells them: every row in a `ScrollView`, mounted and drawn whatever is on screen.
+
+Each decision was tried on a phone, in scratch builds that were not kept ("The rows in a list", below). The motion
+of "Home's rows" stays whole: nothing of it is given up.
+
+### Decisions
+
+1. **The list is a FlashList, which Home's view draws.** It takes the `ScrollView`'s place, with every prop the
+   scroll has today: the scroll is still Home's, and FlashList hands those props to its scroll view (read in its
+   source, 2.3.3). It mounts the rows within 250dp of the screen: 17 of 200 on the phone. Products gives its rows
+   as the list's data: the products, the key of each, and the function that draws one. They are the same object
+   while Products' model is the same one. FlashList draws a cell again only for a new item or a new function, so a
+   draw of Home that changes nothing of Products draws no row, as its memoized `list` does today.
+2. **A row keeps its key, and no row is ever drawn with another's views.** FlashList recycles: a cell that leaves
+   its window is given to the row that enters it, under the cell's own React key, a counter. What the cell holds is
+   the row's element, keyed by the product's id as today: for another id React draws it anew. So a row is mounted
+   as it nears the screen, and FlashList only says where. An arriving row is a new element, which its entering
+   animation needs. A row mounted takes its selection's color at once, as "The selection's color" asks of an
+   element drawn anew.
+   The price is the scroll, and the product's disc is what costs ("The rows in a list"): a fast fling loses 0.4 to
+   1.7% of its frames where today's loses 0.2 to 0.4%, and 0.3% with the rows drawn without their disc. About's
+   list loses 0.9 to 1.4%, and the owner felt it smooth. The disc has its step in `ROADMAP.md`, after this one.
+   Without the key, the views are recycled and a fling loses 0.4%. The motions were not tried so. By how React and
+   Reanimated work, each would need a guard of its own: a recycled row is no new element and plays no entering
+   animation; its selection's color would fade as it scrolls in; a row given another's place during the 500 ms
+   that the rows settle would fly there by its layout transition. FlashList's remedy,
+   `prepareForLayoutAnimationRender()`, is a call on its ref, and holds for one commit.
+3. **The rows' motion is what it is today, and FlashList is told nothing.** A row leaving stays in the data,
+   closed, and is drawn out by its layout transition. A row arriving has its entering animation. The rows that stay
+   have their `LinearTransition` while the rows settle. It rests on the key (decision 2), and on Fabric flattening
+   FlashList's cell: the cell is a plain view, laid out at an absolute `top`, and is no native view. The row's
+   `Animated.View` is a direct child of the list's content, so a cell's new `top` is the row's own frame moving,
+   and its layout transition plays (seen in the view hierarchy, `adb shell dumpsys activity`). A release of
+   FlashList or of React Native that keeps the cell as a view would leave the rows under a closing one to jump:
+   the emulator's pass looks at it ("What to check in the emulator").
+4. **FlashList does not move the scroll.** Its `maintainVisibleContentPosition` is on by default: it shifts the
+   scroll when a row above the screen changes, with no word to the program. With it, a row deleted above the screen
+   made the rows on screen jump down by a row and slide back. It is `disabled`: they rise from where they are, as
+   today, and the scroll stays known to the program ("Home's top app bar and its FAB", decision 3).
+5. **The list and the empty state stay layers, and the list's fade is its rows'.** The list is mounted in every
+   state, with no rows when there is none: its header, the headline, is then always the same element. The empty
+   state is a layer under the list, in the list's frame: FlashList's content is its own to lay out. No element is
+   "the list" to fade, so each row that is not leaving takes the fade as its exiting animation: rows removed
+   together fade together, over the empty state. A row leaving takes none: it is closed already, and Reanimated
+   warns of an exiting animation on an opacity the row is drawn with. The empty state leaving fades under the rows
+   put back, as today. A row unmounted as its cell is given away fades too, off the screen: its cost in a fling
+   was not told apart from none.
+6. **The headline is the list's header.** FlashList draws its header in the scroll's content, before the rows,
+   and never unmounts it (read in its source). The snap, `snapToEnd` and the scroll's events are the scroll
+   view's, as today. The content's height is FlashList's estimate: the rows measured, and for the others the
+   average of the last five measured, 200dp before any. The program reads it only where the list cannot scroll as
+   far as the headline: every row is then mounted and measured, and the height is exact.
+7. **A recreated activity draws the list at its top, under an expanded bar**, as today: Home is mounted anew.
+8. **A screen reader reads the rows in order.** FlashList keeps its cells in the order it made them, not the
+   rows'. The accessibility tree lists them from the top of the screen down, each with its name and its long click
+   (`uiautomator dump`, after scrolls and a fling). TalkBack itself was not driven over the rows.
+9. **The tests see every row.** The preload's `FlashList` (`libs/testing/preload.test_support.ts`), which About's
+   tests use, is a scroll view of its header and every item: `messagesSentBy` calls what each row holds, mounted on
+   a phone or not.
 
 ## Verified, and not
 
@@ -482,13 +545,66 @@ effect of a component around what it returned, which is React's render and Fabri
   2026). TalkBack itself was not driven over a page. Taps on AddProducts, over three of Home's rows, sent nothing.
   Home's snackbar, "Product deleted", stood still under AddProducts as it rose and as it sank, and did not rise
   again.
-- **The rows in a FlashList (measured, in a scratch build).** The rows as they are, the headline as the list's
-  header, no motion looked at, and Home drawn anew as a page left. With 200 products: the opening took 91 to 95 ms of
-  JavaScript, and no frame over 31 ms; a page leaving, 8 to 17 ms, then up to four frames of 31 to 46 ms as the
-  list filled; a draw of Home, 15 ms, and a drag across the headline drew all twenty steps of the fade.
+
+Seen and measured on 2026-12-04, on the same phone at 120 Hz and 450 dpi, for "Home's rows in a list": scratch
+builds, not kept, with Home's `ScrollView` a FlashList 2.3.3 as its decisions tell. The motions were seen in
+recordings of the screen: of a `dev` build with every token ×10, and of releases at the real speed. The figures are
+of releases signed with the debug key, with 200 products, the JavaScript timed as above:
+
+- **The rows in a list (measured).** The app's opening, four runs: 88 to 114 ms of JavaScript to the first
+  layout effect, 130 to 148 ms to the end of its task, FlashList filling the screen in passes after it; no frame
+  over 34 ms. Today's takes 510 to 530 ms, then a frame of 345 to 415 ms. A tick of the clock, which draws the
+  mounted rows: 15 to 17 ms, for 150 to 195 ms today. A draw of Home with no row drawn, at a step of the bar's
+  fade: 2 to 8 ms. AddProducts leaving: 1 to 6 ms, then the clock's first tick, 15 to 16 ms.
+- **A fling (measured).** Four fast flings down from the top, then four up
+  (`adb shell input swipe 540 1900 540 500 100`, and back, 1.2 s apart), three runs of each build, with
+  `dumpsys gfxinfo` reset before each. The frames it counts late, and the 99th percentile:
+
+  | The rows                                | Late     | 99th percentile |
+  | --------------------------------------- | -------- | --------------- |
+  | today's `ScrollView`, every row mounted | 0.2–0.4% | 10 to 17 ms     |
+  | in the list, keyed (nine runs)          | 0.4–1.7% | 16 to 20 ms     |
+  | in the list, keyed, without their disc  | 0.3%     | 12 to 13 ms     |
+  | in the list, not keyed: recycled views  | 0.4%     | 12 to 18 ms     |
+
+  The worst frame of the keyed rows was 23 to 53 ms. Three of today's six runs had a frame of 85 to 113 ms, as
+  long as a tick of the clock that draws every row: which they were was not looked into. Slow drags and light
+  flings lost 0.7 to 1.0% today, 0.8 to 1.6% keyed, 0.7 to 0.9% without the disc, and 0.6 to 0.9% recycled. With
+  the exiting animation on each row and without it, the keyed rows lost 0.4 to 1.7% and 0.6 to 1.1%.
+- **A cell is given to another row (seen).** A component around each row, in a `dev` build, logged its mounts and
+  the ids it was drawn with. With 200 products 17 rows were mounted at the top. A product put back by "Undo" was
+  drawn in the cell of a row pushed out of the window, under that cell's key. The row inside, keyed by its id, was
+  mounted anew, and its entering animation played.
+- **The rows' motion (seen).** A row deleted on screen closed its place while it faded, and the rows under it rose
+  in step. Put back by "Undo", it opened its place as it faded in, and the rows under it moved down in step. A row
+  deleted above the screen: the rows on screen rose by its height, from where they were. With FlashList's
+  `maintainVisibleContentPosition` left on, they jumped down by a row first, and slid back. A product added on
+  AddProducts was opening its place in the frame the page left the screen, recorded at 30 frames a second.
+- **The cell is flattened (seen).** In the view hierarchy the children of the list's content were the rows'
+  `Animated.View`s, each at its cell's `top`, with no view of the cell between.
+- **The row that left (seen).** When the closed row leaves the data, 500 ms after the change, the rows under it
+  moved by one physical pixel, once. FlashList rounds each height it measures to a pixel and keeps its layouts by
+  index; at 450 dpi a row of 72dp is 202.5 px. Six selected rows in a column showed no seam between them.
+- **The last rows (seen).** Three products deleted together faded over the empty state, drawn under them. "Undo"
+  brought them back opening, over the empty state fading out. Before each row had its exiting animation, they
+  vanished at once.
+- **The headline and the snap (seen).** With 200 products: a drag released short of half the headline went back
+  to the top, and one past half ended with the headline just out of view, under the small title, at a font of 200%
+  too. At 200%, flings down and back up ended at the top under an expanded bar. With 10 products, four deleted under the
+  collapsed bar left a list shorter than the screen: it was pulled to its top, and the bar expanded, with one
+  title.
+- **A recreated activity (seen).** The theme changed twice, with the list scrolled under a collapsed bar: each
+  time the list was at its top under an expanded bar, with one title.
+- **The accessibility tree (seen).** After scrolls both ways and a fling, `uiautomator dump --compressed` listed
+  the rows from the top of the screen down, each with its name, what it says of its day and of its time left, its
+  click and its long click.
 
 Not yet seen:
 
+- **For "Home's rows in a list".** TalkBack driven over the rows of the list, past those mounted, and over the
+  empty state under an empty list. A list emptied while it is scrolled: its mounted rows are then far from its
+  top, and should fade out of sight as the scroll is pulled back. The rows at most 480dp wide under a headline that
+  reaches both edges, on a screen wider than a phone. The list on `minSdkVersion`'s image.
 - **How the FAB's width moves at the real speed**, and its frames.
 - **The selection's color fading on a phone.** On the emulator (API 37, release, Vulkan, 3 December 2026), screen
   captures every 70 ms caught the bar and the row halfway between the surface and `secondaryContainer`, in step,
@@ -517,3 +633,6 @@ button and by Android's back button, at normal speed and in a build that slows t
 easy to try while it leaves). Home under a page as it rises, and never a frame of the surface alone. The menu,
 opened and closed by a tap on its item and on the scrim. Then with "Remove animations" on: every motion
 instant.
+
+Once Home's rows are a list ("Home's rows in a list"), in a build that slows the motion: the rows under a row that
+closes rise in step with it, and never jump.

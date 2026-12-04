@@ -9,36 +9,48 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-This comes from what Home costs by the row (`docs/motion.md`, "Home under the page over it", 4 December 2026),
-which measured what it rests on. Where a step says "to check", nothing did.
+These come from what Home costs by the row (`docs/motion.md`, "Home under the page over it"), and from the design
+of its list ("Home's rows in a list", 4 December 2026), tried on a phone in scratch builds that were not kept.
+Where a step says "to check", nothing did.
 
-- **Design: Home's rows in a list that mounts what is near the screen.** Fable 5.2, `high`: a design, whose steps
-  are then written here. Depends on no other step: Home stays mounted under the page over it, and a recreated
-  activity draws the list at its top, under an expanded bar ("Home's top app bar", decision 3). What costs by the
-  row, whatever is on screen: the app's opening (0.9 s of JavaScript and frame with 200 products) and each draw of
-  Home whose list changed (a row selected, the clock's tick, a product deleted). The clock ticks every 30 seconds
-  while a product expires, and each tick draws every row: 150 to 160 ms of JavaScript with 200 products
-  (4 December 2026). Its first tick as Home is shown again draws every row too, and its frame of 78 to 110 ms comes
-  as the page's exit ends; a product added on that page opens its place about 0.3 s after the page has sunk,
-  behind that draw and the list's ("Home kept mounted", "A product added, as its page leaves"). In a scratch
-  build of 4 December 2026, with FlashList 2.3.3, which About uses, the rows as they are and no motion looked at,
-  the opening took 91 to 95 ms of JavaScript and no frame over 31 ms, and a draw of Home 15 ms ("The rows in a
-  FlashList"). To decide, each tried on a phone:
-  - the rows' motion ("Home's rows"): a row arriving, a row leaving, the rows that stay. FlashList places its cells
-    itself, at an absolute `top`, and gives a cell to another row as it scrolls. It asks to be told before a render
-    that animates the layout (`prepareForLayoutAnimationRender()`, on its ref): a call no view can make, so a
-    widget of `src/material/` (the `views` skill, "What is drawn once"). `CellRendererComponent` gives the cell's
-    own view, which Reanimated's `layout` would need. What of the motion is kept, and with the owner what is not;
-  - the list and the empty state as layers, the list fading over the empty state;
-  - the headline as the list's header, the snap, and the bar's collapse under a content size that the list
-    estimates until its rows are measured (`maintainVisibleContentPosition` is on by default);
-  - the selection's color, a CSS transition, on a cell given to another row;
-  - where the list rests when the activity is recreated: at its top today, the safe area laying it out anew;
-  - the frames of a fling, as About's list was measured, with a row as costly as Home's;
-  - TalkBack on the rows, and what `messagesSentBy` sees of a list's rows.
+- **Home's rows in a FlashList.** Opus 5.5, `high`: code that keeps invariants, the rows' motion and the bar's
+  scroll. Depends on no other step. What is built is `docs/motion.md`, "Home's rows in a list", its nine decisions;
+  "The rows in a list" and the facts after it tell what a scratch build of them did, and how it was measured. In
+  the code:
+  - Home's view draws a `FlashList` in its `ScrollView`'s place, as About's view draws its own: the scroll's props
+    as they are, `maintainVisibleContentPosition={{ disabled: true }}`, the headline as its `ListHeaderComponent`,
+    and the rows' 96dp of bottom padding as its content's.
+  - Products gives its rows in place of its memoized `list`: the products as the list's data, the key of one, and
+    the function that draws one, in an object that is the same while Products' model is the same one. A `WeakMap`
+    by the model did in the scratch build. `#libs/tea-react/tea-react.ts` has `memoized` for a view and nothing
+    for a value: what keeps the object is written there, with its test. The empty state is a memoized view of its
+    own, drawn by Home in a layer under the list, hidden with the list under the open menu.
+  - A row keeps its `key`, and takes the list's fade as its `exiting` unless it is leaving. The rows' 480dp and
+    their centering move to the row: the list is as wide as the screen, for the headline's color.
+  - Home's check that a step draws Products' views again only when it changes Products' state (`viewsDrawnAgain`,
+    in its `program.test.ts`) holds for the rows' object too.
 
-  Done when `docs/motion.md` holds the decisions and the facts they rely on, checked, and the steps are here; or
-  says why the rows stay as they are, and "Known gaps" then says up to how many products the app is checked.
+  To check, which the design did not ("Not yet seen" in `docs/motion.md`): TalkBack over the rows, past those
+  mounted, and over the empty state under an empty list; a list emptied while it is scrolled; the rows 480dp wide
+  under a headline that reaches both edges, on the emulator 640dp wide; the list on `minSdkVersion`'s image.
+  Done when the rows are the list, and each motion of "Home's rows" is seen on the emulator in a build that slows
+  it, the rows under a closing row rising in step; with 200 products on a phone the opening, a tick of the clock
+  and a fast fling are measured as the design's were, and are no worse (130 to 150 ms and no frame over 34 ms; 15
+  to 17 ms; 0.4 to 1.7% of the frames late); the owner has felt the list's scroll on a phone; `docs/motion.md`
+  tells the list as what is drawn, "Home's rows" and the design made one; `AGENTS.md`'s known gap on what Home
+  costs, and the `android-release` skill's row on how many products, say what holds then.
+
+- **The product's disc costs most of a row.** Opus 5.5, `high`: what in it costs is not known. Depends on the
+  list above: with it the disc is paid as a row nears the screen, and what it costs is seen in the scroll. A fast
+  fling of the list with 200 products lost 0.4 to 1.7% of its frames, and 0.3% with the rows drawn without their
+  disc (`docs/motion.md`, "A fling", 4 December 2026). With every row mounted at once, as before the list, the
+  JavaScript and the frame of the opening together took about 900 ms, and 440 to 480 ms without the disc: of the
+  frame alone, 345 to 415 ms against 90 ("What a row costs"). To check first, by scratch builds: the ring, which
+  is an SVG (`Svg` and two `Circle`s on each disc with a ring, `#material/product-disc.tsx`), and the month's name,
+  which `Day.format` asks of `Intl` at every draw. Mounting every row at once tells the parts apart better than a
+  fling's late frames do: git has Home's `ScrollView`. Done when a fast fling of Home with 200 products loses no
+  more than 0.5% of its frames in each of three runs, or `docs/motion.md` says what keeps it from that; the disc
+  looks as `docs/freshness.md` tells it, on the reference and at 200%; `docs/motion.md` has the new figures.
 
 ## Any time
 
@@ -46,15 +58,17 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **The product's disc costs half a row.** Opus 5.5, `high`: what in it costs is not known. Depends on no other
-  step. With 200 products, the JavaScript and the frame of the opening together take about 900 ms, and 440 to
-  480 ms with the rows drawn without their disc (`docs/motion.md`, "What a row costs", measured on 4 December
-  2026): of the frame alone, 345 to 415 ms against 90. To check first, by the same scratch builds: the ring, which
-  is an SVG (`Svg` and two `Circle`s on each disc with a ring, `#material/product-disc.tsx`), and the month's name,
-  which `Day.format` asks of `Intl` at every draw; the views' own functions take 40 to 65 ms of a draw of 200
-  rows, drawn with their disc or not. Done when the opening with 200 products takes under 650 ms, or
-  `docs/motion.md` says what keeps it from that; the disc looks as `docs/freshness.md` tells it, on the reference
-  and at 200%; `docs/motion.md` has the new figures.
+- **The FAB stays extended during a swipe.** Opus 5.5, `high`: the cause is not known. Depends on no other step.
+  The owner saw it on a phone on 4 December 2026: at times the FAB keeps its label while the list is swiped, he
+  thinks when the swipe starts just before the FAB has grown back. `adb`'s gestures did not show it, the same day,
+  at the real speed and with every token ×10: a drag after a fling, a drag as the FAB began to grow back and as it
+  ended, a finger that caught a fling and moved by jumps. Each time the FAB lost its label. To check first, with
+  the owner's finger and the three events logged: whether `onMomentumScrollEnd` of one touch comes during the drag
+  of the next, whose `onScrollBeginDrag` sends nothing while the state says the list scrolls (`maybeStartScroll`
+  in Home's model); and whether the model says `Icon` while the FAB is drawn extended, its label's entering
+  animation cut by its exiting one. Done when the FAB is the icon alone for the whole of every drag, by a test of
+  Home's program if the events' order is the cause, and seen on a phone; `docs/motion.md` ("Home's top app bar and
+  its FAB", decision 7) tells what holds; "Known gaps" no longer lists it.
 
 - **Design: Android's predictive back.** Fable 5.2, `high`: a design, whose steps are then written here. Depends on
   no other step: the gesture shows the page under, and Home is there under every page, which the root's model draws
