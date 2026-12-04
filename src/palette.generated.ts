@@ -58,6 +58,12 @@ export const roles = {
   onExpiringSoon: 'md_on_expiring_soon',
   expiringSoonContainer: 'md_expiring_soon_container',
   onExpiringSoonContainer: 'md_on_expiring_soon_container',
+  expiringNow: 'md_expiring_now',
+  onExpiringNow: 'md_on_expiring_now',
+  expiringNowContainer: 'md_expiring_now_container',
+  onExpiringNowContainer: 'md_on_expiring_now_container',
+  expired: 'md_expired',
+  onExpired: 'md_on_expired',
   disabledContent: 'md_disabled_content',
   disabledContainer: 'md_disabled_container',
 } as const
@@ -121,4 +127,10 @@ export const pressedRoles = {
   onExpiringSoon: 'md_pressed_on_expiring_soon',
   expiringSoonContainer: 'md_pressed_expiring_soon_container',
   onExpiringSoonContainer: 'md_pressed_on_expiring_soon_container',
+  expiringNow: 'md_pressed_expiring_now',
+  onExpiringNow: 'md_pressed_on_expiring_now',
+  expiringNowContainer: 'md_pressed_expiring_now_container',
+  onExpiringNowContainer: 'md_pressed_on_expiring_now_container',
+  expired: 'md_pressed_expired',
+  onExpired: 'md_pressed_on_expired',
 } as const

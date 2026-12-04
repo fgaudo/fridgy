@@ -10,8 +10,8 @@ color follows the days left. It follows the calendar's counts of `docs/dates.md`
 
 | `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Disc                                     |
 | -------------------------- | ----------------------------------- | ---------------- | ---------------------------------------- |
-| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | `error`, under `onError`                 |
-| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `errorContainer`                         |
+| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | `expired`, under `onExpired`             |
+| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `expiringNowContainer`                   |
 | `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`                  |
 | `Fresh`                    | `Fresh`                             | more             | `freshContainer`                         |
 | none: no expiration date   | `Everlasting`                       | none             | `surfaceContainerHighest`, with a ∞ sign |
@@ -22,15 +22,30 @@ tomorrow). The fridge of AddProducts colors the disc of a product entering it by
 (`docs/product-flight.md`). Each view maps its case to the disc's own (`Disc`, `Urgency`, in
 `src/material/product-disc.tsx`), which holds the colors.
 
-`fresh` and `expiringSoon` are Material's custom colors, made in `scripts/palette.ts` from the green and the
-orange of the app's first palette. Until 4 December 2026 the discs took the theme's tertiary and primary, which the
-green and the orange were forced into. A role of the theme then meant freshness everywhere it was drawn: "Scan" was
-the green of a fresh product, Home's FAB the orange of one expiring soon. Custom colors keep the meaning on the
-discs. The theme's tertiary is Material's own again, and the error's roles keep theirs, which an expired product
-shares on purpose.
+The disc's colors are Material's custom colors, made in `scripts/palette.ts`: `fresh` from a green, `expiringSoon`
+from an amber, `expiringNow` and `expired` from the error's red. A role of the theme would carry freshness wherever it
+is drawn: Home's FAB would be the color of a product expiring soon. So the theme's roles mean nothing of freshness,
+and the amber is apart from the theme's orange. The error's red is shared on purpose: an expired product is an error.
+Android's dynamic color is ignored, so these colors are drawn on surfaces that are known.
 
-An expired product takes the error's solid role, louder than the container of a product about to expire. Its
-supporting text ("Expired 5 days ago") is in `error` too.
+The colors are a traffic light: green, amber, red. The disc due now is never the dimmest, measured as its contrast on
+the surface, computed from the generated resources on 4 December 2026:
+
+| Disc           | Light, on `#fff5ed` | Dark, on `#180b00` |
+| -------------- | ------------------- | ------------------ |
+| `expiringNow`  | `#ff937e`, 2.01:1   | `#ff7258`, 7.18:1  |
+| `expiringSoon` | `#f8be0f`, 1.58:1   | `#c79600`, 7.17:1  |
+| `fresh`        | `#a4fd98`, 1.14:1   | `#5cb055`, 7.17:1  |
+| `expired`      | `#ad2912`, 6.30:1   | `#c33820`, 3.60:1  |
+
+In the light scheme the containers are Material's. In the dark scheme Material's 2025 containers keep the tone of
+their hue: the green and the amber light, the red dim (2.40:1), so the disc due now was the dimmest. There the three
+containers share one tone, 65, and differ by hue alone, under text of tone 10 (6.3:1). The dark scheme's `error` has
+that tone too, so an expired product there takes a deeper red under white (5.38:1), as the light scheme's solid error
+is. Its text says "Expired" too, and it has no ring.
+
+An expired product's disc is louder than the container of a product about to expire. Its supporting text ("Expired 5
+days ago") is in `error`.
 
 The color once followed the share of life left. That made the color and the text disagree: a cheese bought three
 months ago and good for ten more days was red, a yogurt bought yesterday and good through tomorrow was orange. In a
@@ -45,8 +60,10 @@ fridge is still ahead.
 It is drawn as Material's determinate circular progress indicator around the disc:
 
 - the arc is the share still ahead, from twelve o'clock, clockwise, with round caps. It shrinks as the time passes;
-- the arc is in the solid role of the disc's container (`error`, `expiringSoon`, `fresh`), the track in
-  `secondaryContainer`, Material's;
+- the arc is in the solid role of the disc's container (`expiringNow`, `expiringSoon`, `fresh`), the track in
+  `secondaryContainer`, Material's. Each arc is at least 3:1 on the track, Material's minimum for a graphic:
+  `scripts/palette.ts` moves a solid role off the track's tone until it is. Only the dark red moves, to `#ff9783`
+  (3.06:1); the others are 4.36:1 or more;
 - it is 3dp wide, 2dp off the 40dp disc, so the avatar's slot is 50dp in every row, ring or not, and the texts of
   the rows stay aligned. The row stays 72dp;
 - there is none on an expired product (its time is over, the solid disc says it), on one that never expires, and

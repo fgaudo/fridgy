@@ -41,7 +41,10 @@ const styles = StyleSheet.create({
 type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
 
 const urgencies: Readonly<Record<Urgency, Readonly<{ disc: Colors; arc: ColorValue }>>> = {
-  Now: { disc: { fill: color.errorContainer, text: color.onErrorContainer }, arc: color.error },
+  Now: {
+    disc: { fill: color.expiringNowContainer, text: color.onExpiringNowContainer },
+    arc: color.expiringNow,
+  },
   Soon: {
     disc: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
     arc: color.expiringSoon,
@@ -51,8 +54,8 @@ const urgencies: Readonly<Record<Urgency, Readonly<{ disc: Colors; arc: ColorVal
 
 const colorsOf = Match.typeTags<Disc, Colors>()({
   Due: ({ urgency }) => urgencies[urgency].disc,
-  // The error's solid role, louder than the container of a product about to expire.
-  Expired: () => ({ fill: color.error, text: color.onError }),
+  // Louder than the container of a product about to expire.
+  Expired: () => ({ fill: color.expired, text: color.onExpired }),
   Undated: () => ({ fill: color.surfaceContainerHighest, text: color.onSurface }),
   Selected: () => ({ fill: color.primary, text: color.onPrimary }),
   Invalid: () => ({ fill: color.errorContainer, text: color.onErrorContainer }),

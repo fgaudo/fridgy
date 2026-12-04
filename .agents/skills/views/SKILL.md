@@ -140,9 +140,11 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
 - colors are Material's roles (`color.primaryContainer`), Android's color resources of both schemes
   (`palette.generated.xml` in `values/` and `values-night/`), which Android picks by the system's theme, named by
   `PlatformColor`. They are generated from the key colors in `scripts/palette.ts`: change those and run
-  `bun run update-palette`, never the generated files. A meaning of the app's own, the freshness of a product, has
-  Material's custom colors (`fresh`, `expiringSoon`, four roles each), never a role of the theme, whose accents
-  would carry it wherever they are drawn (`docs/freshness.md`). What is drawn on a role takes its `on` role
+  `bun run update-palette`, never the generated files. Android's dynamic color is ignored, by choice: the theme is
+  the app's own palette on every phone, so that the colors of the days left keep their contrast on surfaces that are
+  known. A meaning of the app's own, the freshness of a product, has Material's custom colors (`fresh` green,
+  `expiringSoon` amber, `expiringNow` the error's red, four roles each, and `expired`, `onExpired`), never a role of
+  the theme, whose accents would carry it wherever they are drawn (`docs/freshness.md`). What is drawn on a role takes its `on` role
   (`primaryContainer` under `onPrimaryContainer`); dimmed text is `onSurfaceVariant`; a disabled control's content
   is `disabledContent` and its container `disabledContainer` (on-surface at 38% and 12%, Material's); a pressed
   element's ripple is the state layer of its content's role (`pressed.onPrimary`, the role at 10%). A view names

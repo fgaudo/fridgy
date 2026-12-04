@@ -12,29 +12,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. The colors of the days left
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step. The disc's colors are named once, by its `Urgency`, in `src/material/product-disc.tsx`.
-The owner is asked first: the hue of "expiring soon", and what the app does about Android's dynamic color, which no
-document mentions.
-
-**Why.**
-
-- `scripts/palette.ts` gives `expiring_soon` the source's own hex: in the light scheme `md_expiring_soon` and
-  `md_primary` are both `#894c00`, and their containers both orange (`#ffa854`, `#fc9000`). Home's FAB and "Add"
-  still have the hue of a product expiring soon, which `docs/freshness.md` says the custom colors ended.
-- In the dark scheme the most urgent disc is the dimmest: `errorContainer` (`#9d1c07`) is 2.40:1 on the surface
-  (`#180b00`), while the containers of `fresh` and `expiringSoon` stay light. Its ring's arc, `error` on the track's
-  `secondaryContainer`, is 2.39:1, under the 3:1 of a graphic.
-
-**Done when** the palette is generated anew (`bun run update-palette`); in both schemes the disc due now is no dimmer
-than the others, and each arc is 3:1 at least on its track, computed from the generated resources; the table of
-`docs/freshness.md` and the `views` skill say the colors, and the skill what the app does about dynamic color; seen on
-the emulator in both themes.
-
-### 2. The views keep the rules of their own skill
+### 1. The views keep the rules of their own skill
 
 **Model and effort.** Opus 5.5, `medium`.
 
@@ -61,7 +39,7 @@ the emulator in both themes.
 **Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
 wider than a phone; the views' item is gone from "Known gaps".
 
-### 3. The text field's focus, and the colors of a selection
+### 2. The text field's focus, and the colors of a selection
 
 **Model and effort.** Opus 5.5, `medium`.
 
@@ -79,7 +57,7 @@ check on a phone). To check too: the field's text runs up to its trailing icon (
 **Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
 both schemes, on a phone.
 
-### 4. What TalkBack can reach
+### 3. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 
