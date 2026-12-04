@@ -129,6 +129,15 @@ view, and returns what it drew inside a component whose layout effect logs the t
 `setTimeout` of 0, set as the view is called, logs when the draw's task ends; a number on each draw tells apart the
 logs of draws that follow each other.
 
+What the UI thread does in a late frame is seen in a trace. Android records the app's own sections only for a
+build that says it may be profiled: a scratch build adds `<profileable android:shell="true" />` to the manifest's
+`application`. Then `adb shell "atrace -a net.gaudo.fridgy -b 32768 -t 9 view gfx input sched freq >
+/data/local/tmp/fling.trace"`, the gestures sent meanwhile, and the file pulled: it is text, one line for each
+section's start and end. React Native's sections (`MountItemDispatcher::mountViews`,
+`SurfaceMountingManager::createViewUnsafe(<view>)`) are nested in the Choreographer's `animation`.
+`dumpsys gfxinfo net.gaudo.fridgy framestats` splits each frame into its phases, but holds only the latest
+frames: read during a run, it adds to the load, so the share of late frames comes from runs without it.
+
 ### The lowest Android
 
 The same pass, on the AVD of `minSdkVersion`, after a change of `minSdkVersion`, of React Native or of a native

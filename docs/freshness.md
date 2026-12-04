@@ -76,5 +76,7 @@ The arc moves when the program reads the clock again, every 30 seconds, not on e
 
 TalkBack reads a row as its name, its supporting text and, with a ring, "N% of its time left".
 
-The ring is drawn with `react-native-svg`, for the round caps of Material's indicator. It has no gap between the
-arc and the track, which Material's expressive indicator has.
+The ring is a view of the app's own, which Android draws (`CircularProgressView.kt`): the track, and the arc on it
+with the round caps of Material's indicator. A ring in SVG (`react-native-svg`) is a bitmap that the CPU draws for
+every row nearing the screen, which a fling pays (`docs/motion.md`, "The disc on the phone"). It has no gap between the arc and the track, which
+Material's expressive indicator has.

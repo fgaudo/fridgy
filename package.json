@@ -17,7 +17,7 @@
   "codegenConfig": {
     "name": "FridgySpecs",
     "type": "all",
-    "jsSrcsDir": "src/infrastructure",
+    "jsSrcsDir": "src",
     "android": {
       "javaPackageName": "net.gaudo.fridgy.specs"
     }
@@ -51,7 +51,6 @@
     "react-native-keyboard-controller": "^1.22.9",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "^5.11.0",
-    "react-native-svg": "15.16.0",
     "react-native-worklets": "0.13.1"
   },
   "devDependencies": {

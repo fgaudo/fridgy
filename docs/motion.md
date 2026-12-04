@@ -165,10 +165,10 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    nears the screen, and FlashList only says where. An arriving row is a new element, which its entering animation
    needs. A row mounted takes its selection's color at once, as "The selection's color" asks of an element drawn
    anew.
-   The price is the scroll, and the product's disc is what costs ("A fling" and "The list on the phone", below): a
-   fast fling loses 0.4 to 1.7% of its frames where every row mounted in a `ScrollView` lost 0.2 to 0.4%, and 0.3%
-   with the rows drawn without their disc. About's list loses 0.9 to 1.4%, and the owner felt it smooth. The disc has its step in
-   `ROADMAP.md`. Without the key, the views are recycled and a fling loses 0.4%. The motions were not tried so. By
+   The price is the scroll: a row nearing the screen creates its native views on the UI thread, in the frames of
+   the fling, eight of them with a ring ("The disc on the phone", below). A fast fling loses 0.4 to 0.8% of its
+   frames, where every row mounted in a `ScrollView` lost 0.2 to 0.4%, and 0.3 to 0.6% with the rows drawn without
+   their disc. About's list loses 0.9 to 1.4%, and the owner felt it smooth. Without the key, the views are recycled and a fling loses 0.4%. The motions were not tried so. By
    how React and Reanimated work, each would need a guard of its own: a recycled row is no new element and plays no
    entering animation; its selection's color would fade as it scrolls in; a row given another's place during the
    500 ms that the rows settle would fly there by its layout transition. FlashList's remedy,
@@ -515,8 +515,8 @@ effect of a component around what it returned, which is React's render and Fabri
 - **What a row costs (measured).** With 200 products, the JavaScript and the frame of the opening together, and
   much the same when Home was drawn anew as a page left: about 900 ms as the row is; 440 to 480 ms without its
   disc; 850 to 900 ms with plain views for Reanimated's; 780 to 920 ms with a plain view for the `Touchable`; 340
-  to 390 ms with all three gone. The disc is half of a row. What in it costs was not told apart: its ring is an SVG, and the month's
-  name is asked of `Intl` at every draw (`Day.format`).
+  to 390 ms with all three gone. The disc was half of a row: "The disc on the phone", below, tells its parts
+  apart.
 - **Home kept mounted (measured).** In a release of 4 December 2026, with 200 products and the JavaScript timed as
   above. AddProducts leaving, eleven runs: 1.6 to 4.3 ms of JavaScript, and the page sank in the frame after the
   press, its frames under 20 ms but for one of 39 ms in one run. Then the clock's first tick drew every row, 155
@@ -595,9 +595,9 @@ image at the real speed:
 - **The list on the phone (measured).** The app's opening, sixteen runs: 86 to 116 ms of JavaScript to the first
   layout effect. Its task ended 131 to 144 ms after the draw began, but in six runs where a second draw of Home
   came before it ended, at 213 to 242 ms. No frame of the app over 34 ms, but one of 44 ms in one run. A tick of
-  the clock, three ticks: 15 to 18 ms. The flings of "A fling", three runs: 1.1 to 1.6% of the frames late, the
-  99th percentile 19 to 21 ms, the worst frame 36 to 42 ms, one missed vsync in all three. The owner, on the same
-  phone and the same release, found the list's scroll good.
+  the clock, three ticks: 15 to 18 ms. The flings of "A fling", three runs, with the disc's ring in SVG: 1.1 to
+  1.6% of the frames late, the 99th percentile 19 to 21 ms, the worst frame 36 to 42 ms, one missed vsync in all
+  three. The owner, on the same phone and the same release, found the list's scroll good.
 - **The rows' motion (seen).** A row deleted in the middle of the list closed its place as it faded, its frame
   covering it from the bottom, and the row under it rose in step. Put back by "Undo", it opened from the top as it
   faded in, and the rows under it moved down in step.
@@ -612,6 +612,43 @@ image at the real speed:
   headline to the empty state's title.
 - **`minSdkVersion`'s image (seen).** On API 29: the list flung to its end under a collapsed bar, a row deleted
   there and put back by "Undo", with nothing in logcat.
+
+Measured on 2026-12-04, on the same phone at 120 Hz, for the product's disc: releases signed with the debug key,
+with 200 products, each a scratch build but the one drawn. The flings of "A fling", the app started anew before each
+run:
+
+- **The disc on the phone (measured).** The frames late, and the 99th percentile:
+
+  | The disc                                         | Runs | Late       | 99th percentile |
+  | ------------------------------------------------ | ---- | ---------- | --------------- |
+  | the ring in SVG, the day and the month two texts | 3    | 0.95–1.72% | 18 to 20 ms     |
+  | the same, the month a constant                   | 3    | 0.80–1.15% | 18 to 19 ms     |
+  | no ring                                          | 3    | 0.43–0.57% | 16 to 17 ms     |
+  | the ring a view of the app's own                 | 3    | 0.43–0.70% | 18 to 19 ms     |
+  | the same, the month a constant                   | 3    | 0.64–0.87% | 16 to 18 ms     |
+  | the ring a view, the day and the month one text  | 6    | 0.43–0.80% | 16 to 19 ms     |
+  | no disc                                          | 6    | 0.29–0.57% | 14 to 15 ms     |
+
+  The sixth row is the disc as drawn. The runs of one build differ by 0.3 points or more, and one run of six
+  without any disc lost more than 0.5%: no change of the disc keeps every run under it. What the disc still costs is three
+  of a row's eight native views, its fill, its ring and its text.
+- **What a frame of the fling does (measured).** A trace of the UI thread (`docs/testing.md`, "Many products"),
+  with the ring a view. Most frames over 12 ms spent 6 to 10 ms in the Choreographer's animation callbacks: Fabric
+  mounting the views of the rows nearing the screen, created ahead of their mount and then updated and laid out.
+  The creation of a text took 0.39 ms, of a plain view 0.25 ms, of Gesture Handler's button 0.42 ms, of the ring's
+  view 0.21 ms. The draw and the GPU took 1 to 5 ms. Without the rows' exiting animation, the callbacks took as
+  long.
+- **Why the SVG cost (read in its source, 15.16.0).** On Android, `react-native-svg`'s view draws its content into
+  a bitmap of its own, on the CPU, the first time it is drawn (`SvgView.onDraw`). Every ring was one, paid by each
+  row nearing the screen. The app's view draws the track and the arc on the canvas, which the GPU draws.
+- **The month (measured).** `Day.format` makes an `Intl.DateTimeFormat` at each call: 200 calls took 57 to 59 ms of
+  JavaScript, and 200 calls of a formatter made once 0.4 to 0.8 ms. It costs the JavaScript, not the frames (the
+  table). A formatter made once keeps the language it was made in: `ROADMAP.md`, "Dates among English texts".
+- **The disc's look (seen).** In the dark scheme, over the same products at the same scroll, the rings of the view
+  and of the SVG: the same arcs, from twelve o'clock clockwise with round caps, on the same track; the pixels
+  differ by one, on the arc's edges. The day and the month, one text, stand where the two texts stood, one
+  physical pixel to the right. On the reference screen (`wm density 540`) at a font of 200%, and in the light
+  scheme: the disc 40dp, its date inside it, the rings as `docs/freshness.md` tells.
 
 Not yet seen:
 

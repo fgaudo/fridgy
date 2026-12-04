@@ -204,9 +204,10 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): a
   screen 600dp wide or more, where Android ignores the portrait lock, and more than 200 products. The screen has its
   step in `ROADMAP.md`.
-- A fast fling of Home with 200 products loses 1.1 to 1.7% of its frames on a phone, most of them to the product's
-  disc, where 0.5% is asked (`docs/motion.md`, "Home's rows", decision 6). The opening and a draw of Home cost by
-  the rows near the screen, whatever the count. `ROADMAP.md`, "The product's disc costs most of a row".
+- A fast fling of Home with 200 products loses 0.4 to 0.8% of its frames on a phone, where 0.5% is asked, and 0.3
+  to 0.6% with rows drawn without their disc: a row nearing the screen creates its native views on the UI thread
+  (`docs/motion.md`, "The disc on the phone"). No step closes it yet. The opening and a draw of Home cost by the
+  rows near the screen, whatever the count.
 - Home's FAB keeps its label at times while the list is swiped, where `docs/motion.md` says it is the icon alone
   from the drag to the end of the momentum: seen by the owner on a phone, and not reproduced. `ROADMAP.md`, "The
   FAB stays extended during a swipe".

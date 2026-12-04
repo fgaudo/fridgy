@@ -35,11 +35,12 @@ on the first build. Without Android Studio, the SDK comes from its command-line 
 `emulator`, `platforms/android-37.0`, `build-tools/37.0.0` and the AVD's image,
 `system-images/android-37.0/google_apis_playstore/x86_64`.
 `-PreactNativeArchitectures=x86_64` builds for the emulator only, in a fraction of the time. The native modules
-(op-sqlite, the safe area, the SVG of Home's rings, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
+(op-sqlite, the safe area, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
 repository's root. The app's own, registered in `MainApplication.kt`, are the camera that reads barcodes (CameraX
-and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`) and the system's delay of a long press
-(`.../longpress`). They are written on the interfaces that React Native's codegen makes, in `net.gaudo.fridgy.specs`,
-from the specs it finds under `src/infrastructure`, the files named `Native*.ts` (`codegenConfig` in `package.json`),
+and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`), the system's delay of a long press
+(`.../longpress`) and Material's circular progress indicator, the ring of a product's disc (`.../circularprogress`).
+They are written on the interfaces that React Native's codegen makes, in `net.gaudo.fridgy.specs`, from the specs
+it finds under `src`, the files named `Native*.ts` and `*NativeComponent.ts` (`codegenConfig` in `package.json`),
 on every build. After a new spec file, delete `android/app/.cxx`: CMake keeps
 the configuration it made before the generated code existed, and the app then starts without the module
 (`TurboModuleRegistry.getEnforcing(...): 'BarcodeCamera' could not be found`).

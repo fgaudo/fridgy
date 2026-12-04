@@ -1,9 +1,9 @@
 import type * as Data from 'effect/Data'
 import * as Match from 'effect/Match'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
-import Svg, { Circle } from 'react-native-svg'
 import * as Day from '#libs/dates/day.ts'
 import { color, icon, shape, type } from '#styles'
+import CircularProgress from './CircularProgressNativeComponent.ts'
 
 /** How soon a product that has not expired is due: the disc's color (`docs/freshness.md`). */
 export type Urgency = 'Now' | 'Soon' | 'Later'
@@ -27,13 +27,10 @@ const RING_WIDTH = 3
 // The disc, 40dp, a gap of 2dp, and the ring.
 const SLOT = 40 + 2 * (2 + RING_WIDTH)
 
-const RING_RADIUS = (SLOT - RING_WIDTH) / 2
-
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS
-
 const styles = StyleSheet.create({
   slot: { width: SLOT, height: SLOT, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 40, height: 40, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
+  date: { textAlign: 'center' },
   day: { ...type.titleSmall, lineHeight: 16 },
   month: { ...type.labelSmall, lineHeight: 12 },
 })
@@ -61,13 +58,16 @@ const colorsOf = Match.typeTags<Disc, Colors>()({
   Invalid: () => ({ fill: color.errorContainer, text: color.onErrorContainer }),
 })
 
-/** The day and month, at their size whatever the font, as an icon: the disc keeps its 40dp. */
-const day = (date: Day.Day, tint: ColorValue) => [
-  <Text key='day' allowFontScaling={false} style={[styles.day, { color: tint }]}>{Day.toParts(date).day}</Text>,
-  <Text key='month' allowFontScaling={false} style={[styles.month, { color: tint }]}>
-    {Day.format(date, { month: 'short' })}
-  </Text>,
-]
+/**
+ * The day and month, at their size whatever the font, as an icon: the disc keeps its 40dp. One text of two lines,
+ * so that a row creates one native view for both.
+ */
+const day = (date: Day.Day, tint: ColorValue) => (
+  <Text allowFontScaling={false} style={[styles.date, { color: tint }]}>
+    <Text style={styles.day}>{`${Day.toParts(date).day}\n`}</Text>
+    <Text style={styles.month}>{Day.format(date, { month: 'short' })}</Text>
+  </Text>
+)
 
 const face = (disc: Disc, tint: ColorValue) =>
   Match.valueTags(disc, {
@@ -89,27 +89,13 @@ export const productDisc = (disc: Disc) => {
  * still ahead, from twelve o'clock, clockwise (`docs/freshness.md`).
  */
 const ring = (freshness: number, arc: ColorValue) => (
-  <Svg width={SLOT} height={SLOT} style={StyleSheet.absoluteFill}>
-    <Circle
-      cx={SLOT / 2}
-      cy={SLOT / 2}
-      r={RING_RADIUS}
-      fill='none'
-      stroke={color.secondaryContainer}
-      strokeWidth={RING_WIDTH}
-    />
-    <Circle
-      cx={SLOT / 2}
-      cy={SLOT / 2}
-      r={RING_RADIUS}
-      fill='none'
-      stroke={arc}
-      strokeWidth={RING_WIDTH}
-      strokeLinecap='round'
-      strokeDasharray={[RING_LENGTH * freshness, RING_LENGTH]}
-      transform={`rotate(-90 ${SLOT / 2} ${SLOT / 2})`}
-    />
-  </Svg>
+  <CircularProgress
+    style={StyleSheet.absoluteFill}
+    progress={freshness}
+    indicatorColor={arc}
+    trackColor={color.secondaryContainer}
+    thickness={RING_WIDTH}
+  />
 )
 
 /** The list item's avatar: the disc, in a slot that leaves room for a ring, so that every row's text aligns. */

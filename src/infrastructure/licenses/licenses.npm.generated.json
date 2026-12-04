@@ -165,13 +165,6 @@
         "name": "react-native-safe-area-context",
         "description": "A flexible way to handle safe area, also works on Android and web."
     },
-    "react-native-svg@15.16.0": {
-        "licenses": "MIT",
-        "repository": "https://github.com/software-mansion/react-native-svg",
-        "copyright": "Copyright (c) [2015-2016] [Horcrux]",
-        "name": "react-native-svg",
-        "description": "SVG library for react-native"
-    },
     "react-native-worklets@0.13.1": {
         "licenses": "MIT",
         "repository": "https://github.com/software-mansion/react-native-reanimated",

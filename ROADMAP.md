@@ -9,21 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-These come from what Home's rows cost (`docs/motion.md`, "Home's rows"), measured on a phone on 4 December 2026.
-Where a step says "to check", nothing did.
-
-- **The product's disc costs most of a row.** Opus 5.5, `high`: what in it costs is not known. Depends on no
-  other step: the rows are a list, so the disc is paid as a row nears the screen, and what it costs is seen in the
-  scroll. A fast fling of the list with 200 products lost 0.4 to 1.7% of its frames in scratch builds, 1.1 to 1.6%
-  as drawn, and 0.3% with the rows drawn without their disc (`docs/motion.md`, "A fling" and "The list on the
-  phone", 4 December 2026). With every row mounted at once, as before the list, the
-  JavaScript and the frame of the opening together took about 900 ms, and 440 to 480 ms without the disc: of the
-  frame alone, 345 to 415 ms against 90 ("What a row costs"). To check first, by scratch builds: the ring, which
-  is an SVG (`Svg` and two `Circle`s on each disc with a ring, `#material/product-disc.tsx`), and the month's name,
-  which `Day.format` asks of `Intl` at every draw. Mounting every row at once tells the parts apart better than a
-  fling's late frames do: git has Home's `ScrollView`. Done when a fast fling of Home with 200 products loses no
-  more than 0.5% of its frames in each of three runs, or `docs/motion.md` says what keeps it from that; the disc
-  looks as `docs/freshness.md` tells it, on the reference and at 200%; `docs/motion.md` has the new figures.
+Nothing yet.
 
 ## Any time
 
@@ -101,6 +87,10 @@ where a step says "to check", the review did not.
 - **Dates among English texts.** Sonnet 5.5, `medium`. The owner is asked first. `Day.format` writes in the
   runtime's language, so an Italian phone reads "Expires on 12 dic". Until the parked design below decides, either
   the dates are English as the texts are, or they stay the device's, and the parked step says it was chosen.
+  `Day.format` makes an `Intl.DateTimeFormat` at each call, 0.3 ms of JavaScript on the phone, for the month of
+  every disc drawn (`docs/motion.md`, "The disc on the phone"). A formatter made once costs nothing, and keeps the
+  language it was made in until the process ends: dates in English can take one, dates in the device's language
+  cannot.
 
 ## Parked
 

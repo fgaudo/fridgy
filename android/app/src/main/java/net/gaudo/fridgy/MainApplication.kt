@@ -7,6 +7,7 @@ import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import net.gaudo.fridgy.barcodecamera.BarcodeCameraPackage
+import net.gaudo.fridgy.circularprogress.CircularProgressPackage
 import net.gaudo.fridgy.longpress.LongPressPackage
 
 class MainApplication : Application(), ReactApplication {
@@ -20,6 +21,7 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           // The app's own native code, which autolinking does not see: it links libraries.
           add(BarcodeCameraPackage())
+          add(CircularProgressPackage())
           add(LongPressPackage())
         },
     )
