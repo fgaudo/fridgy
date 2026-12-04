@@ -45,7 +45,7 @@
                 "group": [
                   "../../../**"
                 ],
-                "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…)."
+                "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…, #styles, #material/…)."
               }
             ]
           }
@@ -54,7 +54,10 @@
       "suspicious": {
         "preset": "none"
       },
-      "preset": "recommended"
+      "preset": "recommended",
+      "complexity": {
+        "useLiteralKeys": "off"
+      }
     }
   },
   "overrides": [
@@ -67,6 +70,38 @@
           "a11y": {
             "useButtonType": "off",
             "useValidAnchor": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.test.ts",
+        "**/*.test_*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#app/*/**",
+                      "**/app/*/**"
+                    ],
+                    "message": "From outside src/app, import only the modules at its root (program.ts, view.tsx, layer.ts)."
+                  },
+                  {
+                    "group": [
+                      "../../../**"
+                    ],
+                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…, #styles, #material/…)."
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -111,7 +146,80 @@
                   },
                   {
                     "group": [
-                      "**/*.*.ts"
+                      "**/*.*.ts",
+                      "**/*.*.tsx"
+                    ],
+                    "message": "Adapters (<service>.<backing>.ts) are picked by an entrypoint or a test: a program uses the services."
+                  },
+                  {
+                    "group": [
+                      "#material/**"
+                    ],
+                    "message": "Only a view.tsx and the entrypoints draw Material's components: a program's other modules draw nothing."
+                  },
+                  {
+                    "group": [
+                      "fast-check",
+                      "**/*.test_*.ts",
+                      "@fgaudo/effect-tea/testing"
+                    ],
+                    "message": "Test-only code: fast-check, *.test_*.ts files (arbitraries, test support) and @fgaudo/effect-tea/testing may only be imported by *.test.ts and *.test_*.ts files."
+                  },
+                  {
+                    "group": [
+                      "../../../**"
+                    ],
+                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…, #styles, #material/…)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/app/**/view.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../../programs/*/*"
+                    ],
+                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child), except to a program of the root's programs/ (../../programs/<program>/, from a page)."
+                  },
+                  {
+                    "group": [
+                      "#app/**",
+                      "!#app/programs/*/*"
+                    ],
+                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/, from deeper than ../../."
+                  },
+                  {
+                    "group": [
+                      "**/children/*/**",
+                      "!**/children/*/program.ts",
+                      "!**/children/*/view.tsx",
+                      "**/children/*/*/**",
+                      "**/programs/*/**",
+                      "!**/programs/*/program.ts",
+                      "!**/programs/*/view.tsx",
+                      "**/programs/*/*/**"
+                    ],
+                    "message": "A parent reaches a child, and a program a program of the root's programs/, only through program.ts and view.tsx: the other modules of its folder are its concerns', private to it."
+                  },
+                  {
+                    "group": [
+                      "**/*.*.ts",
+                      "**/*.*.tsx"
                     ],
                     "message": "Adapters (<service>.<backing>.ts) are picked by an entrypoint or a test: a program uses the services."
                   },
@@ -127,7 +235,67 @@
                     "group": [
                       "../../../**"
                     ],
-                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…)."
+                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…, #styles, #material/…)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/app/**/*.test.ts",
+        "src/app/**/*.test_*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../../programs/*/*"
+                    ],
+                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child), except to a program of the root's programs/ (../../programs/<program>/, from a page)."
+                  },
+                  {
+                    "group": [
+                      "#app/**",
+                      "!#app/programs/*/*"
+                    ],
+                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/, from deeper than ../../."
+                  },
+                  {
+                    "group": [
+                      "**/children/*/**",
+                      "!**/children/*/program.ts",
+                      "!**/children/*/view.tsx",
+                      "!**/children/*/program.test_*.ts",
+                      "**/children/*/*/**",
+                      "**/programs/*/**",
+                      "!**/programs/*/program.ts",
+                      "!**/programs/*/view.tsx",
+                      "!**/programs/*/program.test_*.ts",
+                      "**/programs/*/*/**"
+                    ],
+                    "message": "A test reaches a child, or a program of the root's programs/, only through program.ts, view.tsx and their test code (program.test_*.ts): the other modules of its folder are its concerns', private to it."
+                  },
+                  {
+                    "group": [
+                      "#material/**"
+                    ],
+                    "message": "Only a view.tsx and the entrypoints draw Material's components: a program's other modules draw nothing."
+                  },
+                  {
+                    "group": [
+                      "../../../**"
+                    ],
+                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…, #styles, #material/…)."
                   }
                 ]
               }
@@ -150,11 +318,17 @@
                   {
                     "group": [
                       "#app/**",
-                      "**/app/**",
                       "#infrastructure/**",
-                      "**/infrastructure/**"
+                      "#styles",
+                      "#material/**"
                     ],
                     "message": "The domain depends on nothing but libs: the app and the infrastructure depend on it."
+                  },
+                  {
+                    "group": [
+                      "../**"
+                    ],
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
                   },
                   {
                     "group": [
@@ -163,12 +337,40 @@
                       "@fgaudo/effect-tea/testing"
                     ],
                     "message": "Test-only code: fast-check, *.test_*.ts files (arbitraries, test support) and @fgaudo/effect-tea/testing may only be imported by *.test.ts and *.test_*.ts files."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/domain/**/*.test.ts",
+        "src/domain/**/*.test_*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#app/**",
+                      "#infrastructure/**",
+                      "#styles",
+                      "#material/**"
+                    ],
+                    "message": "The domain depends on nothing but libs: the app and the infrastructure depend on it."
                   },
                   {
                     "group": [
-                      "../../../**"
+                      "../**"
                     ],
-                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…)."
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
                   }
                 ]
               }
@@ -191,9 +393,16 @@
                   {
                     "group": [
                       "#app/**",
-                      "**/app/**"
+                      "#styles",
+                      "#material/**"
                     ],
-                    "message": "The infrastructure never depends on the app: the app's adapters depend on it."
+                    "message": "The infrastructure depends on the domain and libs only: it never depends on the app, and draws nothing."
+                  },
+                  {
+                    "group": [
+                      "../**"
+                    ],
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
                   },
                   {
                     "group": [
@@ -202,12 +411,39 @@
                       "@fgaudo/effect-tea/testing"
                     ],
                     "message": "Test-only code: fast-check, *.test_*.ts files (arbitraries, test support) and @fgaudo/effect-tea/testing may only be imported by *.test.ts and *.test_*.ts files."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/infrastructure/**/*.test.ts",
+        "src/infrastructure/**/*.test_*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#app/**",
+                      "#styles",
+                      "#material/**"
+                    ],
+                    "message": "The infrastructure depends on the domain and libs only: it never depends on the app, and draws nothing."
                   },
                   {
                     "group": [
-                      "../../../**"
+                      "../**"
                     ],
-                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…)."
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
                   }
                 ]
               }
@@ -231,9 +467,17 @@
                     "group": [
                       "#app/**",
                       "#domain/**",
-                      "#infrastructure/**"
+                      "#infrastructure/**",
+                      "#styles",
+                      "#material/**"
                     ],
-                    "message": "src/libs is generic: it knows nothing of the app, its domain or its infrastructure."
+                    "message": "src/libs is generic: it knows nothing of the app, its domain, its infrastructure or its look."
+                  },
+                  {
+                    "group": [
+                      "../**"
+                    ],
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
                   },
                   {
                     "group": [
@@ -242,12 +486,6 @@
                       "@fgaudo/effect-tea/testing"
                     ],
                     "message": "Test-only code: fast-check, *.test_*.ts files (arbitraries, test support) and @fgaudo/effect-tea/testing may only be imported by *.test.ts and *.test_*.ts files."
-                  },
-                  {
-                    "group": [
-                      "../../../**"
-                    ],
-                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…)."
                   }
                 ]
               }
@@ -258,8 +496,8 @@
     },
     {
       "includes": [
-        "**/*.test.ts",
-        "**/*.test_*.ts"
+        "src/libs/**/*.test.ts",
+        "src/libs/**/*.test_*.ts"
       ],
       "linter": {
         "rules": {
@@ -270,9 +508,92 @@
                 "patterns": [
                   {
                     "group": [
-                      "../../../**"
+                      "#app/**",
+                      "#domain/**",
+                      "#infrastructure/**",
+                      "#styles",
+                      "#material/**"
                     ],
-                    "message": "Relative imports stay within their part of the project: reach another part through its alias (#app/…, #domain/…, #libs/…, #infrastructure/…)."
+                    "message": "src/libs is generic: it knows nothing of the app, its domain, its infrastructure or its look."
+                  },
+                  {
+                    "group": [
+                      "../**"
+                    ],
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/material/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#app/**",
+                      "#domain/**",
+                      "#infrastructure/**"
+                    ],
+                    "message": "src/material draws a component from its arguments: it imports only libs and styles.ts, and knows no model."
+                  },
+                  {
+                    "group": [
+                      "../**"
+                    ],
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
+                  },
+                  {
+                    "group": [
+                      "fast-check",
+                      "**/*.test_*.ts",
+                      "@fgaudo/effect-tea/testing"
+                    ],
+                    "message": "Test-only code: fast-check, *.test_*.ts files (arbitraries, test support) and @fgaudo/effect-tea/testing may only be imported by *.test.ts and *.test_*.ts files."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/material/**/*.test.ts",
+        "src/material/**/*.test_*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#app/**",
+                      "#domain/**",
+                      "#infrastructure/**"
+                    ],
+                    "message": "src/material draws a component from its arguments: it imports only libs and styles.ts, and knows no model."
+                  },
+                  {
+                    "group": [
+                      "../**"
+                    ],
+                    "message": "Outside src/app a relative import never goes up: another module, or another part, is reached through its alias (#domain/…, #infrastructure/…, #libs/…, #material/…)."
                   }
                 ]
               }

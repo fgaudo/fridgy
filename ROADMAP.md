@@ -12,36 +12,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. The tools enforce what the documents say they do
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step. It comes before the steps that write code: they move code across the boundaries it
-guards. Decided: a rule is said to be enforced only once its tool was seen to fail on a breach of it (`AGENTS.md`,
-"Tooling enforces a lot"), and `src/material/` has its boundary in "Visibility" (`src/README.md`): it imports only
-`libs/` and `styles.ts`, and only a `view.tsx` and the entrypoints import it, as `#material/…`. The part is made by
-step 3, so its boundary is tried on scratch files, as the others are.
-
-**Why.**
-
-- `.oxlintrc.json` sets `typescript/no-deprecated` to `warn`, and `lint` runs oxlint without `--deny-warnings`: it
-  exits 0 on a deprecated API, against "Nothing deprecated" in `AGENTS.md`.
-- `biome.json` lets through what "Visibility" in `src/README.md` forbids:
-  - the override of `src/libs` restricts the aliases only: `'../../domain/product.ts'` and
-    `'../../infrastructure/storage/products.ts'` pass from a file of `libs/`;
-  - `#styles` is restricted nowhere, and passes from `libs/`, `domain/` and `infrastructure/`;
-  - the last override (`**/*.test.ts`, `**/*.test_*.ts`) replaces the options of `noRestrictedImports`: a test keeps
-    `../../../**` and loses every boundary of its part (a sibling's private module, `#app/…` from the infrastructure);
-  - the adapters' pattern, `**/*.*.ts`, misses a `.tsx`.
-- Biome reports one info, `useLiteralKeys` in `src/libs/tea-react/view.test_support.ts`, against the typecheck's
-  `noPropertyAccessFromIndexSignature`.
-
-**Done when** `bun run lint` fails on a deprecated use and on each import above, each tried in a scratch file that is
-not committed; a test file keeps the boundaries of its part, with what only tests may import; `bun run lint` reports
-nothing; "Tooling enforces a lot" and "Visibility" claim what was tried, and no more, and the tools' item is gone
-from "Known gaps".
-
-### 2. The freshness of a product is decided in the domain
+### 1. The freshness of a product is decided in the domain
 
 **Model and effort.** Opus 5.5, `high`.
 
@@ -61,11 +32,12 @@ and tomorrow, which Home words).
 **Done when** the two thresholds (one day, `SOON_DAYS`) are read in one place; the domain's tests hold the properties
 of the classification; `docs/freshness.md` names where it is decided.
 
-### 3. Material's components are drawn in one place
+### 2. Material's components are drawn in one place
 
 **Model and effort.** Opus 5.5, `high`: no page may look different after it.
 
-**Depends on** step 2, for the cases of the product's disc, and on step 1, which guards the part's boundary. The
+**Depends on** step 1, for the cases of the product's disc. `biome.json` already guards the part's boundary, tried
+on scratch files before the part existed. The
 part is decided (`AGENTS.md`, "Shared things move up"; the `views` skill, "What is drawn once"): `src/material/`,
 functions that take what they draw and its handlers, and know no model. `src/styles.ts` keeps the tokens. This step
 makes the part, and its alias, `#material/*`, in the `imports` of `package.json`.
@@ -94,11 +66,11 @@ Compose's `TopAppBar`; every program's tests pass unchanged; on the emulator's r
 page looks different but for that title; the item on `src/material/` is gone from "Known gaps", and the map of
 `src/README.md` no longer says "Not there yet".
 
-### 4. The colors of the days left
+### 3. The colors of the days left
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
+**Depends on** step 2: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
 soon", and what the app does about Android's dynamic color, which no document mentions.
 
 **Why.**
@@ -115,11 +87,11 @@ than the others, and each arc is 3:1 at least on its track, computed from the ge
 `docs/freshness.md` and the `views` skill say the colors, and the skill what the app does about dynamic color; seen on
 the emulator in both themes.
 
-### 5. The views keep the rules of their own skill
+### 4. The views keep the rules of their own skill
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3.
+**Depends on** step 2.
 
 **Why.**
 
@@ -141,11 +113,11 @@ the emulator in both themes.
 **Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
 wider than a phone; the views' item is gone from "Known gaps".
 
-### 6. The text field's focus, and the colors of a selection
+### 5. The text field's focus, and the colors of a selection
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
+**Depends on** step 2. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
 outline and a label in `primary` when focused, and the platform keeps the focus without drawing it. Either the page
 holds it (the field's focus and blur fill messages of the model), or a widget of `src/material/` keeps it as React
 Native's own widgets keep theirs, which the `views` skill allows ("What is drawn once") and the review recommends,
@@ -158,11 +130,11 @@ check on a phone). To check too: the field's text runs up to its trailing icon (
 **Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
 both schemes, on a phone.
 
-### 7. What TalkBack can reach
+### 6. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 3. Every item is tried with TalkBack, on the emulator or a phone.
+**Depends on** step 2. Every item is tried with TalkBack, on the emulator or a phone.
 
 **Why.**
 
@@ -259,10 +231,10 @@ None of these holds the steps above up. One that waits for a step says so.
   and ask the owner whether a product's creation needs the second: EditProduct's clock ticks every 30. Done when a
   tick changes the child's state only as the day or the zone changes, which a property of its tests holds.
 
-- **Names that say what they hold.** Sonnet 5.5, `medium`. Waits for step 2, which rewrites `clock.ts`. `Product` in
+- **Names that say what they hold.** Sonnet 5.5, `medium`. Waits for step 1, which rewrites `clock.ts`. `Product` in
   `products/list.ts` is a stored item, valid or not, beside `Domain.Product`, and its fields already call it `item`:
   `Item`. `Fields` in `edit-product/program.ts` holds `now`, which is no field. `clock.ts` is named again for what
-  step 2 leaves in it. Done when the names, the comments and the docs that cite them agree.
+  step 1 leaves in it. Done when the names, the comments and the docs that cite them agree.
 
 - **Where `digit-date-entry` belongs.** Opus 5.5, `medium`. To check first: the review did not read it.
   `src/libs/dates/digit-date-entry.ts` is said to hold the entry's state machine (`Entry`, `offered`, `choose`), and
@@ -296,7 +268,7 @@ None of these holds the steps above up. One that waits for a step says so.
   above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
 
-- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 5, which bounds the content's
+- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 4, which bounds the content's
   width. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
   ignores `screenOrientation="portrait"`, `resizeableActivity` and the aspect ratios on a screen whose smallest width
   is 600dp or more, with no opt-out (the `android-release` skill, "Supported screen sizes"; read in Android's

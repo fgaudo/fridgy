@@ -102,7 +102,7 @@ is tested, and why a release is checked where it is, in [`docs/testing.md`](docs
 | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `bun run typecheck`               | Type-check the project                                                                                  |
 | `bun run test`                    | Run the tests                                                                                           |
-| `bun run lint`                    | Lint, including the import boundaries and the order of imports, and warn about deprecated APIs          |
+| `bun run lint`                    | Lint, including the import boundaries and the order of imports, and fail on deprecated APIs             |
 | `bun run start`                   | Start Metro, which serves the JavaScript to the `dev` build                                             |
 | `bun run storage-check`           | Check op-sqlite, the phone's engine, on the device or emulator that `adb` reaches (`docs/testing.md`)   |
 | `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                     |

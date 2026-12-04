@@ -31,7 +31,6 @@ import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import type * as About from './children/about/program.ts'
 import type * as AddProducts from './children/add-products/program.ts'
 import type * as EditProduct from './children/edit-product/program.ts'
-import type * as Products from './children/home/children/products/program.ts'
 import type * as Home from './children/home/program.ts'
 import * as App from './layer.ts'
 import { type Command, type Message, type Model, program } from './program.ts'
@@ -175,7 +174,9 @@ export const closeAddProducts = onAddProducts((form) =>
 export const checkCamera = (user: User) => user.run((command) => tagPath(command) === 'AddProducts › CheckCamera')
 
 // Home's child draws its pieces in Home: its messages are wrapped twice.
-const onProducts = (pick: (model: Products.Model) => Opt.Option<Products.Message>): Choice =>
+type ProductsMessage = Extract<Home.Message, { _tag: 'Products' }>['message']
+
+const onProducts = (pick: (model: Home.Model['products']) => Opt.Option<ProductsMessage>): Choice =>
   onHome(({ products }) => Opt.map(pick(products), (message) => ({ _tag: 'Products', message })))
 
 /** A long press on the first product of the list, which selects it. */

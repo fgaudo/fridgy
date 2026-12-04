@@ -86,7 +86,8 @@ file's name. A view draws an icon by its name (`icon` in `styles.ts`), which the
 Dependencies point inwards: `domain/` imports only `libs/`; `infrastructure/` the domain and `libs/`; `material/`
 only `libs/` and `styles.ts` (`#styles`); `app/` all of them; the entrypoints everything; `libs/` knows nothing of
 the app. Within `app/`, visibility follows the role a file's name gives it. Biome's `noRestrictedImports` rule
-(`biome.json`) is to enforce all of it, and what it lets through today is under "Known gaps" in `AGENTS.md`:
+(`biome.json`) enforces all of it, in a test as in any other file; a test may also import test-only code, the
+adapters, and the test code of a child it reaches (`program.test_*.ts`):
 
 - `styles.ts` is imported only by `app/`, `material/` and the entrypoints, and `material/` only by a `view.tsx`
   and by the entrypoints: a program's other modules draw nothing;
@@ -101,5 +102,6 @@ the app. Within `app/`, visibility follows the role a file's name gives it. Biom
   by tests: a program uses the services;
 - from outside `app/`, only its root modules (`program.ts`, `view.tsx`, `layer.ts`);
 - test-only code (`*.test_*.ts`, `@fgaudo/effect-tea/testing`) is imported only by tests, so it stays out of
-  bundles; relative imports climb at most `../../`, another part of the project is reached through its alias
-  (`#app/…`, `#domain/…`, `#infrastructure/…`, `#libs/…`, `#styles`, from the `imports` of `package.json`).
+  bundles; outside `app/` a relative import never climbs (in the entrypoints and scripts, at most `../../`):
+  another module, or another part, is reached through its alias (`#app/…`, `#domain/…`, `#infrastructure/…`,
+  `#libs/…`, `#styles`, `#material/…`, from the `imports` of `package.json`).

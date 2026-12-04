@@ -38,11 +38,12 @@ why, or what the diff and the docs do not, never what they already describe.
 
 ## Tooling enforces a lot
 
-Biome enforces the import boundaries ("Visibility" in `src/README.md`), and keeps test-only code
-(`*.test_*.ts`, `@fgaudo/effect-tea/testing`) out of bundles and relative imports short. The typecheck
-enforces the strict typing of views (`dispatch` only takes the program's own messages) and the Effect language service's rules (no `console`, `Date`, `Math.random`, `fetch`
-or timers inside Effect; hashed service keys). Oxlint warns about deprecated APIs. When one of them reports an
-error, the rule is intended: fix the code, do not work around the check.
+Biome enforces the import boundaries ("Visibility" in `src/README.md`), in a test as in any other file, and
+keeps test-only code (`*.test_*.ts`, `@fgaudo/effect-tea/testing`) out of bundles and relative imports short. The
+typecheck enforces the strict typing of views (`dispatch` only takes the program's own messages) and the Effect
+language service's rules (no `console`, `Date`, `Math.random`, `fetch` or timers inside Effect; hashed service
+keys). Oxlint fails on a deprecated API. When one of them reports an error, the rule is intended: fix the code, do
+not work around the check.
 
 A rule is said to be enforced, here or in another document, only once its tool has been seen to fail on a breach
 of it, tried in a scratch file that is not committed: a configuration that reads right proves nothing. A rule no
@@ -152,9 +153,10 @@ program. The root alone also has `programs/`, for a program two programs use. Th
 
 ## Conventions
 
-- Imports: relative within a part of the project (downwards in `src/app`, within a module of `libs/`), at most
-  `../../`; another part through its alias, from the `imports` of `package.json` (`#app/…`, `#domain/…`,
-  `#libs/…`, `#infrastructure/…`), never through `tsconfig` paths.
+- Imports: relative within a part of the project and downwards, but for a page's `../../programs/<program>/`
+  (in the entrypoints and scripts, at most `../../`); another module or part through its alias, from the
+  `imports` of `package.json` (`#app/…`, `#domain/…`, `#libs/…`, `#infrastructure/…`, `#styles`, `#material/…`),
+  never through `tsconfig` paths.
 - Effect modules as namespaces (`import * as Effect from 'effect/Effect'`), with `Arr`, `Opt`, `Req`, `T` for
   `Array`, `Option`, `Request`, `Tuple`. Unions with `Data.TaggedEnum`, matched with `Match`.
 - A function that returns an effect made with `Effect.gen` is an `Effect.fn('Name')` instead, with what would
@@ -198,10 +200,6 @@ A known gap is something these documents say that is not so yet, or that nothing
 not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
-- The tools let through part of what "Tooling enforces a lot", and "Visibility" in `src/README.md`, say they
-  enforce: a relative import from `src/libs` into another part, `#styles` from outside `app/`, the boundaries of
-  its part in a test file, an adapter written as `.tsx`, the boundary of `src/material/`, and a deprecated API,
-  which only warns (`ROADMAP.md`, "The tools enforce what the documents say they do").
 - `src/material/` does not exist yet. Material's components are written in each view that draws them, and some
   have drifted apart: none is a model for a new view (`ROADMAP.md`, "Material's components are drawn in one
   place").
