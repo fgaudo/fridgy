@@ -170,8 +170,10 @@ scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
   `Acknowledging`. It is there exactly in that phase: the page tells it a product only from `Adding`, and its
   `Admitted` while it is there is a defect. The page keeps the phase rather than reading the fridge's state because
   it tells the date whether it is held, from its own state.
-- **The name** takes what is typed while editing, and under the scanner a key typed in the frame before. Read-only
-  under the scanner and while the page waits, it keeps its look; during the lookup it is drawn disabled.
+- **The name** is the field's text, empty for no name. It takes what is typed while editing, and a key typed in the
+  frame before under the scanner and while a product is added, as `edit-product.md` says ("A key typed in the frame
+  before a write is kept"). Read-only under the scanner and while the page waits, it keeps its look; during the
+  lookup it is drawn disabled.
 - **The back button**: closes the scanner; is held while a product is added; otherwise leaves the page.
 - **The close button** is under the layer during the acknowledgement, and takes nothing then.
 - **The snackbar** stands 16dp above the dock's buttons, over every layer: the page draws it in a frame of its own over the

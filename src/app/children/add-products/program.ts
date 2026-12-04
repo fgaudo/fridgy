@@ -44,8 +44,8 @@ export type Phase = Data.TaggedEnum<{
 /** The phase, and what is kept in every one. */
 export type State = Readonly<{
   phase: Phase
-  /** The name, as typed. */
-  maybeName: Opt.Option<string>
+  /** The name as typed; whether it is a name is decided when adding. */
+  name: string
   camera: Scanner.Camera
   lookup: Name.Lookup
   /** The current time, in the device's zone, once the clock has ticked: the product is created then. */
@@ -235,7 +235,7 @@ export const program = withChildren(children).make({
   init: {
     state: {
       phase: { _tag: 'Editing' },
-      maybeName: Opt.none(),
+      name: '',
       camera: 'Checking',
       lookup: { _tag: 'Idle' },
       maybeNow: Opt.none(),
@@ -313,7 +313,7 @@ export const program = withChildren(children).make({
       keyboardInset: state.keyboardInset,
       scrolled: { _tag: 'Scrolled' },
       isAtTop: state.isAtTop,
-      name: Name.nameOf(state),
+      name: state.name,
       supporting: Name.supportingOf(state),
       date: children.Expiration(),
       fridge: children.Fridge(),

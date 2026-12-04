@@ -18,13 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **AddProducts' name has one form, and one answer with EditProduct's.** Opus 5.5, `medium`.
-  `maybeName: Option<string>` has two forms for no name, `None` and `Some('')`, which `hasName`, `nameOf` and
-  `Product.make` read as one: a `name: string`, as EditProduct has. And a key typed during the write is taken by
-  EditProduct in `Saving` and rejected by AddProducts in `Adding` (`docs/edit-product.md` says only EditProduct's). The review's recommendation: AddProducts takes it too, since the field shows the key either
-  way and a failure gives the name back as the field shows it; a success still empties it. Done when both pages
-  answer the same, their docs say it once, and each program's tests list what its model withholds.
-
 - **The date is told the day, not the instant.** Opus 5.5, `high`. AddProducts tells its `Expiration` the time of a
   clock that ticks every second (`PageChanged { maybeNow }`): the child's state, its model, with the days it offers,
   and the page are made anew every second. The child reads the day and the zone only (`Day.fromDateTime(now)`,

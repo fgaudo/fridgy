@@ -140,9 +140,11 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
 - **"Reset" is measured on the fields, "Save" on the product.** `FieldsReset` is accepted exactly where it changes
   the state: the name differs from the stored one as typed, or the date's `isKept` is false. It sets the name back
   and tells the date `Restarted`, in one step.
-- **Only a completion leaves `Saving`**: its controls are disabled, `Saved` outside it is a defect, and a name typed
-  just before is kept. `Saved` leaves the page; `Failed` gives the form back with the snackbar; `Gone` enters
-  `Gone`.
+- **Only a completion leaves `Saving`**: its controls are disabled, and `Saved` outside it is a defect. `Saved`
+  leaves the page; `Failed` gives the form back with the snackbar; `Gone` enters `Gone`.
+- **A key typed in the frame before a write is kept.** It may arrive during the write, and the field, which holds its
+  own text, shows it: the name stores it, and a failure gives the name back as the field shows it. The page that adds
+  products does the same while it adds (`add-products.md`), and empties the name on a success.
 - **`Gone` tells its own failure.** How the user learns of a child's failure stays in that child, so the page
   stays, the form shown and taking no input, until its snackbar has stood its time; the snackbar's `Expired` event
   then asks to be left with `LeaveRequested`, as the close and back buttons do at once. Its snackbar stands until

@@ -75,10 +75,7 @@ export const nameTyped: NameTyped = { _tag: 'NameTyped' }
 
 export const cancelLookup: Message = Message.LookupCancelled()
 
-export const hasName = (state: State) => Opt.exists(state.maybeName, (name) => name !== '')
-
-/** The name as the field shows it: empty before any is typed. */
-export const nameOf = (state: State) => Opt.getOrElse(state.maybeName, () => '')
+export const hasName = (state: State) => state.name !== ''
 
 /** The first brand, then the name, unless the name already says the brand. The quantity is left out. */
 const composeName = ({ name, maybeBrand }: FoundProduct): string =>
@@ -117,26 +114,27 @@ export const lookingUp = (state: State, barcode: string): Tea.Step<State, Comman
   state: {
     ...state,
     phase: { _tag: 'LookingUp', barcode },
-    maybeName: Opt.none(),
+    name: '',
     lookup: { _tag: 'Idle' },
   },
 })
 
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
-  // Under the scanner, the field still takes a key typed in the frame before. Not during a lookup, whose name is the
-  // scan's, nor while the page waits, the product taken as it was. Validity is decided when adding. A name that
-  // changes is no longer the lookup's, whose answer is dropped.
+  // Under the scanner and while adding, the field still takes a key typed in the frame before, as the page that edits
+  // a product does (`docs/edit-product.md`). Not during a lookup, whose name is the scan's, nor during the
+  // acknowledgement, the page under it already the next product's. A name that changes is no longer the lookup's,
+  // whose answer is dropped.
   NameTyped: ({ value }) => (state) =>
-    state.phase._tag !== 'Editing' && state.phase._tag !== 'Scanning'
+    state.phase._tag !== 'Editing' && state.phase._tag !== 'Scanning' && state.phase._tag !== 'Adding'
       ? Tea.reject
-      : value === nameOf(state)
+      : value === state.name
       ? { state }
-      : { state: { ...state, maybeName: Opt.some(value), lookup: { _tag: 'Idle' } } },
+      : { state: { ...state, name: value, lookup: { _tag: 'Idle' } } },
 
   NameCleared: () => (state) =>
     state.phase._tag === 'Editing' && hasName(state)
       ? {
-        state: { ...state, maybeName: Opt.none(), lookup: { _tag: 'Idle' } },
+        state: { ...state, name: '', lookup: { _tag: 'Idle' } },
       }
       : Tea.reject,
 
@@ -154,7 +152,7 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
       state: Match.valueTags(outcome, {
         Found: ({ name, url }): State => ({
           ...editing,
-          maybeName: Opt.some(name),
+          name,
           lookup: { _tag: 'Found', url },
         }),
         NotFound: (): State => ({ ...editing, lookup: { _tag: 'NotFound', barcode } }),

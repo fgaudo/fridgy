@@ -9,7 +9,6 @@ import type * as Expiration from '#app/programs/expiration/program.ts'
 import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrary.ts'
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
 import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
-import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as FridgeArbitrary from './children/fridge/program.test_arbitrary.ts'
 import type * as Fridge from './children/fridge/program.ts'
@@ -72,7 +71,7 @@ type World = Readonly<{
 
 const world: fc.Arbitrary<World> = fc.tuple(
   fc.record({
-    maybeName: maybe(fc.oneof(fc.string(), fc.stringMatching(/^\d{8,13}$/))),
+    name: fc.oneof(fc.string(), fc.stringMatching(/^\d{8,13}$/)),
     camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
     lookup,
     keyboardInset,
@@ -86,7 +85,7 @@ const world: fc.Arbitrary<World> = fc.tuple(
   facts: {
     ...facts,
     maybeNow,
-    maybeName: facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed' ? Opt.none() : facts.maybeName,
+    name: facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed' ? '' : facts.name,
   },
   snackbar,
   fridge,
@@ -106,7 +105,7 @@ export const editing = world.map((w) => whole(w, { _tag: 'Editing' }))
 export const lookingUp = fc.tuple(world, barcode).map(([w, barcode]) =>
   whole({
     ...w,
-    facts: { ...w.facts, maybeName: Opt.none(), lookup: { _tag: 'Idle' }, camera: 'Available' },
+    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' }, camera: 'Available' },
   }, { _tag: 'LookingUp', barcode })
 )
 
@@ -121,7 +120,7 @@ export const adding = fc.tuple(ticked, product).map(([w, product]) => whole(w, {
 export const acknowledging = fc.tuple(ticked, FridgeArbitrary.there).map(([w, fridge]) =>
   whole({
     ...w,
-    facts: { ...w.facts, maybeName: Opt.none(), lookup: { _tag: 'Idle' } },
+    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' } },
     fridge,
     date: { ...w.date, date: { _tag: 'Kept' } },
   }, { _tag: 'Acknowledging' })
