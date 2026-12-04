@@ -7,11 +7,12 @@ import * as HashSet from 'effect/HashSet'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
 import type { ProductId } from '#domain/product.ts'
-import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
+import { messagesSentBy, viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { hasExpiringProduct } from './children/products/program.test_arbitrary.ts'
 import * as Products from './children/products/program.ts'
+import * as ProductsView from './children/products/view.tsx'
 import { height, message, own, reported, state, top, type Whole, wholeOf } from './program.test_arbitrary.ts'
 import { type Event, type Message, type Model, program, type State } from './program.ts'
 import { view } from './view.tsx'
@@ -272,6 +273,25 @@ describe('Home update', () => {
         expect(() => pressed(from)).toThrow(Tea.InvariantDefect)
       }))
     })
+  })
+})
+
+// The library keeps the child's model while the child keeps its very same state: a state of Home's own, as a step of
+// the bar's fade or the menu, draws none of the rows. A list keyed anew is mounted anew, its rows with it.
+test('a step draws the list and the snackbar again only when it changes the state of the products, or keys the list anew', () => {
+  assertProperty([state, message], (before, msg) => {
+    fc.pre(!cannotArrive(msg, before))
+    const result = outcome(msg, before)
+    fc.pre(!result.rejected)
+    if (result.rejected) return false
+    const [was, is] = [makeModel(before), makeModel(result.after)]
+    const isChanged = Opt.getOrThrow(result.after.children.Products) !== Opt.getOrThrow(before.children.Products)
+    const drawn = viewsDrawnAgain(view, was, is, { list: ProductsView.list, snackbar: ProductsView.snackbar })
+    expect(drawn).toEqual([
+      ...(isChanged || is.listKey !== was.listKey ? ['list'] : []),
+      ...(isChanged ? ['snackbar'] : []),
+    ])
+    return true
   })
 })
 

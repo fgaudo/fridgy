@@ -6,7 +6,7 @@ import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
 import Animated, { Keyframe } from 'react-native-reanimated'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import CameraPreview from '#infrastructure/barcode-camera/BarcodeCameraPreviewNativeComponent.ts'
-import { handlers, type View } from '#libs/tea-react/tea-react.ts'
+import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { button, buttonMiniature, dock, dockedButtonsTop } from '#material/button.tsx'
 import { busyIconButton, iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
@@ -338,7 +338,7 @@ const layer = (name: string, drawn: ReactNode) => (
  * Material's full-screen dialog, as a page over the one that opened it. Over it, the scanner's dialog; over the whole
  * window, the fridge's layer, centered in it whatever the keyboard does; and over everything, the snackbar.
  */
-export const view: View<Model, Message> = (model, dispatch) => (
+export const view: View<Model, Message> = memoized((model, dispatch) => (
   <Box style={styles.window}>
     {keyboardFrame({
       keyboardInset: model.keyboardInset,
@@ -362,4 +362,4 @@ export const view: View<Model, Message> = (model, dispatch) => (
     {Fridge.view(model.fridge, Tea.forwardTo(dispatch, 'Fridge'))}
     {clearOf(model.keyboardInset, snackbar(model.snackbar))}
   </Box>
-)
+))

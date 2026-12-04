@@ -207,9 +207,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - Home costs by the row, whatever is on screen (`docs/motion.md`, "Home drawn anew" and "A draw of Home"). As a
   page leaves, Home is drawn and mounted whole while the screen stands still: about 0.15 s with 26 products, 0.5 s
   with 100, 1 s with 200. `ROADMAP.md`, "Home stays mounted under the page over it". The app's opening costs as
-  much, and each draw of Home takes 18 to 29 ms of JavaScript with 26 products and 130 to 190 ms with 200, so
-  that the bar's fade comes in four steps. `ROADMAP.md`, "Design: Home's rows in a list that mounts what is near
-  the screen".
+  much. A draw of Home whose list changed costs by the row too, as at each tick of the list's clock, every 30
+  seconds while a product expires: 150 to 195 ms of JavaScript with 200 products. `ROADMAP.md`, "Design: Home's
+  rows in a list that mounts what is near the screen".
 - A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
   TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

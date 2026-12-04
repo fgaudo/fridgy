@@ -303,7 +303,7 @@ leaves.
 Drawn anew, Home costs by the row. With 200 products the screen stands still for about a second before the page
 sinks: 0.3 s while the JavaScript draws Home, then a frame of 0.6 to 0.75 s that mounts it ("Home drawn anew",
 below). Two things are wrong, and neither remedy does for the other: Home is mounted at every return, and a
-draw of Home costs by the row whatever is on screen.
+draw of Home whose list changed costs by the row whatever is on screen.
 
 ### Decisions
 
@@ -317,9 +317,10 @@ draw of Home costs by the row whatever is on screen.
    from a screen reader, its layer `no-hide-descendants`, as AddProducts' page is under its scanner: neither was
    tried.
 3. **A Home that is not shown is not drawn again.** The bridge calls the root's view at every state, and each view
-   its children's. A Home under a page was drawn at every key typed over it: 140 to 160 ms of JavaScript with 200
-   products, where the key alone takes 14. So Home is kept mounted only once a view is drawn again only when its
-   model is a new one (`ROADMAP.md`): Home's model is the same object while Home keeps its state.
+   its children's. Home's view is memoized (the `views` skill, "Views"): React draws it again only when Home's
+   model is a new one, and the model is the same object while Home keeps its state. Drawn under a page at every
+   key typed over it, Home would cost 140 to 160 ms of JavaScript with 200 products, where the key alone takes 14
+   ("Home kept mounted", below).
 4. **The rows are to be a list that mounts only what is near the screen, and that is a design of its own.**
    Keeping Home mounted ends the standstill. It changes nothing of what the app's opening costs, nor a draw of Home
    whose list did change: both grow with the rows. In a scratch build a FlashList made them the same at any count
@@ -469,10 +470,12 @@ effect of a component around what it returned, which is React's render and Fabri
   | 100      | 150 to 170 ms              | 305 to 380 ms | 315 to 320 ms           | 160 to 200 ms |
   | 200      | 295 to 305 ms              | 560 to 750 ms | 510 to 530 ms           | 345 to 415 ms |
 
-- **A draw of Home (measured).** With no row changed, a draw of Home takes 18 to 29 ms of JavaScript with 26
-  products, 65 to 90 ms with 100, 130 to 190 ms with 200, and makes no frame late. Home is drawn so at every state
-  of its own and of its list: twice more right after it is drawn anew, and at each step of the bar's fade. A drag
-  across the headline in 600 ms drew 16 steps of the fade with 26 products, 5 or 6 with 100, 4 with 200.
+- **A draw of Home (measured).** Home's list is Products' `list`, memoized: a draw of Home whose list did not
+  change draws no row. Such a draw took 2 to 12 ms of JavaScript with 26 products, and 2 to 11 ms with 200. A drag
+  across the headline in 600 ms drew all twenty steps of the fade with either, and the scroll's start and end, in
+  three runs each way. A draw whose list changed draws every row: 150 to 195 ms with 200 products. The list changes
+  at each tick of its clock, every 30 seconds while a product expires (a ring's freshness moves with the time), and
+  twice more right after Home is drawn anew (its changes from the storage, the clock).
 - **What a row costs (measured).** With 200 products, the JavaScript and the frame together, much the same at
   the opening and as a page leaves: about 900 ms as the row is; 440 to 480 ms without its disc; 850 to 900 ms
   with plain views for Reanimated's; 780 to 920 ms with a plain view for the `Touchable`; 340 to 390 ms with all

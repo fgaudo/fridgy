@@ -4,7 +4,7 @@ import * as Opt from 'effect/Option'
 import { Fragment } from 'react'
 import { View as Box, ScrollView, StyleSheet } from 'react-native'
 import * as Expiration from '#app/programs/expiration/view.tsx'
-import { handlers, type View } from '#libs/tea-react/tea-react.ts'
+import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { button, dock, dockedButtonsTop } from '#material/button.tsx'
 import { iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
@@ -178,7 +178,7 @@ const snackbar = (shown: FieldsShown['snackbar']) => (
 )
 
 /** Material's full-screen dialog, as a page over the one that opened it. */
-export const view: View<Model, Message> = (model, dispatch) =>
+export const view: View<Model, Message> = memoized((model, dispatch) =>
   keyboardFrame({
     keyboardInset: model.keyboardInset,
     // The date's panel's color while the panel is shown.
@@ -208,3 +208,4 @@ export const view: View<Model, Message> = (model, dispatch) =>
       </Box>
     ),
   })
+)

@@ -167,7 +167,8 @@ export const program = withChildren({
   for a child that comes and goes, `Tea.forwardTo(dispatch, { _tag: '<Child>', instance })` under an element keyed
   by the instance; the same function in every draw, and hands it the child's model whole: it never reads a child model's fields,
   except the model of a child without a view (the snackbar), which the parent's view draws. A child's model is
-  the same object while its state is.
+  the same object while its state is, so the child's view, declared through `memoized`, is drawn again only when
+  its state changes (the `views` skill, "Views"); the parent's `program.test.ts` checks it with `viewsDrawnAgain`.
 
 ## What it needs from outside
 

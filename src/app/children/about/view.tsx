@@ -3,7 +3,7 @@ import * as Opt from 'effect/Option'
 import type { ReactElement, ReactNode } from 'react'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
+import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
 import { takes } from '#material/press.ts'
 import { topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
@@ -101,7 +101,7 @@ const card = (on: On, card: LicenseCard): ReactNode => (
  * The page: Material's small top app bar over a scrolling column, the bar filled once the page scrolls under it.
  * The cards are a list that recycles the views of the cards that leave the screen (`docs/motion.md`, "About's list").
  */
-export const view: View<Model, Message> = (model, dispatch) => {
+export const view: View<Model, Message> = memoized((model, dispatch) => {
   const { on } = handlers(dispatch)
   return (
     <SafeAreaView style={styles.page}>
@@ -124,7 +124,7 @@ export const view: View<Model, Message> = (model, dispatch) => {
       </Box>
     </SafeAreaView>
   )
-}
+})
 
 /** What comes before the cards: the app, the project's card, and the heading of the cards. */
 const intro = (model: Model, on: On): ReactElement => (

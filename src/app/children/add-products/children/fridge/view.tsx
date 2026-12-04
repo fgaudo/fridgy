@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import type { Product } from '#domain/product.ts'
 import * as Day from '#libs/dates/day.ts'
-import type { View } from '#libs/tea-react/tea-react.ts'
+import { memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { type Disc, productDisc } from '#material/product-disc.tsx'
 import { color, duration, easing, shape } from '#styles'
 import type { Due, Message, Model } from './program.ts'
@@ -206,9 +206,9 @@ const layer = (model: Model) =>
  * The announcement of the product added, and the layer, as siblings for the page to place over the whole window, which
  * they fill. It sends nothing.
  */
-export const view: View<Model, Message> = (model) => (
+export const view: View<Model, Message> = memoized((model) => (
   <>
     {announcement(model)}
     {layer(model)}
   </>
-)
+))

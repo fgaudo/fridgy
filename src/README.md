@@ -48,7 +48,8 @@ src/
 │                        React Native's codegen reads (`Native*.ts`).
 │                        Its adapters are named `<service>.<backing>.ts`
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
-│                        views' handlers, the renderer that draws the app or a screen in its place, test support),
+│                        views' handlers, the memo of a child's view, the renderer that draws the app or a screen in
+│                        its place, test support),
 │                        sources, timers (a zoned clock, a one-shot timer), Material's durations, branded numbers,
 │                        dates (a day of the calendar, with no zone; the orders of a date's digits, the days they
 │                        name, the rules of typing them on a keypad), test helpers, …

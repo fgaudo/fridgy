@@ -28,17 +28,20 @@ const motions = {
   },
 } satisfies Record<Model['page']['_tag'], Motion>
 
-const styles = StyleSheet.create({ layer: StyleSheet.absoluteFill })
+const styles = StyleSheet.create({ layer: StyleSheet.absoluteFill, page: { flex: 1 } })
 
 // Keyed by the page's name and its instance, which each visit has anew: React reuses an element of the same type in
 // the same place, and a page drawn in another's, or in an earlier visit's of its own, would keep its native views,
 // and the text of their fields.
 const page = (name: keyof typeof motions, key: string, drawn: ReactNode) => {
   const { isOver, ...animations }: Motion = motions[name]
+  // A page's own motions play when they change, never as the page enters or leaves whole. The config finds the views
+  // to skip by a ref on its child. A memoized view takes no ref, so the child is a view of the root's.
   const shown = (
     <Animated.View key={key} {...animations} style={styles.layer}>
-      {/* A page's own motions play when they change, never as the page enters or leaves whole. */}
-      <LayoutAnimationConfig skipEntering skipExiting>{drawn}</LayoutAnimationConfig>
+      <LayoutAnimationConfig skipEntering skipExiting>
+        <Box collapsable={false} style={styles.page}>{drawn}</Box>
+      </LayoutAnimationConfig>
     </Animated.View>
   )
   // A leaving page stays where it was in the native tree, under the page drawn in its place, whatever its `zIndex`.

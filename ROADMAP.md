@@ -12,24 +12,13 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from the design of Home under the page over it (`docs/motion.md`, 4 December 2026), which measured
 what they rest on. Where a step says "to check", nothing did.
 
-- **A view is drawn again only when its model is a new one.** Opus 5.5, `high`. Depends on no other step, and the
-  next one waits for it. Allowed: the rule of a `view.tsx` does not forbid it, and the memoizing is written outside
-  the views (the `views` skill, "Views"). The bridge calls the root's view at every state, and each view calls its
-  children's: a key typed in AddProducts computes the whole tree. A parent's `children.Home()` is the same object
-  while the child keeps its state (the guide, "A child's model is kept"), so a child's view can be skipped. To
-  decide first: whether this belongs to the bridge, `@fgaudo/effect-tea/react` (made in the library, released and
-  upgraded to, never patched from here), or to `src/libs/tea-react`. In Home the rows are Products' piece
-  (`Products.list`): skipped while Products' model is the same, a state of Home's own (a step of the bar, the
-  menu, the FAB) draws no row. A draw of Home takes 130 to 190 ms of JavaScript with 200 products, and a drag
-  across the headline draws 4 of the fade's twenty steps, 16 with 26 products (`docs/motion.md`, "A draw of Home",
-  measured on 4 December 2026; how the JavaScript is timed is in `docs/testing.md`, "Many products"). Done when a
-  state that changes one child draws that child alone, which a test holds, `messagesSentBy` still sees every view,
-  and on a phone with 200 products that drag draws the steps it draws with 26.
-
 - **Home stays mounted under the page over it.** Opus 5.5, `high`: the root's model and view change, and so does
-  what Home's view and state relied on, being drawn anew. Depends on the step above: without it a Home under a
-  page is drawn at every key typed over it, 140 to 160 ms with 200 products. The design is `docs/motion.md`, "Home
-  under the page over it", decisions 1 to 3, with what a scratch build measured ("Home kept mounted").
+  what Home's view and state relied on, being drawn anew. Depends on no other step. The design is `docs/motion.md`,
+  "Home under the page over it", decisions 1 to 3, with what a scratch build measured ("Home kept mounted"). Home's
+  view is memoized (the `views` skill, "Views"): a Home under a page is not drawn at a key typed over it, where it
+  would cost 140 to 160 ms with 200 products. The root's `program.test.ts` is to hold it, with `viewsDrawnAgain`
+  as Home's own tests use it. The root's `page` draws a page's view inside a view of its own,
+  the child that `LayoutAnimationConfig` takes a ref of: Home's layer keeps it.
   - The root's model holds Home's always, and the page over it when there is one; its view draws Home's layer
     always (the `add-program` skill, for how the root declares its pages).
   - Under a page, Home's layer is `no-hide-descendants`. To check with TalkBack, under each page: nothing of Home
@@ -41,9 +30,10 @@ what they rest on. Where a step says "to check", nothing did.
   - `rest` and the list's `contentOffset` were for a Home drawn anew at every return. It is drawn anew only when
     the activity is recreated, as a change of the theme does. To check: whether the list then starts at its top
     under a bar still collapsed. They stay only if it does.
-  - To check first: which messages draw Home twice as it is shown again (its subscriptions start over: the list's
-    changes, the clock, the long press's delay), each 125 to 160 ms of JavaScript with 200 products, and what
-    made the frame of 100 to 115 ms seen with one of them. A message that changes nothing keeps the very same
+  - To check first: which messages draw Home's list again as Home is shown again (its subscriptions start over:
+    the list's changes, the clock, the long press's delay), and what made the frame of 100 to 115 ms seen with
+    one of them. With Home memoized, the draws after AddProducts left, with 200 products, were the list's: 155 to
+    195 ms of JavaScript each, three of them (4 December 2026). A message that changes nothing keeps the very same
     state, as Home's layout messages do.
   - Done when, on a phone with 200 products, a page leaving takes under 5 ms of JavaScript and no frame over
     32 ms before it sinks, and a key typed over Home costs what it does today (13 to 15 ms); `docs/motion.md`
@@ -54,7 +44,9 @@ what they rest on. Where a step says "to check", nothing did.
   are then written here. Depends on the step above: the list then has to be drawn from where it rests only when
   the activity is recreated. `docs/motion.md`, "Home under the page over it", decision 4. What stays wrong after
   Home is kept mounted: the app's opening (0.9 s of JavaScript and frame with 200 products) and each draw of
-  Home whose list changed (a row selected, the clock's tick, a product deleted) cost by the row. In a scratch
+  Home whose list changed (a row selected, the clock's tick, a product deleted) cost by the row. The clock ticks
+  every 30 seconds while a product expires, and each tick draws every row: 150 to 160 ms of JavaScript with 200
+  products (4 December 2026). In a scratch
   build of 4 December 2026, with FlashList 2.3.3, which About uses, the rows as they are and no motion looked at,
   the opening took 91 to 95 ms of JavaScript and no frame over 31 ms, and a draw of Home 15 ms ("The rows in a
   FlashList"). To decide, each tried on a phone:

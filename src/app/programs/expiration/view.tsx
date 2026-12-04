@@ -8,7 +8,7 @@ import { Touchable } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
-import { handlers, type View } from '#libs/tea-react/tea-react.ts'
+import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { color, icon, motion, pressed, shape, type } from '#styles'
 import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
@@ -215,7 +215,7 @@ const alone = (text: string, isLocked: boolean) => {
  * placeholders while they name none yet; what would be kept, the stored date or none, as the chosen toggle alone; or
  * the error.
  */
-export const result: View<Model, Message> = (model, dispatch) => {
+export const result: View<Model, Message> = memoized((model, dispatch) => {
   const big = (content: string, tint: typeof color.onSurface) => (
     <Box style={styles.big} key='big'>
       <Text style={[styles.bigText, { color: tint }]}>{content}</Text>
@@ -248,14 +248,14 @@ export const result: View<Model, Message> = (model, dispatch) => {
       </Box>
     </Box>
   )
-}
+})
 
 /**
  * A keypad of the app's own, always where the thumb expects it: Material's tonal buttons in a button group's pills,
  * under the digits as typed, never cut: how to read them is the result's.
  * The order's key, a function key as on a calculator, shows the order in use and reads the digits in the next.
  */
-export const keypad: View<Model, Message> = (model, dispatch) => {
+export const keypad: View<Model, Message> = memoized((model, dispatch) => {
   const off: Control = { _tag: 'Off' }
   const key = (
     id: string,
@@ -353,4 +353,4 @@ export const keypad: View<Model, Message> = (model, dispatch) => {
       </Box>
     </Box>
   )
-}
+})

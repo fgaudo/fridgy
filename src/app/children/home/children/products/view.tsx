@@ -14,7 +14,7 @@ import Animated, {
   LinearTransition,
   withTiming,
 } from 'react-native-reanimated'
-import { type Handlers, handlers } from '#libs/tea-react/tea-react.ts'
+import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
 import { iconButton as drawIconButton } from '#material/icon-button.tsx'
 import { takesOrOff } from '#material/press.ts'
@@ -320,7 +320,7 @@ const noticeText = (notice: NoticeModel) => {
 }
 
 /** Material's snackbar, with its undo while the products deleted can be put back. */
-export const snackbar = (model: Model, dispatch: Dispatch<Message>): ReactNode | undefined =>
+export const snackbar: View<Model, Message> = memoized((model, dispatch) =>
   Opt.match(model.snackbar, {
     onNone: () => undefined,
     onSome: ({ id, notice, entrance }) => {
@@ -335,6 +335,7 @@ export const snackbar = (model: Model, dispatch: Dispatch<Message>): ReactNode |
       })
     },
   })
+)
 
 /** Material's empty state, fading out of the list's place. */
 const emptyState = (key: string, kind: Kind, icon: string, title: string, text: string) => (
@@ -388,7 +389,7 @@ const missing = (list: ListModel) => {
  * The list, or why there is none. Each is a layer, the list over the empty state: what leaves stays in its layer,
  * over or under what takes its place.
  */
-export const list = (model: Model, dispatch: Dispatch<Message>): ReactNode => (
+export const list: View<Model, Message> = memoized((model, dispatch) => (
   <Fragment>
     <Box key='missing' collapsable={false} pointerEvents='box-none' style={styles.emptyLayer}>
       {missing(model.list)}
@@ -397,4 +398,4 @@ export const list = (model: Model, dispatch: Dispatch<Message>): ReactNode => (
       {model.list._tag === 'Available' ? rows(model.list, handlers(dispatch)) : null}
     </Box>
   </Fragment>
-)
+))

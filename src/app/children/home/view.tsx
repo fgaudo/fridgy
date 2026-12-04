@@ -4,7 +4,7 @@ import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
+import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
 import { held, takes } from '#material/press.ts'
 import { topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
@@ -154,7 +154,7 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
  * and color fade in (`docs/motion.md`). The contextual bar of the selected products takes the bar's shape, in its
  * own colors.
  */
-export const view: View<Model, Message> = (model, dispatch) => {
+export const view: View<Model, Message> = memoized((model, dispatch) => {
   const events = handlers(dispatch)
   const { on } = events
   const toProducts = Tea.forwardTo(dispatch, 'Products')
@@ -246,4 +246,4 @@ export const view: View<Model, Message> = (model, dispatch) => {
       </Box>
     </SafeAreaView>
   )
-}
+})

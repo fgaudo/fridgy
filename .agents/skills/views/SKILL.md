@@ -17,8 +17,13 @@ app, and it forbids neither:
 
 - **a view drawn again only when its model is a new one.** The guide foresees a view memoized on its model and
   its dispatch ("Children's views", in "Composition"): a child's model is the same object while the child keeps
-  its state, and `Tea.forwardTo` gives the same dispatch in every draw. The memoizing is the bridge's, or
-  `#libs/tea-react`'s: a `view.tsx` stays as it is;
+  its state, and `Tea.forwardTo` gives the same dispatch in every draw. Every view a parent draws with a child's
+  model is declared through `memoized` (`#libs/tea-react/tea-react.ts`), which draws it in a `React.memo`: a
+  page's view, `Products.list` and `Products.snackbar`, the fridge's, the date's `result` and `keypad`. What a
+  parent reads of a child as values, as Products' `selectionBar` and `subtitle`, is computed at each draw of the
+  parent. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
+  in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
+  `LayoutAnimationConfig` with `skipExiting`, in the root's `page`), the child is a view of the parent's;
 - **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus. It is a component of
   `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
   the program is to know of it reaches the handlers the view gives it.
@@ -242,6 +247,7 @@ snackbar over its own controls, how it composes its column. What Material's spec
 
 The program's `program.test.ts` draws the real view for arbitrary states and checks, with `dispatchViolations` and
 `messagesSentBy` (`#libs/tea-react/view.test_support.ts`), that every message it sends is accepted and that nothing
-the user could ask for is missing (see the `add-program` skill). What it looks like is seen in the emulator (the
+the user could ask for is missing (see the `add-program` skill). A parent's checks, with `viewsDrawnAgain`, that a
+step draws a child's views again only when it changes that child's state: Home's and AddProducts' do. What it looks like is seen in the emulator (the
 `android-release` skill): build, install, and look at each state the change touches on the reference screen, where the
 app is developed, and, when the change touches layout or text, on the worst case, at 200%.

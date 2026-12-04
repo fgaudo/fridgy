@@ -10,6 +10,7 @@ import * as Opt from 'effect/Option'
 import * as References from 'effect/References'
 import * as fc from 'fast-check'
 import * as Expiration from '#app/programs/expiration/program.ts'
+import * as ExpirationView from '#app/programs/expiration/view.tsx'
 import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import * as Product from '#domain/product.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from '#infrastructure/product-lookup/product-lookup.ts'
@@ -17,10 +18,11 @@ import * as DateOrder from '#libs/dates/date-order.ts'
 import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import type { Digit } from '#libs/dates/digit-date-entry.ts'
-import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
+import { messagesSentBy, viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import * as Fridge from './children/fridge/program.ts'
+import * as FridgeView from './children/fridge/view.tsx'
 import {
   acknowledging,
   adding,
@@ -689,6 +691,30 @@ describe('AddProducts update', () => {
         expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
       }))
     })
+  })
+})
+
+// The library keeps a child's model while the child keeps its very same state: a key of the keypad draws nothing of
+// the fridge, and a name typed nothing of the date.
+test('a step draws the date or the fridge again only when it changes the state of that child', () => {
+  assertProperty([state, message], (before, msg) => {
+    fc.pre(!cannotArrive(msg, before))
+    const result = outcome(msg, before)
+    fc.pre(!result.rejected)
+    if (result.rejected) return false
+    const { children } = result.after
+    const isDateChanged = Opt.getOrThrow(children.Expiration) !== Opt.getOrThrow(before.children.Expiration)
+    const isFridgeChanged = Opt.getOrThrow(children.Fridge) !== Opt.getOrThrow(before.children.Fridge)
+    const drawn = viewsDrawnAgain(view, makeModel(before), makeModel(result.after), {
+      result: ExpirationView.result,
+      keypad: ExpirationView.keypad,
+      fridge: FridgeView.view,
+    })
+    expect(drawn).toEqual([
+      ...(isDateChanged ? ['result', 'keypad'] : []),
+      ...(isFridgeChanged ? ['fridge'] : []),
+    ])
+    return true
   })
 })
 
