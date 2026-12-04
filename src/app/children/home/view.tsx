@@ -1,6 +1,7 @@
 import * as Tea from '@fgaudo/effect-tea'
+import { FlashList } from '@shopify/flash-list'
 import * as Opt from 'effect/Option'
-import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
+import { View as Box, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -26,6 +27,11 @@ const styles = StyleSheet.create({
   // The open menu is in the bar's flow, inside its bounds: Android hides from a screen reader a view drawn outside
   // a parent's. The margin gives back what it adds, so the list stays where it is.
   barOpen: { marginBottom: -(menuHeight - menuOverlap) },
+  // The list's frame, under the bar: the empty state is a layer under the list, at the top of its frame.
+  list: { flex: 1 },
+  emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
+  // Clear of the FAB, below the last row.
+  listContent: { paddingBottom: 96 },
   scrolled: { ...StyleSheet.absoluteFill, backgroundColor: color.surfaceContainer },
   selected: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   // The medium bar's lower row: as tall as its text, which grows with the user's font size.
@@ -201,35 +207,54 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
           </Box>
           {menu(model.menu, events)}
         </Box>
-        <ScrollView
-          key={model.listKey}
-          importantForAccessibility={under}
-          scrollEnabled={model.menu._tag === 'Closed'}
-          scrollEventThrottle={16}
-          snapToOffsets={model.snap._tag === 'Snapping' ? model.snap.offsets : undefined}
-          snapToEnd={false}
-          onLayout={(event) => dispatch({ ...model.listLaidOut, height: event.nativeEvent.layout.height })}
-          onContentSizeChange={(_width, height) => dispatch({ ...model.contentSized, height })}
-          onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
-          onScrollBeginDrag={Opt.match(model.maybeStartScroll, { onNone: () => undefined, onSome: on })}
-          onMomentumScrollEnd={on(model.scrollEnded)}
-        >
+        <Box style={styles.list}>
           <Box
-            style={styles.headline}
-            onLayout={(event) => dispatch({ ...model.headlineLaidOut, height: event.nativeEvent.layout.height })}
+            collapsable={false}
+            importantForAccessibility={under}
+            pointerEvents='box-none'
+            style={styles.emptyLayer}
           >
-            {containerColor}
-            <Box style={{ opacity: headlineAlpha(model.collapse) }}>
-              <Text accessibilityRole='header' numberOfLines={1} style={[styles.headlineTitle, { color: onBar }]}>
-                {title}
-              </Text>
-              {subtitle === undefined
-                ? null
-                : <Text numberOfLines={1} style={[styles.headlineSubtitle, { color: onBarVariant }]}>{subtitle}</Text>}
-            </Box>
+            {Products.emptyState(model.products, toProducts)}
           </Box>
-          {Products.list(model.products, toProducts)}
-        </ScrollView>
+          {/* The scroll is Home's: the list hands these props to its scroll view (`docs/motion.md`, "Home's rows in a list"). */}
+          <FlashList
+            key={model.listKey}
+            {...Products.rows(model.products, toProducts)}
+            contentContainerStyle={styles.listContent}
+            // It would move the scroll when a row above the screen changes, with no word to the program.
+            maintainVisibleContentPosition={{ disabled: true }}
+            importantForAccessibility={under}
+            scrollEnabled={model.menu._tag === 'Closed'}
+            scrollEventThrottle={16}
+            snapToOffsets={model.snap._tag === 'Snapping' ? model.snap.offsets : undefined}
+            snapToEnd={false}
+            onLayout={(event) => dispatch({ ...model.listLaidOut, height: event.nativeEvent.layout.height })}
+            onContentSizeChange={(_width, height) => dispatch({ ...model.contentSized, height })}
+            onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
+            onScrollBeginDrag={Opt.match(model.maybeStartScroll, { onNone: () => undefined, onSome: on })}
+            onMomentumScrollEnd={on(model.scrollEnded)}
+            ListHeaderComponent={
+              <Box
+                style={styles.headline}
+                onLayout={(event) => dispatch({ ...model.headlineLaidOut, height: event.nativeEvent.layout.height })}
+              >
+                {containerColor}
+                <Box style={{ opacity: headlineAlpha(model.collapse) }}>
+                  <Text accessibilityRole='header' numberOfLines={1} style={[styles.headlineTitle, { color: onBar }]}>
+                    {title}
+                  </Text>
+                  {subtitle === undefined
+                    ? null
+                    : (
+                      <Text numberOfLines={1} style={[styles.headlineSubtitle, { color: onBarVariant }]}>
+                        {subtitle}
+                      </Text>
+                    )}
+                </Box>
+              </Box>
+            }
+          />
+        </Box>
         <Box
           collapsable={false}
           accessibilityLiveRegion='polite'

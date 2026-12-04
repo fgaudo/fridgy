@@ -159,7 +159,7 @@ The view is designed as the `views` skill says before it is drawn: its look in t
 - **The bar's search mode.** `Products` gives Home two more pieces, as it gives `selectionBar` and `subtitle`
   (**checked**: both in `products/view.tsx`, drawn by Home's view): the button that opens the search, or nothing,
   and the search bar's row, or nothing. Home picks the shape in this order: the selection's bar, the search bar,
-  its own. Home's bar is the small bar over a headline that is the top of the list, in the `ScrollView`; the
+  its own. Home's bar is the small bar over a headline that is the top of the list, the list's header; the
   headline's height drives the collapse and the snap (**checked**: `HeadlineLaidOut` and `collapseAt` in Home's
   `program.ts`; `motion.md`, "Home's top app bar and its FAB"). Whether the search bar keeps the headline, and
   what then becomes of the collapse and the snap, is to decide; it may change Home's program.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
 import { createElement, Fragment } from 'react'
-import { memoized, type View } from './tea-react.ts'
+import { memoized, memoizedValue, type View } from './tea-react.ts'
 import { messagesSentBy, viewsDrawnAgain } from './view.test_support.ts'
 
 type Part = Readonly<{ text: string; tap: string }>
@@ -58,5 +58,34 @@ describe('memoized', () => {
       { _tag: 'Left', message: 'left tapped' },
       { _tag: 'Right', message: 'right tapped' },
     ])
+  })
+})
+
+describe('memoizedValue', () => {
+  const made: Array<Part> = []
+  const tapOf = memoizedValue<Part, string, Readonly<{ tap: () => void }>>((model, dispatch) => {
+    made.push(model)
+    return { tap: () => dispatch(model.tap) }
+  })
+  const dispatch = (_message: string) => {}
+
+  test('is the very same value for the same model and dispatch, made once', () => {
+    made.length = 0
+    expect(tapOf(first.left, dispatch)).toBe(tapOf(first.left, dispatch))
+    expect(made).toEqual([first.left])
+  })
+
+  test('is made again for a new model, even an equal one', () => {
+    const copy = { ...first.left }
+    expect(tapOf(copy, dispatch)).not.toBe(tapOf(first.left, dispatch))
+  })
+
+  test('is made again for a new dispatch, and sends through it', () => {
+    const sent: Array<string> = []
+    const before = tapOf(first.right, dispatch)
+    const after = tapOf(first.right, (message) => sent.push(message))
+    expect(after).not.toBe(before)
+    after.tap()
+    expect(sent).toEqual(['right tapped'])
   })
 })

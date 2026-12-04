@@ -125,7 +125,9 @@ The frames do not see the JavaScript, which draws before a frame mounts what it 
 larger part, and a draw that makes no frame late still shows late. A scratch build, never committed, times it in
 `#libs/tea-react/renderer.ts`: the view given to `Draw` is wrapped in one that reads `performance.now()`, calls the
 view, and returns what it drew inside a component whose layout effect logs the time since
-(`adb logcat -s ReactNativeJS`). That is React's render and Fabric's commit and layout, for each state drawn.
+(`adb logcat -s ReactNativeJS`). That is React's render and Fabric's commit and layout, for each state drawn. A
+`setTimeout` of 0, set as the view is called, logs when the draw's task ends; a number on each draw tells apart the
+logs of draws that follow each other.
 
 ### The lowest Android
 

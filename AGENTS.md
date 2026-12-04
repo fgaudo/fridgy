@@ -204,11 +204,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): a
   screen 600dp wide or more, where Android ignores the portrait lock, and more than 200 products. The screen has its
   step in `ROADMAP.md`.
-- Home costs by the row, whatever is on screen (`docs/motion.md`, "The app's opening" and "A draw of Home"). The
-  app's opening draws and mounts every row while the screen stands still: about 0.2 s with 26 products, 0.5 s with
-  100, 0.9 s with 200. A draw of Home whose list changed costs by the row too, as at each tick of the list's clock,
-  every 30 seconds while a product expires, and as Home is shown again: 150 to 195 ms of JavaScript with 200
-  products. `ROADMAP.md`, "Home's rows in a FlashList".
+- A fast fling of Home with 200 products loses 1.1 to 1.7% of its frames on a phone, most of them to the product's
+  disc, where 0.5% is asked (`docs/motion.md`, "Home's rows", decision 6). The opening and a draw of Home cost by
+  the rows near the screen, whatever the count. `ROADMAP.md`, "The product's disc costs most of a row".
 - Home's FAB keeps its label at times while the list is swiped, where `docs/motion.md` says it is the icon alone
   from the drag to the end of the momentum: seen by the owner on a phone, and not reproduced. `ROADMAP.md`, "The
   FAB stays extended during a swipe".

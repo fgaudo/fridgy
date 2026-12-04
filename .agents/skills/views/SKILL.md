@@ -19,9 +19,10 @@ app, and it forbids neither:
   its dispatch ("Children's views", in "Composition"): a child's model is the same object while the child keeps
   its state, and `Tea.forwardTo` gives the same dispatch in every draw. Every view a parent draws with a child's
   model is declared through `memoized` (`#libs/tea-react/tea-react.ts`), which draws it in a `React.memo`: a
-  page's view, `Products.list` and `Products.snackbar`, the fridge's, the date's `result` and `keypad`. What a
+  page's view, `Products.emptyState` and `Products.snackbar`, the fridge's, the date's `result` and `keypad`. What a
   parent reads of a child as values, as Products' `selectionBar` and `subtitle`, is computed at each draw of the
-  parent. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
+  parent. What it gives a widget that compares it by identity, as Home's list its rows and the function that draws
+  one (Products' `rows`), is made through `memoizedValue`: the same value while the model and the dispatch are. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
   in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
   `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
 - **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus. It is a component of

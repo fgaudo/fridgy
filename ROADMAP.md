@@ -9,41 +9,19 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-These come from what Home costs by the row (`docs/motion.md`, "Home under the page over it"), and from the design
-of its list ("Home's rows in a list", 4 December 2026), tried on a phone in scratch builds that were not kept.
+These come from what Home's rows cost (`docs/motion.md`, "Home's rows"), measured on a phone on 4 December 2026.
 Where a step says "to check", nothing did.
 
-- **Home's rows in a FlashList.** Opus 5.5, `high`: code that keeps invariants, the rows' motion and the bar's
-  scroll. Depends on no other step. What is built is `docs/motion.md`, "Home's rows in a list", its nine decisions;
-  "The rows in a list" and the facts after it tell what a scratch build of them did, and how it was measured. In
-  the code:
-  - Home's view draws a `FlashList` in its `ScrollView`'s place, as About's view draws its own: the scroll's props
-    as they are, `maintainVisibleContentPosition={{ disabled: true }}`, the headline as its `ListHeaderComponent`,
-    and the rows' 96dp of bottom padding as its content's.
-  - Products gives its rows in place of its memoized `list`: the products as the list's data, the key of one, and
-    the function that draws one, in an object that is the same while Products' model is the same one. A `WeakMap`
-    by the model did in the scratch build. `#libs/tea-react/tea-react.ts` has `memoized` for a view and nothing
-    for a value: what keeps the object is written there, with its test. The empty state is a memoized view of its
-    own, drawn by Home in a layer under the list, hidden with the list under the open menu.
-  - A row keeps its `key`, and takes the list's fade as its `exiting` unless it is leaving. The rows' 480dp and
-    their centering move to the row: the list is as wide as the screen, for the headline's color.
-  - Home's check that a step draws Products' views again only when it changes Products' state (`viewsDrawnAgain`,
-    in its `program.test.ts`) holds for the rows' object too.
+- **Home's list, felt on a phone.** The owner, no model. Depends on no other step: Home's rows are a FlashList
+  (`docs/motion.md`, "Home's rows"), measured on the Galaxy S21 on 4 December 2026, and every motion seen on the
+  emulator. The phone has a release signed with the debug key and 200 products. Done when the owner has felt the
+  list's scroll, and "The list on the phone" in `docs/motion.md` says so.
 
-  To check, which the design did not ("Not yet seen" in `docs/motion.md`): TalkBack over the rows, past those
-  mounted, and over the empty state under an empty list; a list emptied while it is scrolled; the rows 480dp wide
-  under a headline that reaches both edges, on the emulator 640dp wide; the list on `minSdkVersion`'s image.
-  Done when the rows are the list, and each motion of "Home's rows" is seen on the emulator in a build that slows
-  it, the rows under a closing row rising in step; with 200 products on a phone the opening, a tick of the clock
-  and a fast fling are measured as the design's were, and are no worse (130 to 150 ms and no frame over 34 ms; 15
-  to 17 ms; 0.4 to 1.7% of the frames late); the owner has felt the list's scroll on a phone; `docs/motion.md`
-  tells the list as what is drawn, "Home's rows" and the design made one; `AGENTS.md`'s known gap on what Home
-  costs, and the `android-release` skill's row on how many products, say what holds then.
-
-- **The product's disc costs most of a row.** Opus 5.5, `high`: what in it costs is not known. Depends on the
-  list above: with it the disc is paid as a row nears the screen, and what it costs is seen in the scroll. A fast
-  fling of the list with 200 products lost 0.4 to 1.7% of its frames, and 0.3% with the rows drawn without their
-  disc (`docs/motion.md`, "A fling", 4 December 2026). With every row mounted at once, as before the list, the
+- **The product's disc costs most of a row.** Opus 5.5, `high`: what in it costs is not known. Depends on no
+  other step: the rows are a list, so the disc is paid as a row nears the screen, and what it costs is seen in the
+  scroll. A fast fling of the list with 200 products lost 0.4 to 1.7% of its frames in scratch builds, 1.1 to 1.6%
+  as drawn, and 0.3% with the rows drawn without their disc (`docs/motion.md`, "A fling" and "The list on the
+  phone", 4 December 2026). With every row mounted at once, as before the list, the
   JavaScript and the frame of the opening together took about 900 ms, and 440 to 480 ms without the disc: of the
   frame alone, 345 to 415 ms against 90 ("What a row costs"). To check first, by scratch builds: the ring, which
   is an SVG (`Svg` and two `Circle`s on each disc with a ring, `#material/product-disc.tsx`), and the month's name,

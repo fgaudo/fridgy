@@ -1,8 +1,9 @@
 import type { Dispatch } from '@fgaudo/effect-tea'
+import type { ListRenderItem } from '@shopify/flash-list'
 import type * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
-import { Fragment, type Key, type ReactNode } from 'react'
+import type { Key, ReactNode } from 'react'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated, {
@@ -13,7 +14,7 @@ import Animated, {
   LinearTransition,
   withTiming,
 } from 'react-native-reanimated'
-import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
+import { type Handlers, handlers, memoized, memoizedValue, type View } from '#libs/tea-react/tea-react.ts'
 import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
 import { iconButton as drawIconButton } from '#material/icon-button.tsx'
 import { takesOrOff } from '#material/press.ts'
@@ -28,7 +29,8 @@ import type { ProductStatus } from './status.ts'
 type Look = 'Plain' | 'Error'
 
 const styles = StyleSheet.create({
-  row: { overflow: 'hidden', backgroundColor: color.surface },
+  // At most 480dp wide, centered: the list is as wide as the screen, for the headline's color.
+  row: { width: '100%', maxWidth: 480, alignSelf: 'center', overflow: 'hidden', backgroundColor: color.surface },
   selectedLayer: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   rowClosed: { height: 0, opacity: 0 },
   item: {
@@ -44,11 +46,7 @@ const styles = StyleSheet.create({
   headline: { ...type.bodyLarge },
   supporting: { ...type.bodyMedium },
   snackbar: { width: '100%', maxWidth: 480 },
-  emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
-  // At most 480dp wide, centered.
-  rows: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  list: { paddingBottom: 96 },
 })
 
 /**
@@ -174,6 +172,10 @@ const item = (
     key={key}
     {...(presence === 'Leaving' ? { layout: rowMotion.leaving } : rowMotion.staying[settling])}
     {...(presence === 'Arriving' ? { entering: rowMotion.arriving } : {})}
+    {
+      // The list's fade, row by row. A row leaving is closed already.
+      ...(presence === 'Leaving' ? {} : { exiting: fadingOut })
+    }
     style={[styles.row, presence === 'Leaving' ? styles.rowClosed : undefined]}
   >
     {/* Under the item: Android draws the ripple as the item's background. */}
@@ -337,7 +339,7 @@ export const snackbar: View<Model, Message> = memoized((model, dispatch) =>
 )
 
 /** Material's empty state, fading out of the list's place. */
-const emptyState = (key: string, kind: Kind, icon: string, title: string, text: string) => (
+const fadingEmptyState = (key: string, kind: Kind, icon: string, title: string, text: string) => (
   <Animated.View key={key} exiting={fadingOut} style={styles.emptyState}>
     {drawEmptyState({ kind, icon, title, text })}
   </Animated.View>
@@ -350,29 +352,15 @@ const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
 export const subtitle = (model: Model): string | undefined =>
   model.list._tag === 'Available' ? subtitleOf(model.list) : undefined
 
-/** The rows of the list, which fade over the empty state as the last of them leave. */
-const rows = (list: Data.TaggedEnum.Value<ListModel, 'Available'>, events: Handlers<Message>) => (
-  <Animated.View key='list' exiting={fadingOut} style={styles.list}>
-    {list.products.map((product) => {
-      switch (product._tag) {
-        case 'Valid':
-          return validItem(product, list.settling, list.maybeLongPressDelay, events)
-        case 'Invalid':
-          return invalidItem(product, list.settling, list.maybeLongPressDelay, events)
-      }
-    })}
-  </Animated.View>
-)
-
 const missing = (list: ListModel) => {
   switch (list._tag) {
     case 'Initial':
     case 'Available':
       return null
     case 'Error':
-      return emptyState('error', 'Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
+      return fadingEmptyState('error', 'Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
     case 'Empty':
-      return emptyState(
+      return fadingEmptyState(
         'empty',
         'Missing',
         'kitchen',
@@ -382,17 +370,40 @@ const missing = (list: ListModel) => {
   }
 }
 
+/** Why there is no list, in a layer under it: what fades out of the list's place stays under the rows put back. */
+export const emptyState: View<Model, Message> = memoized((model) => missing(model.list))
+
+/** What Home's list is given of the rows: the products, the key of each, and what draws one. */
+type Rows = Readonly<{
+  data: ReadonlyArray<ProductModel>
+  keyExtractor: (product: ProductModel) => string
+  renderItem: ListRenderItem<ProductModel>
+}>
+
+const keyOf = (product: ProductModel) => `${product.id}`
+
+const noRows: ReadonlyArray<ProductModel> = []
+
 /**
- * The list, or why there is none. Each is a layer, the list over the empty state: what leaves stays in its layer,
- * over or under what takes its place.
+ * The rows, the very same object while the model is the same one: the list draws a row again only for a new item or
+ * a new function. A row keeps its product's key, so that it is drawn anew in a cell given to another product.
  */
-export const list: View<Model, Message> = memoized((model, dispatch) => (
-  <Fragment>
-    <Box key='missing' collapsable={false} pointerEvents='box-none' style={styles.emptyLayer}>
-      {missing(model.list)}
-    </Box>
-    <Box key='rows' collapsable={false} style={styles.rows}>
-      {model.list._tag === 'Available' ? rows(model.list, handlers(dispatch)) : null}
-    </Box>
-  </Fragment>
-))
+export const rows = memoizedValue<Model, Message, Rows>((model, dispatch): Rows => {
+  const { list } = model
+  if (list._tag !== 'Available') {
+    return { data: noRows, keyExtractor: keyOf, renderItem: () => null }
+  }
+  const events = handlers(dispatch)
+  return {
+    data: list.products,
+    keyExtractor: keyOf,
+    renderItem: ({ item: product }) => {
+      switch (product._tag) {
+        case 'Valid':
+          return validItem(product, list.settling, list.maybeLongPressDelay, events)
+        case 'Invalid':
+          return invalidItem(product, list.settling, list.maybeLongPressDelay, events)
+      }
+    },
+  }
+})

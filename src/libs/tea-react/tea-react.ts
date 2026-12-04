@@ -27,3 +27,23 @@ export const memoized = <Model, Message>(view: View<Model, Message>): View<Model
   )
   return (model, dispatch) => createElement(Drawn, { model, dispatch })
 }
+
+/**
+ * What `of` makes of a model, made again only when its model or its dispatch is a new one: the very same value
+ * otherwise. For what a view gives a widget that compares it by identity, as a list its data and the function that
+ * draws an item. A model is kept only while something else holds it.
+ */
+export const memoizedValue = <Model extends object, Message, A>(
+  of: (model: Model, dispatch: Tea.Dispatch<Message>) => A,
+): (model: Model, dispatch: Tea.Dispatch<Message>) => A => {
+  const made = new WeakMap<Model, Readonly<{ dispatch: Tea.Dispatch<Message>; value: A }>>()
+  return (model, dispatch) => {
+    const last = made.get(model)
+    if (last !== undefined && last.dispatch === dispatch) {
+      return last.value
+    }
+    const value = of(model, dispatch)
+    made.set(model, { dispatch, value })
+    return value
+  }
+}

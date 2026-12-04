@@ -277,8 +277,10 @@ describe('Home update', () => {
 })
 
 // The library keeps the child's model while the child keeps its very same state: a state of Home's own, as a step of
-// the bar's fade or the menu, draws none of the rows. A list keyed anew is mounted anew, its rows with it.
-test('a step draws the list and the snackbar again only when it changes the state of the products, or keys the list anew', () => {
+// the bar's fade or the menu, draws neither the empty state nor the snackbar, and gives the list the very same rows,
+// which it then draws none of. A list keyed anew is mounted anew, its rows with it.
+test('a step draws the empty state and the snackbar again, and gives the list new rows, only when it changes the state of the products', () => {
+  const toProducts = Tea.forwardTo<Message, 'Products'>(() => {}, 'Products')
   assertProperty([state, message], (before, msg) => {
     fc.pre(!cannotArrive(msg, before))
     const result = outcome(msg, before)
@@ -286,11 +288,12 @@ test('a step draws the list and the snackbar again only when it changes the stat
     if (result.rejected) return false
     const [was, is] = [makeModel(before), makeModel(result.after)]
     const isChanged = Opt.getOrThrow(result.after.children.Products) !== Opt.getOrThrow(before.children.Products)
-    const drawn = viewsDrawnAgain(view, was, is, { list: ProductsView.list, snackbar: ProductsView.snackbar })
-    expect(drawn).toEqual([
-      ...(isChanged || is.listKey !== was.listKey ? ['list'] : []),
-      ...(isChanged ? ['snackbar'] : []),
-    ])
+    const drawn = viewsDrawnAgain(view, was, is, {
+      emptyState: ProductsView.emptyState,
+      snackbar: ProductsView.snackbar,
+    })
+    expect(drawn).toEqual(isChanged ? ['emptyState', 'snackbar'] : [])
+    expect(ProductsView.rows(is.products, toProducts) === ProductsView.rows(was.products, toProducts)).toBe(!isChanged)
     return true
   })
 })
