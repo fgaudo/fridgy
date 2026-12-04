@@ -14,7 +14,16 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside the bars.
   frame: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 32, paddingBottom: 32, gap: 16 },
+  // At most 480dp wide, centered.
+  content: {
+    width: '100%',
+    maxWidth: 480 + 2 * 16,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 32,
+    paddingBottom: 32,
+    gap: 16,
+  },
   intro: { gap: 16 },
   header: { alignItems: 'center', gap: 8, paddingVertical: 16 },
   appName: { ...type.headlineMedium, marginTop: 8, color: color.onSurface },
@@ -107,7 +116,6 @@ export const view: View<Model, Message> = (model, dispatch) => {
         <FlatList
           contentContainerStyle={styles.content}
           scrollEventThrottle={16}
-          overScrollMode='never'
           onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
           data={model.licenses._tag === 'Loading' ? [] : model.licenses.cards}
           keyExtractor={(licenseCard) => licenseCard.key}

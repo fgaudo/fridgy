@@ -20,4 +20,7 @@ export const easing = {
   legacyDecelerate: [0, 0, 0.2, 1],
   legacyAccelerate: [0.4, 0, 1, 1],
   linear: [0, 0, 1, 1],
+  // Not a token: Compose's medium and large top app bars fade their small title in by it, so that it shows late
+  // (`TopTitleAlphaEasing`, `AppBar.kt` in androidx, read on 4 December 2026).
+  topAppBarTitle: [0.8, 0, 0.8, 0.15],
 } as const satisfies Readonly<Record<string, CubicBezier>>

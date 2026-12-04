@@ -2,7 +2,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import * as Opt from 'effect/Option'
 import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
-import Animated, { Easing, FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
@@ -25,9 +25,11 @@ const styles = StyleSheet.create({
   headlineTitle: { ...type.headlineMediumEmphasized },
   headlineSubtitle: { ...type.labelLarge },
   scrim: { ...StyleSheet.absoluteFill, zIndex: 1 },
+  // Under the icon button that opens it, which is centered in the bar, however tall the font makes it.
   menu: {
     position: 'absolute',
-    top: 56,
+    top: '50%',
+    marginTop: 24,
     right: 4,
     zIndex: 2,
     minWidth: 112,
@@ -41,7 +43,16 @@ const styles = StyleSheet.create({
   menuItem: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingRight: 24 },
   menuItemText: { ...type.labelLarge, color: color.onSurface },
   // 16dp above the FAB. Its size never changes: a snackbar that leaves keeps its place in it.
-  snackbarLayer: { position: 'absolute', top: 0, right: 0, bottom: 88, left: 0, justifyContent: 'flex-end' },
+  snackbarLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 88,
+    left: 0,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
   fabSlot: { position: 'absolute', right: 0, bottom: 16 },
   fab: {
     marginRight: 16,
@@ -55,13 +66,13 @@ const styles = StyleSheet.create({
 })
 
 // The curves of Compose's medium top app bar: its small title shows late, its color darkens early.
-const titleAlpha = Easing.bezier(0.8, 0, 0.8, 0.15).factory()
+const titleAlpha = easing.topAppBarTitle.factory()
 
-const containerAlpha = Easing.bezier(0.4, 0, 1, 1).factory()
+const containerAlpha = easing.legacyAccelerate.factory()
 
 // The headline's top is cut by the list's edge from the first pixel: it is gone, quickly at first, by half the
 // collapse, so that little of it is seen cut.
-const headlineFade = Easing.bezier(0, 0, 0, 1).factory()
+const headlineFade = easing.standardDecelerate.factory()
 
 const headlineAlpha = (collapse: number) => 1 - headlineFade(Math.min(collapse * 2, 1))
 
@@ -106,12 +117,15 @@ const menuExiting = new Keyframe({
   100: { opacity: 0, transform: [{ scale: 0.8 }], easing: easing.emphasizedAccelerate },
 }).duration(duration.short4)
 
-/** Material's menu, under the bar's trailing icon button; a tap anywhere else closes it. */
+/** What closes the menu: a tap anywhere but on it. */
+const scrim = (menu: Model['menu'], { on }: Handlers<Message>) =>
+  menu._tag === 'Open' ? <Touchable accessible={false} style={styles.scrim} onPress={on(menu.close)} /> : null
+
+/** Material's menu, under the bar's trailing icon button: drawn in the bar, whose height it follows. */
 const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
   menu._tag === 'Open'
-    ? [
-      <Touchable key='scrim' accessible={false} style={styles.scrim} onPress={on(menu.close)} />,
-      <Animated.View key='menu' entering={menuEntering} exiting={menuExiting} style={styles.menu}>
+    ? (
+      <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
         <Touchable
           accessibilityRole='menuitem'
           androidRipple={{ color: pressed.onSurface }}
@@ -121,9 +135,9 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
           {icon('info', color.onSurfaceVariant)}
           <Text style={styles.menuItemText}>About</Text>
         </Touchable>
-      </Animated.View>,
-    ]
-    : []
+      </Animated.View>
+    )
+    : null
 
 /**
  * The page: Material's medium top app bar over the products' list, and the FAB with the snackbar above it. The bar's
@@ -172,12 +186,12 @@ export const view: View<Model, Message> = (model, dispatch) => {
             containerColor: color.surface,
             layers: containerColor,
           })}
+          {menu(model.menu, events)}
         </Box>
         <ScrollView
           key={model.listKey}
           // Android scrolls to it whenever it changes. It changes only to where the list already rests.
           contentOffset={{ x: 0, y: model.rest }}
-          overScrollMode='never'
           scrollEnabled={model.menu._tag === 'Closed'}
           scrollEventThrottle={16}
           snapToOffsets={model.snap._tag === 'Snapping' ? model.snap.offsets : undefined}
@@ -206,7 +220,7 @@ export const view: View<Model, Message> = (model, dispatch) => {
         </ScrollView>
         <Box collapsable={false} pointerEvents='box-none' style={styles.snackbarLayer}>{snackbar}</Box>
         <Box style={styles.fabSlot}>{addButton(model, events)}</Box>
-        {menu(model.menu, events)}
+        {scrim(model.menu, events)}
       </Box>
     </SafeAreaView>
   )

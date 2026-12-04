@@ -12,34 +12,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. The views keep the rules of their own skill
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step.
-
-**Why.**
-
-- The small top app bar (`src/material/top-app-bar.tsx`) has `height: 64`. Home's holds a title and a subtitle that
-  grow with the font: 88dp of text at 200%. A box that holds text has a minimum height. Home's menu stands at
-  `top: 56`, under the bar's 64dp: it follows the bar's height.
-- `src/app/children/home/view.tsx` writes three curves as numbers. Two are tokens of `src/libs/material/easing.ts`
-  (`legacyAccelerate`, `standardDecelerate`); the third is the title's of Compose's top app bar, to be named there
-  with its source.
-- "At most 480dp wide, centered" holds for the name, the dock and the keypad only: not for Home's list, About's
-  content, the date's cluster (`room` in `add-products` and `edit-product`) and the snackbars.
-- `overScrollMode='never'` on Home's and About's lists, with no reason written: removed, or its reason goes to
-  `docs/motion.md`.
-- `HeldShown` in `add-products` gives three booleans (`hasName`, `canScan`, `canAdd`) that the view turns back into
-  `Held | Off`: `makeModel` gives the control, as the date's model does. Decided: a boolean the view turns back
-  into cases is a tag (the `views` skill, "The model decides, the view draws"); `isSelected` and `isAtTop` stand.
-- The bars of `add-products` and `edit-product` never take `surfaceContainer` when their column scrolls under them,
-  as the skill asks of every top app bar.
-
-**Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
-wider than a phone; the views' item is gone from "Known gaps".
-
-### 2. The text field's focus, and the colors of a selection
+### 1. The text field's focus, and the colors of a selection
 
 **Model and effort.** Opus 5.5, `medium`.
 
@@ -57,7 +30,7 @@ check on a phone). To check too: the field's text runs up to its trailing icon (
 **Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
 both schemes, on a phone.
 
-### 3. What TalkBack can reach
+### 2. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 
@@ -196,8 +169,8 @@ None of these holds the steps above up. One that waits for a step says so.
   above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
 
-- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 2, which bounds the content's
-  width. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
+- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Depends on no other step: every page's content is
+  at most 480dp wide, centered, as seen on the emulator 640dp wide on 4 December 2026. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
   ignores `screenOrientation="portrait"`, `resizeableActivity` and the aspect ratios on a screen whose smallest width
   is 600dp or more, with no opt-out (the `android-release` skill, "Supported screen sizes"; read in Android's
   documents on 4 December 2026, not tried): on a tablet or an unfolded phone the app fills the display, turns with

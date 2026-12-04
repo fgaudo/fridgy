@@ -24,6 +24,7 @@ import {
   keyboardInset,
   loading,
   message,
+  offset,
   outcome,
   saving,
   state,
@@ -151,6 +152,8 @@ describe('EditProduct update', () => {
         withheld: (msg, s) =>
           (msg._tag === 'NameTyped' && s.own.form._tag === 'Saving')
           || (makeModel(s)._tag === 'Loading' && msg._tag !== 'Closed' && msg._tag !== 'Expiration'),
+        // The view scrolls its column to its top, which changes nothing there.
+        inert: (msg, s) => msg._tag === 'Scrolled' && msg.offset <= 0 === s.own.isAtTop,
       })).toEqual([])
     }))
   })
@@ -247,6 +250,16 @@ describe('EditProduct update', () => {
           withOwn(before, { ...before.own, keyboardInset: inset }),
         ),
     )
+  })
+
+  test('a scroll keeps whether the column is at its top, and the very same state while that does not change', () => {
+    assertProperty([state, offset], (before, at) => {
+      const { after, commands, events } = step(Msg.Scrolled({ offset: at }), before)
+      const isAtTop = at <= 0
+      return (isAtTop !== before.own.isAtTop || after === before)
+        && Equal.equals(after, withOwn(before, { ...before.own, isAtTop })) && commands.length === 0
+        && events.length === 0
+    })
   })
 
   describe('the time', () => {
@@ -422,6 +435,13 @@ describe('the model', () => {
     assertProperty([state], (s) => makeModel(s).keyboardInset === s.own.keyboardInset)
   })
 
+  test('draws the fields with whether their column is at its top', () => {
+    assertProperty([state], (s) => {
+      const model = makeModel(s)
+      return model._tag === 'Loading' || model.isAtTop === s.own.isAtTop
+    })
+  })
+
   test('shows the name, the date\'s model and the snackbar\'s', () => {
     assertProperty([shown], (s) => {
       const model = makeModel(s)
@@ -477,6 +497,7 @@ describe('the model', () => {
         id,
         original,
         keyboardInset: 0,
+        isAtTop: true,
         form: { _tag: 'Editing', fields: { now, name } },
       }, {
         Expiration: {
@@ -562,6 +583,16 @@ test('the arbitrary states cover every state, with a snackbar and without', () =
 test('the arbitrary messages cover every message of the page', () => {
   const tags = new Set(fc.sample(message, 1_000).map((msg) => msg._tag))
   expect([...tags].sort()).toEqual(
-    ['Closed', 'FieldsReset', 'KeyboardMoved', 'NameCleared', 'NameTyped', 'SaveStarted', 'Saved', 'TimeChanged'],
+    [
+      'Closed',
+      'FieldsReset',
+      'KeyboardMoved',
+      'NameCleared',
+      'NameTyped',
+      'SaveStarted',
+      'Saved',
+      'Scrolled',
+      'TimeChanged',
+    ],
   )
 })

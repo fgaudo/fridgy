@@ -25,10 +25,25 @@ const styles = StyleSheet.create({
   name: { width: '100%', maxWidth: 480 + 2 * 16, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8 },
   // 16dp to 32dp between the name and the date: the spare height fills it first, then centers the two.
   spare: { flexGrow: 1, maxHeight: 16 },
-  room: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  room: {
+    width: '100%',
+    maxWidth: 480 + 2 * 16,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
   save: { flex: 1 },
-  // 16dp above the dock's buttons.
-  snackbar: { position: 'absolute', right: 16, bottom: dockedButtonsTop + 16, left: 16 },
+  // 16dp above the dock's buttons, at most 480dp wide, centered.
+  snackbarFrame: {
+    position: 'absolute',
+    right: 0,
+    bottom: dockedButtonsTop + 16,
+    left: 0,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  snackbar: { width: '100%', maxWidth: 480 },
 })
 
 /** Whether the fields take input, and with which controls; if not, whether the product is being saved. */
@@ -37,7 +52,7 @@ type Activity = Readonly<
 >
 
 /** The top app bar of Material's full-screen dialog: its close button and its title. */
-const appBar = (maybeClose: Opt.Option<Message>, dispatch: Tea.Dispatch<Message>) => (
+const appBar = (maybeClose: Opt.Option<Message>, isAtTop: boolean, dispatch: Tea.Dispatch<Message>) => (
   <Fragment key='bar'>
     {topAppBar({
       leading: iconButton({
@@ -47,6 +62,7 @@ const appBar = (maybeClose: Opt.Option<Message>, dispatch: Tea.Dispatch<Message>
         press: takesOrOff(Opt.map(maybeClose, handlers(dispatch).on)),
       }),
       title: topAppBarTitle('Edit product'),
+      containerColor: isAtTop ? color.surface : color.surfaceContainer,
     })}
   </Fragment>
 )
@@ -115,7 +131,13 @@ const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatc
 const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
   return [
-    <ScrollView key='fields' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
+    <ScrollView
+      key='fields'
+      keyboardShouldPersistTaps='handled'
+      scrollEventThrottle={16}
+      contentContainerStyle={styles.column}
+      onScroll={(event) => dispatch({ ...shown.scrolled, offset: event.nativeEvent.contentOffset.y })}
+    >
       <Box style={styles.form}>
         <Box style={styles.name}>{nameField(shown, activity, dispatch)}</Box>
         <Box style={styles.spare} />
@@ -138,13 +160,16 @@ const failureTexts: Readonly<Record<Failure, string>> = {
   ProductGone: 'This product no longer exists',
 }
 
-/** Material's snackbar 16dp above the docked buttons. */
-const snackbar = (shown: FieldsShown['snackbar']) =>
-  Opt.match(shown, {
-    onNone: () => null,
-    onSome: ({ id, notice, entrance }) =>
-      drawSnackbar({ id, text: failureTexts[notice], entrance, style: styles.snackbar }),
-  })
+/** Material's snackbar 16dp above the docked buttons. Its frame stays, for one that leaves. */
+const snackbar = (shown: FieldsShown['snackbar']) => (
+  <Box key='snackbar' collapsable={false} pointerEvents='box-none' style={styles.snackbarFrame}>
+    {Opt.match(shown, {
+      onNone: () => null,
+      onSome: ({ id, notice, entrance }) =>
+        drawSnackbar({ id, text: failureTexts[notice], entrance, style: styles.snackbar }),
+    })}
+  </Box>
+)
 
 /** Material's full-screen dialog, as a page over the one that opened it. */
 export const view: View<Model, Message> = (model, dispatch) =>
@@ -157,19 +182,19 @@ export const view: View<Model, Message> = (model, dispatch) =>
     children: (
       <Box style={styles.frame}>
         {Match.valueTags(model, {
-          Loading: ({ close }) => [appBar(Opt.some(close), dispatch)],
+          Loading: ({ close }) => [appBar(Opt.some(close), true, dispatch)],
           Editing: (editing) => [
-            appBar(Opt.some(editing.close), dispatch),
+            appBar(Opt.some(editing.close), editing.isAtTop, dispatch),
             ...fields(editing, { _tag: 'Editing', controls: editing }, dispatch),
             snackbar(editing.snackbar),
           ],
           Saving: (saving) => [
-            appBar(Opt.none(), dispatch),
+            appBar(Opt.none(), saving.isAtTop, dispatch),
             ...fields(saving, { _tag: 'Saving' }, dispatch),
             snackbar(saving.snackbar),
           ],
           Gone: (gone) => [
-            appBar(Opt.some(gone.close), dispatch),
+            appBar(Opt.some(gone.close), gone.isAtTop, dispatch),
             ...fields(gone, { _tag: 'Gone' }, dispatch),
             snackbar(gone.snackbar),
           ],

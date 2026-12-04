@@ -44,6 +44,9 @@ const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
 )
 
 /** How far the keyboard covers the page: down most often, otherwise as tall as a keyboard. */
+/** An offset of the column, in pixels from its top: above it as the column bounces, at it, or under it. */
+export const offset = fc.double({ min: -10, max: 10_000, noNaN: true })
+
 export const keyboardInset = fc.oneof({ arbitrary: fc.constant(0), weight: 3 }, fc.integer({ min: 120, max: 400 }))
 
 /**
@@ -73,6 +76,7 @@ const world: fc.Arbitrary<World> = fc.tuple(
     camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
     lookup,
     keyboardInset,
+    isAtTop: fc.boolean(),
   }),
   dated,
   SnackbarArbitrary.state(fc.constantFrom<Failure>('AddFailed', 'OrderNotKept')),
@@ -140,6 +144,7 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   ExpirationArbitrary.message.map((message): Message => ({ _tag: 'Expiration', message })),
   zoned.map((now) => Msg.TimeChanged({ now })),
   keyboardInset.map((inset) => Msg.KeyboardMoved({ inset })),
+  offset.map((at) => Msg.Scrolled({ offset: at })),
   fc.string().map((barcode) => Msg.Scanned({ barcode })),
   fc.tuple(barcode, outcome).map(([barcode, outcome]) => Msg.LookedUp({ barcode, outcome })),
   fc.boolean().map((succeeded) => Msg.Completed({ succeeded })),

@@ -5,7 +5,7 @@ import { color, type } from '#styles'
 // The insets of Compose's `TopAppBar` (`AppBar.kt`, read on 4 December 2026): 4dp at each end of the bar, and 4dp
 // around the title, which starts 16dp from the edge, or 56dp after a leading icon button.
 const styles = StyleSheet.create({
-  bar: { height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  bar: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   title: { flex: 1, paddingHorizontal: 4 },
   titleFirst: { flex: 1, paddingLeft: 12, paddingRight: 4 },
   titleText: { ...type.titleLargeEmphasized },
@@ -13,7 +13,7 @@ const styles = StyleSheet.create({
 })
 
 /**
- * Material's small top app bar, 64dp: an optional leading icon button, the title, and an optional trailing one. What is
+ * Material's small top app bar, 64dp, taller when its text grows with the font: an optional leading icon button, the title, and an optional trailing one. What is
  * drawn under them (`layers`) fills the bar, over its `containerColor`.
  */
 export const topAppBar = (

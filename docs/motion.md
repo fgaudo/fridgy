@@ -224,7 +224,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    lay it out again on every frame. It is drawn in the scroll's content, above the rows, in
    `headlineMediumEmphasized` with its subtitle. Android scrolls it out from under the bar's icons, on the UI
    thread. This is what Compose's medium bar does (`TwoRowsTopAppBar`): its lower row, with the large title, goes up
-   and out. The bar above the list is the small one, 64dp: its icons, and its title.
+   and out. The bar above the list is the small one, 64dp, or as tall as its title at a larger font: its icons, and its title.
 2. **The fades follow the finger, and the program draws them.** What the program decides by is whether the bar
    is collapsed: a new size of the list under a collapsed bar draws it anew (decision 3). The fades between the two shapes decide nothing: by "Who drives it" in
    the `views` skill they could be the platform's, on the UI thread. They are kept in the program because they
@@ -235,8 +235,8 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator). The
    fades also follow the scroll a frame or two late, since the program draws them: the quicker fade hides that too.
    The small title fades in
-   late, and the bar's color early, by the curves of Compose's bar (`cubic-bezier(0.8, 0, 0.8, 0.15)` and
-   `(0.4, 0, 1, 1)`). The collapse is held in twentieths. Each step draws Home again, so a whole collapse is at most
+   late, and the bar's color early, by the curves of Compose's bar (`easing.topAppBarTitle`, its `TopTitleAlphaEasing`, and
+   `easing.legacyAccelerate`, its `FastOutLinearInEasing`). The collapse is held in twentieths. Each step draws Home again, so a whole collapse is at most
    twenty frames, and a scroll outside the headline draws none.
 3. **The scroll reaches the program as About's does.** The view sends the offset on every scroll event, filling
    the model's `Scrolled`, and `update` keeps only the collapse: the state changes only when the collapse reaches

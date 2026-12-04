@@ -28,6 +28,7 @@ import {
   keyboardInset,
   lookingUp,
   message,
+  offset,
   scanning,
   state,
   type Whole,
@@ -168,7 +169,10 @@ describe('AddProducts update', () => {
         repeatable: (msg) =>
           msg._tag === 'Closed' || msg._tag === 'LinkPressed'
           || (msg._tag === 'Expiration' && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased')),
-        inert: (msg, s) => msg._tag === 'NameTyped' && msg.value === nameOf(s),
+        // The view scrolls its column to its top, which changes nothing there.
+        inert: (msg, s) =>
+          (msg._tag === 'NameTyped' && msg.value === nameOf(s))
+          || (msg._tag === 'Scrolled' && msg.offset <= 0 === s.own.isAtTop),
       })).toEqual([])
     }))
   })
@@ -402,6 +406,15 @@ describe('AddProducts update', () => {
     )
   })
 
+  test('a scroll keeps whether the column is at its top, and the very same state while that does not change', () => {
+    assertProperty([state, offset], (before, at) => {
+      const { after, commands, events } = step(Msg.Scrolled({ offset: at }), before)
+      const isAtTop = at <= 0
+      return (isAtTop !== before.own.isAtTop || after === before)
+        && Equal.equals(after.own, withOwn(before, { isAtTop })) && commands.length === 0 && events.length === 0
+    })
+  })
+
   // Under the fridge, the date already looks as it will once it has gone.
   test('the date takes input but while the page waits, when it is held', () => {
     assertProperty(
@@ -574,13 +587,13 @@ describe('AddProducts update', () => {
     })
 
     // Drawn on where they were, or where they will be once the page takes input again: nothing changes meanwhile.
-    test('under the scanner and while the page waits, says which of its controls are on', () => {
+    test('under the scanner and while the page waits, holds each of its controls that is on, and turns off the others', () => {
       assertProperty([fc.oneof(scanning, adding, acknowledging)], (s) => {
         const model = makeModel(s)
         return (model._tag === 'Scanning' || model._tag === 'Waiting')
-          && model.hasName === Opt.exists(s.own.maybeName, (name) => name !== '')
-          && model.canScan === (s.own.camera === 'Available')
-          && model.canAdd === Opt.isSome(describedOf(s))
+          && model.clearName === (Opt.exists(s.own.maybeName, (name) => name !== '') ? 'Held' : 'Off')
+          && model.scan === (s.own.camera === 'Available' ? 'Held' : 'Off')
+          && model.add === (Opt.isSome(describedOf(s)) ? 'Held' : 'Off')
           && (model._tag === 'Waiting') === isWaiting(s)
       })
     })
@@ -593,6 +606,8 @@ describe('AddProducts update', () => {
           ? Equal.equals(model, {
             _tag: 'LookingUp',
             keyboardInset: s.own.keyboardInset,
+            scrolled: { _tag: 'Scrolled' },
+            isAtTop: s.own.isAtTop,
             name: nameOf(s),
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
             date: Expiration.program.makeModel(dateOf(s)),
@@ -605,10 +620,11 @@ describe('AddProducts update', () => {
       })
     })
 
-    test('every state draws how far the page keeps clear of the keyboard, the name, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
+    test('every state draws how far the page keeps clear of the keyboard, whether its column is at its top, the name, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
         return model.keyboardInset === s.own.keyboardInset
+          && model.isAtTop === s.own.isAtTop
           && model.name === nameOf(s)
           && Equal.equals(model.date, Expiration.program.makeModel(dateOf(s)))
           && Equal.equals(model.fridge, Fridge.program.makeModel(fridgeOf(s)))

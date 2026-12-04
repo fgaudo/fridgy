@@ -49,6 +49,8 @@ export type State = Readonly<{
   original: Product.Product
   /** How far the keyboard covers the page's bottom, in dp, navigation bar included: the window is never resized. */
   keyboardInset: number
+  /** Whether the column is scrolled to its top, where the top app bar rests on the surface. */
+  isAtTop: boolean
   form: Form
 }>
 
@@ -74,6 +76,8 @@ type Own = Data.TaggedEnum<{
   SaveStarted: object
   /** The app bar's close button. */
   Closed: object
+  /** The column scrolled, to `offset` pixels from its top. */
+  Scrolled: { offset: number }
   // From subscriptions.
   TimeChanged: { now: DateTime.Zoned }
   /** The keyboard has come up, changed height or gone down. */
@@ -110,6 +114,10 @@ type PageShown = Readonly<{ keyboardInset: number }>
 
 /** What is drawn in every state but `Loading`: the fields, and the snackbar over them. */
 export type FieldsShown = Readonly<{
+  /** Filled by the column with its offset, at each scroll. */
+  scrolled: Readonly<{ _tag: 'Scrolled' }>
+  /** The top app bar takes the scrolled container's color away from the top. */
+  isAtTop: boolean
   name: string
   /** The date's toggles, digits and keypad. */
   expiration: Expiration.Model
@@ -251,7 +259,9 @@ const telling = (failure: Failure) => (state: State): Step => ({
 })
 
 export const program = withChildren(children).make({
-  init: ({ id, product }) => ({ state: { id, original: product, keyboardInset: 0, form: Form.Loading() } }),
+  init: ({ id, product }) => ({
+    state: { id, original: product, keyboardInset: 0, isAtTop: true, form: Form.Loading() },
+  }),
 
   update: (message, children) => (state) =>
     Match.valueTags(message, {
@@ -302,6 +312,12 @@ export const program = withChildren(children).make({
           : { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, now })) } },
 
       KeyboardMoved: ({ inset }): Step => ({ state: { ...state, keyboardInset: inset } }),
+
+      // An offset above the top is the column bouncing back to it.
+      Scrolled: ({ offset }): Step => {
+        const isAtTop = offset <= 0
+        return isAtTop === state.isAtTop ? { state } : { state: { ...state, isAtTop } }
+      },
 
       // Once saved, the page asks to be left: Home's list shows the change. Once there is nothing to save to, the
       // page says so, and is left when its snackbar is.
@@ -356,6 +372,8 @@ export const program = withChildren(children).make({
     const { fields } = state.form
     const shown = {
       keyboardInset,
+      scrolled: { _tag: 'Scrolled' } as const,
+      isAtTop: state.isAtTop,
       name: fields.name,
       expiration,
       snackbar: children.Snackbar(),

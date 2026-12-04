@@ -19,7 +19,7 @@ more, as typing or correcting a name does.
 One column, read from the top. It is the column of the page that edits a product (`edit-product.md`), with the
 name's supporting line, and "Scan" where that page has "Reset".
 
-1. **The app bar**, as today: 64dp, the close button, the title "Add products".
+1. **The app bar**, as today: 64dp, `surfaceContainer` once the column scrolls under it, the close button, the title "Add products".
 2. **The name's field**, with its supporting line under it.
 3. **"Expires on"** over the date, the days offered side by side.
 4. **The panel**: the digits as typed, and the keypad.

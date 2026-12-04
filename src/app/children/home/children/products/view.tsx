@@ -44,9 +44,11 @@ const styles = StyleSheet.create({
   itemText: { flex: 1 },
   headline: { ...type.bodyLarge },
   supporting: { ...type.bodyMedium },
-  snackbar: { marginHorizontal: 16 },
+  snackbar: { width: '100%', maxWidth: 480 },
   emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
+  // At most 480dp wide, centered.
+  rows: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   list: { paddingBottom: 96 },
 })
 
@@ -384,7 +386,7 @@ export const list = (model: Model, dispatch: Dispatch<Message>): ReactNode => (
     <Box key='missing' collapsable={false} pointerEvents='box-none' style={styles.emptyLayer}>
       {missing(model.list)}
     </Box>
-    <Box key='rows' collapsable={false}>
+    <Box key='rows' collapsable={false} style={styles.rows}>
       {model.list._tag === 'Available' ? rows(model.list, handlers(dispatch)) : null}
     </Box>
   </Fragment>

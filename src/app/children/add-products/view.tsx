@@ -34,7 +34,14 @@ const styles = StyleSheet.create({
   name: { width: '100%', maxWidth: 480 + 2 * 16, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8 },
   // 16dp to 32dp between the name and the date: the spare height fills it first, then centers the two.
   spare: { flexGrow: 1, maxHeight: 16 },
-  room: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  room: {
+    width: '100%',
+    maxWidth: 480 + 2 * 16,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
   // The supporting text, and after it the scan button's miniature, centered on its line.
   supportingLine: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingHorizontal: 16 },
   supporting: { ...type.bodySmall, flexShrink: 1, minHeight: 16, color: color.onSurfaceVariant },
@@ -55,8 +62,16 @@ const styles = StyleSheet.create({
   },
   cover: { ...StyleSheet.absoluteFill, opacity: 0, backgroundColor: color.surface },
   scannerHint: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 24 },
-  // 16dp above the dock's buttons.
-  snackbar: { position: 'absolute', right: 16, bottom: dockedButtonsTop + 16, left: 16 },
+  // 16dp above the dock's buttons, at most 480dp wide, centered.
+  snackbarFrame: {
+    position: 'absolute',
+    right: 0,
+    bottom: dockedButtonsTop + 16,
+    left: 0,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  snackbar: { width: '100%', maxWidth: 480 },
 })
 
 // The scanner rises opaque, then shows the camera.
@@ -77,8 +92,6 @@ const control = (maybeMessage: Opt.Option<Message>): Control =>
     onNone: () => offControl,
     onSome: (message): Control => ({ _tag: 'Takes', message }),
   })
-
-const heldIf = (isOn: boolean): Control => isOn ? { _tag: 'Held' } : offControl
 
 const press = (shown: Control, dispatch: Tea.Dispatch<Message>): Press =>
   shown._tag === 'Takes' ? takes(handlers(dispatch).on(shown.message)) : shown._tag === 'Held' ? held : off
@@ -110,11 +123,11 @@ const controlsOf = (model: Model): Controls =>
     Waiting: (held): Controls => heldControls(held),
   })
 
-const heldControls = ({ hasName, canAdd, canScan }: Model & { _tag: 'Scanning' | 'Waiting' }): Controls => ({
+const heldControls = ({ clearName, add, scan }: Model & { _tag: 'Scanning' | 'Waiting' }): Controls => ({
   close: { _tag: 'Held' },
-  field: { _tag: 'ReadOnly', clear: heldIf(hasName) },
-  add: heldIf(canAdd),
-  scan: heldIf(canScan),
+  field: { _tag: 'ReadOnly', clear: { _tag: clearName } },
+  add: { _tag: add },
+  scan: { _tag: scan },
 })
 
 /** The top app bar of Material's full-screen dialog: its leading icon button and its title. */
@@ -123,11 +136,13 @@ const appBar = (
   iconName: string,
   iconTitle: string,
   shown: Control,
+  isAtTop: boolean,
   dispatch: Tea.Dispatch<Message>,
 ) =>
   topAppBar({
     leading: iconButton({ icon: iconName, label: iconTitle, tint: 'onSurface', press: press(shown, dispatch) }),
     title: topAppBarTitle(title),
+    containerColor: isAtTop ? color.surface : color.surfaceContainer,
   })
 
 /** The field's supporting text. The line is there even when empty, so that a text appearing moves nothing. */
@@ -237,8 +252,14 @@ const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
 const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
   return [
-    <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, dispatch)}</Box>,
-    <ScrollView key='column' keyboardShouldPersistTaps='handled' contentContainerStyle={styles.column}>
+    <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, shown.isAtTop, dispatch)}</Box>,
+    <ScrollView
+      key='column'
+      keyboardShouldPersistTaps='handled'
+      scrollEventThrottle={16}
+      contentContainerStyle={styles.column}
+      onScroll={(event) => dispatch({ ...shown.scrolled, offset: event.nativeEvent.contentOffset.y })}
+    >
       <Box style={styles.form}>
         <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
         <Box style={styles.spare} />
@@ -261,7 +282,7 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
  */
 const scanner = (model: Model & { _tag: 'Scanning' }, dispatch: Tea.Dispatch<Message>) => (
   <Animated.View key='scanner' {...motion.fullScreenDialog} style={styles.dialog}>
-    {appBar('Scan barcode', 'close', 'Close', control(Opt.some(model.closeScanner)), dispatch)}
+    {appBar('Scan barcode', 'close', 'Close', control(Opt.some(model.closeScanner)), true, dispatch)}
     {model.camera === 'Available'
       ? [
         <Box key='camera' style={styles.scanner}>
@@ -287,13 +308,16 @@ const failureTexts: Readonly<Record<Failure, string>> = {
   OrderNotKept: 'Couldn\'t save the date order',
 }
 
-/** Material's snackbar 16dp above the dock. */
-const snackbar = (shown: SnackbarShown) =>
-  Opt.match(shown, {
-    onNone: () => null,
-    onSome: ({ id, notice, entrance }) =>
-      drawSnackbar({ id, text: failureTexts[notice], entrance, style: styles.snackbar }),
-  })
+/** Material's snackbar 16dp above the dock. Its frame stays, for one that leaves. */
+const snackbar = (shown: SnackbarShown) => (
+  <Box collapsable={false} pointerEvents='box-none' style={styles.snackbarFrame}>
+    {Opt.match(shown, {
+      onNone: () => null,
+      onSome: ({ id, notice, entrance }) =>
+        drawSnackbar({ id, text: failureTexts[notice], entrance, style: styles.snackbar }),
+    })}
+  </Box>
+)
 
 /** What the page keeps clear of, for a frame drawn over it: the snackbar's, which follows the dock. */
 const clearOf = (keyboardInset: number, content: ReactNode) =>

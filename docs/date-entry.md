@@ -22,7 +22,7 @@ reference and adrift on a taller screen.
 
 Both pages, read from the top:
 
-1. **The app bar**, as today: 64dp, the title "Add products" or "Edit product".
+1. **The app bar**, as today: 64dp, `surfaceContainer` once the column scrolls under it, the title "Add products" or "Edit product".
 2. **The name's field**, at the top of the column.
 3. **The cluster**, 16dp to 32dp under the name and 12dp over the panel.
 4. **The panel**: the digits as typed, the keypad, and the page's dock under it ("Add" and "Scan", or "Save" and "Reset").

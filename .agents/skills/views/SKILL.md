@@ -126,7 +126,9 @@ keypad, which types the date's digits and picks the order they are read in, and 
 colors (`primaryContainer` for what is merely missing, `errorContainer` for what could not be read), a
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
 `surfaceContainer` once the page scrolls under it, with the emphasized title. A page that is opened over another
-has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`.
+has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`;
+a bar holds text, so 64dp is its minimum height. A menu opened from a bar's icon button is drawn in the bar, under
+the button, and so follows the bar's height.
 A page is laid out for the reference screen, 320dp wide and 640dp between the system bars (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
 a large font makes it. Every size is Material's, the same on every screen: what does not fit the reference is
