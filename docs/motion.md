@@ -596,7 +596,8 @@ image at the real speed:
   layout effect. Its task ended 131 to 144 ms after the draw began, but in six runs where a second draw of Home
   came before it ended, at 213 to 242 ms. No frame of the app over 34 ms, but one of 44 ms in one run. A tick of
   the clock, three ticks: 15 to 18 ms. The flings of "A fling", three runs: 1.1 to 1.6% of the frames late, the
-  99th percentile 19 to 21 ms, the worst frame 36 to 42 ms, one missed vsync in all three.
+  99th percentile 19 to 21 ms, the worst frame 36 to 42 ms, one missed vsync in all three. The owner, on the same
+  phone and the same release, found the list's scroll good.
 - **The rows' motion (seen).** A row deleted in the middle of the list closed its place as it faded, its frame
   covering it from the bottom, and the row under it rose in step. Put back by "Undo", it opened from the top as it
   faded in, and the rows under it moved down in step.

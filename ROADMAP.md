@@ -12,11 +12,6 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from what Home's rows cost (`docs/motion.md`, "Home's rows"), measured on a phone on 4 December 2026.
 Where a step says "to check", nothing did.
 
-- **Home's list, felt on a phone.** The owner, no model. Depends on no other step: Home's rows are a FlashList
-  (`docs/motion.md`, "Home's rows"), measured on the Galaxy S21 on 4 December 2026, and every motion seen on the
-  emulator. The phone has a release signed with the debug key and 200 products. Done when the owner has felt the
-  list's scroll, and "The list on the phone" in `docs/motion.md` says so.
-
 - **The product's disc costs most of a row.** Opus 5.5, `high`: what in it costs is not known. Depends on no
   other step: the rows are a list, so the disc is paid as a row nears the screen, and what it costs is seen in the
   scroll. A fast fling of the list with 200 products lost 0.4 to 1.7% of its frames in scratch builds, 1.1 to 1.6%
