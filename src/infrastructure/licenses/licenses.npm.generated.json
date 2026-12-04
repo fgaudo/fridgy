@@ -55,6 +55,14 @@
         "name": "@react-native/virtualized-lists",
         "description": "Virtualized lists for React Native."
     },
+    "@shopify/flash-list@2.3.3": {
+        "licenses": "MIT",
+        "repository": "https://github.com/Shopify/flash-list",
+        "publisher": "shopify",
+        "copyright": "Copyright 2022-present, Shopify Inc.",
+        "name": "@shopify/flash-list",
+        "description": "FlashList is a more performant FlatList replacement"
+    },
     "base64-js@1.5.1": {
         "licenses": "MIT",
         "repository": "https://github.com/beatgammit/base64-js",

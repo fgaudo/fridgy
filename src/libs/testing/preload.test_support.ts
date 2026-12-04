@@ -3,7 +3,7 @@
 import { mock } from 'bun:test'
 import { createElement, type ReactNode } from 'react'
 
-type FlatListProps = Readonly<{
+type FlashListProps = Readonly<{
   data: ReadonlyArray<unknown>
   keyExtractor: (item: unknown) => string
   renderItem: (info: { item: unknown }) => ReactNode
@@ -14,14 +14,6 @@ mock.module('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   BackHandler: { addEventListener: () => ({ remove: () => {} }) },
   codegenNativeComponent: (name: string) => name,
-  // A scroll view of every item: the tests see all that the list could draw.
-  FlatList: ({ data, keyExtractor, renderItem, ListHeaderComponent, ...props }: FlatListProps) =>
-    createElement(
-      'ScrollView',
-      props,
-      ListHeaderComponent,
-      data.map((item) => createElement('View', { key: keyExtractor(item) }, renderItem({ item }))),
-    ),
   PlatformColor: (resource: string) => resource,
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
@@ -61,6 +53,17 @@ mock.module('react-native-reanimated', () => ({
   linear: () => ({}),
   withDelay: (_delay: number, animation: unknown) => animation,
   withTiming: (to: number) => to,
+}))
+
+mock.module('@shopify/flash-list', () => ({
+  // A scroll view of every item: the tests see all that the list could draw.
+  FlashList: ({ data, keyExtractor, renderItem, ListHeaderComponent, ...props }: FlashListProps) =>
+    createElement(
+      'ScrollView',
+      props,
+      ListHeaderComponent,
+      data.map((item) => createElement('View', { key: keyExtractor(item) }, renderItem({ item }))),
+    ),
 }))
 
 mock.module('react-native-gesture-handler', () => ({ Touchable: 'GestureHandler.Touchable' }))

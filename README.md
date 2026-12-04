@@ -31,6 +31,7 @@ leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md), the policy t
 | Motion                     | [Reanimated](https://docs.swmansion.com/react-native-reanimated/)'s layout animations                            |
 | Keyboard                   | [Keyboard Controller](https://kirillzyusko.github.io/react-native-keyboard-controller/), for the window's inset  |
 | Touch                      | [Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/)'s buttons, with Android's own ripple |
+| Long lists                 | [FlashList](https://shopify.github.io/flash-list/), which recycles its cells, for About's licenses               |
 | Bundler                    | Metro, with Babel                                                                                                |
 | Runtime, tests             | [Bun](https://bun.com), with [fast-check](https://fast-check.dev) for property tests                             |
 | Lint                       | [Biome](https://biomejs.dev), and [Oxlint](https://oxc.rs) for uses of deprecated APIs                           |

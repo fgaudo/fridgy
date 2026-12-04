@@ -368,9 +368,7 @@ token ×10), and at the real speed:
   phone is not measured.
 - **About's opening (measured).** On Vulkan, in a release, five openings each. The 142 license cards, all in a
   `ScrollView`, mounted in the first frame: one frame of 150 to 350 ms, felt as a tap that waits, before the page
-  rose. A `FlatList` with its default window (ten screens on each side) spread them over the entrance: three or
-  four frames of 25 to 35 ms. With a window of one screen on each side, the worst frame is 23 to 32 ms, and the
-  90th percentile 8 to 10 ms. A fast fling still finds the cards drawn.
+  rose. So they are a list that draws only what is near the screen ("About's list", below).
 - **The tests (verified).** `bun test` cannot load Reanimated. The preload (`libs/testing/preload.test_support.ts`)
   replaces it, as it replaces React Native: `Animated.View` becomes its name, and the builders become values that
   the tests ignore.
@@ -437,18 +435,24 @@ products. Each gesture was sent by `adb shell input swipe` three times, with `du
 - **The lag (seen).** The owner, on the same phone, saw no reason to change how the bar follows the scroll. So the
   scroll stays a message, and nothing moves to the UI thread.
 
-Measured on 2026-12-04, on the same phone, in a release signed with the debug key, on About from its top: four
-fast flings down, then four up, three times, by `adb shell input swipe`, with `dumpsys gfxinfo` reset before each
-run:
+Measured on 2026-12-04, on the same phone, in a release signed with the debug key, each run three times, by
+`adb shell input swipe`, with `dumpsys gfxinfo` reset before each. The flings: four fast ones down from About's
+top, then four up. The gentle gestures: slow drags, then light flings, stopping short of the top.
 
-- **About's batches (measured).** The list mounting up to ten cards at a time, React Native's default: 4.4 to
-  5.2% of the frames late, the 99th percentile 27 to 28 ms. Nearly every late frame was the UI thread's, which
-  creates the new cards' views. Two at a time: 2.5 to 3.2% late, 16 to 17 ms. One at a time: 1.0 to 1.35% late,
-  13 ms. No missed vsync in any run. Screen captures during longer flings, down and back to the top, found every
-  card drawn. Slow drags and gentle flings, one card a batch: 0.45 to 1.2% late, the 99th percentile 12 ms.
+- **About's list (measured).** React Native's `FlatList` mounts new cards in batches, ten by default, and the UI
+  thread, creating their views, missed the frame: on the flings, 4.4 to 5.2% of the frames late, the 99th
+  percentile 27 to 28 ms. One card a batch: 1.0 to 1.35% and 13 ms on the flings, 0.45 to 1.2% and 12 ms on the
+  gentle gestures. FlashList (`@shopify/flash-list`), which recycles the views of the cards that leave the
+  screen: 0.9 to 1.4% and 14 to 15 ms on the flings, 0.5 to 0.8% and 10 to 11 ms on the gentle gestures, which
+  the owner felt smoother. No missed vsync in any run. Screen captures during longer flings, down and back to the
+  top, found every card drawn.
+- **About's opening on the phone (measured).** Five openings and closings from Home, twice: with FlashList, 3.2
+  to 3.5% of the frames late, the worst 34 to 38 ms. With one card a batch of a `FlatList`, 3.9 to 4.0%, the
+  worst 44 to 46 ms.
 - **No wobble (seen).** Recordings frame by frame on the emulator (API 37, release, Vulkan) found no card moving
-  against a fast fling, and, in a slow drag at full resolution, no text moving within its card. The jolts the owner
-  felt on the phone with ten cards a batch were the late frames above, and fewer with one.
+  against a fast fling, and, in a slow drag at full resolution, no text moving within its card. The jolts the
+  owner felt on the phone were the late frames above. `maintainVisibleContentPosition`, tried on the `FlatList`,
+  changed nothing the owner saw.
 
 Not yet seen:
 

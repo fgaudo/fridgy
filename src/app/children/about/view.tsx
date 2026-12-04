@@ -1,6 +1,7 @@
+import { FlashList } from '@shopify/flash-list'
 import * as Opt from 'effect/Option'
 import type { ReactElement, ReactNode } from 'react'
-import { View as Box, FlatList, StyleSheet, Text } from 'react-native'
+import { View as Box, StyleSheet, Text } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
@@ -14,17 +15,11 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside the bars.
   frame: { flex: 1 },
-  // At most 480dp wide, centered.
-  content: {
-    width: '100%',
-    maxWidth: 480 + 2 * 16,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 32,
-    paddingBottom: 32,
-    gap: 16,
-  },
-  intro: { gap: 16 },
+  // At most 480dp wide, centered. The list lays its cells out itself: it takes no width and no gap from its content.
+  list: { width: '100%', maxWidth: 480 + 2 * 16, alignSelf: 'center' },
+  content: { paddingHorizontal: 16, paddingTop: 32, paddingBottom: 16 },
+  intro: { gap: 16, paddingBottom: 16 },
+  card: { paddingBottom: 16 },
   header: { alignItems: 'center', gap: 8, paddingVertical: 16 },
   appName: { ...type.headlineMedium, marginTop: 8, color: color.onSurface },
   version: { ...type.labelLarge, color: color.onSurfaceVariant },
@@ -101,7 +96,7 @@ const card = (on: On, card: LicenseCard): ReactNode => (
 
 /**
  * The page: Material's small top app bar over a scrolling column, the bar filled once the page scrolls under it.
- * The cards are a list that mounts only what is near the screen (`docs/motion.md`, "The frames").
+ * The cards are a list that recycles the views of the cards that leave the screen (`docs/motion.md`, "About's list").
  */
 export const view: View<Model, Message> = (model, dispatch) => {
   const { on } = handlers(dispatch)
@@ -113,17 +108,14 @@ export const view: View<Model, Message> = (model, dispatch) => {
           title: topAppBarTitle('About'),
           containerColor: model.isAtTop ? color.surface : color.surfaceContainer,
         })}
-        <FlatList
+        <FlashList
+          style={styles.list}
           contentContainerStyle={styles.content}
           scrollEventThrottle={16}
           onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
           data={model.licenses._tag === 'Loading' ? [] : model.licenses.cards}
           keyExtractor={(licenseCard) => licenseCard.key}
-          renderItem={({ item }) => card(on, item)}
-          // A screen above and below. The default, ten of each, still mounted most cards as the page rose.
-          windowSize={3}
-          // One card a batch: ten at once kept the UI thread past a frame (`docs/motion.md`, "About's batches").
-          maxToRenderPerBatch={1}
+          renderItem={({ item }) => <Box style={styles.card}>{card(on, item)}</Box>}
           ListHeaderComponent={intro(model, on)}
         />
       </Box>
