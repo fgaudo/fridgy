@@ -3,8 +3,8 @@ import { Touchable } from 'react-native-gesture-handler'
 import { color, icon, pressed, shape } from '#styles'
 import { type Press, touchableOf } from './press.ts'
 
-/** A role that an icon is drawn in, and whose state layer is the ripple under it. */
-export type ContentRole = keyof typeof color & keyof typeof pressed
+/** The role an icon is drawn in. Its state layer is the ripple. */
+type ContentRole = keyof typeof color & keyof typeof pressed
 
 const styles = StyleSheet.create({
   button: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
@@ -33,8 +33,8 @@ export const iconButton = (
 )
 
 /**
- * An icon button inside Material's circular indicator, which spins while what the button stops goes on. The icon is
- * 20dp, so that the indicator's 40dp leave it room.
+ * An icon button inside Material's circular indicator. The indicator spins while what the button stops goes on. The
+ * icon is 20dp, inside the indicator's 40dp.
  */
 export const busyIconButton = (
   { icon: name, label, tint, onPress }: Readonly<

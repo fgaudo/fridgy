@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type * as Data from 'effect/Data'
+import * as Match from 'effect/Match'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 import * as Day from '#libs/dates/day.ts'
@@ -7,18 +8,19 @@ import { color, icon, shape, type } from '#styles'
 /** How soon a product that has not expired is due: the disc's color (`docs/freshness.md`). */
 export type Urgency = 'Now' | 'Soon' | 'Later'
 
-/**
- * What a product's disc shows: its expiration day, colored by how soon it is due, or in the error's solid colors once
- * expired; an infinity sign when it has no expiration; a check once its row is selected; an icon in the error's
- * colors for stored data that is not a product.
- */
-export type Disc = Readonly<
-  | { _tag: 'Due'; urgency: Urgency; date: Day.Day }
-  | { _tag: 'Expired'; date: Day.Day }
-  | { _tag: 'Undated' }
-  | { _tag: 'Selected' }
-  | { _tag: 'Invalid' }
->
+/** What a product's disc shows. */
+export type Disc = Data.TaggedEnum<{
+  /** The expiration day, colored by how soon it is due. */
+  Due: Readonly<{ urgency: Urgency; date: Day.Day }>
+  /** The expiration day, in the error's solid colors. */
+  Expired: Readonly<{ date: Day.Day }>
+  /** An infinity sign: the product has no expiration. */
+  Undated: object
+  /** A check: its row is selected. */
+  Selected: object
+  /** An icon in the error's colors: stored data that is not a product. */
+  Invalid: object
+}>
 
 const RING_WIDTH = 3
 
@@ -47,21 +49,14 @@ const urgencies: Readonly<Record<Urgency, Readonly<{ disc: Colors; arc: ColorVal
   Later: { disc: { fill: color.freshContainer, text: color.onFreshContainer }, arc: color.fresh },
 }
 
-const colorsOf = (disc: Disc): Colors => {
-  switch (disc._tag) {
-    case 'Due':
-      return urgencies[disc.urgency].disc
-    // The error's solid role, louder than the container of a product about to expire.
-    case 'Expired':
-      return { fill: color.error, text: color.onError }
-    case 'Undated':
-      return { fill: color.surfaceContainerHighest, text: color.onSurface }
-    case 'Selected':
-      return { fill: color.primary, text: color.onPrimary }
-    case 'Invalid':
-      return { fill: color.errorContainer, text: color.onErrorContainer }
-  }
-}
+const colorsOf = Match.typeTags<Disc, Colors>()({
+  Due: ({ urgency }) => urgencies[urgency].disc,
+  // The error's solid role, louder than the container of a product about to expire.
+  Expired: () => ({ fill: color.error, text: color.onError }),
+  Undated: () => ({ fill: color.surfaceContainerHighest, text: color.onSurface }),
+  Selected: () => ({ fill: color.primary, text: color.onPrimary }),
+  Invalid: () => ({ fill: color.errorContainer, text: color.onErrorContainer }),
+})
 
 /** The day and month, at their size whatever the font, as an icon: the disc keeps its 40dp. */
 const day = (date: Day.Day, tint: ColorValue) => [
@@ -71,19 +66,14 @@ const day = (date: Day.Day, tint: ColorValue) => [
   </Text>,
 ]
 
-const face = (disc: Disc, tint: ColorValue): ReactNode => {
-  switch (disc._tag) {
-    case 'Due':
-    case 'Expired':
-      return day(disc.date, tint)
-    case 'Undated':
-      return <Text allowFontScaling={false} style={[type.titleMedium, { color: tint }]}>∞</Text>
-    case 'Selected':
-      return icon('check', tint)
-    case 'Invalid':
-      return icon('error', tint)
-  }
-}
+const face = (disc: Disc, tint: ColorValue) =>
+  Match.valueTags(disc, {
+    Due: ({ date }) => day(date, tint),
+    Expired: ({ date }) => day(date, tint),
+    Undated: () => <Text allowFontScaling={false} style={[type.titleMedium, { color: tint }]}>∞</Text>,
+    Selected: () => icon('check', tint),
+    Invalid: () => icon('error', tint),
+  })
 
 /** A product's disc, 40dp, as Material's list item draws its leading avatar. */
 export const productDisc = (disc: Disc) => {
@@ -123,7 +113,9 @@ const ring = (freshness: number, arc: ColorValue) => (
 export const productAvatar = (disc: Disc) => <Box style={styles.slot}>{productDisc(disc)}</Box>
 
 /** The avatar of a product due, ringed by the share of its time in the fridge still ahead (`freshness`, 0 to 1). */
-export const ringedProductAvatar = (urgency: Urgency, date: Day.Day, freshness: number) => (
+export const ringedProductAvatar = (
+  { urgency, date, freshness }: Readonly<{ urgency: Urgency; date: Day.Day; freshness: number }>,
+) => (
   <Box style={styles.slot}>
     {ring(freshness, urgencies[urgency].arc)}
     {productDisc({ _tag: 'Due', urgency, date })}

@@ -1,3 +1,4 @@
+import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import Animated, {
@@ -155,18 +156,12 @@ const announced = ({ name, maybeExpirationDate }: Product) =>
     })
   }`
 
-const discOf = (due: Due): Disc => {
-  switch (due._tag) {
-    case 'Never':
-      return { _tag: 'Undated' }
-    case 'Now':
-      return { _tag: 'Due', urgency: 'Now', date: due.expirationDate }
-    case 'Soon':
-      return { _tag: 'Due', urgency: 'Soon', date: due.expirationDate }
-    case 'Later':
-      return { _tag: 'Due', urgency: 'Later', date: due.expirationDate }
-  }
-}
+const discOf = Match.typeTags<Due, Disc>()({
+  Never: () => ({ _tag: 'Undated' }),
+  Now: ({ expirationDate }) => ({ _tag: 'Due', urgency: 'Now', date: expirationDate }),
+  Soon: ({ expirationDate }) => ({ _tag: 'Due', urgency: 'Soon', date: expirationDate }),
+  Later: ({ expirationDate }) => ({ _tag: 'Due', urgency: 'Later', date: expirationDate }),
+})
 
 /** A product's disc, as Home's list draws it, without its ring. */
 const disc = (due: Due) => (

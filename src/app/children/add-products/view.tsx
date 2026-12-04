@@ -7,7 +7,7 @@ import Animated, { Keyframe } from 'react-native-reanimated'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import CameraPreview from '#infrastructure/barcode-camera/BarcodeCameraPreviewNativeComponent.ts'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { button, buttonMiniature, dock } from '#material/button.tsx'
+import { button, buttonMiniature, dock, dockedButtonsTop } from '#material/button.tsx'
 import { busyIconButton, iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
 import { held, off, type Press, takes } from '#material/press.ts'
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   cover: { ...StyleSheet.absoluteFill, opacity: 0, backgroundColor: color.surface },
   scannerHint: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 24 },
   // 16dp above the dock's buttons.
-  snackbar: { position: 'absolute', right: 16, bottom: 12 + 56 + 16, left: 16 },
+  snackbar: { position: 'absolute', right: 16, bottom: dockedButtonsTop + 16, left: 16 },
 })
 
 // The scanner rises opaque, then shows the camera.

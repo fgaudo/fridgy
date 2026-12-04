@@ -75,8 +75,8 @@ when chosen). The model holds exactly what the view draws: a field no view reads
 - A page with a field keeps clear of the keyboard itself, so that what is docked at the bottom stays in sight.
   The window of an app drawn edge to edge is never resized, whatever `windowSoftInputMode` asks for. The page
   observes the platform's `Keyboard` (`src/infrastructure/keyboard`, the subscription keyed `keyboard`) and holds
-  how far it covers the window (`keyboardInset`), which is the `SafeAreaView`'s `paddingBottom`, on a `bottom` edge
-  in `maximum` mode. The inset is the window's own and covers the navigation bar, so the page keeps clear of the
+  how far it covers the window (`keyboardInset`), which `keyboardFrame` (`#material/keyboard-frame.tsx`) makes the
+  `SafeAreaView`'s `paddingBottom`, on a `bottom` edge in `maximum` mode. The inset is the window's own and covers the navigation bar, so the page keeps clear of the
   larger of the two, never of their sum. It is read from the window's insets, by
   `react-native-keyboard-controller`: React Native's own keyboard events come from the root view's layout passes,
   and a root view made anew, as an activity recreated gives, tells nothing of a keyboard that was up. The inset is
@@ -126,8 +126,8 @@ keypad, which types the date's digits and picks the order they are read in, and 
 colors (`primaryContainer` for what is merely missing, `errorContainer` for what could not be read), a
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
 `surfaceContainer` once the page scrolls under it, with the emphasized title. A page that is opened over another
-has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`. A page is laid out for the reference screen, 320dp wide and 640dp between the system bars
-(the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
+has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`.
+A page is laid out for the reference screen, 320dp wide and 640dp between the system bars (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
 a large font makes it. Every size is Material's, the same on every screen: what does not fit the reference is
 rethought, never shrunk under Material's sizes, and no control grows to fill a taller screen. The height a screen
@@ -162,8 +162,8 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
 - what can be pressed is Gesture Handler's `Touchable`, with its role (`accessibilityRole='button'`), its state
   (`accessibilityState={{ disabled, selected }}`), `disabled` while it takes nothing, and a ripple in the state layer
   of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is Material's 40dp circle, in
-  `#material/icon-button.tsx`). The ripple keeps its color when the press changes the look (a row selected, a day chosen): a new
-  color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
+  `#material/icon-button.tsx`). The ripple keeps its color when the press changes the look (a row selected, a day
+  chosen): a new color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`).
 

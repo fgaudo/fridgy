@@ -96,9 +96,9 @@ animates, for a look the platform already decides.
 
 Designed on 2026-10-30, after the pages and the menu, with the same decisions: the platform drives them, as
 Reanimated's layout animations on `transform` and `opacity`, with Material's tokens, instant under "Remove
-animations". Implemented in `src/app/children/add-products/view.tsx`, the snackbars also in
-`src/app/children/edit-product/view.tsx` and Home's (`src/app/children/home/view.tsx`, drawn by `Products`), each
-from the model of its page's child `Snackbar` (`src/app/programs/snackbar/`).
+animations". Implemented in `src/app/children/add-products/view.tsx`; the snackbars in `src/material/snackbar.tsx`,
+which AddProducts, EditProduct and Home (drawn by `Products`) place, each from the model of its page's child
+`Snackbar` (`src/app/programs/snackbar/`).
 
 ### What the web build did
 
@@ -124,8 +124,8 @@ from the model of its page's child `Snackbar` (`src/app/programs/snackbar/`).
    of the surface's color, over the camera and under the viewfinder's frame. It fades out on entering, after
    `medium4`, over `short4`, on the standard curve, and stays at opacity 0. It takes no touch.
 4. **The snackbar's motion is Material's, in `src/material/snackbar.tsx`**, which draws the snackbar of the three pages
-   that show one: an entering animation for each `entrance`, and one exiting. The snackbar is keyed by its `id`, never used
-   again, so the next one enters as the last one leaves, even when it tells the same.
+   that show one: an entering animation for each `entrance`, and one exiting. The snackbar is keyed by its `id`, never
+   used again, so the next one enters as the last one leaves, even when it tells the same.
 5. **A snackbar's ghost keeps its place.** A leaving element keeps its last frame in its parent. Home's snackbar
    stood in a column that it sized, above the FAB: as it left, the column shrank and the ghost would have dropped
    onto the FAB. Home now draws it at the bottom of a layer that ends 16dp above the FAB, whose size never changes.

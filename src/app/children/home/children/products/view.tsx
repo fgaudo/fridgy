@@ -63,11 +63,11 @@ const freshnessBadge = (status: ProductStatus): ReactNode => {
       return productAvatar({ _tag: 'Expired', date: status.expirationDate })
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
-      return ringedProductAvatar('Now', status.expirationDate, status.freshness)
+      return ringedProductAvatar({ urgency: 'Now', date: status.expirationDate, freshness: status.freshness })
     case 'ExpiringSoon':
-      return ringedProductAvatar('Soon', status.expirationDate, status.freshness)
+      return ringedProductAvatar({ urgency: 'Soon', date: status.expirationDate, freshness: status.freshness })
     case 'Fresh':
-      return ringedProductAvatar('Later', status.expirationDate, status.freshness)
+      return ringedProductAvatar({ urgency: 'Later', date: status.expirationDate, freshness: status.freshness })
   }
 }
 

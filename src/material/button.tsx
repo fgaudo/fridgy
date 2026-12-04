@@ -12,8 +12,8 @@ import { Touchable } from 'react-native-gesture-handler'
 import { color, icon as drawIcon, pressed, shape, type } from '#styles'
 import { type Press, touchableOf } from './press.ts'
 
-// Material's medium button, 56dp tall at least, so that a large font grows it, at a scale: its miniature is the
-// button, every size with it.
+// Material's medium button, at a scale. At 1 it is 56dp tall at least: a large font grows it. Its miniature is the
+// button scaled whole.
 const shapeAt = (scale: number) =>
   ({
     minHeight: 56 * scale,
@@ -33,12 +33,17 @@ const labelAt = (scale: number) =>
     fontWeight: type.labelLarge.fontWeight,
   }) as const
 
+const DOCK_PADDING = 12
+
+/** How far the dock's buttons reach above its bottom. What a page draws over the dock stands above that. */
+export const dockedButtonsTop = DOCK_PADDING + 56
+
 const styles = StyleSheet.create({
   button: shapeAt(1),
   label: labelAt(1),
-  // The dock under a page's keypad, on the panel's color, 12dp over and under its buttons, as Material's bottom app
-  // bar.
-  dock: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surfaceContainer },
+  // On the panel's color, 12dp over and under the buttons, as Material's bottom app bar. The 12dp above are the
+  // dock's: the keypad scrolls away under the keyboard.
+  dock: { paddingHorizontal: 16, paddingVertical: DOCK_PADDING, backgroundColor: color.surfaceContainer },
   docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
 })
 
@@ -46,7 +51,7 @@ const styles = StyleSheet.create({
  * The buttons of the app: Material's filled one, the tertiary's tonal one, and the outlined one, whose content is
  * `onSurfaceVariant` so that it reads apart from the keys above it.
  */
-export type Variant = 'Filled' | 'Tertiary' | 'Outlined'
+type Variant = 'Filled' | 'Tertiary' | 'Outlined'
 
 const looks = {
   Filled: { container: color.primary, content: 'onPrimary' },

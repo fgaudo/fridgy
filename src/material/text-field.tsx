@@ -1,3 +1,4 @@
+import type * as Data from 'effect/Data'
 import type { ReactNode } from 'react'
 import { View as Box, StyleSheet, Text, TextInput, type TextInputProps } from 'react-native'
 import { color, shape, type } from '#styles'
@@ -20,9 +21,11 @@ const styles = StyleSheet.create({
 })
 
 /** What a field does with what is typed: it takes it, it shows its text as it is, or it is disabled. */
-export type FieldState = Readonly<
-  { _tag: 'Editable'; onChangeText: (text: string) => void } | { _tag: 'ReadOnly' } | { _tag: 'Disabled' }
->
+export type FieldState = Data.TaggedEnum<{
+  Editable: Readonly<{ onChangeText: (text: string) => void }>
+  ReadOnly: object
+  Disabled: object
+}>
 
 /**
  * Material's outlined text field, on the surface: its label, the text it is given, and an optional trailing icon

@@ -37,7 +37,7 @@ const motion = {
 } as const
 
 /** Whether a snackbar is the first shown, or comes after another, which it waits for to leave. */
-export type Entrance = keyof typeof motion.entering
+type Entrance = keyof typeof motion.entering
 
 /**
  * Material's snackbar: its text, and an optional action. Drawn anew for each `id`, with its motion. Where it stands is

@@ -5,7 +5,7 @@ import { Fragment } from 'react'
 import { View as Box, ScrollView, StyleSheet } from 'react-native'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { button, dock } from '#material/button.tsx'
+import { button, dock, dockedButtonsTop } from '#material/button.tsx'
 import { iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
 import { held, takes, takesOrOff } from '#material/press.ts'
@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
   room: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
   save: { flex: 1 },
   // 16dp above the dock's buttons.
-  snackbar: { position: 'absolute', right: 16, bottom: 12 + 56 + 16, left: 16 },
+  snackbar: { position: 'absolute', right: 16, bottom: dockedButtonsTop + 16, left: 16 },
 })
 
 /** Whether the fields take input, and with which controls; if not, whether the product is being saved. */
