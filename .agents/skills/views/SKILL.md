@@ -127,8 +127,9 @@ colors (`primaryContainer` for what is merely missing, `errorContainer` for what
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
 `surfaceContainer` once the page scrolls under it, with the emphasized title. A page that is opened over another
 has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`;
-a bar holds text, so 64dp is its minimum height. A menu opened from a bar's icon button is drawn in the bar, under
-the button, and so follows the bar's height.
+a bar holds text, so 64dp is its minimum height. A menu opened from a bar's icon button is drawn in the bar's flow,
+its top 8dp above the bar's lower edge: under the button in a bar 64dp tall, and within the bar's bounds, which
+TalkBack needs ("Screen readers").
 A page is laid out for the reference screen, 320dp wide and 640dp between the system bars (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
 a large font makes it. Every size is Material's, the same on every screen: what does not fit the reference is
@@ -170,6 +171,40 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   chosen): a new color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`).
+
+## Screen readers
+
+Every control is reached and heard with TalkBack, and asked for with its gestures. How a view declares it:
+
+- a `Touchable` takes no name from the text it holds: it has its `accessibilityLabel`, the text it shows (Home's
+  menu item, "About"); without one TalkBack says "Unlabelled";
+- a gesture beyond the tap is an action, which TalkBack's double tap held asks for: `accessibilityActions` lists
+  `longpress` with what it does (`label: 'Select'`, `'Clear'`), and `onAccessibilityAction` sends its message by
+  `event.nativeEvent.actionName` (a product's row, the date's backspace). A key taken as the finger lands
+  (`onPressIn`) declares `activate` too, which its double tap asks for;
+- what appears is heard from a live region that stays, `accessibilityLiveRegion='polite'` with
+  `collapsable={false}`: Android announces a view added to one, or a text changed in it, and not a view that comes
+  as a live region itself, and Fabric flattens a box that only lays out, its live region with it. The frame that
+  holds a page's snackbar is one, the date's typed digits, and the fridge's announcement of the product added;
+- what lies under something open is hidden: its siblings take `importantForAccessibility='no-hide-descendants'`
+  while it is open (Home's bar, list, snackbar and FAB under the menu; AddProducts' page under the scanner), and a
+  scrim takes `importantForAccessibility='no'`, so TalkBack never lands on it. The back button closes what is open,
+  as Android's own menus;
+- a view drawn outside a parent's bounds is out of TalkBack's reach, even where a finger reaches it: Android
+  marks it not visible. Home's menu is in the bar's flow, and the bar gives back with its margin the height it adds;
+- a text field's name is its hint, never its `accessibilityLabel`, which TalkBack reads instead of the text typed:
+  `accessibilityHint` for a field with text ("Butter. Edit box. Name"), and the platform's hint, a `placeholder`
+  that is not drawn, for an empty one ("Name. Edit box"). The label drawn above is hidden from TalkBack
+  (`#material/text-field.tsx`);
+- a link in a sentence is a nested `Text` with `accessibilityRole='link'` and its `onPress`: TalkBack reaches it as
+  an item of its own ("Open Food Facts. Link"). Its touch target is the line, as WCAG 2.5.8 allows a link in a
+  sentence. A link alone on its line is 48dp tall to the touch, its margins giving back what its padding takes
+  (About's repository of a card);
+- a page that opens is heard where TalkBack's focus lands: its first control ("Close. Button") and the heading
+  after it, or the heading (About). A live region the page fills is heard too: the date's hint, on AddProducts.
+
+Seen with TalkBack 17, on API 37's image, on a debug build, on 4 December 2026 (the `android-release` skill, "The
+emulator").
 
 ## What is drawn once
 

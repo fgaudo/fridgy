@@ -186,8 +186,15 @@ const item = (
       ]}
     />
     <Touchable
+      accessibilityRole='button'
       accessibilityLabel={[headline, supporting, ...Opt.toArray(maybeNote)].join(', ')}
       accessibilityState={{ selected: selection.isSelected }}
+      // A screen reader asks for the long press as this action, its double tap held.
+      accessibilityActions={Opt.match(selection.maybeToggle, {
+        onNone: () => [],
+        onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
+      })}
+      onAccessibilityAction={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
       // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
       androidRipple={{ color: pressed.onSurface }}
       disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}

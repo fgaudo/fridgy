@@ -55,7 +55,9 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, trailing }: Prop
           borderColor: focused ? color.primary : looksEnabled ? color.outline : color.disabledContainer,
         }]}
       />
+      {/* A screen reader hears it from the field, after the text, as it hears Material's own field. */}
       <Text
+        importantForAccessibility='no'
         style={[styles.label, {
           color: focused ? color.primary : looksEnabled ? color.onSurfaceVariant : color.disabledContent,
         }]}
@@ -63,7 +65,11 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, trailing }: Prop
         {label}
       </Text>
       <TextInput
-        accessibilityLabel={label}
+        // The label as a screen reader's hint, which it reads after the text, and as the platform's, which it reads in
+        // an empty field. The label drawn above shows it: the platform's hint is not drawn.
+        accessibilityHint={label}
+        placeholder={label}
+        placeholderTextColor='transparent'
         value={value}
         editable={state._tag === 'Editable'}
         enterKeyHint={enterKeyHint}

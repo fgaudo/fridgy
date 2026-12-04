@@ -65,7 +65,7 @@ checked at. One that a user can reach and nothing checks is under "Known gaps" i
 | The font                    | 100% and 200%, on the reference                                                                                                             | "Supported screen sizes"     |
 | How many products           | no number is named: Home's frames were measured with 26 (`docs/motion.md`)                                                                  | not checked                  |
 | An activity recreated       | a change of the theme with a page open; the keyboard, after a change of the theme or of the font size; never with the scanner's camera open | "The emulator"               |
-| A screen reader             | nothing                                                                                                                                     | not checked                  |
+| A screen reader             | TalkBack, on the target's image, on the reference                                                                                           | "The emulator"               |
 | A screen wider than a phone | nothing: at 600dp or more the app is shown, and turns with the screen                                                                       | "Supported screen sizes"     |
 
 ## Supported Android versions
@@ -212,7 +212,45 @@ The pass, on both screens of "Supported screen sizes":
 - the scanner: its permission is asked on the first opening, a refusal says "Camera not available. Type the name",
   and a code held to the camera (the emulator's back camera is the host's webcam with
   `emulator -avd <avd> -camera-back webcam0`; a code shown on a phone's screen reads) closes it and names the
-  product.
+  product, and with TalkBack its attribution, "From Open Food Facts", is a link of its own (not yet tried: it is
+  drawn as About's links are, which TalkBack reaches);
+- with TalkBack, each page: every control heard with its role and name, the fields with their text and their name,
+  a product's row and the date's backspace with their held action ("Double-tap and hold to Select", "to Clear"),
+  the digits as they are typed, the product added, the snackbar's text and "Undo" as it appears, nothing under
+  Home's open menu and its item reached, each link of About and the 48dp of a card's repository (the `views` skill,
+  "Screen readers").
+
+TalkBack is driven from `adb` as a finger, through the emulator's console. Seen on API 37's image, TalkBack 17, on
+4 December 2026:
+
+- turned on with `adb shell settings put secure enabled_accessibility_services
+  com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService` and `settings put secure
+  accessibility_enabled 1` (an empty list and `0` turn it off). Grant it its notifications first
+  (`adb shell pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS`), or its
+  dialog asks at each start;
+- what it says is in the log once its developer settings (TalkBack's settings, "Advanced settings", "Developer
+  settings") have the log output level at "Verbose": `adb logcat | grep -o 'Speaking fragment text="[^"]*"'`.
+  "Display speech output", on the first page of its settings, writes it on screen too, in a window that takes the
+  touches of the bottom of the screen;
+- `uiautomator dump` turns TalkBack off and on again, and its focus is lost: read the screen with `screencap`, where
+  TalkBack draws its focus in green. `adb shell input tap` and `input swipe` reach the app past TalkBack at times:
+  a touch goes through the console, on the panel's coordinates, 0 to 32767 on each axis of the 1080x2400 panel, over
+  which the reference's 960x2178 is scaled by 2400/2178 and centered:
+
+```bash
+adb emu event send EV_ABS:ABS_MT_SLOT:0 EV_ABS:ABS_MT_TRACKING_ID:7 EV_ABS:ABS_MT_POSITION_X:16384 EV_ABS:ABS_MT_POSITION_Y:16384 EV_ABS:ABS_MT_PRESSURE:50 EV_KEY:BTN_TOUCH:1 EV_SYN:0:0
+```
+
+```bash
+adb emu event send EV_ABS:ABS_MT_PRESSURE:0 EV_ABS:ABS_MT_TRACKING_ID:-1 EV_KEY:BTN_TOUCH:0 EV_SYN:0:0
+```
+
+A touch and its lift explore what is under it; two, 50 ms apart, are the double tap that activates what has the
+focus, wherever they land; the second held 1.5 s is the held double tap. Moves (`ABS_MT_POSITION_X` alone, then
+`EV_SYN:0:0`) between them make a swipe: to the right, the next item;
+
+- a debug build's LogBox, the bar of warnings at the bottom, takes TalkBack's focus, and with it a press of the back
+  button: dismiss it, or judge the release.
 
 The app installs over a debug build only after `adb uninstall net.gaudo.fridgy`: the two are signed with the same
 key, but an install over an older schema fails on the first read, so start from a clean state anyway. The JavaScript's

@@ -201,9 +201,10 @@ not keep, a fact relied upon and never tried, a fault that stays. An item says w
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
-  products than the 26 Home's frames were measured with, the scanner open while its activity is recreated, a
-  screen reader, and a screen 600dp wide or more, where Android ignores the portrait lock. Each has its step in
-  `ROADMAP.md`.
+  products than the 26 Home's frames were measured with, the scanner open while its activity is recreated, and a
+  screen 600dp wide or more, where Android ignores the portrait lock. Each has its step in `ROADMAP.md`.
+- A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
+  TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - A debug build takes about five seconds on the emulator before its JavaScript runs; a release, a tenth of a
   second. The release has been run on the emulator only (API 37 and API 29), signed with the debug key.
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old

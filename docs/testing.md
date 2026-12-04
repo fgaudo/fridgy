@@ -131,5 +131,11 @@ module, and after the first release of each of those. Its result is written in t
   2dp taller than its 44dp; at 200% the keypad's rows shrank under their keys and overlapped; the hint over the keys
   kept the label of the digits it replaced, for a screen reader. Not seen: a scan and its lookup, which the
   emulator's camera cannot read without a webcam.
+- Verified on 2026-12-04, in the emulator on API 37, with the debug build and TalkBack 17, on the reference: what
+  the `views` skill's "Screen readers" says, on Home, its menu and its selection, AddProducts, EditProduct and
+  About. The pass found and fixed: the backspace's clearing and a row's selection could not be asked for; a snackbar,
+  and the digits typed, were not heard; Home's menu item was out of reach, and the scrim said "Unlabelled"; a field
+  was read by its label instead of its text. Not seen: the attribution of a lookup, and a snackbar's "Undo" reached
+  in time (`ROADMAP.md`).
 - Verified on 2026-12-03, in the emulator on API 37, with `bun run storage-check`: the check passes on op-sqlite,
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.

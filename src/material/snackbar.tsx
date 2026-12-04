@@ -41,7 +41,8 @@ type Entrance = keyof typeof motion.entering
 
 /**
  * Material's snackbar: its text, and an optional action. Drawn anew for each `id`, with its motion. Where it stands is
- * the page's (`style`); one that leaves stays where it stood.
+ * the page's (`style`); one that leaves stays where it stood. The page's frame that holds it is the live region: a
+ * screen reader announces a view added to one, and not one that is a live region itself.
  */
 export const snackbar = (
   { id, text, entrance, action, style }: Readonly<{
@@ -56,7 +57,6 @@ export const snackbar = (
     key={`snackbar-${id}`}
     entering={motion.entering[entrance]}
     exiting={motion.exiting}
-    accessibilityLiveRegion='polite'
     style={[styles.snackbar, action === undefined ? undefined : styles.withAction, style]}
   >
     <Text style={styles.text}>{text}</Text>

@@ -12,12 +12,20 @@ import { color, duration, easing, elevation, icon, motion, pressed, shape, type 
 import * as Products from './children/products/view.tsx'
 import type { Message, Model } from './program.ts'
 
+// A menu of one 48dp item, between its 8dp paddings: no font size changes it.
+const menuHeight = 64
+
+const menuOverlap = 8
+
 const styles = StyleSheet.create({
   // Edge to edge: the page keeps clear of the system bars, and draws its surface under them.
   page: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside the bars.
   frame: { flex: 1 },
   bar: { zIndex: 2 },
+  // The open menu is in the bar's flow, inside its bounds: Android hides from a screen reader a view drawn outside
+  // a parent's. The margin gives back what it adds, so the list stays where it is.
+  barOpen: { marginBottom: -(menuHeight - menuOverlap) },
   scrolled: { ...StyleSheet.absoluteFill, backgroundColor: color.surfaceContainer },
   selected: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   // The medium bar's lower row: as tall as its text, which grows with the user's font size.
@@ -25,13 +33,11 @@ const styles = StyleSheet.create({
   headlineTitle: { ...type.headlineMediumEmphasized },
   headlineSubtitle: { ...type.labelLarge },
   scrim: { ...StyleSheet.absoluteFill, zIndex: 1 },
-  // Under the icon button that opens it, which is centered in the bar, however tall the font makes it.
+  // Its top 8dp above the bar's lower edge: under the icon button that opens it, in a bar 64dp tall.
   menu: {
-    position: 'absolute',
-    top: '50%',
-    marginTop: 24,
-    right: 4,
-    zIndex: 2,
+    alignSelf: 'flex-end',
+    marginTop: -menuOverlap,
+    marginRight: 4,
     minWidth: 112,
     paddingVertical: 8,
     // It grows from the icon button that opens it.
@@ -117,9 +123,11 @@ const menuExiting = new Keyframe({
   100: { opacity: 0, transform: [{ scale: 0.8 }], easing: easing.emphasizedAccelerate },
 }).duration(duration.short4)
 
-/** What closes the menu: a tap anywhere but on it. */
+/** What closes the menu: a tap anywhere but on it. A screen reader closes it with the back button, as Android's. */
 const scrim = (menu: Model['menu'], { on }: Handlers<Message>) =>
-  menu._tag === 'Open' ? <Touchable accessible={false} style={styles.scrim} onPress={on(menu.close)} /> : null
+  menu._tag === 'Open'
+    ? <Touchable importantForAccessibility='no' style={styles.scrim} onPress={on(menu.close)} />
+    : null
 
 /** Material's menu, under the bar's trailing icon button: drawn in the bar, whose height it follows. */
 const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
@@ -128,6 +136,7 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
       <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
         <Touchable
           accessibilityRole='menuitem'
+          accessibilityLabel='About'
           androidRipple={{ color: pressed.onSurface }}
           style={styles.menuItem}
           onPress={on(menu.requestInfo)}
@@ -163,33 +172,38 @@ export const view: View<Model, Message> = (model, dispatch) => {
       style={[styles.selected, motion.selectedContainer[selection === undefined ? 'Unselected' : 'Selected']]}
     />,
   ]
+  // What lies under the open menu, which a screen reader leaves as Android's own menus do.
+  const under = model.menu._tag === 'Open' ? 'no-hide-descendants' : 'auto'
   return (
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
-        <Box style={styles.bar}>
-          {topAppBar({
-            leading: selection?.leading,
-            // It repeats the headline, which a screen reader reads.
-            title: (
-              <Box importantForAccessibility='no-hide-descendants' style={{ opacity: titleAlpha(model.collapse) }}>
-                {topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant })}
-              </Box>
-            ),
-            trailing: selection === undefined
-              ? iconButton({
-                icon: 'more_vert',
-                label: 'More options',
-                tint: 'onSurface',
-                press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
-              })
-              : selection.trailing,
-            containerColor: color.surface,
-            layers: containerColor,
-          })}
+        <Box pointerEvents='box-none' style={[styles.bar, model.menu._tag === 'Open' ? styles.barOpen : undefined]}>
+          <Box importantForAccessibility={under}>
+            {topAppBar({
+              leading: selection?.leading,
+              // It repeats the headline, which a screen reader reads.
+              title: (
+                <Box importantForAccessibility='no-hide-descendants' style={{ opacity: titleAlpha(model.collapse) }}>
+                  {topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant })}
+                </Box>
+              ),
+              trailing: selection === undefined
+                ? iconButton({
+                  icon: 'more_vert',
+                  label: 'More options',
+                  tint: 'onSurface',
+                  press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
+                })
+                : selection.trailing,
+              containerColor: color.surface,
+              layers: containerColor,
+            })}
+          </Box>
           {menu(model.menu, events)}
         </Box>
         <ScrollView
           key={model.listKey}
+          importantForAccessibility={under}
           // Android scrolls to it whenever it changes. It changes only to where the list already rests.
           contentOffset={{ x: 0, y: model.rest }}
           scrollEnabled={model.menu._tag === 'Closed'}
@@ -218,8 +232,16 @@ export const view: View<Model, Message> = (model, dispatch) => {
           </Box>
           {Products.list(model.products, toProducts)}
         </ScrollView>
-        <Box collapsable={false} pointerEvents='box-none' style={styles.snackbarLayer}>{snackbar}</Box>
-        <Box style={styles.fabSlot}>{addButton(model, events)}</Box>
+        <Box
+          collapsable={false}
+          accessibilityLiveRegion='polite'
+          importantForAccessibility={under}
+          pointerEvents='box-none'
+          style={styles.snackbarLayer}
+        >
+          {snackbar}
+        </Box>
+        <Box importantForAccessibility={under} style={styles.fabSlot}>{addButton(model, events)}</Box>
         {scrim(model.menu, events)}
       </Box>
     </SafeAreaView>

@@ -45,6 +45,9 @@ const styles = StyleSheet.create({
   cardLicenses: { ...type.labelMedium, color: color.onSurfaceVariant },
   cardDescription: { ...type.bodyMedium, color: color.onSurface },
   cardLine: { ...type.bodySmall, color: color.onSurfaceVariant },
+  // A link on a line of its own, 48dp to the touch: the margins give back what the padding takes, and the card's
+  // 16dp padding holds what it adds below.
+  lineLink: { paddingVertical: 16, marginVertical: -16 },
 })
 
 type On = Handlers<Message>['on']
@@ -82,7 +85,7 @@ const card = (on: On, card: LicenseCard): ReactNode => (
       onNone: () => null,
       onSome: ({ url, open }) => (
         <Text
-          style={[styles.cardLine, styles.link]}
+          style={[styles.cardLine, styles.link, styles.lineLink]}
           numberOfLines={1}
           accessibilityRole='link'
           onPress={on(open)}

@@ -162,7 +162,13 @@ const failureTexts: Readonly<Record<Failure, string>> = {
 
 /** Material's snackbar 16dp above the docked buttons. Its frame stays, for one that leaves. */
 const snackbar = (shown: FieldsShown['snackbar']) => (
-  <Box key='snackbar' collapsable={false} pointerEvents='box-none' style={styles.snackbarFrame}>
+  <Box
+    key='snackbar'
+    collapsable={false}
+    accessibilityLiveRegion='polite'
+    pointerEvents='box-none'
+    style={styles.snackbarFrame}
+  >
     {Opt.match(shown, {
       onNone: () => null,
       onSome: ({ id, notice, entrance }) =>
