@@ -79,9 +79,9 @@ const savedProduct = (s: Whole, fields: Fields): Opt.Option<Product.Product> => 
   )
 }
 
-/** What the page tells its date in a state: the time, and that the form is locked unless it is edited. */
+/** What the page tells its date in a state: today, and that the form is locked unless it is edited. */
 const toldOf = (s: Whole) => ({
-  maybeNow: Opt.map(fieldsOf(s), ({ now }) => now),
+  maybeToday: Opt.map(fieldsOf(s), ({ now }) => Expiration.todayOf(now)),
   input: s.own.form._tag === 'Editing' ? 'Taken' : 'Locked',
 })
 
@@ -263,28 +263,31 @@ describe('EditProduct update', () => {
   })
 
   describe('the time', () => {
-    test('ends the loading with the stored name in the fields, and tells the date the time, which then takes input', () => {
+    test('ends the loading with the stored name in the fields, and tells the date today, which then takes input', () => {
       assertProperty([loading, zoned], (before, now) => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
         return Equal.equals(after.own, {
           ...before.own,
           form: { _tag: 'Editing', fields: { now, name: before.own.original.name } },
         })
-          && Equal.equals(dateOf(after), { ...dateOf(before), page: { maybeNow: Opt.some(now), input: 'Taken' } })
+          && Equal.equals(dateOf(after), {
+            ...dateOf(before),
+            page: { maybeToday: Opt.some(Expiration.todayOf(now)), input: 'Taken' },
+          })
       })
     })
 
-    test('is kept by the fields, and told to the date', () => {
+    test('is kept by the fields, and its day and zone told to the date', () => {
       assertProperty([withFields, zoned], (before, now) => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
         return Equal.equals(Opt.map(fieldsOf(after), (fields) => fields.now), Opt.some(now))
-          && Equal.equals(dateOf(after).page.maybeNow, Opt.some(now))
+          && Equal.equals(dateOf(after).page.maybeToday, Opt.some(Expiration.todayOf(now)))
       })
     })
   })
 
   // The date takes no key from the moment the product is being saved: what it concludes is in the product.
-  test('the date is told the time and whether the form is locked, after every step', () => {
+  test('the date is told today and whether the form is locked, after every step', () => {
     assertProperty([state, message], (before, msg) => {
       fc.pre(!cannotArrive(msg, before))
       const result = program.update(msg)(before)
@@ -502,7 +505,7 @@ describe('the model', () => {
       }, {
         Expiration: {
           maybeStored: Opt.some(original),
-          page: { maybeNow: Opt.some(now), input: 'Taken' },
+          page: { maybeToday: Opt.some(Expiration.todayOf(now)), input: 'Taken' },
           maybeOrder: Opt.some<DateOrder.DateOrder>('DMY'),
           date,
           maybeLongPressDelay: Opt.none(),

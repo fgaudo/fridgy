@@ -49,16 +49,14 @@ export const offset = fc.double({ min: -10, max: 10_000, noNaN: true })
 export const keyboardInset = fc.oneof({ arbitrary: fc.constant(0), weight: 3 }, fc.integer({ min: 120, max: 400 }))
 
 /**
- * The date of a product to be, and the page's time, which it was told. Digits are typed only once the clock has
+ * The date of a product to be, and the page's time, whose day it was told. Digits are typed only once the clock has
  * ticked: before, the date is as it started. Whether it takes input is the page's to tell: `stateOf` tells the date
  * what the page's state gives.
  */
-const dated: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, Expiration.State]> = ExpirationArbitrary.state
-  .filter((date) => Opt.isNone(date.maybeStored))
-  .map((date) =>
-    Opt.isSome(date.page.maybeNow)
-      ? [date.page.maybeNow, date] as const
-      : [Opt.none(), { ...date, date: { _tag: 'Kept' } }] as const
+const dated: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, Expiration.State]> = ExpirationArbitrary.timed
+  .filter(([, date]) => Opt.isNone(date.maybeStored))
+  .map(([maybeNow, date]) =>
+    Opt.isSome(maybeNow) ? [maybeNow, date] as const : [maybeNow, { ...date, date: { _tag: 'Kept' } }] as const
   )
 
 /** What the page keeps in every phase, and its children. The fridge is there only while a product is acknowledged. */

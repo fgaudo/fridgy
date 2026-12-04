@@ -4,7 +4,7 @@ import * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
-import { state as expirationState } from '#app/programs/expiration/program.test_arbitrary.ts'
+import { timed } from '#app/programs/expiration/program.test_arbitrary.ts'
 import type * as Expiration from '#app/programs/expiration/program.ts'
 import * as Snackbar from '#app/programs/snackbar/program.test_arbitrary.ts'
 import type * as SnackbarProgram from '#app/programs/snackbar/program.ts'
@@ -32,11 +32,11 @@ type Dated = Readonly<{ original: Product.Product; now: DateTime.Zoned; expirati
 
 // The date's own arbitrary draws the stored product and the time, and digits typed around them. Whether the form is
 // locked is the page's to tell: `stateOf` tells the date what the page's state gives.
-const dated: fc.Arbitrary<Dated> = expirationState
-  .filter((s) => Opt.isSome(s.maybeStored) && Opt.isSome(s.page.maybeNow))
-  .map((expiration) => ({
+const dated: fc.Arbitrary<Dated> = timed
+  .filter(([maybeNow, s]) => Opt.isSome(s.maybeStored) && Opt.isSome(maybeNow))
+  .map(([maybeNow, expiration]) => ({
     original: Opt.getOrThrow(expiration.maybeStored),
-    now: Opt.getOrThrow(expiration.page.maybeNow),
+    now: Opt.getOrThrow(maybeNow),
     expiration,
   }))
 
@@ -63,7 +63,7 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset,
   stateOf(program, { id, original, keyboardInset, isAtTop: true, form: { _tag: 'Loading' } }, {
     Expiration: {
       maybeStored: Opt.some(original),
-      page: { maybeNow: Opt.none(), input: 'Locked' },
+      page: { maybeToday: Opt.none(), input: 'Locked' },
       maybeOrder,
       date: { _tag: 'Kept' },
       maybeLongPressDelay: Opt.none(),

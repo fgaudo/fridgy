@@ -40,7 +40,9 @@ import {
   type Model,
   program,
   type State,
+  type Today,
   type Tone,
+  todayOf,
 } from './program.ts'
 import { keypad, result } from './view.tsx'
 
@@ -82,17 +84,17 @@ const keptDate = (s: State) => s.date._tag === 'Kept' ? storedDate(s) : Opt.none
 const isKept = (s: State) => s.date._tag === 'Kept' && Opt.isSome(s.maybeStored)
 
 /** The days a product may expire on: one to be, from today; a stored one, as the domain lets it be edited. */
-const allows = (s: State, now: DateTime.Zoned) =>
+const allows = (s: State, today: Today) =>
   Opt.match(s.maybeStored, {
-    onNone: () => Product.canExpireOn(now),
-    onSome: (stored) => Product.canBeEditedToExpireOn(stored, now.zone),
+    onNone: () => Product.canExpireOn(today.day),
+    onSome: (stored) => Product.canBeEditedToExpireOn(stored, today.zone),
   })
 
-/** The days the digits name, read in the order in use from the time the page told, that the product may expire on. */
+/** The days the digits name, read in the order in use from the day the page told, that the product may expire on. */
 const offeredOf = (s: State): DigitDateEntry.Offered =>
-  Opt.match(Opt.all([s.page.maybeNow, s.maybeOrder]), {
+  Opt.match(Opt.all([s.page.maybeToday, s.maybeOrder]), {
     onNone: () => ({ _tag: 'Nothing' }),
-    onSome: ([now, order]) => DigitDateEntry.offered(entryShown(s), Day.fromDateTime(now), order, allows(s, now)),
+    onSome: ([today, order]) => DigitDateEntry.offered(entryShown(s), today.day, order, allows(s, today)),
   })
 
 /** The days offered, in the order shown. */
@@ -101,17 +103,17 @@ const offeredDates = (s: State): ReadonlyArray<Day.Day> =>
 
 /** Whether more digits typed after those shown can name a day the product may expire on. */
 const canCompleteDate = (s: State) =>
-  Opt.match(Opt.all([s.page.maybeNow, s.maybeOrder]), {
+  Opt.match(Opt.all([s.page.maybeToday, s.maybeOrder]), {
     onNone: () => false,
-    onSome: ([now, order]) => DigitDateEntry.canComplete(entryShown(s), Day.fromDateTime(now), order, allows(s, now)),
+    onSome: ([today, order]) => DigitDateEntry.canComplete(entryShown(s), today.day, order, allows(s, today)),
   })
 
-/** Whether `digits`, or more typed after them, name a day the product may expire on, from the time the page told. */
+/** Whether `digits`, or more typed after them, name a day the product may expire on, from the day the page told. */
 const leadsToADay = (s: State, digits: string) =>
-  Opt.match(Opt.all([s.page.maybeNow, s.maybeOrder]), {
+  Opt.match(Opt.all([s.page.maybeToday, s.maybeOrder]), {
     onNone: () => false,
-    onSome: ([now, order]) =>
-      DigitDateEntry.canComplete({ ...DigitDateEntry.empty, digits }, Day.fromDateTime(now), order, allows(s, now)),
+    onSome: ([today, order]) =>
+      DigitDateEntry.canComplete({ ...DigitDateEntry.empty, digits }, today.day, order, allows(s, today)),
   })
 
 const namedDate = (s: State) => DigitDateEntry.named(entryShown(s), offeredOf(s))
@@ -173,12 +175,12 @@ describe('Expiration update', () => {
     }))
   })
 
-  test('starts locked, with no time, no order and no delay of a long press, the stored date kept', () => {
+  test('starts locked, with no day, no order and no delay of a long press, the stored date kept', () => {
     assertProperty([maybe(product)], (maybeStored) =>
       Equal.equals(program.init({ maybeStored }), {
         state: {
           maybeStored,
-          page: { maybeNow: Opt.none(), input: 'Locked' },
+          page: { maybeToday: Opt.none(), input: 'Locked' },
           maybeOrder: Opt.none(),
           date: { _tag: 'Kept' },
           maybeLongPressDelay: Opt.none(),
@@ -327,11 +329,11 @@ describe('Expiration update', () => {
 })
 
 describe('what the page tells', () => {
-  test('PageChanged keeps the time and the input it is told, in any state', () => {
+  test('PageChanged keeps the day, the zone and the input it is told, in any state', () => {
     assertProperty([state, external], (before, told) => {
       fc.pre(told._tag === 'PageChanged')
       return Equal.equals(program.external(told)(before), {
-        state: { ...before, page: { maybeNow: told.maybeNow, input: told.input } },
+        state: { ...before, page: { maybeToday: told.maybeToday, input: told.input } },
       })
     })
   })
@@ -446,7 +448,7 @@ test('the arbitrary states cover every case', () => {
   expect(states.some((s) => Opt.isSome(storedDate(s)))).toBe(true)
   expect(states.some((s) => Opt.isSome(s.maybeStored) && Opt.isNone(storedDate(s)))).toBe(true)
   expect(states.some((s) => Opt.isNone(s.maybeOrder))).toBe(true)
-  expect(states.some((s) => Opt.isNone(s.page.maybeNow))).toBe(true)
+  expect(states.some((s) => Opt.isNone(s.page.maybeToday))).toBe(true)
   expect(states.some((s) => s.page.input === 'Held' && Opt.isSome(s.maybeOrder))).toBe(true)
   expect(states.some((s) => s.page.input === 'Locked')).toBe(true)
   expect(states.some((s) => takesInput(s))).toBe(true)
@@ -653,7 +655,7 @@ describe('the model', () => {
     )
     const opened: State = {
       maybeStored: Opt.some(milk),
-      page: { maybeNow: Opt.some(now), input: 'Taken' },
+      page: { maybeToday: Opt.some(todayOf(now)), input: 'Taken' },
       maybeOrder: Opt.some('DMY'),
       date: { _tag: 'Kept' },
       maybeLongPressDelay: Opt.none(),
@@ -802,7 +804,9 @@ describe('the model', () => {
         ...toBe,
         page: {
           ...toBe.page,
-          maybeNow: Opt.some(DateTime.makeZonedUnsafe('2099-12-03T12:00:00Z', { timeZone: 'Europe/Rome' })),
+          maybeToday: Opt.some(
+            todayOf(DateTime.makeZonedUnsafe('2099-12-03T12:00:00Z', { timeZone: 'Europe/Rome' })),
+          ),
         },
       }
       expect(strip(typed('010201', late))).toEqual({

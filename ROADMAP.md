@@ -18,13 +18,15 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **The date is told the day, not the instant.** Opus 5.5, `high`. AddProducts tells its `Expiration` the time of a
-  clock that ticks every second (`PageChanged { maybeNow }`): the child's state, its model, with the days it offers,
-  and the page are made anew every second. The child reads the day and the zone only (`Day.fromDateTime(now)`,
-  `Product.canExpireOn(now)`, `canBeEditedToExpireOn(stored, now.zone)`). `PageChanged` carries those, and the
-  domain's rule is asked by day. Then measure whether the page is still drawn every second, for its own `maybeNow`,
-  and ask the owner whether a product's creation needs the second: EditProduct's clock ticks every 30. Done when a
-  tick changes the child's state only as the day or the zone changes, which a property of its tests holds.
+- **How often AddProducts' clock ticks.** Opus 5.5, `medium`. The owner is asked first: whether a product's
+  creation needs the second. The clock ticks every second (`clock` in `add-products/program.ts`), so that the
+  creation date is close to when "Add" is pressed; EditProduct's ticks every 30. Each tick makes a new page state
+  (`maybeNow`), and the library makes a model once per state (`run.js`, `model`, by identity): the page's
+  `makeModel` and every view of the tree run every second while the page is shown, as read in the library on
+  4 December 2026. The date no longer does: it is told the day and the zone (`Expiration.todayOf`), and a child's
+  model is kept while its state is (`compose.js`, `modelOf`). The creation date is read for the freshness and the
+  creation's day, and the list orders by id. Done when the clock ticks as the owner decides, and
+  `docs/add-products.md` says why.
 
 - **Names that say what they hold.** Sonnet 5.5, `medium`. `Product` in `products/list.ts` is a stored item, valid
   or not, beside `Domain.Product`, and its fields already call it `item`: `Item`. `Fields` in

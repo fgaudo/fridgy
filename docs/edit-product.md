@@ -103,8 +103,9 @@ sharing it would take parameters that describe the caller.
   construction; `dispatchViolations` checks it on the real view.
 - **The date's state machine, its model and its view** (the date as stored or typed, the order and its setting,
   the toggles, the digits and the keypad) are one program, `src/app/programs/expiration/`, a child of both pages.
-  Its page starts it from the stored product or none (its flags), tells it the time and whether the form takes
-  input (`PageChanged`, by its declaration's `tell`), and reads as its `output` what it concludes (`conclusion`:
+  Its page starts it from the stored product or none (its flags), tells it today and the zone, which are all it
+  reads of the clock, and whether the form takes input (`PageChanged`, by its declaration's `tell`): a tick that
+  changes neither tells it nothing. The page reads as its `output` what it concludes (`conclusion`:
   `Undecided`, `Never` or `On { day }`) and whether the date is as it started (`isKept`). "Reset" tells it
   `Restarted`, which makes it `Kept` again. An order that could not be kept is its event, `OrderNotKept`, which the
   page tells in its snackbar. Its view gives two pieces, the result and the keypad, which each page places.

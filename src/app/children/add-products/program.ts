@@ -194,7 +194,7 @@ const children = {
     flags: () => Submission.newDate,
     tell: (state: State) => ({
       _tag: 'PageChanged',
-      maybeNow: state.maybeNow,
+      maybeToday: Opt.map(state.maybeNow, Expiration.todayOf),
       input: isWaiting(state) ? 'Held' : 'Taken',
     }),
   }),

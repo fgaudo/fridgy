@@ -69,12 +69,12 @@ const nameFrom = (text: string): Opt.Option<NormalizedString.NormalizedString> =
 const expiresAt = (expirationDate: Day.Day, zone: DateTime.TimeZone) =>
   Day.startIn(Day.addDays(expirationDate, 1), zone)
 
-/** Whether a product created at `creationDate` may expire on `expirationDate`: not before its creation's day there. */
-export const canExpireOn = (creationDate: DateTime.Zoned): (expirationDate: Day.Day) => boolean => {
-  // Read once: it is asked of many days in a row.
-  const creationDay = Day.fromDateTime(creationDate)
-  return (expirationDate) => Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, creationDay)
-}
+/**
+ * Whether a product created on `creationDay`, in the zone the expiration is named in, may expire on
+ * `expirationDate`: not before that day.
+ */
+export const canExpireOn = (creationDay: Day.Day) => (expirationDate: Day.Day): boolean =>
+  Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, creationDay)
 
 /**
  * A new product, from what the user entered, created at `creationDate` in the zone the expiration was named in;
@@ -89,7 +89,7 @@ export const make = (
 ): Opt.Option<Product> =>
   Opt.gen(function*() {
     const name = yield* nameFrom(input.name)
-    if (Opt.exists(input.maybeExpirationDate, (date) => !canExpireOn(input.creationDate)(date))) {
+    if (Opt.exists(input.maybeExpirationDate, (date) => !canExpireOn(Day.fromDateTime(input.creationDate))(date))) {
       return yield* Opt.none()
     }
     const creationDate = DateTime.toUtc(input.creationDate)
@@ -104,7 +104,7 @@ export const canBeEditedToExpireOn = (
   product: Product,
   zone: DateTime.TimeZone,
 ): (expirationDate: Day.Day) => boolean => {
-  const canExpire = canExpireOn(DateTime.setZone(product.creationDate, zone))
+  const canExpire = canExpireOn(Day.fromDateTime(DateTime.setZone(product.creationDate, zone)))
   return (expirationDate) =>
     canExpire(expirationDate)
     || Opt.exists(product.maybeExpirationDate, (date) => Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, date))

@@ -156,8 +156,8 @@ export const program = withChildren({
 - A child talks to its parent through events, and the parent reads what holds in it through its `output`
   (`children.<Child>.output()`, an `Option` for a child that may not be there), never a copy of it. What a child
   needs, it gets from its flags, its own commands and subscriptions. A fact of the parent's state that a child
-  must see is told by the declaration's `tell` (the date's `PageChanged`: the time, and whether the form is
-  locked); a step tells a child something once with `tell: [{ _tag: '<Child>', message }]`. Two siblings talk
+  must see is told by the declaration's `tell` (the date's `PageChanged`: today and the zone, and whether the form
+  is locked); a step tells a child something once with `tell: [{ _tag: '<Child>', message }]`. Two siblings talk
   through the parent: an event up, an external message or the child's flags down; a parent that grows logic
   there is a sign that the siblings are one child.
 - An event the parent only passes up, it raises as its own:

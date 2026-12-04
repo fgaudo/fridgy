@@ -1,6 +1,6 @@
 // The expiration date of a product, typed as digits on a keypad and read in the order the user writes dates in
 // (`docs/edit-product.md`, `docs/date-entry.md`): of a product to be, or of a stored one, whose date is kept until a
-// key is pressed. Its page tells it the time and whether it takes input, and starts it anew. It reads, as the output,
+// key is pressed. Its page tells it today and whether it takes input, and starts it anew. It reads, as the output,
 // the day the date concludes and whether the date is still as it started.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
@@ -33,11 +33,20 @@ export type Flags = Readonly<{ maybeStored: Opt.Option<Product.Product> }>
 export type Input = 'Taken' | 'Held' | 'Locked'
 
 /**
- * What the page tells: the time, in the device's zone, once its clock has ticked, and whether the date takes input;
- * or that the date starts anew, as it started, for the page's next product.
+ * All a date reads of the time: today in the device's zone, and the zone, which a stored product's creation day
+ * depends on. A clock's tick that changes neither is nothing new.
+ */
+export type Today = Readonly<{ day: Day.Day; zone: DateTime.TimeZone }>
+
+/** Today, as of `now`. */
+export const todayOf = (now: DateTime.Zoned): Today => ({ day: Day.fromDateTime(now), zone: now.zone })
+
+/**
+ * What the page tells: today, once its clock has ticked, and whether the date takes input; or that the date starts
+ * anew, as it started, for the page's next product.
  */
 export type External = Data.TaggedEnum<{
-  PageChanged: Readonly<{ maybeNow: Opt.Option<DateTime.Zoned>; input: Input }>
+  PageChanged: Readonly<{ maybeToday: Opt.Option<Today>; input: Input }>
   Restarted: object
 }>
 
@@ -50,8 +59,8 @@ export type DateForm = Data.TaggedEnum<{
 
 export type State = Readonly<{
   maybeStored: Opt.Option<Product.Product>
-  /** What the page told last: no time and a locked date, until it tells. */
-  page: Readonly<{ maybeNow: Opt.Option<DateTime.Zoned>; input: Input }>
+  /** What the page told last: no day and a locked date, until it tells. */
+  page: Readonly<{ maybeToday: Opt.Option<Today>; input: Input }>
   /** The order the digits of a date are read in, once the setting has been read. */
   maybeOrder: Opt.Option<DateOrder.DateOrder>
   date: DateForm
@@ -200,29 +209,27 @@ const maybeKeptDate = (state: State): Opt.Option<Day.Day> =>
  * The days a product may expire on: one made now, not before today; a stored one, as the domain lets it be edited.
  * A past day may then be entered with its year: the user may be correcting a typo.
  */
-const isAllowed = (state: State, now: DateTime.Zoned): (date: Day.Day) => boolean =>
+const isAllowed = (state: State, today: Today): (date: Day.Day) => boolean =>
   Opt.match(state.maybeStored, {
-    onNone: () => Product.canExpireOn(now),
-    onSome: (stored) => Product.canBeEditedToExpireOn(stored, now.zone),
+    onNone: () => Product.canExpireOn(today.day),
+    onSome: (stored) => Product.canBeEditedToExpireOn(stored, today.zone),
   })
 
-/** What reading the digits needs: none until the page has told the time and the setting the order. */
-const maybeReading = (state: State) => Opt.all({ now: state.page.maybeNow, order: state.maybeOrder })
+/** What reading the digits needs: none until the page has told today and the setting the order. */
+const maybeReading = (state: State) => Opt.all({ today: state.page.maybeToday, order: state.maybeOrder })
 
 /** The days offered, read in the order in use, among those the product may expire on. */
 const offeredOf = (state: State): DigitDateEntry.Offered =>
   Opt.match(maybeReading(state), {
     onNone: () => ({ _tag: 'Nothing' }),
-    onSome: ({ now, order }) =>
-      DigitDateEntry.offered(entryOf(state), Day.fromDateTime(now), order, isAllowed(state, now)),
+    onSome: ({ today, order }) => DigitDateEntry.offered(entryOf(state), today.day, order, isAllowed(state, today)),
   })
 
 /** Whether the digits, or more typed after them, name a day the product may expire on. */
 const canCompleteDate = (state: State): boolean =>
   Opt.match(maybeReading(state), {
     onNone: () => false,
-    onSome: ({ now, order }) =>
-      DigitDateEntry.canComplete(entryOf(state), Day.fromDateTime(now), order, isAllowed(state, now)),
+    onSome: ({ today, order }) => DigitDateEntry.canComplete(entryOf(state), today.day, order, isAllowed(state, today)),
   })
 
 /** The day the typed digits name: the one picked, while they still name it, or else the one offered named. */
@@ -260,7 +267,7 @@ const typingDigit = (digit: Digit) => (state: State): Opt.Option<DigitDateEntry.
     (entry) =>
       Opt.exists(
         maybeReading(state),
-        ({ now, order }) => DigitDateEntry.canComplete(entry, Day.fromDateTime(now), order, isAllowed(state, now)),
+        ({ today, order }) => DigitDateEntry.canComplete(entry, today.day, order, isAllowed(state, today)),
       ),
   )
 
@@ -351,7 +358,7 @@ export const program = make({
   init: ({ maybeStored }) => ({
     state: {
       maybeStored,
-      page: { maybeNow: Opt.none(), input: 'Locked' },
+      page: { maybeToday: Opt.none(), input: 'Locked' },
       maybeOrder: Opt.none(),
       date: { _tag: 'Kept' },
       maybeLongPressDelay: Opt.none(),
@@ -360,7 +367,7 @@ export const program = make({
 
   external: Match.typeTags<External, (state: State) => Tea.Step<State, Command, Event>>()({
     // Told only what is new: the library tells again where the page's state gives another value.
-    PageChanged: ({ maybeNow, input }) => (state) => ({ state: { ...state, page: { maybeNow, input } } }),
+    PageChanged: ({ maybeToday, input }) => (state) => ({ state: { ...state, page: { maybeToday, input } } }),
     // The order is the setting's, and stays.
     Restarted: () => (state) => ({ state: { ...state, date: { _tag: 'Kept' } } }),
   }),
@@ -491,7 +498,7 @@ export const program = make({
               : { _tag: 'NamingNothing' },
         }),
       // A key is on exactly where its rule applies. None is on until the order is known, a moment after the date is
-      // first shown, nor a digit until the page has told the time.
+      // first shown, nor a digit until the page has told today.
       maybeKeys: state.page.input === 'Locked' ? Opt.none() : Opt.some({
         typeDigit: byDigit((digit) => control(Opt.map(typingDigit(digit)(state), () => Message.DigitTyped({ digit })))),
         eraseDigit: control(Opt.map(erasing(state), () => Message.DigitErased())),

@@ -240,7 +240,7 @@ const children = {
     flags: (state: State) => ({ maybeStored: Opt.some(state.original) }),
     tell: (state: State) => ({
       _tag: 'PageChanged',
-      maybeNow: state.form._tag === 'Loading' ? Opt.none() : Opt.some(state.form.fields.now),
+      maybeToday: state.form._tag === 'Loading' ? Opt.none() : Opt.some(Expiration.todayOf(state.form.fields.now)),
       input: state.form._tag === 'Editing' ? 'Taken' : 'Locked',
     }),
   }),

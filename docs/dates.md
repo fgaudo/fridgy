@@ -16,13 +16,15 @@ In Rome just after midnight, yesterday's product still read "Expires today".
 - **The entrypoints provide the zone**, with `DateTime.layerCurrentZoneLocal`: it is read once, when the app
   starts. The tests provide a zone of their own (`rehearsed`'s `zone`, UTC unless given).
 - **The keypad's rules take today as a day.** `libs/dates` knows nothing of zones: the date's program
-  (`programs/expiration`) gives it today in the device's zone, from the time its page tells it, and it offers days
-  of the calendar.
+  (`programs/expiration`) gives it today in the device's zone, which its page tells it with the zone
+  (`Expiration.todayOf`), and it offers days of the calendar. Told no instant, the date changes only as the day
+  does, not at each tick of its page's clock.
 - **A product has expired from the start of the day after its expiration day, in the device's zone**
   (`Product.expirationStatus`, given today in that zone, and `Product.freshness`). The day counts ("in 3 days",
   "2 days ago") are differences between days, so a clock change never makes a day of 23 or 25 hours count wrong.
   The freshness is the part of the time from the creation to that end that is left.
-- **A new product may expire from its creation's day in the device's zone** (`Product.canExpireOn`).
+- **A new product may expire from its creation's day in the device's zone** (`Product.canExpireOn`, asked with
+  that day).
 - **A stored product is read whatever its expiration day** (`Product.fromSnapshot`). The day it was created
   depends on the zone it was created in, which is not stored. A product set to expire the day it was added, in New
   York, has an expiration before its creation's day once the phone is in Tokyo.

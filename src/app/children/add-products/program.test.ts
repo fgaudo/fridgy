@@ -3,6 +3,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import { applyAll, dispatchViolations } from '@fgaudo/effect-tea/testing'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
+import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
 import * as Opt from 'effect/Option'
@@ -17,7 +18,7 @@ import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import type { Digit } from '#libs/dates/digit-date-entry.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
-import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
+import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import * as Fridge from './children/fridge/program.ts'
 import {
@@ -387,11 +388,30 @@ describe('AddProducts update', () => {
   })
 
   // The date reads its days from the page's clock.
-  test('TimeChanged keeps the time, and tells it to the date', () => {
+  test('TimeChanged keeps the time, and tells the date its day and zone', () => {
     assertProperty([state, zoned], (before, now) => {
       const { after } = step(Msg.TimeChanged({ now }), before)
       return Equal.equals(after.own, withOwn(before, { maybeNow: Opt.some(now) }))
-        && Equal.equals(dateOf(after).page.maybeNow, Opt.some(now))
+        && Equal.equals(dateOf(after).page.maybeToday, Opt.some(Expiration.todayOf(now)))
+    })
+  })
+
+  // The clock ticks every second: the date is made anew only when the day or the zone has changed since the last.
+  test('a tick leaves the very same date while its day and zone are those told last', () => {
+    assertProperty([state, zoned, zone, fc.integer({ min: 0, max: 7_200 }), fc.boolean()], (
+      before,
+      other,
+      otherZone,
+      seconds,
+      isSameZone,
+    ) => {
+      const now = Opt.match(before.own.maybeNow, {
+        onNone: () => other,
+        onSome: (last) => DateTime.setZone(DateTime.add(last, { seconds }), isSameZone ? last.zone : otherZone),
+      })
+      const { after } = step(Msg.TimeChanged({ now }), before)
+      return Opt.contains(Opt.map(before.own.maybeNow, Expiration.todayOf), Expiration.todayOf(now))
+        === (dateOf(after) === dateOf(before))
     })
   })
 
@@ -416,7 +436,11 @@ describe('AddProducts update', () => {
   test('the date takes input but while the page waits, when it is held', () => {
     assertProperty(
       [state],
-      (s) => Equal.equals(dateOf(s).page, { maybeNow: s.own.maybeNow, input: isWaiting(s) ? 'Held' : 'Taken' }),
+      (s) =>
+        Equal.equals(dateOf(s).page, {
+          maybeToday: Opt.map(s.own.maybeNow, Expiration.todayOf),
+          input: isWaiting(s) ? 'Held' : 'Taken',
+        }),
     )
   })
 
@@ -466,7 +490,7 @@ describe('AddProducts update', () => {
         )
           && Equal.equals(dateOf(after), {
             ...Expiration.program.external({ _tag: 'Restarted' })(dateOf(before)).state,
-            page: { maybeNow: before.own.maybeNow, input: 'Held' },
+            page: { maybeToday: Opt.map(before.own.maybeNow, Expiration.todayOf), input: 'Held' },
           })
           && Equal.equals(
             fridgeOf(after),
