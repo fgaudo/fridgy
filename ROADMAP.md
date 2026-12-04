@@ -18,14 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **The Android project built on every push: seen green.** Opus 5.5, `medium`. The job `android` of
-  `.github/workflows/checks.yml` builds the debug APK for x86_64, and `docs/testing.md` ("The Android build") and the
-  `android-release` skill say so. It was run on 4 December 2026 only from a fresh clone on the owner's machine, with
-  Gradle's cache warm (1 min 48 s), never on GitHub's runner. To check there: that Gradle installs the platform 37,
-  the build tools 37.0.0 and the NDK `27.1.12297006` the runner's SDK may lack, and how long a cold build takes
-  against the job's 45 minutes. Done when the job is green on a push, which is the owner's to make or to allow; if
-  the runner lacks what Gradle cannot install, the job installs it with the SDK's tools.
-
 - **CI checks what is generated, and both bundles.** Opus 5.5, `medium`. Nothing checks that the palette's files are
   the ones `scripts/palette.ts` makes (`bun run update-palette`, then `git diff --exit-code` on
   `src/palette.generated.ts` and the two `palette.generated.xml`), and only `native.tsx` is bundled:
