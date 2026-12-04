@@ -7,7 +7,7 @@ import * as Duration from 'effect/Duration'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Product from '#domain/product.ts'
-import * as Day from '#libs/dates/day.ts'
+import type * as Day from '#libs/dates/day.ts'
 import { duration } from '#libs/material/durations.ts'
 import { after } from '#libs/timers/timers.ts'
 
@@ -60,15 +60,17 @@ export type Key = Data.TaggedEnum<{
 const Key = Data.taggedEnum<Key>()
 
 /**
- * When a product entering the fridge is due, as the disc of its row in Home's list tells it, by the days left
- * (`docs/freshness.md`). A product just added has not expired: one whose day ends during its flight is due now.
+ * When a product entering the fridge is due, as the disc of its row in Home's list tells it: the domain's
+ * `Product.ExpirationStatus` (`docs/freshness.md`). A product just added has not expired: one whose day ends during
+ * its flight is due now.
  */
 export type Due = Data.TaggedEnum<{
   Never: object
-  /** Today or tomorrow. */
+  /** `ExpiringNow`, or `Expired`. */
   Now: Readonly<{ expirationDate: Day.Day }>
-  /** Within `Product.SOON_DAYS`. */
+  /** `ExpiringSoon`. */
   Soon: Readonly<{ expirationDate: Day.Day }>
+  /** `Fresh`. */
   Later: Readonly<{ expirationDate: Day.Day }>
 }>
 
@@ -85,18 +87,17 @@ const ARRIVAL_DURATION = Duration.millis(duration.short2 + duration.medium4)
 
 const CLOSING_DURATION = Duration.millis(duration.short3)
 
-/** When a product is due, by the days from `today`. */
+/** When a product is due, by the domain's status on `today`. */
 const dueOf = (today: Day.Day, { maybeExpirationDate }: Product.Product): Due =>
   Opt.match(maybeExpirationDate, {
     onNone: (): Due => ({ _tag: 'Never' }),
-    onSome: (expirationDate): Due => {
-      const days = Day.daysBetween(today, expirationDate)
-      return days <= 1
-        ? { _tag: 'Now', expirationDate }
-        : days <= Product.SOON_DAYS
-        ? { _tag: 'Soon', expirationDate }
-        : { _tag: 'Later', expirationDate }
-    },
+    onSome: (expirationDate): Due =>
+      Match.valueTags(Product.expirationStatus(today)(expirationDate), {
+        Expired: (): Due => ({ _tag: 'Now', expirationDate }),
+        ExpiringNow: (): Due => ({ _tag: 'Now', expirationDate }),
+        ExpiringSoon: (): Due => ({ _tag: 'Soon', expirationDate }),
+        Fresh: (): Due => ({ _tag: 'Later', expirationDate }),
+      }),
   })
 
 const { make } = Tea.program<{

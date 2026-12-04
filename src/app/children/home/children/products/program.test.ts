@@ -690,31 +690,34 @@ describe('Products model', () => {
         onNone: () => row.status._tag === 'Everlasting',
         onSome: (expiration) => {
           // A product that expires is shown only at a known time.
-          const status = Domain.expirationStatus(Opt.getOrThrow(s.own.maybeNow))(expiration)
-          if (status.hasExpired) {
-            return status.daysSinceExpiration === 1
-              ? row.status._tag === 'ExpiredYesterday'
-              : row.status._tag === 'Stale' && row.status.daysAgo === status.daysSinceExpiration
+          const now = Opt.getOrThrow(s.own.maybeNow)
+          const freshness = Domain.freshness(now)(expiration)
+          const status = Domain.expirationStatus(Day.fromDateTime(now))(expiration.expirationDate)
+          switch (status._tag) {
+            case 'Expired':
+              return status.daysAgo === 1
+                ? row.status._tag === 'ExpiredYesterday'
+                : row.status._tag === 'Stale' && row.status.daysAgo === status.daysAgo
+            case 'ExpiringNow':
+              return row.status._tag === (status.daysLeft === 0 ? 'ExpiringToday' : 'ExpiringTomorrow')
+                && 'freshness' in row.status
+                && row.status.freshness === freshness
+            case 'ExpiringSoon':
+            case 'Fresh':
+              return row.status._tag === status._tag
+                && row.status.inDays === status.daysLeft
+                && row.status.freshness === freshness
           }
-          const { daysUntilExpiration } = status
-          return daysUntilExpiration === 0
-            ? row.status._tag === 'ExpiringToday' && row.status.freshness === status.freshness
-            : daysUntilExpiration === 1
-            ? row.status._tag === 'ExpiringTomorrow' && row.status.freshness === status.freshness
-            : (row.status._tag === 'ExpiringSoon' || row.status._tag === 'Fresh')
-              && row.status._tag === (daysUntilExpiration <= 3 ? 'ExpiringSoon' : 'Fresh')
-              && row.status.inDays === daysUntilExpiration
-              && row.status.freshness === status.freshness
         },
       })
     })
   }
 
-  test('a valid product expired yesterday the day after its expiration day, is stale later, expiring today on that day, tomorrow on the day before, soon up to three days ahead, fresh earlier, and keeps the domain\'s freshness', () => {
+  test('a valid product has the domain\'s status, with yesterday, today and tomorrow told apart, and the domain\'s freshness', () => {
     assertProperty([shown], hasDomainStatus)
   })
 
-  test('a valid product within a week of its expiration day has the status of the days left, soon up to three days ahead', () => {
+  test('a valid product within a week of its expiration day has the domain\'s status', () => {
     assertProperty([dueWithinAWeek], hasDomainStatus)
   })
 

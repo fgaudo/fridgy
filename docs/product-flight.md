@@ -23,9 +23,9 @@ which flew on an arc) is gone: its measuring of the DOM has no counterpart in a 
   to undo it.
 - **The product is its disc.** What flies in, from the window's left edge, is the disc that leads its row in Home's
   list, without the ring (`docs/freshness.md`): the expiration day and month, or ∞, in the colors of the days left,
-  by the same `Product.SOON_DAYS`. It shows what entered the fridge and how it will be listed, at one size whatever
-  the name. A name flew first: a long one did not fit. The disc shrinks into the fridge's lower compartment, between
-  its inside and its door. The inside is the lightest surface, under any disc.
+  by the same `Product.expirationStatus`. It shows what entered the fridge and how it will be listed, at one size
+  whatever the name. A name flew first: a long one did not fit. The disc shrinks into the fridge's lower
+  compartment, between its inside and its door. The inside is the lightest surface, under any disc.
 - **It is the only acknowledgement on screen**, on a layer over the whole page, Material's scrim under it, which
   takes every touch. No blur: the owner ruled on 3 December 2026 that the scrim is enough. A screen reader hears the product's name and expiration from a live region, drawn invisible in
   every state; the fridge is hidden from it.

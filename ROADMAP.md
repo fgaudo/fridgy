@@ -12,35 +12,16 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. The freshness of a product is decided in the domain
-
-**Model and effort.** Opus 5.5, `high`.
-
-**Depends on** no other step.
-
-**Why.** The days left, as they color a disc, are told apart twice: by `expirationStatusAt` in
-`src/app/children/home/children/products/clock.ts` (expired; 0 or 1 day; up to `SOON_DAYS`; more) and by `dueOf` in
-`src/app/children/add-products/children/fridge/program.ts` (`days <= 1`, `days <= Product.SOON_DAYS`).
-`docs/freshness.md` says the second follows the first: a copy changed on its own would be a bug, which `AGENTS.md`
-moves up to the domain. `Product.expirationStatus` answers with an object told apart by a boolean (`hasExpired`),
-against "Unions with `Data.TaggedEnum`".
-
-**How.** `src/domain/product.ts` gives the status as a `Data.TaggedEnum`, with the cases of the table of
-`docs/freshness.md` that both programs read. Each program keeps what only its screen tells apart (yesterday, today
-and tomorrow, which Home words).
-
-**Done when** the two thresholds (one day, `SOON_DAYS`) are read in one place; the domain's tests hold the properties
-of the classification; `docs/freshness.md` names where it is decided.
-
-### 2. Material's components are drawn in one place
+### 1. Material's components are drawn in one place
 
 **Model and effort.** Opus 5.5, `high`: no page may look different after it.
 
-**Depends on** step 1, for the cases of the product's disc. `biome.json` already guards the part's boundary, tried
-on scratch files before the part existed. The
-part is decided (`AGENTS.md`, "Shared things move up"; the `views` skill, "What is drawn once"): `src/material/`,
-functions that take what they draw and its handlers, and know no model. `src/styles.ts` keeps the tokens. This step
-makes the part, and its alias, `#material/*`, in the `imports` of `package.json`.
+**Depends on** no other step. The cases of the product's disc are the domain's `Product.ExpirationStatus`
+(`docs/freshness.md`), which Home's `ProductStatus` and the fridge's `Due` refine. `biome.json` already guards the
+part's boundary, tried on scratch files before the part existed. The part is decided (`AGENTS.md`, "Shared things
+move up"; the `views` skill, "What is drawn once"): `src/material/`, functions that take what they draw and its
+handlers, and know no model. `src/styles.ts` keeps the tokens. This step makes the part, and its alias,
+`#material/*`, in the `imports` of `package.json`.
 
 **To decide here.** The part imports `libs/` and `styles.ts` only. The product's disc is colored by the domain's
 status: either the view gives the disc the colors of its case, which `src/styles.ts` names once for both views, or
@@ -66,11 +47,11 @@ Compose's `TopAppBar`; every program's tests pass unchanged; on the emulator's r
 page looks different but for that title; the item on `src/material/` is gone from "Known gaps", and the map of
 `src/README.md` no longer says "Not there yet".
 
-### 3. The colors of the days left
+### 2. The colors of the days left
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 2: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
+**Depends on** step 1: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
 soon", and what the app does about Android's dynamic color, which no document mentions.
 
 **Why.**
@@ -87,11 +68,11 @@ than the others, and each arc is 3:1 at least on its track, computed from the ge
 `docs/freshness.md` and the `views` skill say the colors, and the skill what the app does about dynamic color; seen on
 the emulator in both themes.
 
-### 4. The views keep the rules of their own skill
+### 3. The views keep the rules of their own skill
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 2.
+**Depends on** step 1.
 
 **Why.**
 
@@ -113,11 +94,11 @@ the emulator in both themes.
 **Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
 wider than a phone; the views' item is gone from "Known gaps".
 
-### 5. The text field's focus, and the colors of a selection
+### 4. The text field's focus, and the colors of a selection
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 2. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
+**Depends on** step 1. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
 outline and a label in `primary` when focused, and the platform keeps the focus without drawing it. Either the page
 holds it (the field's focus and blur fill messages of the model), or a widget of `src/material/` keeps it as React
 Native's own widgets keep theirs, which the `views` skill allows ("What is drawn once") and the review recommends,
@@ -130,11 +111,11 @@ check on a phone). To check too: the field's text runs up to its trailing icon (
 **Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
 both schemes, on a phone.
 
-### 6. What TalkBack can reach
+### 5. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 2. Every item is tried with TalkBack, on the emulator or a phone.
+**Depends on** step 1. Every item is tried with TalkBack, on the emulator or a phone.
 
 **Why.**
 
@@ -231,10 +212,11 @@ None of these holds the steps above up. One that waits for a step says so.
   and ask the owner whether a product's creation needs the second: EditProduct's clock ticks every 30. Done when a
   tick changes the child's state only as the day or the zone changes, which a property of its tests holds.
 
-- **Names that say what they hold.** Sonnet 5.5, `medium`. Waits for step 1, which rewrites `clock.ts`. `Product` in
-  `products/list.ts` is a stored item, valid or not, beside `Domain.Product`, and its fields already call it `item`:
-  `Item`. `Fields` in `edit-product/program.ts` holds `now`, which is no field. `clock.ts` is named again for what
-  step 1 leaves in it. Done when the names, the comments and the docs that cite them agree.
+- **Names that say what they hold.** Sonnet 5.5, `medium`. `Product` in `products/list.ts` is a stored item, valid
+  or not, beside `Domain.Product`, and its fields already call it `item`: `Item`. `Fields` in
+  `edit-product/program.ts` holds `now`, which is no field. `clock.ts` is named again for what it holds: the clock,
+  and Home's `ProductStatus`, made from the domain's status (`maybeStatusAt`). Done when the names, the comments and
+  the docs that cite them agree.
 
 - **Where `digit-date-entry` belongs.** Opus 5.5, `medium`. To check first: the review did not read it.
   `src/libs/dates/digit-date-entry.ts` is said to hold the entry's state machine (`Entry`, `offered`, `choose`), and
@@ -268,7 +250,7 @@ None of these holds the steps above up. One that waits for a step says so.
   above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
 
-- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 4, which bounds the content's
+- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 3, which bounds the content's
   width. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
   ignores `screenOrientation="portrait"`, `resizeableActivity` and the aspect ratios on a screen whose smallest width
   is 600dp or more, with no opt-out (the `android-release` skill, "Supported screen sizes"; read in Android's

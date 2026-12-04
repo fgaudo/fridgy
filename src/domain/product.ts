@@ -1,9 +1,11 @@
 import * as Brand from 'effect/Brand'
+import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
 import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Day from '#libs/dates/day.ts'
+import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
 import * as UnitInterval from '#libs/numbers/unit-interval.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
 
@@ -150,33 +152,55 @@ export const toSnapshot = ({ name, creationDate, maybeExpirationDate }: Product)
 export const maybeExpiration = ({ creationDate, maybeExpirationDate }: Product): Opt.Option<Expiration> =>
   Opt.map(maybeExpirationDate, (expirationDate) => _Expiration({ creationDate, expirationDate }))
 
-const freshness = (currentDate: DateTime.DateTime, creationDate: DateTime.Utc, end: DateTime.DateTime) => {
-  if (DateTime.isLessThan(currentDate, creationDate)) {
-    return UnitInterval.makeUnsafe(1)
-  }
-  const remainingDuration = DateTime.distance(currentDate, end)
-  const totalDuration = DateTime.distance(creationDate, end)
-  return UnitInterval.makeUnsafe(Duration.toMillis(remainingDuration) / Duration.toMillis(totalDuration))
-}
-
 // The days ahead within which a product is to be eaten soon: a few days of a weekly shopping (`docs/freshness.md`).
 export const SOON_DAYS = 3
 
 /**
- * Whether a product has expired at `currentDate`, and since how many days (1 the day after its expiration day),
- * or how much of its life is left and in how many days it expires (0 on the expiration day, 1 the day before):
- * the calendar's counts, which change at midnight only, as the user counts from the date on the package. The
- * days are those of the zone of `currentDate`.
+ * How soon a product is to be eaten, by the calendar's count of days from today to its expiration day, as the user
+ * counts from the date on the package: it changes at midnight only (`docs/freshness.md`).
  */
-export const expirationStatus = (currentDate: DateTime.Zoned) => ({ creationDate, expirationDate }: Expiration) => {
-  const today = Day.fromDateTime(currentDate)
-  if (Order.isLessThan(Day.Order)(expirationDate, today)) {
-    return { hasExpired: true, daysSinceExpiration: Day.daysBetween(expirationDate, today) } as const
+export type ExpirationStatus = Data.TaggedEnum<{
+  /** Past its expiration day: `daysAgo` is 1 the day after it. */
+  Expired: Readonly<{ daysAgo: PositiveInteger.PositiveInteger }>
+  /** Good through today (`daysLeft` 0) or tomorrow (1). */
+  ExpiringNow: Readonly<{ daysLeft: 0 | 1 }>
+  /** Good through a day two to `SOON_DAYS` days ahead. */
+  ExpiringSoon: Readonly<{ daysLeft: PositiveInteger.PositiveInteger }>
+  /** Good through a day more than `SOON_DAYS` days ahead. */
+  Fresh: Readonly<{ daysLeft: PositiveInteger.PositiveInteger }>
+}>
+
+const ExpirationStatus = Data.taggedEnum<ExpirationStatus>()
+
+/** The status of a product that expires on `expirationDate`, on the day `today`. */
+export const expirationStatus = (today: Day.Day) => (expirationDate: Day.Day): ExpirationStatus => {
+  const daysLeft = Day.daysBetween(today, expirationDate)
+  if (daysLeft < 0) {
+    return ExpirationStatus.Expired({ daysAgo: PositiveInteger.makeUnsafe(-daysLeft) })
   }
-  return {
-    // Now is before the end, and past the creation when freshness divides: the total duration is never zero.
-    freshness: freshness(currentDate, creationDate, expiresAt(expirationDate, currentDate.zone)),
-    hasExpired: false,
-    daysUntilExpiration: Day.daysBetween(today, expirationDate),
-  } as const
+  if (daysLeft === 0 || daysLeft === 1) {
+    return ExpirationStatus.ExpiringNow({ daysLeft })
+  }
+  return daysLeft <= SOON_DAYS
+    ? ExpirationStatus.ExpiringSoon({ daysLeft: PositiveInteger.makeUnsafe(daysLeft) })
+    : ExpirationStatus.Fresh({ daysLeft: PositiveInteger.makeUnsafe(daysLeft) })
+}
+
+/**
+ * How much of a product's life is left at `currentDate`, from its creation to the end of its expiration day in the
+ * zone of `currentDate`: 1 until it is created, 0 once it has expired.
+ */
+export const freshness = (currentDate: DateTime.Zoned) => ({ creationDate, expirationDate }: Expiration) => {
+  const end = expiresAt(expirationDate, currentDate.zone)
+  if (DateTime.isGreaterThanOrEqualTo(currentDate, end)) {
+    return UnitInterval.makeUnsafe(0)
+  }
+  if (DateTime.isLessThan(currentDate, creationDate)) {
+    return UnitInterval.makeUnsafe(1)
+  }
+  // A stored product may be created after its end. With the end checked first, creation <= now < end here, and the
+  // total duration is never zero.
+  const remainingDuration = DateTime.distance(currentDate, end)
+  const totalDuration = DateTime.distance(creationDate, end)
+  return UnitInterval.makeUnsafe(Duration.toMillis(remainingDuration) / Duration.toMillis(totalDuration))
 }

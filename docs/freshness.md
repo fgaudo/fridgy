@@ -8,17 +8,18 @@ shows the expiration day. The disc's color and a ring around it tell two differe
 The user asks the list which product to eat first. That answer is in days, the days the disc shows, so the disc's
 color follows the days left. It follows the calendar's counts of `docs/dates.md`, which change at midnight only.
 
-| Status (`ProductStatus`)            | Days left        | Disc                                     |
-| ----------------------------------- | ---------------- | ---------------------------------------- |
-| `Stale`, `ExpiredYesterday`         | expired          | `error`, under `onError`                 |
-| `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `errorContainer`                         |
-| `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`                  |
-| `Fresh`                             | more             | `freshContainer`                         |
-| `Everlasting`                       | none             | `surfaceContainerHighest`, with a ∞ sign |
+| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Disc                                     |
+| -------------------------- | ----------------------------------- | ---------------- | ---------------------------------------- |
+| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | `error`, under `onError`                 |
+| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `errorContainer`                         |
+| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`                  |
+| `Fresh`                    | `Fresh`                             | more             | `freshContainer`                         |
+| none: no expiration date   | `Everlasting`                       | none             | `surfaceContainerHighest`, with a ∞ sign |
 
-`SOON_DAYS` is 3, in `src/domain/product.ts`: a few days of a weekly shopping. The fridge of AddProducts colors
-the disc of a product entering it by it too (`docs/product-flight.md`). The program decides the case, the view only
-gives it a look.
+The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from today and the expiration
+day. `SOON_DAYS` is 3 there: a few days of a weekly shopping. Home tells apart only what it words (yesterday, today,
+tomorrow). The fridge of AddProducts colors the disc of a product entering it by the same status
+(`docs/product-flight.md`). The views only give each case a look.
 
 `fresh` and `expiringSoon` are Material's custom colors, made in `scripts/palette.ts` from the green and the
 orange of the app's first palette. Until 4 December 2026 the discs took the theme's tertiary and primary, which the
@@ -36,9 +37,9 @@ list sorted by expiration, the colors jumped from row to row.
 
 ## The ring: the time in the fridge
 
-The share of life left (`Product.expirationStatus`'s `freshness`) is still worth seeing, as what it really
-measures. Its start is the product's creation, when it was entered in the app, not when it was made. So it tells
-how much of its time in the fridge is still ahead.
+The share of life left (`Product.freshness`) is still worth seeing, as what it really measures. Its start is the
+product's creation, when it was entered in the app, not when it was made. So it tells how much of its time in the
+fridge is still ahead.
 
 It is drawn as Material's determinate circular progress indicator around the disc:
 

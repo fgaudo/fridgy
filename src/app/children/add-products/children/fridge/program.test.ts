@@ -5,7 +5,6 @@ import * as Equal from 'effect/Equal'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
 import * as Product from '#domain/product.ts'
-import * as Day from '#libs/dates/day.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { away, external, message, state, there } from './program.test_arbitrary.ts'
@@ -102,7 +101,7 @@ test('times the product on its way into the fridge, then the closing behind it',
 
 describe('the model', () => {
   // A product just added has not expired: one whose day ends during its flight is due now.
-  test('shows the product by the visit of its number, due by the days from the day it was added on, as Home tells it', () => {
+  test('shows the product by the visit of its number, due by the domain\'s status on the day it was added on', () => {
     assertProperty([state], (s) => {
       const { fridge } = s
       const expected: Model = fridge._tag === 'Open'
@@ -113,12 +112,11 @@ describe('the model', () => {
           due: Opt.match(fridge.arrival.product.maybeExpirationDate, {
             onNone: (): Due => ({ _tag: 'Never' }),
             onSome: (expirationDate): Due => {
-              const days = Day.daysBetween(fridge.arrival.addedOn, expirationDate)
-              return days <= 1
-                ? { _tag: 'Now', expirationDate }
-                : days <= Product.SOON_DAYS
-                ? { _tag: 'Soon', expirationDate }
-                : { _tag: 'Later', expirationDate }
+              const { _tag } = Product.expirationStatus(fridge.arrival.addedOn)(expirationDate)
+              return {
+                _tag: _tag === 'Expired' || _tag === 'ExpiringNow' ? 'Now' : _tag === 'ExpiringSoon' ? 'Soon' : 'Later',
+                expirationDate,
+              }
             },
           }),
         }
