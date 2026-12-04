@@ -20,26 +20,27 @@ import { after } from '#libs/timers/timers.ts'
 import * as Clock from './clock.ts'
 import type { State, Transition } from './program.ts'
 import * as Selection from './selection.ts'
+import * as Status from './status.ts'
 
-export type Product = Data.TaggedEnum<{
+export type Item = Data.TaggedEnum<{
   /** Stored, but not a valid product: it can still be selected and deleted. */
   Invalid: Readonly<{ id: Domain.ProductId; maybeName: Opt.Option<string> }>
   Valid: Readonly<{ id: Domain.ProductId; product: Domain.Product }>
 }>
 
-const Product = Data.taggedEnum<Product>()
+const Item = Data.taggedEnum<Item>()
 
 /**
  * A row the storage no longer lists, kept after the row it followed (or first) while it closes its place: the rows
  * under it rise, rather than jump to their new place.
  */
-export type Departure = Readonly<{ item: Product; maybeAfter: Opt.Option<Domain.ProductId> }>
+export type Departure = Readonly<{ item: Item; maybeAfter: Opt.Option<Domain.ProductId> }>
 
 export type List = Data.TaggedEnum<{
   Loading: object
   Failed: object
   Loaded: Readonly<{
-    items: ReadonlyArray<Product>
+    items: ReadonlyArray<Item>
     /** The ids a change brought into a list already shown, until they have arrived. A first list appears whole. */
     arrivals: HashSet.HashSet<Domain.ProductId>
     /** The rows that changes took out of the list, in the order they were shown, until they have left. */
@@ -82,7 +83,7 @@ export type ProductModel = Data.TaggedEnum<{
       selection: Selection.ItemSelection
       presence: Presence
       name: string
-      status: Clock.ProductStatus
+      status: Status.ProductStatus
     }
   >
 }>
@@ -105,15 +106,15 @@ export type ListModel = Data.TaggedEnum<{
 }>
 
 // Stored data that is not a product can still be selected and deleted, by its id.
-const validate = (stored: StoredProduct): Product =>
+const validate = (stored: StoredProduct): Item =>
   Opt.match(Domain.fromSnapshot(stored), {
-    onNone: () => Product.Invalid({ id: stored.id, maybeName: stored.maybeName }),
-    onSome: (product) => Product.Valid({ id: stored.id, product }),
+    onNone: () => Item.Invalid({ id: stored.id, maybeName: stored.maybeName }),
+    onSome: (product) => Item.Valid({ id: stored.id, product }),
   })
 
-const idsOf = (items: ReadonlyArray<Product>) => HashSet.fromIterable(Arr.map(items, (product) => product.id))
+const idsOf = (items: ReadonlyArray<Item>) => HashSet.fromIterable(Arr.map(items, (product) => product.id))
 
-type Row = Readonly<{ item: Product; presence: Presence }>
+type Row = Readonly<{ item: Item; presence: Presence }>
 
 /** The listed rows, each leaving one after the row it followed and after the rows that left from there before it. */
 const rowsOf = ({ items, arrivals, departures }: Loaded): ReadonlyArray<Row> =>
@@ -242,7 +243,7 @@ export const model = (state: State): ListModel => {
           maybeName,
         }),
       Valid: ({ id, product }): Opt.Option<ProductModel> =>
-        Opt.map(Clock.maybeStatusAt(state.maybeNow, product), (status) => ({
+        Opt.map(Status.maybeStatusAt(state.maybeNow, product), (status) => ({
           _tag: 'Valid',
           id,
           selection: Selection.itemSelectionOf(state.selection, id, presence, true),

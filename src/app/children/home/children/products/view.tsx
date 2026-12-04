@@ -21,10 +21,10 @@ import { takesOrOff } from '#material/press.ts'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { color, duration, easing, motion, pressed, type } from '#styles'
-import type { ProductStatus } from './clock.ts'
 import type { ListModel, Presence, ProductModel, Settling } from './list.ts'
 import type { Message, Model } from './program.ts'
 import type { ItemSelection, NoticeModel } from './selection.ts'
+import type { ProductStatus } from './status.ts'
 
 type Look = 'Plain' | 'Error'
 

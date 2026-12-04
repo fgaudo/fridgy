@@ -30,7 +30,16 @@ import {
   state,
   type Whole,
 } from './program.test_arbitrary.ts'
-import { type Command, type Event, type Failure, type Fields, type Message, type Model, program } from './program.ts'
+import {
+  type Command,
+  type Edited,
+  type Event,
+  type Failure,
+  type Fields,
+  type Message,
+  type Model,
+  program,
+} from './program.ts'
 import { view } from './view.tsx'
 
 const Msg = Data.taggedEnum<Message>()
@@ -50,9 +59,9 @@ const toDate = (message: Expiration.Message): Message => ({ _tag: 'Expiration', 
 /** A message of the snackbar, as the page receives it. */
 const toSnackbar = (message: SnackbarProgram.Message): Message => ({ _tag: 'Snackbar', message })
 
-/** The fields, in every state but `Loading`. */
-const fieldsOf = (s: Whole): Opt.Option<Fields> =>
-  s.own.form._tag === 'Loading' ? Opt.none() : Opt.some(s.own.form.fields)
+/** The fields and the time they are edited at, in every state but `Loading`. */
+const editedOf = (s: Whole): Opt.Option<Edited> =>
+  s.own.form._tag === 'Loading' ? Opt.none() : Opt.some({ now: s.own.form.now, fields: s.own.form.fields })
 
 const dateOf = (s: Whole) => Opt.getOrThrow(s.children.Expiration).state
 
@@ -65,13 +74,13 @@ const concluded = (s: Whole) => Expiration.program.output(dateOf(s)).conclusion
  * The product "Save" writes: the one made from the name and what the date concludes, when it differs from the
  * stored one by its name or its day.
  */
-const savedProduct = (s: Whole, fields: Fields): Opt.Option<Product.Product> => {
+const savedProduct = (s: Whole, { fields, now }: Edited): Opt.Option<Product.Product> => {
   const output = concluded(s)
   return output._tag === 'Undecided' ? Opt.none() : Opt.filter(
     Product.edit(
       s.own.original,
       { name: fields.name, maybeExpirationDate: output._tag === 'On' ? Opt.some(output.day) : Opt.none() },
-      fields.now.zone,
+      now.zone,
     ),
     (product) =>
       product.name !== s.own.original.name
@@ -81,7 +90,7 @@ const savedProduct = (s: Whole, fields: Fields): Opt.Option<Product.Product> => 
 
 /** What the page tells its date in a state: today, and that the form is locked unless it is edited. */
 const toldOf = (s: Whole) => ({
-  maybeToday: Opt.map(fieldsOf(s), ({ now }) => Expiration.todayOf(now)),
+  maybeToday: Opt.map(editedOf(s), ({ now }) => Expiration.todayOf(now)),
   input: s.own.form._tag === 'Editing' ? 'Taken' : 'Locked',
 })
 
@@ -122,7 +131,7 @@ describe('EditProduct update', () => {
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string({ minLength: 1 }), anyDay, (before, more, date) => {
       const model = makeModel(before)
-      const text = `${Opt.match(fieldsOf(before), { onNone: () => '', onSome: ({ name }) => name })}${more}`
+      const text = `${Opt.match(editedOf(before), { onNone: () => '', onSome: ({ fields }) => fields.name })}${more}`
       const shownDays = model._tag !== 'Loading' && model.expiration.result._tag === 'Choosing'
         ? model.expiration.result.choices.map((choice) => choice.date)
         : []
@@ -208,11 +217,14 @@ describe('EditProduct update', () => {
     assertProperty([state], (before) => {
       const form = before.own.form
       if (form._tag !== 'Editing') return rejects(Msg.SaveStarted(), before)
-      return Opt.match(savedProduct(before, form.fields), {
+      return Opt.match(savedProduct(before, form), {
         onNone: () => rejects(Msg.SaveStarted(), before),
         onSome: (product) => {
           const { state: after, commands, events } = applyAll(program.update, [Msg.SaveStarted()], before)
-          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Saving', fields: form.fields, product } })
+          return Equal.equals(after.own, {
+            ...before.own,
+            form: { _tag: 'Saving', now: form.now, fields: form.fields, product },
+          })
             && Equal.equals(commands, [Cmd.Save({ id: before.own.id, product })])
             && events.length === 0
             && DateTime.Equivalence(product.creationDate, before.own.original.creationDate)
@@ -268,7 +280,7 @@ describe('EditProduct update', () => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
         return Equal.equals(after.own, {
           ...before.own,
-          form: { _tag: 'Editing', fields: { now, name: before.own.original.name } },
+          form: { _tag: 'Editing', now, fields: { name: before.own.original.name } },
         })
           && Equal.equals(dateOf(after), {
             ...dateOf(before),
@@ -280,7 +292,7 @@ describe('EditProduct update', () => {
     test('is kept by the fields, and its day and zone told to the date', () => {
       assertProperty([withFields, zoned], (before, now) => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
-        return Equal.equals(Opt.map(fieldsOf(after), (fields) => fields.now), Opt.some(now))
+        return Equal.equals(Opt.map(editedOf(after), (edited) => edited.now), Opt.some(now))
           && Equal.equals(dateOf(after).page.maybeToday, Opt.some(Expiration.todayOf(now)))
       })
     })
@@ -298,7 +310,7 @@ describe('EditProduct update', () => {
 
   test('Saved leaves the page once saved, gives the fields back with a snackbar on a failure, and keeps them without input, saying so, once the product is gone, each with a vibration', () => {
     assertProperty([saving, outcome], (before, outcome) => {
-      const fields = Opt.getOrThrow(fieldsOf(before))
+      const edited = Opt.getOrThrow(editedOf(before))
       const { state: after, commands, events } = applyAll(program.update, [Msg.Saved({ outcome })], before)
       const toldSnackbar = (failure: Failure) => {
         const { told } = snackbarOf(before)
@@ -312,15 +324,15 @@ describe('EditProduct update', () => {
       }
       switch (outcome._tag) {
         case 'Saved':
-          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Editing', fields } })
+          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Editing', ...edited } })
             && Equal.equals(snackbarOf(after), snackbarOf(before))
             && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Confirm' })])
             && Equal.equals(events, [Ev.LeaveRequested()])
         case 'Failed':
-          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Editing', fields } })
+          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Editing', ...edited } })
             && toldSnackbar('SaveFailed')
         case 'Gone':
-          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Gone', fields } })
+          return Equal.equals(after.own, { ...before.own, form: { _tag: 'Gone', ...edited } })
             && toldSnackbar('ProductGone')
       }
     })
@@ -448,8 +460,8 @@ describe('the model', () => {
   test('shows the name, the date\'s model and the snackbar\'s', () => {
     assertProperty([shown], (s) => {
       const model = makeModel(s)
-      const fields = Opt.getOrThrow(fieldsOf(s))
-      return model._tag !== 'Loading' && model.name === fields.name
+      const edited = Opt.getOrThrow(editedOf(s))
+      return model._tag !== 'Loading' && model.name === edited.fields.name
         && Equal.equals(model.expiration, Expiration.program.makeModel(dateOf(s)))
         && Equal.equals(
           model.snackbar,
@@ -461,12 +473,12 @@ describe('the model', () => {
   test('offers to type the name, to clear it while there is one, to save exactly while the fields describe a product other than the stored one, and to reset exactly while they differ from the page as it opened', () => {
     assertProperty([shown.filter((s) => s.own.form._tag === 'Editing')], (s) => {
       const model = makeModel(s)
-      const fields = Opt.getOrThrow(fieldsOf(s))
+      const edited = Opt.getOrThrow(editedOf(s))
       return model._tag === 'Editing'
         && Equal.equals(model.nameTyped, { _tag: 'NameTyped' })
-        && Equal.equals(model.maybeClearName, fields.name !== '' ? Opt.some(Msg.NameCleared()) : Opt.none())
-        && Equal.equals(model.maybeSave, Opt.map(savedProduct(s, fields), () => Msg.SaveStarted()))
-        && Equal.equals(model.maybeReset, isChanged(s, fields) ? Opt.some(Msg.FieldsReset()) : Opt.none())
+        && Equal.equals(model.maybeClearName, edited.fields.name !== '' ? Opt.some(Msg.NameCleared()) : Opt.none())
+        && Equal.equals(model.maybeSave, Opt.map(savedProduct(s, edited), () => Msg.SaveStarted()))
+        && Equal.equals(model.maybeReset, isChanged(s, edited.fields) ? Opt.some(Msg.FieldsReset()) : Opt.none())
     })
   })
 
@@ -501,7 +513,7 @@ describe('the model', () => {
         original,
         keyboardInset: 0,
         isAtTop: true,
-        form: { _tag: 'Editing', fields: { now, name } },
+        form: { _tag: 'Editing', now, fields: { name } },
       }, {
         Expiration: {
           maybeStored: Opt.some(original),

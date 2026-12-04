@@ -13,7 +13,7 @@ import * as Domain from '#domain/product.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
-import type { Presence, Product } from './list.ts'
+import type { Item, Presence } from './list.ts'
 import type { Command, Event, Outputs, State, Step, Tell, Transition } from './program.ts'
 
 /**
@@ -119,7 +119,7 @@ const tell = (notice: Notice): Tell => ({
   message: { _tag: 'Told', notice, lasting: Opt.isSome(restorableOf(notice)) ? 'Long' : 'Short' },
 })
 
-const isListed = (items: ReadonlyArray<Product>, id: Domain.ProductId) => Arr.some(items, (item) => item.id === id)
+const isListed = (items: ReadonlyArray<Item>, id: Domain.ProductId) => Arr.some(items, (item) => item.id === id)
 
 /** Whether a product can be selected: one of the loaded products, while nothing is being deleted. */
 const isSelectable = (state: State, id: Domain.ProductId) =>
@@ -137,7 +137,7 @@ const selectionOf = (ids: HashSet.HashSet<Domain.ProductId>): Selection =>
   })
 
 /** The products the ids name, in the list's order, when every id names one. */
-export const productsOf = (items: ReadonlyArray<Product>, ids: HashSet.HashSet<Domain.ProductId>): Restorable => {
+export const productsOf = (items: ReadonlyArray<Item>, ids: HashSet.HashSet<Domain.ProductId>): Restorable => {
   const isProduct = (id: Domain.ProductId) => items.some((item) => item._tag === 'Valid' && item.id === id)
   const products = Arr.flatMap(
     items,
@@ -203,7 +203,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       ? Opt.match(
         Arr.findFirst(
           state.list.items,
-          (item): item is Data.TaggedEnum.Value<Product, 'Valid'> => item._tag === 'Valid' && item.id === id,
+          (item): item is Data.TaggedEnum.Value<Item, 'Valid'> => item._tag === 'Valid' && item.id === id,
         ),
         {
           onNone: () => Tea.reject,

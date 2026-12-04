@@ -18,12 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **Names that say what they hold.** Sonnet 5.5, `medium`. `Product` in `products/list.ts` is a stored item, valid
-  or not, beside `Domain.Product`, and its fields already call it `item`: `Item`. `Fields` in
-  `edit-product/program.ts` holds `now`, which is no field. `clock.ts` is named again for what it holds: the clock,
-  and Home's `ProductStatus`, made from the domain's status (`maybeStatusAt`). Done when the names, the comments and
-  the docs that cite them agree.
-
 - **Where `digit-date-entry` belongs.** Opus 5.5, `medium`. To check first: the review did not read it.
   `src/libs/dates/digit-date-entry.ts` is said to hold the entry's state machine (`Entry`, `offered`, `choose`), and
   only `src/app/programs/expiration` uses it outside tests. `src/libs/` knows nothing of the app. Done when it is a

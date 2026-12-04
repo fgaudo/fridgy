@@ -40,7 +40,7 @@ children.
 
 Such a program is split into modules of its own folder, one per concern, as the guide's "Splitting a program"
 says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanner.ts`; `submission.ts`) and
-`home/children/products` (`list.ts`, `selection.ts`, `clock.ts`) are the examples.
+`home/children/products` (`list.ts`, `selection.ts`, `clock.ts`, `status.ts`) are the examples.
 
 - `program.ts` keeps the types the program is made from (`State`, `Command`, `Event`, `Model`, the type of a
   step), its declaration, and an `update` whose `switch` gives each message to the one concern that owns it. A

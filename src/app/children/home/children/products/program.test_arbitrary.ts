@@ -15,7 +15,7 @@ import * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.test_arbi
 import * as PositiveInteger from '#libs/numbers/positive-integer.test_arbitrary.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
-import type { Departure, Product } from './list.ts'
+import type { Departure, Item } from './list.ts'
 import { type Message, program, type State } from './program.ts'
 import type { Gesture, Notice, Selection } from './selection.ts'
 
@@ -28,17 +28,17 @@ export const id: fc.Arbitrary<ProductId> = fc.constantFrom(...IDS)
 
 export const gesture: fc.Arbitrary<Gesture> = fc.constantFrom('Tap', 'LongPress')
 
-export const product: fc.Arbitrary<Product> = fc.oneof(
+export const product: fc.Arbitrary<Item> = fc.oneof(
   fc.record({ id, product: ProductArbitrary.arbitrary }).map((fields) => ({ _tag: 'Valid', ...fields } as const)),
   fc.record({ id, maybeName: maybe(fc.string()) }).map((fields) => ({ _tag: 'Invalid', ...fields } as const)),
 )
 
 /** The products of a list, as the storage lists them: each id once. */
-export const products = (constraints: { minLength?: number } = {}): fc.Arbitrary<ReadonlyArray<Product>> =>
+export const products = (constraints: { minLength?: number } = {}): fc.Arbitrary<ReadonlyArray<Item>> =>
   fc.uniqueArray(product, { ...constraints, maxLength: 8, selector: (item) => item.id })
 
 /** A product that is no longer listed, with that id. */
-const leavingWith = (leavingId: ProductId): fc.Arbitrary<Product> =>
+const leavingWith = (leavingId: ProductId): fc.Arbitrary<Item> =>
   fc.oneof(
     ProductArbitrary.arbitrary.map((product) => ({ _tag: 'Valid', id: leavingId, product } as const)),
     maybe(fc.string()).map((maybeName) => ({ _tag: 'Invalid', id: leavingId, maybeName } as const)),
@@ -48,9 +48,9 @@ const leavingWith = (leavingId: ProductId): fc.Arbitrary<Product> =>
  * The rows leaving as a change leaves them: placed among the listed ones, in the order they were shown, each after
  * the row with an id it followed.
  */
-const departuresAmong = (items: ReadonlyArray<Product>, leaving: ReadonlyArray<Product>) =>
+const departuresAmong = (items: ReadonlyArray<Item>, leaving: ReadonlyArray<Item>) =>
   fc.tuple(...leaving.map(() => fc.nat({ max: items.length }))).map((places) => {
-    const shown = leaving.reduce<ReadonlyArray<Product | { leaving: Product }>>(
+    const shown = leaving.reduce<ReadonlyArray<Item | { leaving: Item }>>(
       (rows, item, index) => [...rows.slice(0, places[index]), { leaving: item }, ...rows.slice(places[index])],
       items,
     )
@@ -66,7 +66,7 @@ const departuresAmong = (items: ReadonlyArray<Product>, leaving: ReadonlyArray<P
 /**
  * A loaded list of those products, some of whose rows may be arriving, with rows leaving that it no longer lists.
  */
-export const loadedOf = (items: ReadonlyArray<Product>): fc.Arbitrary<State['list']> => {
+export const loadedOf = (items: ReadonlyArray<Item>): fc.Arbitrary<State['list']> => {
   const ids = items.map((item) => item.id)
   const freeIds = IDS.filter((id) => !ids.includes(id))
   return fc.record({

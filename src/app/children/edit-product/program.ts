@@ -20,25 +20,30 @@ import { every } from '#libs/timers/timers.ts'
 /** What the page starts from: the product as the row the user tapped shows it, and its id in the storage. */
 export type Flags = Readonly<{ id: Product.ProductId; product: Product.Product }>
 
-/** What the fields hold once the time is known: a save that fails gives them back. */
+/** What the user types: a save that fails gives it back. */
 export type Fields = Readonly<{
-  /** The current time, in the device's zone: the product is edited in its zone. */
-  now: DateTime.Zoned
   /** The name as typed; whether it is a name is decided when saving. */
   name: string
+}>
+
+/** What the page holds once the time is known: the fields, and the time they are edited at. */
+export type Edited = Readonly<{
+  /** The current time, in the device's zone: the product is edited in its zone. */
+  now: DateTime.Zoned
+  fields: Fields
 }>
 
 export type Form = Data.TaggedEnum<{
   /** Until the clock has told the time: the date offers no day without today, and a product is edited in a zone. */
   Loading: object
-  Editing: Readonly<{ fields: Fields }>
+  Editing: Edited
   /** The product is being saved: only its completion leaves this state. */
-  Saving: Readonly<{ fields: Fields; product: Product.Product }>
+  Saving: Edited & Readonly<{ product: Product.Product }>
   /**
    * Nothing is stored under the id any more: the fields stay, taking no input, while its snackbar says so. Its end
    * asks to be left.
    */
-  Gone: Readonly<{ fields: Fields }>
+  Gone: Edited
 }>
 
 const Form = Data.taggedEnum<Form>()
@@ -176,12 +181,12 @@ const isSameExpiration = Opt.makeEquivalence((a: Day.Day, b: Day.Day) => a === b
  */
 const maybeSaved = (
   state: State,
-  fields: Fields,
+  { fields, now }: Edited,
   conclusion: Expiration.Conclusion,
 ): Opt.Option<Product.Product> =>
   Opt.flatMap(maybeExpirationOf(conclusion), (maybeExpirationDate) =>
     Opt.filter(
-      Product.edit(state.original, { name: fields.name, maybeExpirationDate }, fields.now.zone),
+      Product.edit(state.original, { name: fields.name, maybeExpirationDate }, now.zone),
       (product) =>
         product.name !== state.original.name
         || !isSameExpiration(product.maybeExpirationDate, state.original.maybeExpirationDate),
@@ -240,7 +245,7 @@ const children = {
     flags: (state: State) => ({ maybeStored: Opt.some(state.original) }),
     tell: (state: State) => ({
       _tag: 'PageChanged',
-      maybeToday: state.form._tag === 'Loading' ? Opt.none() : Opt.some(Expiration.todayOf(state.form.fields.now)),
+      maybeToday: state.form._tag === 'Loading' ? Opt.none() : Opt.some(Expiration.todayOf(state.form.now)),
       input: state.form._tag === 'Editing' ? 'Taken' : 'Locked',
     }),
   }),
@@ -293,11 +298,11 @@ export const program = withChildren(children).make({
         if (state.form._tag !== 'Editing') {
           return Tea.reject
         }
-        const { fields } = state.form
-        return Opt.match(maybeSaved(state, fields, children.Expiration.output().conclusion), {
+        const { fields, now } = state.form
+        return Opt.match(maybeSaved(state, state.form, children.Expiration.output().conclusion), {
           onNone: (): Transition => Tea.reject,
           onSome: (product) => ({
-            state: { ...state, form: Form.Saving({ fields, product }) },
+            state: { ...state, form: Form.Saving({ fields, now, product }) },
             commands: [Command.Save({ id: state.id, product })],
           }),
         })
@@ -308,8 +313,8 @@ export const program = withChildren(children).make({
 
       TimeChanged: ({ now }): Step =>
         state.form._tag === 'Loading'
-          ? { state: { ...state, form: Form.Editing({ fields: { now, name: state.original.name } }) } }
-          : { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, now })) } },
+          ? { state: { ...state, form: Form.Editing({ now, fields: { name: state.original.name } }) } }
+          : { state: { ...state, form: { ...state.form, now } } },
 
       KeyboardMoved: ({ inset }): Step => ({ state: { ...state, keyboardInset: inset } }),
 
@@ -325,15 +330,15 @@ export const program = withChildren(children).make({
         if (state.form._tag !== 'Saving') {
           return Tea.defect('Saved while no product is being saved: only a completion leaves Saving')
         }
-        const { fields } = state.form
+        const { fields, now } = state.form
         return Match.valueTags(outcome, {
           Saved: (): Step => ({
-            state: { ...state, form: Form.Editing({ fields }) },
+            state: { ...state, form: Form.Editing({ fields, now }) },
             commands: [Command.Vibrate({ feedback: 'Confirm' })],
             events: [Event.LeaveRequested()],
           }),
-          Failed: () => telling('SaveFailed')({ ...state, form: Form.Editing({ fields }) }),
-          Gone: () => telling('ProductGone')({ ...state, form: Form.Gone({ fields }) }),
+          Failed: () => telling('SaveFailed')({ ...state, form: Form.Editing({ fields, now }) }),
+          Gone: () => telling('ProductGone')({ ...state, form: Form.Gone({ fields, now }) }),
         })
       },
     }),
@@ -369,7 +374,8 @@ export const program = withChildren(children).make({
       return Model.Loading({ keyboardInset, close: Own.Closed() })
     }
     const date = children.Expiration.output()
-    const { fields } = state.form
+    const edited = state.form
+    const { fields } = edited
     const shown = {
       keyboardInset,
       scrolled: { _tag: 'Scrolled' } as const,
@@ -385,7 +391,7 @@ export const program = withChildren(children).make({
           close: Own.Closed(),
           nameTyped: { _tag: 'NameTyped' },
           maybeClearName: fields.name !== '' ? Opt.some(Own.NameCleared()) : Opt.none(),
-          maybeSave: Opt.map(maybeSaved(state, fields, date.conclusion), () => Own.SaveStarted()),
+          maybeSave: Opt.map(maybeSaved(state, edited, date.conclusion), () => Own.SaveStarted()),
           maybeReset: isChanged(state, fields, date) ? Opt.some(Own.FieldsReset()) : Opt.none(),
         }),
       Saving: () => Model.Saving(shown),

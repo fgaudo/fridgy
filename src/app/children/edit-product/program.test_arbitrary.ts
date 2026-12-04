@@ -41,9 +41,8 @@ const dated: fc.Arbitrary<Dated> = timed
   }))
 
 // The name is often the stored one, at times with other spacing, empty, or anything typed.
-const fieldsOf = (original: Product.Product, now: DateTime.Zoned): fc.Arbitrary<Fields> =>
+const fieldsOf = (original: Product.Product): fc.Arbitrary<Fields> =>
   fc.tuple(fc.nat({ max: 3 }), fc.string()).map(([kind, typed]) => ({
-    now,
     name: kind === 0 ? original.name : kind === 1 ? ` ${original.name}  ` : kind === 2 ? '' : typed,
   }))
 
@@ -82,11 +81,11 @@ export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, page).chain((
         original,
         keyboardInset,
         isAtTop,
-        form: { _tag: 'Editing', fields: { now, name: original.name } },
+        form: { _tag: 'Editing', now, fields: { name: original.name } },
       }, { Expiration: expiration }),
     )
-    : fc.tuple(fieldsOf(original, now), failing).map(([fields, snackbar]) =>
-      stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Editing', fields } }, {
+    : fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
+      stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Editing', now, fields } }, {
         Expiration: expiration,
         Snackbar: snackbar,
       })
@@ -99,8 +98,8 @@ const submitted = dated.filter(({ expiration }) => Opt.isSome(expiration.maybeOr
 export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page, product).chain((
   [{ original, now, expiration }, id, { keyboardInset, isAtTop }, saved],
 ) =>
-  fc.tuple(fieldsOf(original, now), failing).map(([fields, snackbar]) =>
-    stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Saving', fields, product: saved } }, {
+  fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
+    stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Saving', now, fields, product: saved } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })
@@ -111,10 +110,10 @@ export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page, product
 export const gone: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page).chain((
   [{ original, now, expiration }, id, { keyboardInset, isAtTop }],
 ) =>
-  fc.tuple(fieldsOf(original, now), Snackbar.standing(fc.constant<Failure>('ProductGone'))).map((
+  fc.tuple(fieldsOf(original), Snackbar.standing(fc.constant<Failure>('ProductGone'))).map((
     [fields, snackbar],
   ) =>
-    stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Gone', fields } }, {
+    stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Gone', now, fields } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })
