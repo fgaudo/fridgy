@@ -5,7 +5,10 @@ import { Touchable } from 'react-native-gesture-handler'
 import Animated, { Easing, FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
+import { iconButton } from '#material/icon-button.tsx'
+import { held, takes } from '#material/press.ts'
+import { topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
+import { color, duration, easing, elevation, icon, motion, pressed, shape, type } from '#styles'
 import * as Products from './children/products/view.tsx'
 import type { Message, Model } from './program.ts'
 
@@ -14,24 +17,13 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside the bars.
   frame: { flex: 1 },
-  bar: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    zIndex: 2,
-    backgroundColor: color.surface,
-  },
+  bar: { zIndex: 2 },
   scrolled: { ...StyleSheet.absoluteFill, backgroundColor: color.surfaceContainer },
   selected: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
-  titles: { flex: 1, paddingHorizontal: 12 },
-  title: { ...type.titleLargeEmphasized },
-  subtitle: { ...type.labelMedium },
   // The medium bar's lower row: as tall as its text, which grows with the user's font size.
   headline: { minHeight: 48, justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 20 },
   headlineTitle: { ...type.headlineMediumEmphasized },
   headlineSubtitle: { ...type.labelLarge },
-  iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   scrim: { ...StyleSheet.absoluteFill, zIndex: 1 },
   menu: {
     position: 'absolute',
@@ -161,31 +153,25 @@ export const view: View<Model, Message> = (model, dispatch) => {
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
         <Box style={styles.bar}>
-          {containerColor}
-          {selection === undefined ? null : selection.leading}
-          {/* It repeats the headline, which a screen reader reads. */}
-          <Box importantForAccessibility='no-hide-descendants' style={styles.titles}>
-            <Box style={{ opacity: titleAlpha(model.collapse) }}>
-              <Text numberOfLines={1} style={[styles.title, { color: onBar }]}>{title}</Text>
-              {subtitle === undefined
-                ? null
-                : <Text numberOfLines={1} style={[styles.subtitle, { color: onBarVariant }]}>{subtitle}</Text>}
-            </Box>
-          </Box>
-          {selection === undefined
-            ? (
-              <Touchable
-                accessibilityRole='button'
-                accessibilityLabel='More options'
-                androidRipple={iconRipple(pressed.onSurface)}
-                disabled={model.menu._tag !== 'Closed'}
-                style={styles.iconButton}
-                onPress={model.menu._tag === 'Closed' ? on(model.menu.open) : undefined}
-              >
-                {icon('more_vert', color.onSurface)}
-              </Touchable>
-            )
-            : selection.trailing}
+          {topAppBar({
+            leading: selection?.leading,
+            // It repeats the headline, which a screen reader reads.
+            title: (
+              <Box importantForAccessibility='no-hide-descendants' style={{ opacity: titleAlpha(model.collapse) }}>
+                {topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant })}
+              </Box>
+            ),
+            trailing: selection === undefined
+              ? iconButton({
+                icon: 'more_vert',
+                label: 'More options',
+                tint: 'onSurface',
+                press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
+              })
+              : selection.trailing,
+            containerColor: color.surface,
+            layers: containerColor,
+          })}
         </Box>
         <ScrollView
           key={model.listKey}

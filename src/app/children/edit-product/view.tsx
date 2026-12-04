@@ -1,31 +1,24 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
-import { ActivityIndicator, View as Box, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
-import Animated from 'react-native-reanimated'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Fragment } from 'react'
+import { View as Box, ScrollView, StyleSheet } from 'react-native'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import { handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
+import { button, dock } from '#material/button.tsx'
+import { iconButton } from '#material/icon-button.tsx'
+import { keyboardFrame } from '#material/keyboard-frame.tsx'
+import { held, takes, takesOrOff } from '#material/press.ts'
+import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
+import { outlinedTextField } from '#material/text-field.tsx'
+import { topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
+import { color } from '#styles'
 import type { Failure, FieldsShown, Message, Model } from './program.ts'
 
-// The page's bottom is held clear of the keyboard or of the navigation bar, whichever reaches further up: the
-// keyboard's inset is the window's own, and covers the bar. It is drawn in the date's panel's color while the panel
-// is shown. The other edges only keep clear of their bar, on the surface's color.
-const bottomEdge = { top: 'off', right: 'off', bottom: 'maximum', left: 'off' } as const
-
-const otherEdges = { top: 'additive', right: 'additive', bottom: 'off', left: 'additive' } as const
-
 const styles = StyleSheet.create({
-  // Edge to edge: the page keeps clear of the system bars, and draws its surface under them.
   page: { flex: 1 },
-  surface: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside what the page keeps clear of.
   frame: { flex: 1 },
-  bar: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
-  title: { ...type.titleLargeEmphasized, flex: 1, paddingHorizontal: 4, color: color.onSurface },
-  iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
   column: { flexGrow: 1 },
   // The name and the date, centered between the app bar and the panel in what a taller screen adds.
   form: { flexGrow: 1, justifyContent: 'center' },
@@ -33,69 +26,9 @@ const styles = StyleSheet.create({
   // 16dp to 32dp between the name and the date: the spare height fills it first, then centers the two.
   spare: { flexGrow: 1, maxHeight: 16 },
   room: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
-  field: {
-    minHeight: 56,
-    justifyContent: 'center',
-    borderRadius: shape.extraSmall,
-    borderWidth: 1,
-  },
-  // Above the text, in the flow: a large font grows the field instead of covering the text. It rises 9dp over the
-  // outline, which its surface hides.
-  label: {
-    ...type.bodySmall,
-    alignSelf: 'flex-start',
-    marginTop: -9,
-    marginLeft: 12,
-    paddingHorizontal: 4,
-    backgroundColor: color.surface,
-  },
-  // The outline's padding is the input's: a tap anywhere under the label focuses it.
-  input: {
-    ...type.bodyLarge,
-    paddingTop: 8,
-    paddingBottom: 15,
-    paddingLeft: 16,
-    paddingRight: 40,
-    color: color.onSurface,
-  },
-  clearName: { position: 'absolute', right: 4 },
-  // Under the keypad, on the panel's color, 12dp over and under the buttons, as Material's bottom app bar. The 12dp
-  // above are the dock's: the keypad scrolls away under the keyboard.
-  dock: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surfaceContainer },
-  docked: { width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', gap: 16 },
-  save: {
-    flex: 1,
-    minHeight: 56,
-    borderRadius: shape.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  buttonLabel: { ...type.labelLarge },
-  // Material's medium button with a leading icon, as "Scan" is beside "Add".
-  reset: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    borderRadius: shape.full,
-    borderWidth: 1,
-  },
-  snackbar: {
-    position: 'absolute',
-    right: 16,
-    // 16dp above the dock's buttons.
-    bottom: 12 + 56 + 16,
-    left: 16,
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: shape.extraSmall,
-    backgroundColor: color.inverseSurface,
-    elevation: elevation.level3,
-  },
-  snackbarText: { ...type.bodyMedium, paddingVertical: 14, color: color.inverseOnSurface },
+  save: { flex: 1 },
+  // 16dp above the dock's buttons.
+  snackbar: { position: 'absolute', right: 16, bottom: 12 + 56 + 16, left: 16 },
 })
 
 /** Whether the fields take input, and with which controls; if not, whether the product is being saved. */
@@ -104,113 +37,75 @@ type Activity = Readonly<
 >
 
 /** The top app bar of Material's full-screen dialog: its close button and its title. */
-const appBar = (maybeClose: Opt.Option<Message>, dispatch: Tea.Dispatch<Message>) => {
-  const { on } = handlers(dispatch)
-  return (
-    <Box key='bar' style={styles.bar}>
-      <Touchable
-        accessibilityRole='button'
-        accessibilityLabel='Close'
-        accessibilityState={{ disabled: Opt.isNone(maybeClose) }}
-        androidRipple={iconRipple(pressed.onSurface)}
-        disabled={Opt.isNone(maybeClose)}
-        style={styles.iconButton}
-        onPress={Opt.match(maybeClose, { onNone: () => undefined, onSome: on })}
-      >
-        {icon('close', Opt.isNone(maybeClose) ? color.disabledContent : color.onSurface)}
-      </Touchable>
-      <Text accessibilityRole='header' numberOfLines={1} style={styles.title}>Edit product</Text>
-    </Box>
-  )
-}
+const appBar = (maybeClose: Opt.Option<Message>, dispatch: Tea.Dispatch<Message>) => (
+  <Fragment key='bar'>
+    {topAppBar({
+      leading: iconButton({
+        icon: 'close',
+        label: 'Close',
+        tint: 'onSurface',
+        press: takesOrOff(Opt.map(maybeClose, handlers(dispatch).on)),
+      }),
+      title: topAppBarTitle('Edit product'),
+    })}
+  </Fragment>
+)
 
 /** Material's filled button "Save". The circular indicator replaces its label while the product is saved. */
-const saveButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
-  const { on } = handlers(dispatch)
-  const maybeSave = activity._tag === 'Editing' ? activity.controls.maybeSave : Opt.none()
-  const isEnabled = Opt.isSome(maybeSave) || activity._tag === 'Saving'
-  return (
-    <Touchable
-      accessibilityRole='button'
-      accessibilityState={{ disabled: Opt.isNone(maybeSave), busy: activity._tag === 'Saving' }}
-      androidRipple={{ color: pressed.onPrimary }}
-      disabled={Opt.isNone(maybeSave)}
-      style={[styles.save, { backgroundColor: isEnabled ? color.primary : color.disabledContainer }]}
-      onPress={Opt.match(maybeSave, { onNone: () => undefined, onSome: on })}
-    >
-      {activity._tag === 'Saving'
-        ? <ActivityIndicator accessibilityLabel='Saving the product' color={color.onPrimary} />
-        : (
-          <Text style={[styles.buttonLabel, { color: isEnabled ? color.onPrimary : color.disabledContent }]}>
-            Save
-          </Text>
-        )}
-    </Touchable>
-  )
-}
+const saveButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) =>
+  button({
+    variant: 'Filled',
+    label: 'Save',
+    press: activity._tag === 'Saving'
+      ? held
+      : takesOrOff(Opt.map(
+        activity._tag === 'Editing' ? activity.controls.maybeSave : Opt.none(),
+        handlers(dispatch).on,
+      )),
+    ...(activity._tag === 'Saving' ? { busyLabel: 'Saving the product' } : {}),
+    style: styles.save,
+  })
 
 /** Material's outlined button "Reset", beside "Save": outlined, so that it reads apart from the keys above it. */
-const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) => {
-  const { on } = handlers(dispatch)
-  const maybeReset = activity._tag === 'Editing' ? activity.controls.maybeReset : Opt.none()
-  const tint = Opt.isSome(maybeReset) ? color.onSurfaceVariant : color.disabledContent
-  return (
-    <Touchable
-      accessibilityRole='button'
-      accessibilityLabel='Reset changes'
-      accessibilityState={{ disabled: Opt.isNone(maybeReset) }}
-      androidRipple={{ color: pressed.onSurfaceVariant }}
-      disabled={Opt.isNone(maybeReset)}
-      style={[styles.reset, {
-        borderColor: Opt.isSome(maybeReset) ? color.outlineVariant : color.disabledContainer,
-      }]}
-      onPress={Opt.match(maybeReset, { onNone: () => undefined, onSome: on })}
-    >
-      {icon('restart_alt', tint)}
-      <Text style={[styles.buttonLabel, { color: tint }]}>Reset</Text>
-    </Touchable>
-  )
-}
+const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) =>
+  button({
+    variant: 'Outlined',
+    label: 'Reset',
+    accessibilityLabel: 'Reset changes',
+    icon: 'restart_alt',
+    press: takesOrOff(Opt.map(
+      activity._tag === 'Editing' ? activity.controls.maybeReset : Opt.none(),
+      handlers(dispatch).on,
+    )),
+  })
 
 /**
  * Material's outlined text field of the name, which shows the model's name and sends what is typed. Not focused when
  * the page opens: the keyboard would cover the keypad, and the user may have come for the date.
  */
-const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) => {
-  const { on } = handlers(dispatch)
-  const isEditing = activity._tag === 'Editing'
-  const maybeClearName = isEditing ? activity.controls.maybeClearName : Opt.none()
-  return (
-    <Box style={[styles.field, { borderColor: isEditing ? color.outline : color.disabledContainer }]}>
-      <Text style={[styles.label, { color: isEditing ? color.onSurfaceVariant : color.disabledContent }]}>Name</Text>
-      <TextInput
-        accessibilityLabel='Name'
-        value={shown.name}
-        editable={isEditing}
-        enterKeyHint='done'
-        cursorColor={color.primary}
-        style={[styles.input, { color: isEditing ? color.onSurface : color.disabledContent }]}
-        onChangeText={activity._tag === 'Editing'
-          ? (value) => dispatch({ ...activity.controls.nameTyped, value })
-          : undefined}
-      />
-      {Opt.match(maybeClearName, {
-        onNone: () => null,
-        onSome: (clear) => (
-          <Touchable
-            accessibilityRole='button'
-            accessibilityLabel='Clear name'
-            androidRipple={iconRipple(pressed.onSurfaceVariant)}
-            style={[styles.iconButton, styles.clearName]}
-            onPress={on(clear)}
-          >
-            {icon('cancel', color.onSurfaceVariant)}
-          </Touchable>
-        ),
-      })}
-    </Box>
-  )
-}
+const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) =>
+  outlinedTextField({
+    label: 'Name',
+    value: shown.name,
+    state: activity._tag === 'Editing'
+      ? {
+        _tag: 'Editable',
+        onChangeText: (value) => dispatch({ ...activity.controls.nameTyped, value }),
+      }
+      : { _tag: 'Disabled' },
+    enterKeyHint: 'done',
+    ...Opt.match(activity._tag === 'Editing' ? activity.controls.maybeClearName : Opt.none(), {
+      onNone: () => ({}),
+      onSome: (clear) => ({
+        trailing: iconButton({
+          icon: 'cancel',
+          label: 'Clear name',
+          tint: 'onSurfaceVariant',
+          press: takes(handlers(dispatch).on(clear)),
+        }),
+      }),
+    }),
+  })
 
 /**
  * The name at the top, the date centered under it, the keypad's panel at the bottom, where the thumb rests, and
@@ -228,12 +123,12 @@ const fields = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<M
       </Box>
       {Expiration.keypad(shown.expiration, toDate)}
     </ScrollView>,
-    <Box key='dock' style={styles.dock}>
-      <Box style={styles.docked}>
-        {saveButton(activity, dispatch)}
-        {resetButton(activity, dispatch)}
-      </Box>
-    </Box>,
+    <Fragment key='dock'>
+      {dock([
+        <Fragment key='save'>{saveButton(activity, dispatch)}</Fragment>,
+        <Fragment key='reset'>{resetButton(activity, dispatch)}</Fragment>,
+      ])}
+    </Fragment>,
   ]
 }
 
@@ -243,33 +138,23 @@ const failureTexts: Readonly<Record<Failure, string>> = {
   ProductGone: 'This product no longer exists',
 }
 
-/** Material's snackbar 16dp above the docked buttons, keyed by its id so that the next one is drawn anew. */
+/** Material's snackbar 16dp above the docked buttons. */
 const snackbar = (shown: FieldsShown['snackbar']) =>
   Opt.match(shown, {
     onNone: () => null,
-    onSome: ({ id, notice, entrance }) => (
-      <Animated.View
-        key={`snackbar-${id}`}
-        entering={motion.snackbar.entering[entrance]}
-        exiting={motion.snackbar.exiting}
-        accessibilityLiveRegion='polite'
-        style={styles.snackbar}
-      >
-        <Text style={styles.snackbarText}>{failureTexts[notice]}</Text>
-      </Animated.View>
-    ),
+    onSome: ({ id, notice, entrance }) =>
+      drawSnackbar({ id, text: failureTexts[notice], entrance, style: styles.snackbar }),
   })
 
 /** Material's full-screen dialog, as a page over the one that opened it. */
-export const view: View<Model, Message> = (model, dispatch) => (
-  <SafeAreaView
-    edges={bottomEdge}
-    style={[styles.page, {
-      paddingBottom: model.keyboardInset,
-      backgroundColor: model._tag === 'Loading' ? color.surface : color.surfaceContainer,
-    }]}
-  >
-    <SafeAreaView edges={otherEdges} style={styles.surface}>
+export const view: View<Model, Message> = (model, dispatch) =>
+  keyboardFrame({
+    keyboardInset: model.keyboardInset,
+    // The date's panel's color while the panel is shown.
+    bottomColor: model._tag === 'Loading' ? color.surface : color.surfaceContainer,
+    insideColor: color.surface,
+    style: styles.page,
+    children: (
       <Box style={styles.frame}>
         {Match.valueTags(model, {
           Loading: ({ close }) => [appBar(Opt.some(close), dispatch)],
@@ -290,6 +175,5 @@ export const view: View<Model, Message> = (model, dispatch) => (
           ],
         })}
       </Box>
-    </SafeAreaView>
-  </SafeAreaView>
-)
+    ),
+  })

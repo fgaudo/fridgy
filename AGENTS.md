@@ -200,9 +200,6 @@ A known gap is something these documents say that is not so yet, or that nothing
 not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
-- `src/material/` does not exist yet. Material's components are written in each view that draws them, and some
-  have drifted apart: none is a model for a new view (`ROADMAP.md`, "Material's components are drawn in one
-  place").
 - Some views break the `views` skill: a bar of a fixed height that holds text, curves written as numbers, content
   wider than 480dp, booleans the view turns back into cases (`HeldShown`), a bar that keeps the surface's color
   with its column scrolled under it (`ROADMAP.md`, "The views keep the rules of their own skill").

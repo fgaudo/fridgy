@@ -1,10 +1,12 @@
 import * as Opt from 'effect/Option'
 import type { ReactElement, ReactNode } from 'react'
 import { View as Box, FlatList, StyleSheet, Text } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, type View } from '#libs/tea-react/tea-react.ts'
-import { color, icon, iconRipple, pressed, shape, type } from '#styles'
+import { iconButton } from '#material/icon-button.tsx'
+import { takes } from '#material/press.ts'
+import { topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
+import { color, icon, shape, type } from '#styles'
 import type { LicenseCard, Message, Model } from './program.ts'
 
 const styles = StyleSheet.create({
@@ -12,9 +14,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
   // What an absolute position is measured from: inside the bars.
   frame: { flex: 1 },
-  bar: { height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
-  iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  title: { ...type.titleLargeEmphasized, paddingHorizontal: 4, color: color.onSurface },
   content: { paddingHorizontal: 16, paddingTop: 32, paddingBottom: 32, gap: 16 },
   intro: { gap: 16 },
   header: { alignItems: 'center', gap: 8, paddingVertical: 16 },
@@ -100,18 +99,11 @@ export const view: View<Model, Message> = (model, dispatch) => {
   return (
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
-        <Box style={[styles.bar, { backgroundColor: model.isAtTop ? color.surface : color.surfaceContainer }]}>
-          <Touchable
-            style={styles.iconButton}
-            accessibilityRole='button'
-            accessibilityLabel='Back'
-            androidRipple={iconRipple(pressed.onSurface)}
-            onPress={on(model.back)}
-          >
-            {icon('arrow_back', color.onSurface)}
-          </Touchable>
-          <Text accessibilityRole='header' style={styles.title}>About</Text>
-        </Box>
+        {topAppBar({
+          leading: iconButton({ icon: 'arrow_back', label: 'Back', tint: 'onSurface', press: takes(on(model.back)) }),
+          title: topAppBarTitle('About'),
+          containerColor: model.isAtTop ? color.surface : color.surfaceContainer,
+        })}
         <FlatList
           contentContainerStyle={styles.content}
           scrollEventThrottle={16}

@@ -55,7 +55,9 @@ src/
 ├─ material/             Material's components, and the app's own, each drawn once (`#material/…`): functions that
 │                        draw one component from their arguments and its handlers, and know no model; and the
 │                        widgets that keep what a widget of the platform keeps (the `views` skill, "What is drawn
-│                        once"). Not there yet: `AGENTS.md`, "Known gaps"
+│                        once"): the buttons, the dock and the icon buttons, the small top app bar, the snackbar,
+│                        the outlined text field, the empty state, the product's disc, and the frame of a page that
+│                        keeps clear of the keyboard
 ├─ palette.generated.ts  the names of Material 3's color roles, whose values, per theme, are Android's resources;
 │                        both written by `bun run update-palette`
 └─ styles.ts             Material's tokens, which every view and component uses (`#styles`): the color roles, as

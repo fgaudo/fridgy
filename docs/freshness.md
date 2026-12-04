@@ -19,7 +19,7 @@ color follows the days left. It follows the calendar's counts of `docs/dates.md`
 The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from today and the expiration
 day. `SOON_DAYS` is 3 there: a few days of a weekly shopping. Home tells apart only what it words (yesterday, today,
 tomorrow). The fridge of AddProducts colors the disc of a product entering it by the same status
-(`docs/product-flight.md`). The views only give each case a look.
+(`docs/product-flight.md`). Each view maps its case to the disc's own (`Disc`, `Urgency`, in `src/material/product-disc.tsx`), which holds the colors.
 
 `fresh` and `expiringSoon` are Material's custom colors, made in `scripts/palette.ts` from the green and the
 orange of the app's first palette. Until 4 December 2026 the discs took the theme's tertiary and primary, which the

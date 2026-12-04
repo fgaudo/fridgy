@@ -126,7 +126,7 @@ keypad, which types the date's digits and picks the order they are read in, and 
 colors (`primaryContainer` for what is merely missing, `errorContainer` for what could not be read), a
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
 `surfaceContainer` once the page scrolls under it, with the emphasized title. A page that is opened over another
-has a small bar, 64dp. A page is laid out for the reference screen, 320dp wide and 640dp between the system bars
+has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`. A page is laid out for the reference screen, 320dp wide and 640dp between the system bars
 (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
 docks a button at the bottom scrolls (`ScrollView`) when the screen is shorter than its content, as the keyboard or
 a large font makes it. Every size is Material's, the same on every screen: what does not fit the reference is
@@ -161,8 +161,8 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   Add's supporting line);
 - what can be pressed is Gesture Handler's `Touchable`, with its role (`accessibilityRole='button'`), its state
   (`accessibilityState={{ disabled, selected }}`), `disabled` while it takes nothing, and a ripple in the state layer
-  of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is `iconRipple(…)`, Material's
-  40dp circle). The ripple keeps its color when the press changes the look (a row selected, a day chosen): a new
+  of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is Material's 40dp circle, in
+  `#material/icon-button.tsx`). The ripple keeps its color when the press changes the look (a row selected, a day chosen): a new
   color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`).
@@ -178,8 +178,12 @@ under `src/libs/`, which knows nothing of the app.
   a dock's button, an empty state's disc, a product's disc) is in `src/material/`, reached as `#material/…`: a
   function that draws one component from its arguments and its handlers. It takes what it draws (a label, an
   icon's name, whether it is disabled) and what each of its events calls. It knows no model, no message and no
-  dispatch: the view matches its model and gives it `on(model.close)`. It names the tokens of `src/styles.ts`,
-  and no view writes its sizes again.
+  dispatch: the view matches its model and gives it `on(model.close)`, as a `Press` (`#material/press.ts`): it takes
+  the tap, or takes none, drawn disabled (`Off`) or as it is (`Held`). It names the tokens of `src/styles.ts`, and no
+  view writes its sizes again. Where it stands (a flex, a margin, an absolute place) is the view's, given as its
+  `style`, never its look. A look the app gives a meaning has cases of its own, which the view maps its model's to:
+  the product's disc takes a `Disc` (due `Now`, `Soon` or `Later`, `Expired`, …), never the domain's status, which
+  `src/material/` does not import.
 - **A widget that keeps something** is a React component there, with state or hooks, only for what a widget of the
   platform keeps: a field's focus, a motion that decides nothing. It holds no data of the app and decides nothing.
   The test: it could ship in a UI library as it is.

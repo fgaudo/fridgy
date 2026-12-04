@@ -12,47 +12,13 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. Material's components are drawn in one place
-
-**Model and effort.** Opus 5.5, `high`: no page may look different after it.
-
-**Depends on** no other step. The cases of the product's disc are the domain's `Product.ExpirationStatus`
-(`docs/freshness.md`), which Home's `ProductStatus` and the fridge's `Due` refine. `biome.json` already guards the
-part's boundary, tried on scratch files before the part existed. The part is decided (`AGENTS.md`, "Shared things
-move up"; the `views` skill, "What is drawn once"): `src/material/`, functions that take what they draw and its
-handlers, and know no model. `src/styles.ts` keeps the tokens. This step makes the part, and its alias,
-`#material/*`, in the `imports` of `package.json`.
-
-**To decide here.** The part imports `libs/` and `styles.ts` only. The product's disc is colored by the domain's
-status: either the view gives the disc the colors of its case, which `src/styles.ts` names once for both views, or
-the disc takes the status, and then `src/material/` imports the domain, which "Visibility" and `biome.json` are to
-say.
-
-**Why.** The `views` skill writes a look that Material or the app fixes once. These are written in each view, and
-some have drifted:
-
-- the icon button's style, five times (the views of `home`, `products`, `add-products`, `edit-product`, `about`);
-- the small top app bar, four times, its title 64dp from the edge in Home's selection bar, 60dp in `add-products`
-  and `edit-product`, 56dp in `about`;
-- the snackbar's container, text and motion, three times (`products`, `add-products`, `edit-product`): only where it
-  stands is each page's own;
-- the outlined text field, and the dock with its 56dp buttons, twice (`add-products`, `edit-product`); the crash
-  screen draws the button a third time, and the empty state's disc a second (`products`);
-- `bottomEdge` and `otherEdges`, twice;
-- the product's disc, its size, its type and its colors by status, twice (`products`, `fridge`, whose comments call
-  it Home's).
-
-**Done when** each is written once, and every view draws it from there; the bar's title has one inset, checked against
-Compose's `TopAppBar`; every program's tests pass unchanged; on the emulator's reference screen, in both themes, no
-page looks different but for that title; the item on `src/material/` is gone from "Known gaps", and the map of
-`src/README.md` no longer says "Not there yet".
-
-### 2. The colors of the days left
+### 1. The colors of the days left
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 1: the disc's colors are then named in one place. The owner is asked first: the hue of "expiring
-soon", and what the app does about Android's dynamic color, which no document mentions.
+**Depends on** no other step. The disc's colors are named once, by its `Urgency`, in `src/material/product-disc.tsx`.
+The owner is asked first: the hue of "expiring soon", and what the app does about Android's dynamic color, which no
+document mentions.
 
 **Why.**
 
@@ -68,16 +34,17 @@ than the others, and each arc is 3:1 at least on its track, computed from the ge
 `docs/freshness.md` and the `views` skill say the colors, and the skill what the app does about dynamic color; seen on
 the emulator in both themes.
 
-### 3. The views keep the rules of their own skill
+### 2. The views keep the rules of their own skill
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 1.
+**Depends on** no other step.
 
 **Why.**
 
-- Home's bar has `height: 64` and holds a title and a subtitle that grow with the font: 88dp of text at 200%. A box
-  that holds text has a minimum height.
+- The small top app bar (`src/material/top-app-bar.tsx`) has `height: 64`. Home's holds a title and a subtitle that
+  grow with the font: 88dp of text at 200%. A box that holds text has a minimum height. Home's menu stands at
+  `top: 56`, under the bar's 64dp: it follows the bar's height.
 - `src/app/children/home/view.tsx` writes three curves as numbers. Two are tokens of `src/libs/material/easing.ts`
   (`legacyAccelerate`, `standardDecelerate`); the third is the title's of Compose's top app bar, to be named there
   with its source.
@@ -94,11 +61,12 @@ the emulator in both themes.
 **Done when** each holds, or the skill says why it does not; seen on the reference screen at 200%, and on a screen
 wider than a phone; the views' item is gone from "Known gaps".
 
-### 4. The text field's focus, and the colors of a selection
+### 3. The text field's focus, and the colors of a selection
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 1. The owner is asked first: how the field shows its focus. Material's outlined field has a 2dp
+**Depends on** no other step. The field is `outlinedTextField`, in `src/material/text-field.tsx`. The owner is asked
+first: how the field shows its focus. Material's outlined field has a 2dp
 outline and a label in `primary` when focused, and the platform keeps the focus without drawing it. Either the page
 holds it (the field's focus and blur fill messages of the model), or a widget of `src/material/` keeps it as React
 Native's own widgets keep theirs, which the `views` skill allows ("What is drawn once") and the review recommends,
@@ -111,11 +79,11 @@ check on a phone). To check too: the field's text runs up to its trailing icon (
 **Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
 both schemes, on a phone.
 
-### 5. What TalkBack can reach
+### 4. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** step 1. Every item is tried with TalkBack, on the emulator or a phone.
+**Depends on** no other step. Every item is tried with TalkBack, on the emulator or a phone.
 
 **Why.**
 
@@ -250,7 +218,7 @@ None of these holds the steps above up. One that waits for a step says so.
   above. Done when `docs/motion.md` holds the decisions and the facts they rely on, checked (what Android does with
   React Native's back handler at this target), and the steps are here.
 
-- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 3, which bounds the content's
+- **The app on a screen 600dp wide or more.** Opus 5.5, `medium`. Waits for step 2, which bounds the content's
   width. The owner is asked first: whether the app is to be checked there, or kept from there. At target 37 Android
   ignores `screenOrientation="portrait"`, `resizeableActivity` and the aspect ratios on a screen whose smallest width
   is 600dp or more, with no opt-out (the `android-release` skill, "Supported screen sizes"; read in Android's

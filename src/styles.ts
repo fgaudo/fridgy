@@ -8,8 +8,6 @@ import {
   Easing,
   type EntryAnimationsValues,
   type ExitAnimationsValues,
-  FadeInUp,
-  Keyframe,
   type LayoutAnimation,
   linear,
   withTiming,
@@ -41,9 +39,6 @@ type StateLayer = ReturnType<typeof PlatformColor>
 export const pressed = Object.fromEntries(
   Object.entries(pressedRoles).map(([role, resource]) => [role, PlatformColor(`@color/${resource}`)]),
 ) as Readonly<Record<keyof typeof pressedRoles, StateLayer>>
-
-/** An icon button's ripple: Material's state layer is a 40dp circle, centered in the button's 48dp of touch. */
-export const iconRipple = (layer: StateLayer) => ({ color: layer, borderless: true, radius: 20 }) as const
 
 /** Material's type scale, in sp: Android scales it with the user's font size. */
 export const type = StyleSheet.create({
@@ -120,21 +115,6 @@ const fullScreenDialog = {
   },
 }
 
-const snackbarEntering = () =>
-  FadeInUp.withInitialValues({ opacity: 0, translateY: 8 })
-    .duration(duration.short3)
-    .easing(easing.standardDecelerate)
-
-// Material's snackbar: it rises by 8dp in fading in, and sinks by as much in fading out. One that comes after
-// another waits for that one to leave.
-const snackbar = {
-  entering: { Alone: snackbarEntering(), AfterAnother: snackbarEntering().delay(duration.short2) },
-  exiting: new Keyframe({
-    0: { opacity: 1, transform: [{ translateY: 0 }] },
-    100: { opacity: 0, transform: [{ translateY: 8 }], easing: easing.standardAccelerate },
-  }).duration(duration.short2),
-} as const
-
 // The opacity of a selected element's layer of `secondaryContainer`: `PlatformColor` cannot be mixed
 // ("The selection's color" in `docs/motion.md`).
 const selectedContainer = {
@@ -165,7 +145,7 @@ const toggleShape: CSSTransitionProperties<ViewStyle> = {
 }
 
 /** The motions of Material's components that more than one page draws (`docs/motion.md`). */
-export const motion = { fullScreenDialog, snackbar, selectedContainer, toggleShape } as const
+export const motion = { fullScreenDialog, selectedContainer, toggleShape } as const
 
 const iconStyle = StyleSheet.create({
   // The font's family is its file's name, in the app's assets (`bun run update-icons`).

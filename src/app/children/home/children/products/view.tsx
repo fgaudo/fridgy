@@ -3,7 +3,7 @@ import type * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
 import { Fragment, type Key, type ReactNode } from 'react'
-import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
+import { View as Box, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated, {
   type EntryAnimationsValues,
@@ -14,10 +14,13 @@ import Animated, {
   LinearTransition,
   withTiming,
 } from 'react-native-reanimated'
-import Svg, { Circle } from 'react-native-svg'
-import * as Day from '#libs/dates/day.ts'
 import { type Handlers, handlers } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, elevation, icon, iconRipple, motion, pressed, shape, type } from '#styles'
+import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
+import { iconButton as drawIconButton } from '#material/icon-button.tsx'
+import { takesOrOff } from '#material/press.ts'
+import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
+import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
+import { color, duration, easing, motion, pressed, type } from '#styles'
 import type { ProductStatus } from './clock.ts'
 import type { ListModel, Presence, ProductModel, Settling } from './list.ts'
 import type { Message, Model } from './program.ts'
@@ -25,19 +28,10 @@ import type { ItemSelection, NoticeModel } from './selection.ts'
 
 type Look = 'Plain' | 'Error'
 
-const RING_WIDTH = 3
-
-// The disc, 40dp, a gap of 2dp, and the ring.
-const AVATAR_SLOT = 40 + 2 * (2 + RING_WIDTH)
-
 const styles = StyleSheet.create({
   row: { overflow: 'hidden', backgroundColor: color.surface },
   selectedLayer: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   rowClosed: { height: 0, opacity: 0 },
-  avatarSlot: { width: AVATAR_SLOT, height: AVATAR_SLOT, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 40, height: 40, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  avatarDay: { ...type.titleSmall, lineHeight: 16 },
-  avatarMonth: { ...type.labelSmall, lineHeight: 12 },
   item: {
     minHeight: 72,
     flexDirection: 'row',
@@ -50,135 +44,30 @@ const styles = StyleSheet.create({
   itemText: { flex: 1 },
   headline: { ...type.bodyLarge },
   supporting: { ...type.bodyMedium },
-  iconButton: { width: 48, height: 48, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  snackbar: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    paddingLeft: 16,
-    paddingRight: 8,
-    borderRadius: shape.extraSmall,
-    backgroundColor: color.inverseSurface,
-    elevation: elevation.level3,
-  },
-  snackbarText: { ...type.bodyMedium, flex: 1, paddingVertical: 14, color: color.inverseOnSurface },
-  snackbarAction: { height: 40, paddingHorizontal: 12, justifyContent: 'center', borderRadius: shape.full },
-  snackbarActionText: { ...type.labelLarge, color: color.inversePrimary },
+  snackbar: { marginHorizontal: 16 },
   emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
-  emptyDisc: {
-    width: 96,
-    height: 96,
-    marginBottom: 8,
-    borderRadius: shape.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: { ...type.headlineSmall, textAlign: 'center', color: color.onSurface },
-  emptyText: { ...type.bodyLarge, textAlign: 'center', color: color.onSurfaceVariant },
   list: { paddingBottom: 96 },
 })
 
-type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
-
-const neutral: Colors = { fill: color.surfaceContainerHighest, text: color.onSurface }
-
-const errorColors: Colors = { fill: color.errorContainer, text: color.onErrorContainer }
-
-/** An expired product's: the error's solid role, louder than the container that a product about to expire has. */
-const expiredColors: Colors = { fill: color.error, text: color.onError }
-
-/** The look of a product that has not expired, by its days left: a disc in a role's container, an arc in the role. */
-type Urgency = Readonly<{ disc: Colors; arc: ColorValue }>
-
-const dueNow: Urgency = { disc: errorColors, arc: color.error }
-
-const dueSoon: Urgency = {
-  disc: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
-  arc: color.expiringSoon,
-}
-
-const dueLater: Urgency = { disc: { fill: color.freshContainer, text: color.onFreshContainer }, arc: color.fresh }
-
-/** A disc, the list item's leading avatar, in a slot that leaves room for a ring. */
-const disc = ({ fill, text }: Colors, content: (tint: ColorValue) => ReactNode, ring: ReactNode = null) => (
-  <Box style={styles.avatarSlot}>
-    {ring}
-    <Box style={[styles.avatar, { backgroundColor: fill }]}>{content(text)}</Box>
-  </Box>
-)
-
-const RING_RADIUS = (AVATAR_SLOT - RING_WIDTH) / 2
-
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS
-
-/**
- * Material's determinate circular progress indicator around the disc: the share of the product's time in the fridge
- * still ahead, from twelve o'clock, clockwise (`docs/freshness.md`).
- */
-const ring = (freshness: number, arc: ColorValue) => (
-  <Svg width={AVATAR_SLOT} height={AVATAR_SLOT} style={StyleSheet.absoluteFill}>
-    <Circle
-      cx={AVATAR_SLOT / 2}
-      cy={AVATAR_SLOT / 2}
-      r={RING_RADIUS}
-      fill='none'
-      stroke={color.secondaryContainer}
-      strokeWidth={RING_WIDTH}
-    />
-    <Circle
-      cx={AVATAR_SLOT / 2}
-      cy={AVATAR_SLOT / 2}
-      r={RING_RADIUS}
-      fill='none'
-      stroke={arc}
-      strokeWidth={RING_WIDTH}
-      strokeLinecap='round'
-      strokeDasharray={[RING_LENGTH * freshness, RING_LENGTH]}
-      transform={`rotate(-90 ${AVATAR_SLOT / 2} ${AVATAR_SLOT / 2})`}
-    />
-  </Svg>
-)
-
-/**
- * The expiration day and month, at their size whatever the font, as an icon: the disc keeps Material's 40dp, and the
- * row's supporting text, which grows, says the same.
- */
-const expirationDay = (expirationDate: Day.Day) => (tint: ColorValue) => [
-  <Text key='day' allowFontScaling={false} style={[styles.avatarDay, { color: tint }]}>
-    {Day.toParts(expirationDate).day}
-  </Text>,
-  <Text key='month' allowFontScaling={false} style={[styles.avatarMonth, { color: tint }]}>
-    {Day.format(expirationDate, { month: 'short' })}
-  </Text>,
-]
-
-const dueDisc = ({ disc: colors, arc }: Urgency, expirationDate: Day.Day, freshness: number) =>
-  disc(colors, expirationDay(expirationDate), ring(freshness, arc))
-
 /**
  * The expiration day on a disc colored by the days left, ringed by the time left; in the error's solid colors once
- * expired; an infinity sign on a neutral disc when it never ends.
+ * expired; an infinity sign when it never ends.
  */
 const freshnessBadge = (status: ProductStatus): ReactNode => {
   switch (status._tag) {
     case 'Everlasting':
-      return disc(
-        neutral,
-        (tint) => <Text allowFontScaling={false} style={[type.titleMedium, { color: tint }]}>∞</Text>,
-      )
+      return productAvatar({ _tag: 'Undated' })
     case 'Stale':
     case 'ExpiredYesterday':
-      return disc(expiredColors, expirationDay(status.expirationDate))
+      return productAvatar({ _tag: 'Expired', date: status.expirationDate })
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
-      return dueDisc(dueNow, status.expirationDate, status.freshness)
+      return ringedProductAvatar('Now', status.expirationDate, status.freshness)
     case 'ExpiringSoon':
-      return dueDisc(dueSoon, status.expirationDate, status.freshness)
+      return ringedProductAvatar('Soon', status.expirationDate, status.freshness)
     case 'Fresh':
-      return dueDisc(dueLater, status.expirationDate, status.freshness)
+      return ringedProductAvatar('Later', status.expirationDate, status.freshness)
   }
 }
 
@@ -217,9 +106,7 @@ const supportingText = (status: ProductStatus) => {
 
 /** The list item's leading avatar, which turns into a check once the item is selected, as Material's lists do. */
 const avatar = (selection: ItemSelection, badge: ReactNode) =>
-  selection.isSelected
-    ? disc({ fill: color.primary, text: color.onPrimary }, (tint) => icon('check', tint))
-    : badge
+  selection.isSelected ? productAvatar({ _tag: 'Selected' }) : badge
 
 const opening = { duration: duration.medium4, easing: easing.emphasizedDecelerate }
 
@@ -336,9 +223,6 @@ const item = (
   </Animated.View>
 )
 
-/** The avatar of stored data that is not a product: an icon, in the error's tonal colors. */
-const errorBadge = (name: string) => disc(errorColors, (tint) => icon(name, tint))
-
 /** Stored data that is not a product: it can still be selected and deleted, so that the list can be cleaned. */
 const invalidItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Invalid'>,
@@ -352,7 +236,7 @@ const invalidItem = (
     product.presence,
     settling,
     maybeLongPressDelay,
-    errorBadge('error'),
+    productAvatar({ _tag: 'Invalid' }),
     Opt.getOrElse(product.maybeName, () => 'Unnamed product'),
     'Not a valid product',
     Opt.none(),
@@ -380,19 +264,13 @@ const validItem = (
     events,
   )
 
-const iconButton = (name: string, label: string, message: Message | undefined, { on }: Handlers<Message>) => (
-  <Touchable
-    accessibilityRole='button'
-    accessibilityLabel={label}
-    accessibilityState={{ disabled: message === undefined }}
-    androidRipple={iconRipple(pressed.onSecondaryContainer)}
-    disabled={message === undefined}
-    style={styles.iconButton}
-    onPress={message === undefined ? undefined : on(message)}
-  >
-    {icon(name, message === undefined ? color.disabledContent : color.onSecondaryContainer)}
-  </Touchable>
-)
+const iconButton = (name: string, label: string, maybeMessage: Opt.Option<Message>, { on }: Handlers<Message>) =>
+  drawIconButton({
+    icon: name,
+    label,
+    tint: 'onSecondaryContainer',
+    press: takesOrOff(Opt.map(maybeMessage, on)),
+  })
 
 /** The pieces of the contextual top app bar: its leading and trailing icon buttons, and its title. */
 export type SelectionBar = Readonly<{ leading: ReactNode; title: string; trailing: ReactNode }>
@@ -408,14 +286,14 @@ export const selectionBar = (model: Model, dispatch: Dispatch<Message>): Selecti
     leading: iconButton(
       'close',
       'Clear selection',
-      deletion._tag === 'Possible' ? deletion.clearSelection : undefined,
+      deletion._tag === 'Possible' ? Opt.some(deletion.clearSelection) : Opt.none(),
       events,
     ),
     title: deletion._tag === 'Possible' ? `${deletion.count} selected` : 'Deleting…',
     trailing: iconButton(
       'delete',
       'Delete',
-      deletion._tag === 'Possible' ? deletion.deleteSelected : undefined,
+      deletion._tag === 'Possible' ? Opt.some(deletion.deleteSelected) : Opt.none(),
       events,
     ),
   }
@@ -432,51 +310,27 @@ const noticeText = (notice: NoticeModel) => {
   }
 }
 
-/** Material's snackbar, keyed by its id so that the next one is drawn anew. */
+/** Material's snackbar, with its undo while the products deleted can be put back. */
 export const snackbar = (model: Model, dispatch: Dispatch<Message>): ReactNode | undefined =>
   Opt.match(model.snackbar, {
     onNone: () => undefined,
     onSome: ({ id, notice, entrance }) => {
       const { on } = handlers(dispatch)
-      return (
-        <Animated.View
-          key={id}
-          entering={motion.snackbar.entering[entrance]}
-          exiting={motion.snackbar.exiting}
-          accessibilityLiveRegion='polite'
-          style={styles.snackbar}
-        >
-          <Text style={styles.snackbarText}>{noticeText(notice)}</Text>
-          {notice._tag === 'Deleted'
-            ? Opt.match(notice.maybeUndo, {
-              onNone: () => null,
-              onSome: (undo) => (
-                <Touchable
-                  accessibilityRole='button'
-                  androidRipple={{ color: pressed.inversePrimary }}
-                  // 40dp tall, as Material's text button; its touch target is 48dp, the snackbar's height.
-                  hitSlop={{ top: 4, bottom: 4 }}
-                  style={styles.snackbarAction}
-                  onPress={on(undo)}
-                >
-                  <Text style={styles.snackbarActionText}>Undo</Text>
-                </Touchable>
-              ),
-            })
-            : null}
-        </Animated.View>
-      )
+      const maybeUndo = notice._tag === 'Deleted' ? notice.maybeUndo : Opt.none()
+      return drawSnackbar({
+        id,
+        text: noticeText(notice),
+        entrance,
+        action: Opt.getOrUndefined(Opt.map(maybeUndo, (undo) => ({ label: 'Undo', onPress: on(undo) }))),
+        style: styles.snackbar,
+      })
     },
   })
 
-/** Material's empty state: what is missing, as an icon on a disc in a role's container colors, and what to do about it. */
-const emptyState = (key: string, colors: Colors, name: string, title: string, text: string) => (
+/** Material's empty state, fading out of the list's place. */
+const emptyState = (key: string, kind: Kind, icon: string, title: string, text: string) => (
   <Animated.View key={key} exiting={fadingOut} style={styles.emptyState}>
-    <Box style={[styles.emptyDisc, { backgroundColor: colors.fill }]}>
-      {icon(name, colors.text, { fontSize: 36, lineHeight: 36 })}
-    </Box>
-    <Text style={styles.emptyTitle}>{title}</Text>
-    <Text style={styles.emptyText}>{text}</Text>
+    {drawEmptyState({ kind, icon, title, text })}
   </Animated.View>
 )
 
@@ -509,11 +363,11 @@ const missing = (list: ListModel) => {
     case 'Available':
       return null
     case 'Error':
-      return emptyState('error', errorColors, 'error', 'Could not load the products', 'Try opening Fridgy again.')
+      return emptyState('error', 'Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
     case 'Empty':
       return emptyState(
         'empty',
-        { fill: color.primaryContainer, text: color.onPrimaryContainer },
+        'Missing',
         'kitchen',
         'Nothing in the fridge',
         'Add what you buy with the button below.',

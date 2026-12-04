@@ -123,8 +123,8 @@ from the model of its page's child `Snackbar` (`src/app/programs/snackbar/`).
    in `src/styles.ts`, a look of Material's that the root and AddProducts both draw). The camera's area holds a cover
    of the surface's color, over the camera and under the viewfinder's frame. It fades out on entering, after
    `medium4`, over `short4`, on the standard curve, and stays at opacity 0. It takes no touch.
-4. **The snackbar's motion is Material's, in `src/styles.ts`** (`motion.snackbar`), the same for the three pages that draw
-   one: an entering animation for each `entrance`, and one exiting. The snackbar is keyed by its `id`, never used
+4. **The snackbar's motion is Material's, in `src/material/snackbar.tsx`**, which draws the snackbar of the three pages
+   that show one: an entering animation for each `entrance`, and one exiting. The snackbar is keyed by its `id`, never used
    again, so the next one enters as the last one leaves, even when it tells the same.
 5. **A snackbar's ghost keeps its place.** A leaving element keeps its last frame in its parent. Home's snackbar
    stood in a column that it sized, above the FAB: as it left, the column shrank and the ghost would have dropped

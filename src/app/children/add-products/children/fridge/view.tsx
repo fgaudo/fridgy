@@ -1,5 +1,5 @@
 import * as Opt from 'effect/Option'
-import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
+import { View as Box, StyleSheet, Text } from 'react-native'
 import Animated, {
   type EntryAnimationsValues,
   Keyframe,
@@ -10,7 +10,8 @@ import Animated, {
 import type { Product } from '#domain/product.ts'
 import * as Day from '#libs/dates/day.ts'
 import type { View } from '#libs/tea-react/tea-react.ts'
-import { color, duration, easing, shape, type } from '#styles'
+import { type Disc, productDisc } from '#material/product-disc.tsx'
+import { color, duration, easing, shape } from '#styles'
 import type { Due, Message, Model } from './program.ts'
 
 // No weekday: a date read off a package has none.
@@ -71,18 +72,8 @@ const styles = StyleSheet.create({
   },
   doorHandle: { top: 18, height: 36 },
   slot: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  // Home's disc, without its ring. Where it rests, inside: the flight ends there, and never shows it.
-  disc: {
-    width: 40,
-    height: 40,
-    borderRadius: shape.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0,
-    transform: [{ scale: 0.2 }],
-  },
-  discDay: { ...type.titleSmall, lineHeight: 16 },
-  discMonth: { ...type.labelSmall, lineHeight: 12 },
+  // Where the disc rests, inside: the flight ends there, and never shows it.
+  disc: { opacity: 0, transform: [{ scale: 0.2 }] },
 })
 
 // The product entering the fridge (`docs/product-flight.md`). The scrim darkens the page as the fridge appears, its
@@ -164,37 +155,23 @@ const announced = ({ name, maybeExpirationDate }: Product) =>
     })
   }`
 
-type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
-
-/** The colors of Home's disc, by when the product is due (`docs/freshness.md`). */
-const dueColors: Readonly<Record<Due['_tag'], Colors>> = {
-  Never: { fill: color.surfaceContainerHighest, text: color.onSurface },
-  Now: { fill: color.errorContainer, text: color.onErrorContainer },
-  Soon: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
-  Later: { fill: color.freshContainer, text: color.onFreshContainer },
+const discOf = (due: Due): Disc => {
+  switch (due._tag) {
+    case 'Never':
+      return { _tag: 'Undated' }
+    case 'Now':
+      return { _tag: 'Due', urgency: 'Now', date: due.expirationDate }
+    case 'Soon':
+      return { _tag: 'Due', urgency: 'Soon', date: due.expirationDate }
+    case 'Later':
+      return { _tag: 'Due', urgency: 'Later', date: due.expirationDate }
+  }
 }
 
-/**
- * A product's disc, as Home's list draws it: its expiration day and month, or an infinity sign when it never ends. Its
- * text keeps its size whatever the font, as Home's does.
- */
-const disc = (due: Due) => {
-  const { fill, text } = dueColors[due._tag]
-  return (
-    <Animated.View entering={flight} style={[styles.disc, { backgroundColor: fill }]}>
-      {due._tag === 'Never'
-        ? <Text allowFontScaling={false} style={[type.titleMedium, { color: text }]}>∞</Text>
-        : [
-          <Text key='day' allowFontScaling={false} style={[styles.discDay, { color: text }]}>
-            {Day.toParts(due.expirationDate).day}
-          </Text>,
-          <Text key='month' allowFontScaling={false} style={[styles.discMonth, { color: text }]}>
-            {Day.format(due.expirationDate, { month: 'short' })}
-          </Text>,
-        ]}
-    </Animated.View>
-  )
-}
+/** A product's disc, as Home's list draws it, without its ring. */
+const disc = (due: Due) => (
+  <Animated.View entering={flight} style={styles.disc}>{productDisc(discOf(due))}</Animated.View>
+)
 
 /**
  * The layer over the page, while a product enters the fridge: the scrim, which takes every touch, and the fridge in the
