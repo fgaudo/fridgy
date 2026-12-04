@@ -1,6 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Declared by androidx.media3, which CameraX's camera-view brings through camera-video. Only Media3's
+         player reads it, and R8 removes all of Media3 from the release: no code of the app reads the network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- The vibrations of docs/haptics.md. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The barcode scanner. A phone without a camera installs the app too: the name is typed. -->
