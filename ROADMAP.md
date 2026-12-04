@@ -18,11 +18,10 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **CI checks what is generated, and both bundles.** Opus 5.5, `medium`. Nothing checks that the palette's files are
-  the ones `scripts/palette.ts` makes (`bun run update-palette`, then `git diff --exit-code` on
-  `src/palette.generated.ts` and the two `palette.generated.xml`), and only `native.tsx` is bundled:
-  `src/entrypoints/storage-check.tsx` is not. Done when both are steps of `.github/workflows/checks.yml`, green on a
-  push, which is the owner's to make or to allow.
+- **CI checks what is generated, and both bundles: green on a push.** Opus 5.5, `low`. `checks.yml` has the steps
+  (the palette made again and diffed, `storage-check.tsx` bundled and compiled by `hermesc`), each tried locally on
+  4 December 2026, the palette's diff seen to fail on a stale file. Done when a push, which is the owner's to make or
+  to allow, runs them green.
 
 - **The privacy policy says everything that leaves the phone.** Opus 5.5, `medium`. A lookup asks for
   `product_name_<language>` (`src/infrastructure/open-food-facts/open-food-facts.ts`), which tells Open Food Facts

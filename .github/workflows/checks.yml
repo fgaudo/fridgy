@@ -42,6 +42,17 @@ jobs:
       # A module Metro cannot resolve, or a syntax Hermes rejects, fails here rather than on a phone.
       - run: bun run bundle
       - run: node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -O -out out/index.android.hbc out/index.android.bundle
+      # The same for the `storageCheck` build's entry, which `bun run bundle` leaves out.
+      - run: bunx react-native bundle --platform android --dev false --entry-file src/entrypoints/storage-check.tsx --bundle-output out/storage-check.android.bundle --assets-dest out/storage-check-assets
+      - run: node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -O -out out/storage-check.android.hbc out/storage-check.android.bundle
+      # The palette's files are made by `scripts/palette.ts`: a difference means one was not made again.
+      - run: bun run update-palette
+      - name: Palette up to date
+        run: >-
+          git diff --exit-code --
+          src/palette.generated.ts
+          android/app/src/main/res/values/palette.generated.xml
+          android/app/src/main/res/values-night/palette.generated.xml
       # The packages the bundle ships: the command fails on a license the app may not ship with, and a difference
       # means the committed list is stale. The Android libraries need Gradle, and are checked before a release.
       - run: bun run update-licenses
