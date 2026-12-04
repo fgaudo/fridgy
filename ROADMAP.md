@@ -12,25 +12,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 These come from a review of the whole app. Each names the fact it rests on, as the code had it on 4 December 2026:
 check it again before working, and where a step says "to check", the review did not.
 
-### 1. The text field's focus, and the colors of a selection
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step. The field is `outlinedTextField`, in `src/material/text-field.tsx`. The owner is asked
-first: how the field shows its focus. Material's outlined field has a 2dp
-outline and a label in `primary` when focused, and the platform keeps the focus without drawing it. Either the page
-holds it (the field's focus and blur fill messages of the model), or a widget of `src/material/` keeps it as React
-Native's own widgets keep theirs, which the `views` skill allows ("What is drawn once") and the review recommends,
-or it is a deviation the `views` skill states.
-
-**Why.** The field looks the same with and without the keyboard's focus. `AppTheme` sets no `colorAccent` nor
-`colorControlActivated`, so the handles and the highlight of a selection are AppCompat's default, not the theme's (to
-check on a phone). To check too: the field's text runs up to its trailing icon (`paddingRight: 40`).
-
-**Done when** the owner's choice is drawn and written in the `views` skill; the selection's colors are the theme's, in
-both schemes, on a phone.
-
-### 2. What TalkBack can reach
+### 1. What TalkBack can reach
 
 **Model and effort.** Opus 5.5, `medium`.
 

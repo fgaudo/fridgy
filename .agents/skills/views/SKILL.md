@@ -190,7 +190,15 @@ under `src/libs/`, which knows nothing of the app.
   `src/material/` does not import.
 - **A widget that keeps something** is a React component there, with state or hooks, only for what a widget of the
   platform keeps: a field's focus, a motion that decides nothing. It holds no data of the app and decides nothing.
-  The test: it could ship in a UI library as it is.
+  The test: it could ship in a UI library as it is. `messagesSentBy` draws it as it is at first: its hooks are
+  given their initial values, and what it keeps changes no message it sends.
+
+The outlined text field is one: it keeps its focus, as the platform's field does, and draws it as Material's spec
+has it, its outline 2dp and it and the label in `primary`. The program never hears of the focus. A selection's
+handles and highlight are the platform's, drawn in `primary` by the theme (`colorAccent` and
+`colorControlActivated` in `AppTheme`), in both schemes. The text stops 16dp before the trailing icon, which stands
+12dp from the edge. Seen on a debug build, on a Galaxy S21, on 4 December 2026: the focus, and a selection in
+either scheme.
 
 "Written twice" is for what two views may legitimately differ in: a line of layout, where a page puts its
 snackbar over its own controls, how it composes its column. What Material's spec fixes may not differ.
