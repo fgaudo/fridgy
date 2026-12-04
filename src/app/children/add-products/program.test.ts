@@ -396,7 +396,7 @@ describe('AddProducts update', () => {
     })
   })
 
-  // The clock ticks every second: the date is made anew only when the day or the zone has changed since the last.
+  // The date is made anew only when the day or the zone has changed since the last tick.
   test('a tick leaves the very same date while its day and zone are those told last', () => {
     assertProperty([state, zoned, zone, fc.integer({ min: 0, max: 7_200 }), fc.boolean()], (
       before,

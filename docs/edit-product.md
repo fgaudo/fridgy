@@ -152,8 +152,7 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   the page goes: an order not kept is not told over it.
 - **Subscriptions**, always on while the page is there, which is while it is shown: the clock every 30 seconds, as
   Products' (only today and the zone are needed, for a date typed without a year and the zone the product is
-  edited in; the page that adds products ticks every second because the creation date is taken from it, which this
-  page never does), and the keyboard, whose inset `keyboardFrame` keeps the page clear of (the `views` skill). The
+  edited in), and the keyboard, whose inset `keyboardFrame` keeps the page clear of (the `views` skill). The
   changes of the date order's setting and of the long press's delay are the date's own subscriptions, and the
   snackbar's timer the snackbar's.
 - **The back button** is the root's, which tells the page each press (`external`): the press leaves the page, or

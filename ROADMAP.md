@@ -18,16 +18,6 @@ No step is in order now: the first of "Any time" is the next.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-- **How often AddProducts' clock ticks.** Opus 5.5, `medium`. The owner is asked first: whether a product's
-  creation needs the second. The clock ticks every second (`clock` in `add-products/program.ts`), so that the
-  creation date is close to when "Add" is pressed; EditProduct's ticks every 30. Each tick makes a new page state
-  (`maybeNow`), and the library makes a model once per state (`run.js`, `model`, by identity): the page's
-  `makeModel` and every view of the tree run every second while the page is shown, as read in the library on
-  4 December 2026. The date no longer does: it is told the day and the zone (`Expiration.todayOf`), and a child's
-  model is kept while its state is (`compose.js`, `modelOf`). The creation date is read for the freshness and the
-  creation's day, and the list orders by id. Done when the clock ticks as the owner decides, and
-  `docs/add-products.md` says why.
-
 - **Names that say what they hold.** Sonnet 5.5, `medium`. `Product` in `products/list.ts` is a stored item, valid
   or not, beside `Domain.Product`, and its fields already call it `item`: `Item`. `Fields` in
   `edit-product/program.ts` holds `now`, which is no field. `clock.ts` is named again for what it holds: the clock,

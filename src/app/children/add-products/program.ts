@@ -166,8 +166,8 @@ export type Model = Data.TaggedEnum<{
 
 const Snackbar = SnackbarProgram.make<Failure>()
 
-// Refreshed often, so that the creation date is close to when the user adds the product.
-const clock = every('1 second', (now) => Page.TimeChanged({ now }))
+// The product is created at the last tick: `docs/add-products.md`, "The program", says why 30 seconds will do.
+const clock = every('30 seconds', (now) => Page.TimeChanged({ now }))
 
 // Observed as long as the page is shown.
 const keyboard: Tea.Subscription<Page, Keyboard> = insetsAs((inset) => Page.KeyboardMoved({ inset }))

@@ -166,6 +166,10 @@ scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
   fridge would have lit up as the layer faded.
 - **No digits are "No expiration"** for a product to be, in the date's model.
 - **The product** is the name with what the date concludes: `Never`, `On` a day, or `Undecided`, which adds nothing.
+- **The clock ticks every 30 seconds**, as on the page that edits a product, and the product is created at the last
+  tick. The date is told only the day and the zone. The creation date is read for the freshness, where 30 seconds
+  are lost in days, and for the creation's day; the list orders by id. A tick every second would draw the whole
+  page every second, for a precision nothing reads (the owner, 4 December 2026).
 - **The fridge** (`children/fridge`) holds one product, and raises `Gone` once it has closed, which ends
   `Acknowledging`. It is there exactly in that phase: the page tells it a product only from `Adding`, and its
   `Admitted` while it is there is a defect. The page keeps the phase rather than reading the fridge's state because
