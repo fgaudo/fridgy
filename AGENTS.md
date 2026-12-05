@@ -201,6 +201,9 @@ A known gap is something these documents say that is not so yet, or that nothing
 not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
+- `docs/product-category.md` tells a product's category, its icon in Home's row and a daily check of Open Food
+  Facts: not all of it is built. The steps still open are in `ROADMAP.md`, "Next, in order"; the last one removes
+  this item.
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
