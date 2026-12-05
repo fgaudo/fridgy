@@ -61,11 +61,11 @@ read at the top of a module) passes it, and shows on the emulator.
 ### The Android build
 
 `.github/workflows/android.yml` runs `./gradlew assembleDebug -PreactNativeArchitectures=x86_64` from a fresh
-checkout, with Gradle's cache, on a push or a pull request that changes `android/`, `package.json`, `bun.lock` or
-a `Native*.ts` spec, and from the Actions tab (`workflow_dispatch`). It compiles what no other check does: the Kotlin of `barcodecamera/` and
-`longpress/`, the interfaces the codegen makes from the `Native*.ts` specs, the modules the autolinking links, and
-`build.gradle`. It runs nothing, and builds neither the release nor `storageCheck`, which the emulator pass and the
-storage's check build.
+checkout, with Gradle's cache, on a push or a pull request that changes `android/`, `package.json`, `bun.lock` or a
+`Native*.ts` spec, and from the Actions tab (`workflow_dispatch`). It compiles what no other check does: the app's
+own Kotlin (`backbutton/`, `barcodecamera/`, `circularprogress/`, `longpress/`), the interfaces the codegen makes
+from the `Native*.ts` specs, the modules the autolinking links, and `build.gradle`. It runs nothing, and builds
+neither the release nor `storageCheck`, which the emulator pass and the storage's check build.
 
 ### The storage's check
 
@@ -86,11 +86,11 @@ A pass before a release, by hand, on the AVD of the target API, on the reference
 (the `android-release` skill says how to build it and sign it with the debug key for the emulator: a debug build
 runs the same bundle, but starts slower and draws React Native's red screen on an error). Its checklist is in the
 skill ("The emulator"), and holds what a change of the app can break: the pages, the motions once they exist, the
-colors of the states, the failure snackbars, the start and the splash, the system bars, the back button, the
-keyboard and the font at 200%, the long press, the scanner (its permission, its camera, a code read: the app's
-native module does them, and the tests' scanner reads nothing by itself). What is not on it and concerns Android
-(a module's behaviour, the backup, a setting of the system) is a doubt to settle once, listed under "Known gaps"
-in `AGENTS.md` until it is.
+colors of the states, the failure snackbars, the start and the splash, the system bars, the back button and its
+gesture, the keyboard and the font at 200%, the long press, the scanner (its permission, its camera, a code read:
+the app's native module does them, and the tests' scanner reads nothing by itself). What is not on it and concerns
+Android (a module's behaviour, the backup, a setting of the system) is a doubt to settle once, listed under "Known
+gaps" in `AGENTS.md` until it is.
 
 ### The failure snackbars
 

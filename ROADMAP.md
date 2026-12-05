@@ -9,49 +9,10 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The three steps of Android's predictive back, designed in `docs/motion.md` ("Android's predictive back"): its
-decisions and facts are there, and are not repeated here.
+The two steps left of Android's predictive back, designed in `docs/motion.md` ("Android's predictive back"): its
+decisions and facts are there, and are not repeated here. The way out of the app is drawn.
 
-### 1. Leaving the app shows Android's preview
-
-**Model and effort.** Opus 5.5, `high`: native code that keeps an invariant across JavaScript and the activity.
-
-**Depends on** no other step.
-
-**Why.** On Android 16 and later, React Native's callback, always enabled, keeps Android from previewing the way
-out of the app, and from telling the app anything before a gesture is released (facts 2 and 3).
-
-**How.** Decisions 2 to 4, with the `add-service` skill. On API 36 and later only:
-
-- `MainActivity` removes React Native's callback as it is created: the one field that `ReactActivity` declares
-  with the type `OnBackPressedCallback`, found by its type (R8 renames it), and its `remove()`. Anything but one
-  such field crashes the app as it starts.
-- A native module of the app's, with its spec beside the adapter, takes the adapter's `hold` and `release`. While
-  the button is held, the activity has an `OnBackAnimationCallback` on its `onBackInvokedDispatcher`, at
-  `PRIORITY_DEFAULT`; its `onBackInvoked` calls `reactActivityDelegate.onBackPressed()`. Its other three methods
-  are step 3's.
-- The held state is the module's, and outlives an activity: one created while the button is held registers its
-  callback.
-- The adapter keeps its `hardwareBackPress` listener, on every version: a press that arrives after a release is
-  answered `false`, and React Native leaves the app, as today.
-
-A scratch build did the first two on 4 December 2026 and was thrown away: nothing of it is in the repository.
-
-**Done when**, on the target's image, with gesture navigation:
-
-- a swipe on Home shrinks the app over the launcher (`TYPE_RETURN_TO_HOME` in the log, as the facts say how);
-- with a page over Home, Home's menu open or its selection shown, a swipe moves nothing and its release does what
-  the press does; taken back to the edge, it does nothing;
-- with the keyboard open, a swipe closes the keyboard alone;
-- after a change of the theme with a page open, a swipe's release leaves the page, and the next swipe previews the
-  way out;
-- with three buttons, the back button does the same on every page and out of the app;
-- on `minSdkVersion`'s image, the back button on every page and out of the app, as before;
-- `docs/motion.md` says these of the app and not of a scratch build, "Known gaps" keeps only the page's preview,
-  and the `android-release` skill has the gesture in its pass and the reflection in what an upgrade of React
-  Native checks.
-
-### 2. A page says whether a press leaves it
+### 1. A page says whether a press leaves it
 
 **Model and effort.** Opus 5.5, `medium`.
 
@@ -59,24 +20,25 @@ A scratch build did the first two on 4 December 2026 and was thrown away: nothin
 
 **How.** Decision 6. AddProducts, EditProduct and About declare `backLeaves` in their `output`, by the predicate
 their `external` answers the press by (`leaves` in AddProducts, the form not `Saving` in EditProduct, always in
-About). The root's model gives it with the page's case. Nothing draws by it until step 3, which is why it comes
+About). The root's model gives it with the page's case. Nothing draws by it until step 2, which is why it comes
 right before it.
 
 **Done when** each page's `program.test.ts` has the property that a press asks to leave exactly while the output
 says so, and the root's tests read the page's `backLeaves` in its model.
 
-### 3. The page follows the gesture
+### 2. The page follows the gesture
 
 **Model and effort.** Opus 5.5, `high`: native views, and a motion checked frame by frame.
 
-**Depends on** steps 1 and 2.
+**Depends on** step 1.
 
 **How.** Decisions 5 and 7 to 12, "The choreography", with the `views` skill. A widget of `src/material/`, of two
 native views: the surface, around the page and inside the element that carries its entering and exiting
 animations, and the scrim, the layer of the pages over Home. Each takes `previews`, the page's `backLeaves`.
-Step 1's callback gives its `onBackStarted`, `onBackProgressed` and `onBackCancelled` to the views attached with
-`previews` true. A surface draws its preview without setting what React Native or Reanimated set on a view: by its
-own drawing, or by properties that a draw of React is seen to leave alone. The tests' preload replaces the new
+The callback that `BackButtonModule` registers while the button is held (`android/.../backbutton/`, on API 36 and
+later) gives its `onBackStarted`, `onBackProgressed` and `onBackCancelled` to the views attached with `previews`
+true: today it overrides `onBackInvoked` alone. A surface draws its preview without setting what React Native or
+Reanimated set on a view: by its own drawing, or by properties that a draw of React is seen to leave alone. The tests' preload replaces the new
 native components as it does the others.
 
 **Done when** everything under "To check as it is drawn" was seen, in a build that slows the motion and at the real

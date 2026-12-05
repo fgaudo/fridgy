@@ -42,11 +42,11 @@ src/
 │                        `check.ts`); the lookup of a scanned product (product-lookup/: the cache's rules, on the
 │                        client of Open Food Facts' API, open-food-facts/: how a code is normalized, asked for and
 │                        decoded); the licenses the About page shows, and the two files they are generated in
-│                        (licenses/); and the platform's facts: the back button (back-button/), how far the keyboard
-│                        covers the window (keyboard/), the opening of a link (links/), the vibrations (haptics/,
-│                        `docs/haptics.md`), and the app's own native modules, the camera that reads barcodes
-│                        (barcode-camera/) and the system's delay of a long press (long-press/), each with the spec
-│                        React Native's codegen reads (`Native*.ts`).
+│                        (licenses/); and the platform's facts: how far the keyboard covers the window (keyboard/),
+│                        the opening of a link (links/), the vibrations (haptics/, `docs/haptics.md`), and the app's
+│                        own native modules, the back button that Android's predictive back is told of
+│                        (back-button/), the camera that reads barcodes (barcode-camera/) and the system's delay of
+│                        a long press (long-press/), each with the spec React Native's codegen reads (`Native*.ts`).
 │                        Its adapters are named `<service>.<backing>.ts`
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
 │                        views' handlers, the memo of a child's view, the renderer that draws the app or a screen in

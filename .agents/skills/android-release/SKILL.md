@@ -37,8 +37,9 @@ on the first build. Without Android Studio, the SDK comes from its command-line 
 `-PreactNativeArchitectures=x86_64` builds for the emulator only, in a fraction of the time. The native modules
 (op-sqlite, the safe area, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
 repository's root. The app's own, registered in `MainApplication.kt`, are the camera that reads barcodes (CameraX
-and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`), the system's delay of a long press
-(`.../longpress`) and Material's circular progress indicator, the ring of a product's disc (`.../circularprogress`).
+and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`), the back button held by the app,
+which Android's predictive back is told of (`.../backbutton`), the system's delay of a long press (`.../longpress`)
+and Material's circular progress indicator, the ring of a product's disc (`.../circularprogress`).
 They are written on the interfaces that React Native's codegen makes, in `net.gaudo.fridgy.specs`, from the specs
 it finds under `src`, the files named `Native*.ts` and `*NativeComponent.ts` (`codegenConfig` in `package.json`),
 on every build. After a new spec file, delete `android/app/.cxx`: CMake keeps
@@ -83,7 +84,12 @@ file.
 `compileSdkVersion` and `targetSdkVersion` are 37, `buildToolsVersion` and the NDK those of React Native's template
 for the release in use (`@react-native-community/template`, its `android/build.gradle`). They move with an upgrade
 of React Native, checked in the emulator on the new target; an upgrade not yet checked is listed under "Known gaps"
-in `AGENTS.md` until it is. React Native, its CLI, its Babel preset, its Metro config and the template move
+in `AGENTS.md` until it is. On the target's image an upgrade also checks `MainActivity`, which removes React
+Native's back callback by reflection (`docs/motion.md`, "Android's predictive back", decision 3): the app stops as
+it starts if `ReactActivity` declares other than one field of the type `OnBackPressedCallback`, and a swipe on Home
+that leaves the app without shrinking it over the launcher says that React Native registers another callback. A
+release of React Native that lets the callback be disabled ends the reflection. React Native, its CLI, its Babel
+preset, its Metro config and the template move
 together, at one version.
 
 ## Supported screen sizes
@@ -237,6 +243,10 @@ The pass, on both screens of "Supported screen sizes":
   page;
 - the back button, on every page: with something to close it closes it, with the keyboard open it closes
   the keyboard, with nothing left it leaves the page, and from Home it leaves the app;
+- the back gesture, with gesture navigation: on Home, with nothing open, a swipe shrinks the app over the launcher;
+  elsewhere it moves nothing, and its release does what the button does; taken back to the edge, it does nothing,
+  out of the app too; after a change of the theme with a page open, the same. `docs/motion.md` ("Android's
+  predictive back", "Facts") says how a gesture is made from `adb` and how the log tells which Android decided;
 - the screens: on the reference no page scrolls; on the worst case, with the keyboard open on each field, no text
   is clipped or covers another, every page reaches its main action, and the field being typed stays in sight;
 - the keyboard, on each page with a field: what is docked at the bottom sits right above it, and once it is

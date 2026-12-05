@@ -380,8 +380,9 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
 
 ## Android's predictive back
 
-Designed on 4 December 2026, and not drawn yet: its steps are in `ROADMAP.md`. Until they are done, on Android 16
-and later a swipe back shows nothing before it is released, out of the app too ("Known gaps" in `AGENTS.md`).
+Designed on 4 December 2026. The way out of the app is drawn (decisions 2 to 4). A page's preview is not: its
+steps are in `ROADMAP.md`, and until they are done, a swipe over a page shows nothing before it is released
+("Known gaps" in `AGENTS.md`).
 
 Predictive back shows where a back gesture leads while the finger still holds it. Released, it goes there. Taken
 back to the edge, nothing has happened. Out of an app, Android draws it: the app's window shrinks over the launcher.
@@ -474,12 +475,15 @@ moves a view that React Native or Reanimated moves.
 
 ### Facts
 
-Each was checked on 4 December 2026. "The emulator" is the API 37 image, with gesture navigation
+Each was checked on 4 December 2026, and those the app's code relies on were seen again in the app on
+5 December 2026. "The emulator" is the API 37 image, with gesture navigation
 (`adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural`) and the
 release. What Android decides for a gesture is in the log, after `adb shell cmd protolog_configuration logcat
 enable WM_DEBUG_BACK_PREVIEW WM_SHELL_BACK_PREVIEW`: `CoreBackPreview` tells the callback of the window, with its
 priority, and `ShellBackPreview` the type of the navigation. A swipe slow enough to capture half way is
-`adb shell input swipe 2 1000 700 1000 4000`. One taken back is a sequence of `adb shell input motionevent`.
+`adb shell input swipe 2 1000 700 1000 4000`. One taken back is a sequence of `input motionevent`, `DOWN` at the
+edge, `MOVE`s out and back, and `UP` at the edge, run in one `adb shell` with a `sleep 0.04` between the moves:
+without the pauses the whole gesture takes 100 ms, a fling, and Android goes back.
 
 1. **Android 16 turns predictive back on for an app that targets API 36 or more**: the system's animations play,
    `onBackPressed` is not called and `KEYCODE_BACK` is not dispatched
@@ -496,14 +500,18 @@ priority, and `ShellBackPreview` the type of the navigation. A swipe slow enough
    swipe is a `TYPE_CALLBACK`: half way, the window had not moved, and only Android's arrow was drawn. Android's
    Settings, with the system's callback alone (priority -1), is a `TYPE_RETURN_TO_HOME`, and shrank over the
    launcher.
-4. **Without it, Android previews the way out (seen, in a scratch build).** `ReactActivity` declares one field
-   whose type is `OnBackPressedCallback`, which R8 had named `r0`. With its `remove()` called after
-   `super.onCreate`, a swipe on Home was a `TYPE_RETURN_TO_HOME`, and Home shrank over the launcher.
-5. **A callback of the app's hears the gesture (seen, in the scratch build).** An `OnBackAnimationCallback`
-   registered on the activity's `onBackInvokedDispatcher` at `PRIORITY_DEFAULT`, over AddProducts: `onBackStarted`
-   with the edge and the touch, then `onBackProgressed` at every frame, 222 in 3.9 s, linear with the finger (0.63
-   at 631 of 960 pixels), and `onBackInvoked` at the release. `reactActivityDelegate.onBackPressed()` there sent
-   the press to the adapter, and the page left.
+4. **Without it, Android previews the way out (seen).** `ReactActivity` declares one field whose type is
+   `OnBackPressedCallback`, which R8 had named `r0` in a scratch build. With its `remove()` called after
+   `super.onCreate`, as `MainActivity` does, a swipe on Home is a `TYPE_RETURN_TO_HOME` whose window callback is
+   the system's, at priority -1, and Home shrinks over the launcher. Taken back to the edge, the app stays.
+5. **A callback of the app's hears the gesture (seen).** An `OnBackAnimationCallback` registered on the
+   activity's `onBackInvokedDispatcher` at `PRIORITY_DEFAULT`, as `BackButtonModule` does while the button is
+   held: Android tells a `TYPE_CALLBACK` with an animation callback at priority 0. Over AddProducts, in a scratch
+   build that logged it: `onBackStarted` with the edge and the touch, then `onBackProgressed` at every frame, 222 in
+   3.9 s, linear with the finger (0.63 at 631 of 960 pixels), and `onBackInvoked` at the release.
+   `reactActivityDelegate.onBackPressed()` there sends the press to the adapter: over a page, over Home's menu and
+   over its selection, the gesture moves nothing, and its release does what the button does. Taken back to the
+   edge, it does nothing.
 6. **A gesture taken back comes to rest by itself (seen).** Dragged to the middle, back to the edge and released:
    the progress went on down to 0, a frame at a time for about 170 ms, and `onBackCancelled` came after it.
 7. **Three buttons, and "Remove animations" (seen).** With three buttons, a back button held 2.5 s over
@@ -514,8 +522,10 @@ priority, and `ShellBackPreview` the type of the navigation. A swipe slow enough
 8. **The keyboard takes the gesture first (seen).** With the keyboard open over AddProducts, a swipe closed the
    keyboard, and the app's callback heard nothing. The next swipe was the app's.
 9. **A callback is its window's.** A change of the navigation's overlay gave the activity another window (seen,
-   in `dumpsys window`), and a callback is registered on a window's dispatcher. The scratch build registered its
-   own again. Whether the first registration still heard was not tried.
+   in `dumpsys window`), as a change of the theme does, which recreates it, and a callback is registered on a
+   window's dispatcher. `BackButtonModule` registers the held button's on the activity in front once it is resumed,
+   and takes it away when that activity is destroyed. After either change with a page open, a swipe's release left
+   the page, and the next swipe previewed the way out (seen).
 10. **On Android 15 the app has no predictive back (seen, on a Galaxy S21).** The release, at target 37, with
     nothing in its manifest: Android's back button closed AddProducts. React Native registers no callback below
     API 36, so the press came through `onBackPressed`.
@@ -537,7 +547,7 @@ Nothing of these was tried: the scratch build scaled the window's content, and n
   fade.
 - **A page that leaves by itself during a gesture** (a save that completes): the button is released with the
   gesture under way. What Android does of a gesture whose callback goes is not known.
-- **A change of the theme with a page open**: the gesture still previews the page, and its release leaves it.
+- **A change of the theme with a page open**: the gesture still previews the page.
 - **The frames of a preview**, on Vulkan, and on a phone with Android 16 or later: the owner's Galaxy S21 stops at
   Android 15.
 - **`minSdkVersion`'s image**: the back button on every page, as before.
