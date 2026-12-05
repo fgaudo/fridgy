@@ -177,14 +177,14 @@ keeps it.
 - **The domain** (`src/domain/`). A category is one of the eight texts. A product has `maybeCategory`: `make` takes
   it, `edit` keeps it, and the snapshot carries it. `fromSnapshot` reads a stored text that is no category as no
   category: a category a later version wrote, or a damaged one, must not hide the product.
-- **The products' store.** A column `category`, text, `NULL` for none, added by a new migration. The list reads it,
-  and the writes write it. The store does not know what the text means.
+- **The products' store.** A column `category`, text, `NULL` for none, in the first migration, which no
+  release holds yet. The list reads it, and the writes write it. The store does not know what the text means.
 - **The client** (`src/infrastructure/open-food-facts/`). `fields` asks for `food_groups_tags` and
   `categories_tags` too. The product it answers carries both lists as they came. The function that maps them to a
   category lives beside it.
 - **The cache** (`barcode_lookup`). Two columns hold the two lists as JSON arrays of the tags as they came, so
-  that the mapping may change without asking the server again. The migration that adds them empties the table: a
-  row cached before never asked for the tags, and an emptied cache costs one request for each barcode scanned again.
+  that the mapping may change without asking the server again. They go into the first migration too: no release
+  has cached a row without them.
 - **The lookup.** `FoundProduct` gains `maybeCategory`, from the cache's row or from the answer.
 
 The attribution on the About page says `Product names and categories from Open Food Facts`. What a scan sends is

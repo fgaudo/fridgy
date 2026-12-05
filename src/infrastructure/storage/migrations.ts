@@ -1,4 +1,5 @@
-// Append-only once released: a phone has already run the existing migrations, so a fix is a new one.
+// A migration a release holds never changes: a phone has run it, and a fix is a new one. One written since the last
+// release changes in place until the next (`AGENTS.md`, the `add-service` skill).
 import * as Effect from 'effect/Effect'
 import * as Sql from 'effect/sql'
 import { BarcodeLookupSchema, ProductExpirationSchema, ProductSchema, SettingSchema } from './schema.ts'
@@ -7,7 +8,7 @@ export const migrations = {
   // A creation date is an instant, in ISO 8601 and UTC; an expiration date is a day, `YYYY-MM-DD` (`products.ts`).
   // Both order as text. The trigger, not a cascade, deletes a product's expiration with it: SQLite enforces foreign
   // keys, and their actions, only on a connection that asked for them with a pragma, which the clients give no way
-  // to do; the key is a declaration.
+  // to do; the key is a declaration. A product's category is its text (`docs/product-category.md`), NULL for none.
   // The lookup's cache keeps Open Food Facts' answer as it came (`name`, `brands` and `quantity` NULL unless
   // `status` is 'found'), not the name the page composes from it, which may change without refetching.
   '0000001_create_db': Effect.gen(function*() {
@@ -27,7 +28,8 @@ export const migrations = {
           CREATE TABLE ${sql(product.table)}(
             ${sql(product.columns.id)} INTEGER PRIMARY KEY,
             ${sql(product.columns.name)} VARCHAR(255) NOT NULL,
-            ${sql(product.columns.creationDate)} TEXT NOT NULL
+            ${sql(product.columns.creationDate)} TEXT NOT NULL,
+            ${sql(product.columns.category)} TEXT
           );
           CREATE TABLE ${sql(expiration.table)}(
             ${sql(expiration.columns.id)} INTEGER PRIMARY KEY,
@@ -52,11 +54,5 @@ export const migrations = {
         `
       }),
     )
-  }),
-  // A product's category is its text (`docs/product-category.md`), NULL for none. The rows stored before have none.
-  '0000002_add_product_category': Effect.gen(function*() {
-    const sql = yield* Sql.SqlClient.SqlClient
-    const product = ProductSchema
-    yield* sql`ALTER TABLE ${sql(product.table)} ADD COLUMN ${sql(product.columns.category)} TEXT`
   }),
 }

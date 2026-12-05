@@ -54,8 +54,8 @@ barcode (see "Later").
   `NOT_FOUND_DAYS` (7). A failure is never cached. A `found` row with a blank name, which no version writes, is a
   miss. The cached name stays in the language of the lookup even if the device's language changes later: accepted,
   the name is editable.
-- **The cache's table is created by the first migration** (`0000001_create_db`). A change to it is a new,
-  append-only migration.
+- **The cache's table is created by the first migration** (`0000001_create_db`). A change to it follows the
+  migrations' rule (the `add-service` skill, "Migrations").
 - **Tracing headers are turned off by the client itself** (`HttpClient.TracerPropagationEnabled` provided around
   the request): `b3` and `traceparent` would tell the server what it does not need. It is the client's, not the
   entrypoint's: the reference is read from the fiber that sends the request, a subscription's, which a layer

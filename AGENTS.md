@@ -106,9 +106,11 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   through the modules at its root, never as fragments of model or view. They are `snackbar` and `expiration`.
   Biome lets a page reach one by `../../programs/<program>/`, and a deeper program by
   `#app/programs/<program>/`.
-- **One storage per setup; migrations are append-only.** Every store is written once, on `SqlClient`; the
-  entrypoint provides the engine. A phone has already run the existing migrations, so a fix is
-  a new one.
+- **One storage per setup; a released migration never changes.** Every store is written once, on `SqlClient`; the
+  entrypoint provides the engine. A phone has run the migrations of its release, so a migration a release holds is
+  never changed, and a fix is a new one. Until a release holds it, a migration is changed in place: between two
+  releases the schema's changes go into the one migration the next release adds, never into a second. The
+  `add-service` skill says how to tell which migrations are released.
 - **Choices of the platform exist only in `src/entrypoints/` and in tests.** Shared code never branches on
   `process.env.NODE_ENV` or `Platform.OS`. `src/app/layer.ts` provides the stores; what has alternatives (the
   `SqlClient`, the `HttpClient`, every service with adapters) is left out of it, and the entrypoint imports the

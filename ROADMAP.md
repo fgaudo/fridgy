@@ -19,7 +19,7 @@ its commit.
 **Model and effort.** Opus 5.5, `high`: a decoding that must never fail the name, and the cache's migration.
 
 **Depends on** no other step. A product already has `maybeCategory` (`src/domain/category.ts`), stored in the
-column `category`, from the migration `0000002_add_product_category`.
+column `category` of the first migration.
 
 **Why.** The design's decisions 5 and 6, "From Open Food Facts' tags to a category" and "The data".
 
@@ -30,7 +30,8 @@ column `category`, from the migration `0000002_add_product_category`.
 - The client asks for `food_groups_tags` and `categories_tags`. Its product carries both lists. A key missing, or
   one that is not a list of texts, is an empty list: the name's decoding does not change.
 - The function from the two lists to a category, with the design's two tables, beside the client.
-- The cache: two columns for the lists, as JSON arrays, in a migration, `0000003_…`, that also empties the table.
+- The cache: two columns for the lists, as JSON arrays, in the first migration, which no release holds yet (the
+  `add-service` skill, "Migrations"). A debug build that ran it before is cleared.
 - The lookup: `FoundProduct` gains `maybeCategory`, from a cached row as from an answer. The page that adds products
   ignores it until its own step.
 - The About page's attribution says `Product names and categories from Open Food Facts`.

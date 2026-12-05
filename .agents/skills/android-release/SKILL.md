@@ -380,7 +380,8 @@ The version is `YEAR.MONTH.N`, N counting the releases of the month from 0 (`202
    once it is drawn again; a scanned barcode is sent to Open Food Facts), the privacy policy's URL
    (`https://github.com/fgaudo/fridgy/blob/main/PRIVACY.md`, the one About links) and no link to the old docs site
    (`fgaudo.github.io/fridgy`, gone);
-6. is tagged in git (`v2026.10.0`).
+6. is tagged in git (`v2026.10.0`). From then on, the migrations it holds never change (the `add-service` skill,
+   "Migrations").
 
 ### The first release of this app
 

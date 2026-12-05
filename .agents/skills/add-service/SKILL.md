@@ -102,5 +102,16 @@ what it builds on that the platform does not hold is tested apart (`observed`, i
 
 ## Migrations
 
-`src/infrastructure/storage/migrations.ts` is append-only: a phone has already run the existing ones, so a fix is
-a new migration. Table and column names come from `schema.ts`.
+A migration that a release holds never changes: a phone has run it, and the migrator, which knows a migration by its
+number, would not run it again. A fix of it is a new migration. A migration written since the last release is changed
+in place until the next one: between two releases the schema has one new migration at most, which the next release
+adds, and every change of the schema goes into it.
+
+- **Which are released.** A release is tagged `v<version>` (the `android-release` skill, "Version and release"). The
+  migrations the last tag holds are released: `git show <tag>:src/infrastructure/storage/migrations.ts`. With no
+  such tag, none is: the tags `1.0.x` are another codebase, whose database this app never read.
+- **A device that ran the old version.** A debug build, the emulator's or a phone's, that ran a migration since
+  changed keeps its schema: its queries fail. Its data is cleared (`adb shell pm clear net.gaudo.fridgy`), which
+  deletes its products. `bun run storage-check` clears its own app before each run.
+
+Table and column names come from `schema.ts`.
