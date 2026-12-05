@@ -65,7 +65,7 @@ const statusAt = (now: DateTime.Zoned, expiration: Domain.Expiration): ProductSt
     withYear: Day.toParts(expiration.expirationDate).year !== Day.toParts(today).year,
   }
   const freshness = Domain.freshness(now)(expiration)
-  return Match.valueTags(Domain.expirationStatus(today)(expiration.expirationDate), {
+  return Match.valueTags(Domain.expirationStatus(now)(expiration), {
     Expired: ({ daysAgo }): ProductStatus =>
       daysAgo === 1
         ? { _tag: 'ExpiredYesterday', expirationDate }

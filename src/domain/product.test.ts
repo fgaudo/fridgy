@@ -9,7 +9,7 @@ import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
-import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
+import { utc, zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as CategoryArbitrary from './category.test_arbitrary.ts'
 import * as ProductArbitrary from './product.test_arbitrary.ts'
 import * as Product from './product.ts'
@@ -223,35 +223,82 @@ describe('Product expiration', () => {
         onNone: () => true,
         onSome: (expiration) => {
           const isOver = DateTime.isGreaterThanOrEqualTo(now, endOfDay(expiration.expirationDate, now))
-          return (Product.expirationStatus(Day.fromDateTime(now))(expiration.expirationDate)._tag === 'Expired')
+          return (Product.expirationStatus(now)(expiration)._tag === 'Expired')
               === isOver
             && (Product.freshness(now)(expiration) === 0) === isOver
         },
       })))
   })
 
-  test('the status counts the days from today to the expiration day, expiring now up to one day ahead, soon up to SOON_DAYS, fresh after', () => {
-    fc.assert(fc.property(anyDay, fc.integer({ min: -400, max: 400 }), (today, days) => {
-      const status = Product.expirationStatus(today)(Day.addDays(today, days))
-      switch (status._tag) {
-        case 'Expired':
-          return days < 0 && status.daysAgo === -days
-        case 'ExpiringNow':
-          return days >= 0 && days <= 1 && status.daysLeft === days
-        case 'ExpiringSoon':
-          return days > 1 && days <= Product.SOON_DAYS && status.daysLeft === days
-        case 'Fresh':
-          return days > Product.SOON_DAYS && status.daysLeft === days
-      }
-    }))
+  /** A product's expiration, and a time from 400 days before its expiration day to 400 days after. */
+  const nearItsDay = fc.tuple(product, fc.integer({ min: -400, max: 400 }), fc.nat({ max: DAY - 1 }), zone).chain((
+    [p, days, millis, timeZone],
+  ) =>
+    Opt.match(Product.maybeExpiration(p), {
+      onNone: () => fc.constant(Opt.none()),
+      onSome: (expiration) =>
+        fc.constant(Opt.some({
+          expiration,
+          days,
+          now: Day.startIn(Day.addDays(expiration.expirationDate, -days), timeZone).pipe(
+            DateTime.add({ milliseconds: millis }),
+          ),
+        })),
+    })
+  )
+
+  test('the status counts the days from today to the expiration day: expiring now up to one day ahead, soon up to SOON_DAYS or with less than SOON_SHARE of its life left, fresh otherwise', () => {
+    fc.assert(fc.property(nearItsDay, (maybeCase) =>
+      Opt.match(maybeCase, {
+        onNone: () => true,
+        onSome: ({ expiration, days, now }) => {
+          const status = Product.expirationStatus(now)(expiration)
+          const isLate = Product.freshness(now)(expiration) < Product.SOON_SHARE
+          switch (status._tag) {
+            case 'Expired':
+              return days < 0 && status.daysAgo === -days
+            case 'ExpiringNow':
+              return days >= 0 && days <= 1 && status.daysLeft === days
+            case 'ExpiringSoon':
+              return days > 1 && (days <= Product.SOON_DAYS || isLate) && status.daysLeft === days
+            case 'Fresh':
+              return days > Product.SOON_DAYS && !isLate && status.daysLeft === days
+          }
+        },
+      })))
   })
+
+  /** The expiration of a product created at `creationDate` that expires on `date`. */
+  const expiringOn = (creationDate: DateTime.Utc, date: Day.Day) =>
+    Opt.getOrThrow(Product.maybeExpiration(Opt.getOrThrow(Product.fromSnapshot({
+      maybeName: Opt.some('Milk'),
+      maybeCreationDate: Opt.some(creationDate),
+      maybeExpirationDate: Opt.some(Opt.some(date)),
+      maybeCategory: Opt.none(),
+    }))))
 
   test('a later expiration day is never more urgent', () => {
     const urgency = { Expired: 0, ExpiringNow: 1, ExpiringSoon: 2, Fresh: 3 } as const
-    fc.assert(fc.property(anyDay, anyDay, fc.nat({ max: 400 }), (today, date, later) => {
-      const statusOf = Product.expirationStatus(today)
-      return urgency[statusOf(date)._tag] <= urgency[statusOf(Day.addDays(date, later))._tag]
+    fc.assert(fc.property(utc, zoned, anyDay, fc.nat({ max: 400 }), (creationDate, now, date, later) => {
+      const statusOf = Product.expirationStatus(now)
+      return urgency[statusOf(expiringOn(creationDate, date))._tag]
+        <= urgency[statusOf(expiringOn(creationDate, Day.addDays(date, later)))._tag]
     }))
+  })
+
+  // Dried beans kept for a year: soon three weeks before their day, a quarter of their life left.
+  test('a product with many days left is soon once less than SOON_SHARE of its life is left', () => {
+    const now = onOctober30('Europe/Rome', 12, 0)
+    const statusOf = (createdDaysAgo: number, daysLeft: number) =>
+      Product.expirationStatus(now)(
+        expiringOn(
+          DateTime.toUtc(DateTime.subtract(now, { days: createdDaysAgo })),
+          Day.addDays(Day.fromDateTime(now), daysLeft),
+        ),
+      )._tag
+    expect(statusOf(345, 20)).toBe('ExpiringSoon')
+    expect(statusOf(10, 20)).toBe('Fresh')
+    expect(statusOf(345, 1)).toBe('ExpiringNow')
   })
 
   test('freshness never grows as the time passes', () => {
@@ -273,7 +320,7 @@ describe('Product expiration', () => {
 
   /** `now`'s status of `expiration`, as the days left or ago. */
   const daysOf = (now: DateTime.Zoned, expiration: Product.Expiration) => {
-    const status = Product.expirationStatus(Day.fromDateTime(now))(expiration.expirationDate)
+    const status = Product.expirationStatus(now)(expiration)
     return status._tag === 'Expired' ? `${status.daysAgo} since` : `${status.daysLeft} until`
   }
 

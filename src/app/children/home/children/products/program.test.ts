@@ -718,7 +718,7 @@ describe('Products model', () => {
           // A product that expires is shown only at a known time.
           const now = Opt.getOrThrow(s.own.maybeNow)
           const freshness = Domain.freshness(now)(expiration)
-          const status = Domain.expirationStatus(Day.fromDateTime(now))(expiration.expirationDate)
+          const status = Domain.expirationStatus(now)(expiration)
           const expirationDate = {
             day: expiration.expirationDate,
             withYear: Day.toParts(expiration.expirationDate).year !== Day.toParts(Day.fromDateTime(now)).year,

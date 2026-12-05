@@ -20,7 +20,7 @@ In Rome just after midnight, yesterday's product still read "Expires today".
   (`Expiration.todayOf`), and it offers days of the calendar. Told no instant, the date changes only as the day
   does, not at each tick of its page's clock.
 - **A product has expired from the start of the day after its expiration day, in the device's zone**
-  (`Product.expirationStatus`, given today in that zone, and `Product.freshness`). The day counts ("in 3 days",
+  (`Product.expirationStatus` and `Product.freshness`, given the time in that zone). The day counts ("in 3 days",
   "2 days ago") are differences between days, so a clock change never makes a day of 23 or 25 hours count wrong.
   The freshness is the part of the time from the creation to that end that is left.
 - **A new product may expire from its creation's day in the device's zone** (`Product.canExpireOn`, asked with

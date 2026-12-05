@@ -23,20 +23,27 @@ days, weeks, months or years (`status.ts`). The view writes them.
 
 ## The pill: the days left
 
-The user asks the list which product to eat first. That answer is in days, so the pill follows the days left. It
-follows the calendar's counts of `docs/dates.md`, which change at midnight only.
+The user asks the list which product to eat first. That answer is in days, so the pill follows the days left: the
+calendar's counts of `docs/dates.md`, which change at midnight only. A product that keeps for months also asks to be
+planned ahead, so the share of its life left can make it soon earlier, never more urgent than soon.
 
-| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Sign                         |
-| -------------------------- | ----------------------------------- | ---------------- | ---------------------------- |
-| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | `expired`, under `onExpired` |
-| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `expiringNowContainer`       |
-| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`      |
-| `Fresh`                    | `Fresh`                             | more             | plain, `onSurfaceVariant`    |
-| none: no expiration date   | `Everlasting`                       | none             | none                         |
+| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left                                                              | Sign                         |
+| -------------------------- | ----------------------------------- | ---------------------------------------------------------------------- | ---------------------------- |
+| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired                                                                | `expired`, under `onExpired` |
+| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1                                                                 | `expiringNowContainer`       |
+| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS`, or more with less than `SOON_SHARE` of its life left | `expiringSoonContainer`      |
+| `Fresh`                    | `Fresh`                             | more, with `SOON_SHARE` of its life left at least                      | plain, `onSurfaceVariant`    |
+| none: no expiration date   | `Everlasting`                       | none                                                                   | none                         |
 
-The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from today and the expiration
-day. `SOON_DAYS` is 3 there: a few days of a weekly shopping. Home tells apart only what it words (yesterday, today,
-tomorrow).
+The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from the time, the product's
+creation and its expiration day. `SOON_DAYS` is 3 there: a few days of a weekly shopping. `SOON_SHARE` is a quarter:
+dried beans kept for a year turn soon about three months before their day, a yogurt kept for two weeks still three
+days before it. A product turns soon by its share at any hour, not at midnight; the clock reads it every 30 seconds.
+Home tells apart only what it words (yesterday, today, tomorrow).
+
+The share only ever brings the amber earlier. Red stays the calendar's, today and tomorrow: a red that lasted months
+on a product that keeps would teach the eye to pass over it. A product entered in the app close to its day has a
+short life by the share, so the calendar is what marks it.
 
 The urgency is the loudest thing in the row, so it is an area of saturated color, which the eye finds before it
 reads: a pill, as Material's badges and chips are. A product far from its day asks nothing, so it has no pill, and
@@ -72,8 +79,7 @@ list sorted by expiration, the colors jumped from row to row.
 
 The share of life left (`Product.freshness`) is still worth seeing, as what it really measures. Its start is the
 product's creation, when it was entered in the app, not when it was made. So it tells how much of its time in the
-fridge is still ahead: dried beans two weeks from the end of a year have an almost empty ring, though their pill is
-plain.
+fridge is still ahead: dried beans two weeks from the end of a year have an almost empty ring.
 
 It is drawn as Material's determinate circular progress indicator around the disc (`src/material/product-disc.tsx`):
 
