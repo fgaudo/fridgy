@@ -1,9 +1,10 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
-import type { ComponentProps, ReactNode } from 'react'
+import { type ComponentProps, Fragment, type ReactNode } from 'react'
 import { View as Box, StyleSheet } from 'react-native'
 import Animated, { FadeInUp, FadeOutDown, LayoutAnimationConfig } from 'react-native-reanimated'
 import type { View } from '#libs/tea-react/tea-react.ts'
+import { backPreviewScrim, backPreviewSurface } from '#material/back-preview.tsx'
 import { duration, easing, motion } from '#styles'
 import * as About from './children/about/view.tsx'
 import * as AddProducts from './children/add-products/view.tsx'
@@ -37,19 +38,21 @@ const whole = (drawn: ReactNode) => (
 
 // Keyed by the page's name and its instance, which each visit has anew: React reuses an element of the same type in
 // the same place, and a page drawn in another's, or in an earlier visit's of its own, would keep its native views,
-// and the text of their fields.
-const over = (name: Over, instance: number, drawn: ReactNode) => (
-  <Animated.View key={`${name}-${instance}`} {...motions[name]} style={styles.layer}>{whole(drawn)}</Animated.View>
+// and the text of their fields. The surface's preview is inside the exit, which takes it from where it stands.
+const over = (name: Over, instance: number, backLeaves: boolean, drawn: ReactNode) => (
+  <Animated.View key={`${name}-${instance}`} {...motions[name]} style={styles.layer}>
+    {backPreviewSurface({ previews: backLeaves, style: styles.page, children: whole(drawn) })}
+  </Animated.View>
 )
 
 /**
- * Home in a layer of its own, and the page shown over it in the layer above. A page leaving keeps its place in the
- * native tree, whatever its `zIndex`: in its own layer it stays above Home. Under a page, Home takes no touch and is
- * hidden from a screen reader.
+ * Home in a layer of its own, and the page shown over it in the layer above, which darkens Home as a back gesture
+ * previews the page's leaving. A page leaving keeps its place in the native tree, whatever its `zIndex`: in its own
+ * layer it stays above Home. Under a page, Home takes no touch and is hidden from a screen reader.
  */
 export const view: View<Model, Message> = (model, dispatch) => {
   const isCovered = model.page._tag !== 'Home'
-  // Fabric drops a view that only lays out: `collapsable` keeps the layers.
+  // Fabric drops a view that only lays out: `collapsable` keeps Home's layer. The pages' is a view of its own.
   return [
     <Box
       key='Home'
@@ -60,24 +63,35 @@ export const view: View<Model, Message> = (model, dispatch) => {
     >
       {whole(Home.view(model.home, Tea.forwardTo(dispatch, 'Home')))}
     </Box>,
-    <Box key='over' collapsable={false} pointerEvents='box-none' style={styles.layer}>
-      {Match.valueTags(model.page, {
-        Home: () => null,
-        AddProducts: ({ instance, model }) =>
-          over(
-            'AddProducts',
-            instance,
-            AddProducts.view(model, Tea.forwardTo(dispatch, { _tag: 'AddProducts', instance })),
-          ),
-        EditProduct: ({ instance, model }) =>
-          over(
-            'EditProduct',
-            instance,
-            EditProduct.view(model, Tea.forwardTo(dispatch, { _tag: 'EditProduct', instance })),
-          ),
-        About: ({ instance, model }) =>
-          over('About', instance, About.view(model, Tea.forwardTo(dispatch, { _tag: 'About', instance }))),
+    <Fragment key='over'>
+      {backPreviewScrim({
+        previews: isCovered && model.page.backLeaves,
+        style: styles.layer,
+        children: Match.valueTags(model.page, {
+          Home: () => null,
+          AddProducts: ({ instance, model, backLeaves }) =>
+            over(
+              'AddProducts',
+              instance,
+              backLeaves,
+              AddProducts.view(model, Tea.forwardTo(dispatch, { _tag: 'AddProducts', instance })),
+            ),
+          EditProduct: ({ instance, model, backLeaves }) =>
+            over(
+              'EditProduct',
+              instance,
+              backLeaves,
+              EditProduct.view(model, Tea.forwardTo(dispatch, { _tag: 'EditProduct', instance })),
+            ),
+          About: ({ instance, model, backLeaves }) =>
+            over(
+              'About',
+              instance,
+              backLeaves,
+              About.view(model, Tea.forwardTo(dispatch, { _tag: 'About', instance })),
+            ),
+        }),
       })}
-    </Box>,
+    </Fragment>,
   ]
 }

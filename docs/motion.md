@@ -380,9 +380,9 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
 
 ## Android's predictive back
 
-Designed on 4 December 2026. The way out of the app is drawn (decisions 2 to 4), and each page says whether a press
-leaves it (decision 6). A page's preview is not drawn: its step is in `ROADMAP.md`, and until they are done, a swipe over a page shows nothing before it is released
-("Known gaps" in `AGENTS.md`).
+Designed on 4 December 2026, and drawn on 5 December 2026: the way out of the app by Android (decisions 2 to 4), and
+a page's preview by the widget of `src/material/back-preview.tsx`, whose native views are `BackPreview*` in
+`android/app/src/main/java/net/gaudo/fridgy/backbutton/`.
 
 Predictive back shows where a back gesture leads while the finger still holds it. Released, it goes there. Taken
 back to the edge, nothing has happened. Out of an app, Android draws it: the app's window shrinks over the launcher.
@@ -445,7 +445,7 @@ Inside an app, the app draws it.
    sending the progress, down to 0 (fact 6). The widget follows it, and animates nothing itself.
 10. **A preview is never left standing.** The press of a release may find the page in another state: an answer
     arrived first, and the press is now held. The page stays, and its `backLeaves` is false: a surface told so
-    goes back to rest, over `short2`, Material's time for a cancelled preview.
+    goes back to rest, over `short2`, Material's time for a cancelled preview, by the `standard` curve.
 11. **"Remove animations" leaves the preview.** With the setting on, Android's own preview still follows the
     finger, and the progress arrives the same (fact 7). The preview is the finger's, and stays. The return and the
     exit are instant, as "Reduced motion" says.
@@ -472,6 +472,13 @@ scrim are the app's choice: 28dp is the corner of Material's dialogs and sheets.
 The scrim is the layer of the pages over Home, which never leaves. The surface is drawn inside the element that
 carries the page's entering and exiting animations, around the page: its transform and the exit's compose. Neither
 moves a view that React Native or Reanimated moves.
+
+Both are React Native's own view (`ReactViewGroup`), with its props, and draw the preview on their canvas, around
+what React draws: the surface scales and clips it, the scrim fills under it. Neither sets a property of the view:
+React Native sets a view's transform anew when its layout changes (`BaseViewManager`), and Reanimated plays the exit
+on the element around. The held button's callback finds them in the window as the gesture starts, and tells each
+the gesture; one whose page a press does not leave ignores it. The durations and the curves are the tokens, given
+as props. The progress's curve, the scale and the shifts are the pattern's, held in Kotlin as Material holds them.
 
 ### Facts
 
@@ -537,20 +544,45 @@ without the pauses the whole gesture takes 100 ms, a fling, and Android goes bac
     `master`). Android's design page gives the same scale, margin and curve for a surface
     ([Predictive back](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)).
 
-### To check as it is drawn
+### Seen as drawn
 
-Nothing of these was tried: the scratch build scaled the window's content, and no view of React Native's.
+Seen on 5 December 2026, on the emulator's API 37 image on Vulkan, with the release signed with the debug key, on
+the reference screen, at the real speed and in a build with every duration token ×10:
 
-- **A draw of React over a surface that the gesture holds.** A snackbar that leaves, the clock's tick: the surface
-  keeps its preview.
-- **The page's exit from a preview**, in a build that slows the motion: no jump as the page starts to sink or to
-  fade.
-- **A page that leaves by itself during a gesture** (a save that completes): the button is released with the
-  gesture under way. What Android does of a gesture whose callback goes is not known.
-- **A change of the theme with a page open**: the gesture still previews the page.
-- **The frames of a preview**, on Vulkan, and on a phone with Android 16 or later: the owner's Galaxy S21 stops at
-  Android 15.
-- **`minSdkVersion`'s image**: the back button on every page, as before.
+- **The preview (seen).** Over AddProducts, EditProduct and About, a swipe from the left edge shrinks the page toward
+  the right, one from the right edge toward the left, and both toward the finger's vertical travel, the corners
+  rounding, over the scrim. At the gesture's end, measured in the frames: 22dp from the edge swiped and 8dp from the
+  other, Material's 24dp and 8dp with the progress short of 1. Taken back, it came to rest with the finger.
+- **The page's exit from a preview (seen, slowed).** Released, About faded and sank, and AddProducts sank, from the
+  scale and the place the gesture left them in: no jump between the frame of the release and the next. The scrim
+  faded with them.
+- **A draw of React over a surface the gesture holds (seen, slowed).** A product added on AddProducts, and the
+  gesture held while it flew into the fridge: the fridge's phases were drawn inside the preview, which kept its
+  place. A snackbar and the clock's tick were not tried: the fridge draws more, and more often.
+- **The scanner open (seen).** Over AddProducts' scanner, the gesture showed only Android's arrow, and its release
+  closed the scanner.
+- **A page that leaves by itself during a gesture (seen).** EditProduct, in a scratch build whose save waited 3 s:
+  a gesture started during the save showed nothing, and the page left with the finger down. The release then did
+  nothing: Android ended the navigation (`TYPE_CALLBACK`, `triggerBack=true`), called no callback of the app's, and
+  the app stayed on Home.
+- **A change of the theme with a page open (seen).** After it, the gesture previewed the page. In the dark scheme
+  the page's edge is faint, the surface (#180B00) over Home under the scrim (#110800): the shape and the corners
+  tell the page.
+- **Three buttons (seen).** A held back button shrank the page in place, with no shift, and the release played the
+  exit.
+- **"Remove animations" (seen).** With the three scales at 0 and the app restarted, the page entered at once, the
+  preview followed the finger, the release left at once, and a gesture taken back was at rest at once.
+- **The frames (measured).** `dumpsys gfxinfo`, over two rounds of a gesture taken back and one released on each
+  page, at the real speed: 841 frames, a median of 5 ms, a 90th percentile of 5 ms, 1.55% late, the pages' openings
+  among them.
+- **`minSdkVersion`'s image (seen).** On API 29 the back button closed AddProducts, EditProduct, About and Home's
+  menu, and left the app from Home, with nothing in logcat.
+
+Not seen:
+
+- **The frames on a phone.** The owner's Galaxy S21 stops at Android 15, which previews nothing (decision 1).
+- **Decision 10, a press that finds the page held.** The answer would have to arrive between the release and the
+  press, which `adb` cannot time.
 
 ## Verified, and not
 
@@ -863,7 +895,8 @@ Each of these is designed before it is drawn:
 On the reference screens of the `android-release` skill, in both themes: each page entering and leaving, by its
 button and by Android's back button, at normal speed and in a build that slows the motion (a page's taps are then
 easy to try while it leaves). Home under a page as it rises, and never a frame of the surface alone. The menu,
-opened and closed by a tap on its item and on the scrim. Then with "Remove animations" on: every motion
+opened and closed by a tap on its item and on the scrim. Android's back gesture over each page, held half way,
+taken back and released. Then with "Remove animations" on: every motion
 instant.
 
 Home's rows, in a build that slows the motion: the rows under a row that closes rise in step with it, and never

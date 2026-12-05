@@ -2,6 +2,9 @@ package net.gaudo.fridgy.backbutton
 
 import android.app.Activity
 import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.window.BackEvent
 import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
@@ -15,7 +18,8 @@ import net.gaudo.fridgy.specs.NativeBackButtonSpec
 /**
  * The back button, held by JavaScript (`src/infrastructure/back-button`). From Android 16 a held button has a callback
  * of the app's on the activity in front, and a released one has none, so that Android previews the way out of the app
- * (`docs/motion.md`, "Android's predictive back").
+ * (`docs/motion.md`, "Android's predictive back"). The held button's callback tells its gesture to the previews of the
+ * page (`BackPreviewView`).
  */
 @ReactModule(name = BackButtonModule.NAME)
 class BackButtonModule(context: ReactApplicationContext) : NativeBackButtonSpec(context) {
@@ -76,8 +80,27 @@ class BackButtonModule(context: ReactApplicationContext) : NativeBackButtonSpec(
   @RequiresApi(Build.VERSION_CODES.BAKLAVA)
   private fun register(activity: ReactActivity) {
     val callback = object : OnBackAnimationCallback {
+      // The previews in the window as the gesture starts. One drawn later previews the next.
+      private var previews = emptyList<BackPreviewView>()
+
+      override fun onBackStarted(event: BackEvent) {
+        previews = buildList { collectPreviews(activity.window.decorView) }
+        previews.forEach { it.started(event) }
+      }
+
+      override fun onBackProgressed(event: BackEvent) {
+        previews.forEach { it.progressed(event) }
+      }
+
+      override fun onBackCancelled() {
+        previews.forEach { it.cancelled() }
+        previews = emptyList()
+      }
+
       // React Native's own callback did the same: the press goes to `hardwareBackPress`.
       override fun onBackInvoked() {
+        previews.forEach { it.invoked() }
+        previews = emptyList()
         activity.reactActivityDelegate.onBackPressed()
       }
     }
@@ -95,5 +118,10 @@ class BackButtonModule(context: ReactApplicationContext) : NativeBackButtonSpec(
 
   companion object {
     const val NAME = "BackButton"
+
+    private fun MutableList<BackPreviewView>.collectPreviews(view: View) {
+      if (view is BackPreviewView) add(view)
+      if (view is ViewGroup) for (index in 0 until view.childCount) collectPreviews(view.getChildAt(index))
+    }
   }
 }

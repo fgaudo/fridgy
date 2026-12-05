@@ -69,6 +69,9 @@ export const shape = {
   full: 9999,
 } as const
 
+/** Material's opacities: a scrim's, over what it covers. */
+export const opacity = { scrim: 0.32 } as const
+
 /** Material's elevation levels, as Android's shadows. */
 export const elevation = { level1: 1, level2: 3, level3: 6, level4: 8 } as const
 
@@ -76,6 +79,9 @@ const eachCurve = <A>(make: (curve: CubicBezier) => A) =>
   Object.fromEntries(Object.entries(curves).map(([name, curve]) => [name, make(curve)])) as Readonly<
     Record<keyof typeof curves, A>
   >
+
+/** Material's easing curves, as a cubic Bézier's control points: for a view that Android animates by itself. */
+export const curve = curves
 
 /** Material's easing curves, for Reanimated's animations: what enters decelerates, what leaves accelerates. */
 export const easing = eachCurve((curve) => Easing.bezier(...curve))

@@ -9,29 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The step left of Android's predictive back, designed in `docs/motion.md` ("Android's predictive back"): its
-decisions and facts are there, and are not repeated here. The way out of the app is drawn, and each page over Home
-says whether a press leaves it: `backLeaves` in its `output`, which the root's model gives with the page's case.
-
-### 1. The page follows the gesture
-
-**Model and effort.** Opus 5.5, `high`: native views, and a motion checked frame by frame.
-
-**Depends on** no other step.
-
-**How.** Decisions 5 and 7 to 12, "The choreography", with the `views` skill. A widget of `src/material/`, of two
-native views: the surface, around the page and inside the element that carries its entering and exiting
-animations, and the scrim, the layer of the pages over Home. Each takes `previews`, the page's `backLeaves`.
-The callback that `BackButtonModule` registers while the button is held (`android/.../backbutton/`, on API 36 and
-later) gives its `onBackStarted`, `onBackProgressed` and `onBackCancelled` to the views attached with `previews`
-true: today it overrides `onBackInvoked` alone. A surface draws its preview without setting what React Native or
-Reanimated set on a view: by its own drawing, or by properties that a draw of React is seen to leave alone. The tests' preload replaces the new
-native components as it does the others.
-
-**Done when** everything under "To check as it is drawn" was seen, in a build that slows the motion and at the real
-speed, in both themes, on the reference screen and with three buttons; with "Remove animations" on, the preview
-follows the finger and the rest is instant; `docs/motion.md` says it drawn, with what was seen, and "Known gaps"
-no longer lists it.
+None now: the next is taken from "Any time", or from "Parked" by the owner.
 
 ## Any time
 

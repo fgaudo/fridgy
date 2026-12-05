@@ -38,7 +38,7 @@ on the first build. Without Android Studio, the SDK comes from its command-line 
 (op-sqlite, the safe area, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
 repository's root. The app's own, registered in `MainApplication.kt`, are the camera that reads barcodes (CameraX
 and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`), the back button held by the app,
-which Android's predictive back is told of (`.../backbutton`), the system's delay of a long press (`.../longpress`)
+which Android's predictive back is told of, with the views that preview its gesture over a page (`.../backbutton`), the system's delay of a long press (`.../longpress`)
 and Material's circular progress indicator, the ring of a product's disc (`.../circularprogress`).
 They are written on the interfaces that React Native's codegen makes, in `net.gaudo.fridgy.specs`, from the specs
 it finds under `src`, the files named `Native*.ts` and `*NativeComponent.ts` (`codegenConfig` in `package.json`),
@@ -244,8 +244,10 @@ The pass, on both screens of "Supported screen sizes":
 - the back button, on every page: with something to close it closes it, with the keyboard open it closes
   the keyboard, with nothing left it leaves the page, and from Home it leaves the app;
 - the back gesture, with gesture navigation: on Home, with nothing open, a swipe shrinks the app over the launcher;
-  elsewhere it moves nothing, and its release does what the button does; taken back to the edge, it does nothing,
-  out of the app too; after a change of the theme with a page open, the same. `docs/motion.md` ("Android's
+  over a page that a press leaves, the page shrinks over a scrim, and its release plays the page's exit from where
+  it stands; elsewhere it moves nothing, and its release does what the button does; taken back to the edge, it
+  does nothing, out of the app too; after a change of the theme with a page open, the same. With three buttons, a
+  held back button shrinks the page in place; `docs/motion.md` ("Android's
   predictive back", "Facts") says how a gesture is made from `adb` and how the log tells which Android decided;
 - the screens: on the reference no page scrolls; on the worst case, with the keyboard open on each field, no text
   is clipped or covers another, every page reaches its main action, and the field being typed stays in sight;
