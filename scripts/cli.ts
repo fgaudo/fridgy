@@ -352,7 +352,7 @@ const foods: ReadonlyArray<readonly [string, Category.Category | null]> = [
   ['Greek yogurt', 'dairy'],
   ['Butter', 'dairy'],
   ['Parmigiano Reggiano', 'dairy'],
-  ['Eggs', 'dairy'],
+  ['Eggs', 'eggs'],
   ['Mozzarella di bufala', 'dairy'],
   ['Ham', 'meat'],
   ['Smoked salmon', 'fish'],

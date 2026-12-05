@@ -56,7 +56,7 @@ page that adds products ignores until this step.
   `dist/fonts/tabler-icons.ttf` into the Android project's assets, not committed, as Material Symbols is. Android
   reads TrueType: nothing is decompressed.
 - A component of `src/material/` that draws a category's icon by its codepoint, with cases of its own, the generic
-  one included. A test compares the nine codepoints with `dist/tabler-icons.css` of the installed package.
+  one included. A test compares the ten codepoints with `dist/tabler-icons.css` of the installed package.
 - `outlinedTextField` gains Material's leading icon.
 - The page that adds products holds the category in the name's concern, by the five rules of the design, and the
   product it makes takes it. Its model shows the category held, and its view draws it in the field.

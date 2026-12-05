@@ -9,7 +9,7 @@ version 3.55.0 on the same day. Re-check what the code relies on before trusting
 
 ## What it does
 
-A product scanned and found on Open Food Facts takes one of eight broad categories, kept with the product. Home's
+A product scanned and found on Open Food Facts takes one of nine broad categories, kept with the product. Home's
 row shows it as an icon in the product's disc. A product typed by hand, or one Open Food Facts says nothing general
 of, has no category, and its disc shows a generic icon. The row is drawn again around the icon: the icon in the
 disc, the expiration date under the name, the time left at the end of that line.
@@ -19,10 +19,10 @@ category for what is not food; the categories' names and the time's signs in the
 
 ## Decisions
 
-1. **Eight categories, and none.** The owner asked for few, each told at a glance by its icon. A kind of product
-   with no pictogram that reads at once has no category: sauces, oils and spreads show the generic icon. Eggs are
-   with dairy, as on a shop's shelf. Alcohol is with the drinks, salty snacks with the sweet ones, ice cream with
-   both.
+1. **Nine categories, and none.** The owner asked for few, each told at a glance by its icon. A kind of product
+   with no pictogram that reads at once has no category: sauces, oils and spreads show the generic icon. Eggs are a
+   category of their own: the owner found them out of place with dairy. Alcohol is with the drinks, salty snacks
+   with the sweet ones, ice cream with both.
 2. **The category is the app's own**, a field of the product, written when the product is added. Open Food Facts is
    asked once, at the scan. Whatever its API becomes, a stored product keeps its icon.
 3. **Only a scan gives a category.** The owner left a choice by hand out, to keep adding a product simple. So a
@@ -53,7 +53,8 @@ category for what is not food; the categories' names and the time's signs in the
 
 | Category  | Read by a screen reader as | Holds                                                          | Icon              |
 | --------- | -------------------------- | -------------------------------------------------------------- | ----------------- |
-| `dairy`   | Dairy and eggs             | milk, yogurt, cheese, cream, butter, dairy desserts, eggs      | `cheese`          |
+| `dairy`   | Dairy                      | milk, yogurt, cheese, cream, butter, dairy desserts            | `cheese`          |
+| `eggs`    | Eggs                       | eggs                                                           | `egg`             |
 | `produce` | Fruit and vegetables       | fruit, vegetables, legumes, dried fruit                        | `carrot`          |
 | `meat`    | Meat                       | meat, poultry, cured and cooked meats                          | `meat`            |
 | `fish`    | Fish                       | fish and seafood, fresh, smoked or canned                      | `fish`            |
@@ -75,7 +76,8 @@ table decides:
 
 | Tag                                                                       | Category  |
 | ------------------------------------------------------------------------- | --------- |
-| `en:milk-and-dairy-products`, `en:eggs`                                   | `dairy`   |
+| `en:milk-and-dairy-products`                                              | `dairy`   |
+| `en:eggs`                                                                 | `eggs`    |
 | `en:ice-cream`, `en:sugary-snacks`, `en:salty-snacks`                     | `snacks`  |
 | `en:soups`, `en:fresh-soups`, `en:dehydrated-soups`, `en:composite-foods` | `meals`   |
 | `en:fruits-and-vegetables`, `en:legumes`                                  | `produce` |
@@ -98,7 +100,8 @@ A tag that is not in the table is passed over: `en:poultry` leaves the choice to
 
 | Tag                               | Category |
 | --------------------------------- | -------- |
-| `en:dairies`, `en:eggs`           | `dairy`  |
+| `en:dairies`                      | `dairy`  |
+| `en:eggs`                         | `eggs`   |
 | `en:meats-and-their-products`     | `meat`   |
 | `en:seafood`                      | `fish`   |
 | `en:meals`                        | `meals`  |
@@ -106,8 +109,8 @@ A tag that is not in the table is passed over: `en:poultry` leaves the choice to
 | `en:frozen-desserts`, `en:snacks` | `snacks` |
 | `en:breads`, `en:pastas`          | `grains` |
 
-So butter and cream are `dairy` and crisps are `snacks`. Ketchup and oil have no category. The list has nothing for
-`produce`: the categories that name plants (`en:plant-based-foods-and-beverages`,
+So butter and cream are `dairy`, eggs `eggs` and crisps `snacks`. Ketchup and oil have no category. The list has
+nothing for `produce`: the categories that name plants (`en:plant-based-foods-and-beverages`,
 `en:fruits-and-vegetables-based-foods`) are on ketchup, oil, crisps, pasta and juice alike.
 
 What the server says is sometimes wrong, and the app takes it: a lentil salad came as `en:salty-snacks`.
@@ -174,7 +177,7 @@ keeps it.
 
 ## The data
 
-- **The domain** (`src/domain/`). A category is one of the eight texts. A product has `maybeCategory`: `make` takes
+- **The domain** (`src/domain/`). A category is one of the nine texts. A product has `maybeCategory`: `make` takes
   it, `edit` keeps it, and the snapshot carries it. `fromSnapshot` reads a stored text that is no category as no
   category: a category a later version wrote, or a damaged one, must not hide the product.
 - **The products' store.** A column `category`, text, `NULL` for none, in the first migration, which no
@@ -202,6 +205,7 @@ Tabler's font draws an icon by its codepoint, not by its name:
 | Icon              | Codepoint |
 | ----------------- | --------- |
 | `cheese`          | `U+EF26`  |
+| `egg`             | `U+EB8A`  |
 | `carrot`          | `U+F21C`  |
 | `meat`            | `U+EF12`  |
 | `fish`            | `U+EF2B`  |
@@ -211,7 +215,7 @@ Tabler's font draws an icon by its codepoint, not by its name:
 | `bottle`          | `U+EF0B`  |
 | `tools-kitchen-2` | `U+EEFF`  |
 
-Tabler promises nowhere that a codepoint stays. A test reads the installed package's CSS and compares the nine, so
+Tabler promises nowhere that a codepoint stays. A test reads the installed package's CSS and compares the ten, so
 that an upgrade that moves one fails.
 
 The About page lists the licenses of the JavaScript in the bundle and of the Android libraries. A font copied into
@@ -300,7 +304,7 @@ their category, so they say little of a product entered with a name alone.
 Not known: whether a fresh vegetable or a fresh fruit sold with a barcode comes as `en:fruits-and-vegetables`. The
 ones read were a compote and canned beans.
 
-Not checked: Tabler's font file itself. Its CSS and its README draw by codepoint, and the nine codepoints are the
+Not checked: Tabler's font file itself. Its CSS and its README draw by codepoint, and the ten codepoints are the
 same from version 3.0.0 to 3.55.0. Its `package.json` has no `license` field; its `LICENSE` file is MIT's.
 
 ## Later, not in this change

@@ -8,7 +8,7 @@ import type { Category } from '#domain/category.ts'
 // `en:potatoes`, `en:fats-and-sauces` and what is under it, `en:baby-foods-and-milks`.
 const byFoodGroup: ReadonlyMap<string, Category> = new Map([
   ['en:milk-and-dairy-products', 'dairy'],
-  ['en:eggs', 'dairy'],
+  ['en:eggs', 'eggs'],
   ['en:ice-cream', 'snacks'],
   ['en:sugary-snacks', 'snacks'],
   ['en:salty-snacks', 'snacks'],
@@ -32,7 +32,7 @@ const byFoodGroup: ReadonlyMap<string, Category> = new Map([
 // In order: the first one the product holds decides.
 const byCategoryTag: ReadonlyArray<readonly [string, Category]> = [
   ['en:dairies', 'dairy'],
-  ['en:eggs', 'dairy'],
+  ['en:eggs', 'eggs'],
   ['en:meats-and-their-products', 'meat'],
   ['en:seafood', 'fish'],
   ['en:meals', 'meals'],

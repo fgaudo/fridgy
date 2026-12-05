@@ -10,7 +10,7 @@ const products: ReadonlyArray<
   readonly [string, ReadonlyArray<string>, ReadonlyArray<string>, Opt.Option<Category>]
 > = [
   ['butter', ['en:fats-and-sauces', 'en:fats'], ['en:dairies', 'en:fats', 'en:spreads'], Opt.some('dairy')],
-  ['eggs', ['en:fish-meat-eggs', 'en:eggs'], ['en:eggs-and-their-products', 'en:eggs'], Opt.some('dairy')],
+  ['eggs', ['en:fish-meat-eggs', 'en:eggs'], ['en:eggs-and-their-products', 'en:eggs'], Opt.some('eggs')],
   ['ham', ['en:fish-meat-eggs', 'en:processed-meat'], ['en:meats-and-their-products'], Opt.some('meat')],
   ['canned tuna', ['en:fish-meat-eggs', 'en:fish-and-seafood'], ['en:seafood'], Opt.some('fish')],
   [
