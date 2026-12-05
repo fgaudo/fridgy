@@ -17,13 +17,7 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **Dates among English texts.** Sonnet 5.5, `medium`. The owner is asked first. `Day.format` writes in the
-  runtime's language, so an Italian phone reads "Expires on 12 dic". Until the parked design below decides, either
-  the dates are English as the texts are, or they stay the device's, and the parked step says it was chosen.
-  `Day.format` makes an `Intl.DateTimeFormat` at each call, 0.3 ms of JavaScript on the phone, for the month of
-  every disc drawn (`docs/motion.md`, "The disc on the phone"). A formatter made once costs nothing, and keeps the
-  language it was made in until the process ends: dates in English can take one, dates in the device's language
-  cannot.
+None now.
 
 ## Parked
 
@@ -37,7 +31,7 @@ is then written back under "Next, in order".
 **Depends on** no other step. The owner is asked first: which languages.
 
 **Why.** The texts are English, literals in the views (about 65), in the crash screen, and one in the domain
-(`'Undefined name'`, `fromSnapshot`). The dates, the order of a date's digits and the language Open Food Facts is
+(`'Undefined name'`, `fromSnapshot`). The order of a date's digits and the language Open Food Facts is
 asked in follow the device. The models hold tags and values, never text, so the views are the only place the texts
 are. The crash screen's detail is the cause's text, and is not translated.
 
@@ -48,7 +42,8 @@ are. The crash screen's detail is the cause's text, and is not translated.
   running;
 - where the texts live, and how a view gets them;
 - counts and plurals;
-- `Day.format`, which reads the runtime's locale inside a view today;
+- `Day.format`, which writes in English whatever the device's language (the owner chose it on 5 December 2026,
+  and it keeps one formatter for each set of options, which a language read at run time could not);
 - the domain's `'Undefined name'`;
 - how a test tells that a language lacks a text.
 

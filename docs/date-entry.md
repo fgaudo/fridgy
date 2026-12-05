@@ -54,7 +54,7 @@ when none is, as the chosen toggle alone.
   least, and its checkmark takes room the reference does not have. The chosen toggle's corners move as it is chosen
   (`motion.md`, "The date entry"), decided with the owner on 3 December 2026. It is spelled out with the month's
   short name and the year in four digits, its parts in the order in use: `12 Dec 2026`, `Dec 12, 2026`,
-  `2026 Dec 12`. The month's names are those the stored date shows, in the device's language. What was typed is in
+  `2026 Dec 12`. The month's names are those the stored date shows, in English (`Day.format`). What was typed is in
   the darker tone, what the day adds in the lighter one, part by part, so that the toggle says what was typed and
   what was not:
   - **the day**, digit by digit: its digits typed, as typed (`03` shows `03`, `3` shows `3`), then the digit a day

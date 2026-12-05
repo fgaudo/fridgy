@@ -62,6 +62,19 @@ export const daysBetween = (from: Day, to: Day): number =>
 export const startIn = (day: Day, zone: DateTime.TimeZone): DateTime.Zoned =>
   DateTime.makeZonedUnsafe(toParts(day), { timeZone: zone, adjustForTimeZone: true, disambiguation: 'compatible' })
 
-/** `day` written with `options` (`Intl.DateTimeFormat`'s): the same day, in every zone. */
+// A formatter costs 0.3 ms of JavaScript to make, and a list draws the month of every row. One is made for each
+// set of options, and always in English, as the app's texts are.
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+const formatterFor = (options: Intl.DateTimeFormatOptions) => {
+  const key = JSON.stringify(options)
+  const known = formatters.get(key)
+  if (known !== undefined) return known
+  const made = new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' })
+  formatters.set(key, made)
+  return made
+}
+
+/** `day` written in English with `options` (`Intl.DateTimeFormat`'s): the same day, in every zone. */
 export const format = (day: Day, options: Intl.DateTimeFormatOptions): string =>
-  DateTime.formatUtc(utcMidnightOf(toParts(day)), options)
+  DateTime.formatIntl(utcMidnightOf(toParts(day)), formatterFor(options))

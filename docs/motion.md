@@ -855,9 +855,9 @@ run:
 - **Why the SVG cost (read in its source, 15.16.0).** On Android, `react-native-svg`'s view draws its content into
   a bitmap of its own, on the CPU, the first time it is drawn (`SvgView.onDraw`). Every ring was one, paid by each
   row nearing the screen. The app's view draws the track and the arc on the canvas, which the GPU draws.
-- **The month (measured).** `Day.format` makes an `Intl.DateTimeFormat` at each call: 200 calls took 57 to 59 ms of
-  JavaScript, and 200 calls of a formatter made once 0.4 to 0.8 ms. It costs the JavaScript, not the frames (the
-  table). A formatter made once keeps the language it was made in: `ROADMAP.md`, "Dates among English texts".
+- **The month (measured).** Making an `Intl.DateTimeFormat` at each call, 200 calls took 57 to 59 ms of
+  JavaScript, and 200 calls of a formatter made once 0.4 to 0.8 ms. It cost the JavaScript, not the frames (the
+  table). `Day.format` keeps one formatter for each set of options, always in English.
 - **The disc's look (seen).** In the dark scheme, over the same products at the same scroll, the rings of the view
   and of the SVG: the same arcs, from twelve o'clock clockwise with round caps, on the same track; the pixels
   differ by one, on the arc's edges. The day and the month, one text, stand where the two texts stood, one

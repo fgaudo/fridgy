@@ -63,4 +63,15 @@ describe('Day', () => {
   test('is written as the same day', () => {
     expect(Day.format(Day.makeUnsafe({ year: 2026, month: 10, day: 30 }), { day: 'numeric' })).toBe('30')
   })
+
+  test('is written in English, whatever the runtime\'s language', () => {
+    expect(
+      Day.format(Day.makeUnsafe({ year: 2026, month: 12, day: 12 }), {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+    )
+      .toBe('Dec 12, 2026')
+  })
 })

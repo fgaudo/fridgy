@@ -31,7 +31,7 @@ In Rome just after midnight, yesterday's product still read "Expires today".
 - **An edit allows the day the product expires on already, and every later day**, as well as the days a new
   product created at the same time could expire on (`Product.canBeEditedToExpireOn`, `Product.edit`). Without it,
   the product above could not even be renamed in Tokyo.
-- **The views write a day without a zone shift** (`Day.format`): the day shown is the day typed.
+- **The views write a day without a zone shift** (`Day.format`): the day shown is the day typed, written in English.
 
 ## Not done
 
