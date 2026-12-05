@@ -304,7 +304,8 @@ with `bun run fill-storage 200`: at 100% and at 200%, in the light and the dark 
 category's icon and the generic one, expired rows and rows that never expire. At 200% the date wraps under itself,
 the disc and the time left stay centered, and a long name is cut sooner than at 100%. TalkBack 17 heard
 "Milk, Dairy, Expired Nov 30, 5 days ago", "Pesto alla genovese 6, Expires Dec 7, in 2 days, 100% of its time
-left" (no category) and "Carrots 9, Fruit and vegetables, no expiration". Its fling is in
+left" (no category) and "Carrots 9, Fruit and vegetables, no expiration". Its fling, on the emulator and on a
+phone, is in
 [`testing.md`](testing.md), "Many products". Not seen: a row in months or years, which `fill-storage` does not
 write; the table of signs is tested.
 

@@ -136,11 +136,12 @@ every length, each category and none, days from five ago to two months ahead, on
 the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,
 as `docs/motion.md` says.
 
-Home's row with the category's disc and the time left in its trailing text, measured on 5 December 2026 on the
-emulator (API 37, the reference screen, a release on Vulkan at 60 Hz), with 200 products: the flings of
-`docs/motion.md` ("A fling"), three runs, each 1 frame late of 634 to 637 (0.16%), the 99th percentile 16 to 21 ms,
-no vsync missed. The figures of `docs/motion.md` are of a phone at 120 Hz, and not comparable: the row was not
-measured on the phone.
+Home's row with the category's disc and the time left in its trailing text, measured on 5 December 2026 with 200
+products, in releases signed with the debug key, by the flings of `docs/motion.md` ("A fling"), three runs each: on
+the Galaxy S21 at 120 Hz, 0.31 to 0.77% of the frames late, the 99th percentile 17 to 20 ms, one vsync missed in
+all three; the disc with the day and the month lost 0.43 to 0.80%, at 16 to 19 ms ("The disc on the phone"). On the
+emulator (API 37, the reference screen, Vulkan at 60 Hz), 0.16% late in each run, the 99th percentile 16 to
+21 ms, no vsync missed.
 
 The frames do not see the JavaScript, which draws before a frame mounts what it drew: with many rows it is the
 larger part, and a draw that makes no frame late still shows late. A scratch build, never committed, times it in
