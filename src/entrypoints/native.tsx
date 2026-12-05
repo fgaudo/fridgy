@@ -1,5 +1,5 @@
 // The app on Android, through React Native: op-sqlite as the storage, `fetch` as the HTTP client of the lookup on
-// Open Food Facts, Android's back button, camera, vibrator, keyboard, long press and links, drawn by React, and the screen a
+// Open Food Facts, Android's back button, camera, vibrator, keyboard, long press, links and time to take action, drawn by React, and the screen a
 // crash leaves.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Cause from 'effect/Cause'
@@ -23,6 +23,7 @@ import * as LinksReactNative from '#infrastructure/links/links.react-native.ts'
 import * as LongPressReactNative from '#infrastructure/long-press/long-press.react-native.ts'
 import * as ProductLookupOpenFoodFacts from '#infrastructure/product-lookup/product-lookup.open-food-facts.ts'
 import * as SqliteOpSqlite from '#infrastructure/storage/sqlite.op-sqlite.ts'
+import * as TimeToActReactNative from '#infrastructure/time-to-act/time-to-act.react-native.ts'
 import * as Renderer from '#libs/tea-react/renderer.ts'
 import { detail } from './crash/detail.ts'
 import * as Crash from './crash/view.tsx'
@@ -37,6 +38,7 @@ const layer = Layer.mergeAll(
   KeyboardReactNative.layer,
   LongPressReactNative.layer,
   LinksReactNative.layer,
+  TimeToActReactNative.layer,
   DateTime.layerCurrentZoneLocal,
   Layer.succeed(References.MinimumLogLevel, 'Info'),
 )

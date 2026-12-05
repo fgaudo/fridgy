@@ -9,12 +9,16 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
+import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
 import { snackbarDuration } from '#libs/material/durations.ts'
 
 /** Material shows one snackbar at a time: one that comes after another waits for it to leave. */
 export type Entrance = 'Alone' | 'AfterAnother'
 
-/** How long a snackbar stands: `Long` for one with an action, to read it and reach for the action. */
+/**
+ * How long a snackbar stands: `Long` for one with an action, to read it and reach for the action. `Long` lasts as
+ * long as the user's time to take action, when that is longer.
+ */
 export type Lasting = 'Short' | 'Long'
 
 const DURATIONS: Readonly<Record<Lasting, Duration.Duration>> = {
@@ -77,7 +81,9 @@ export type Model<Notice> = Opt.Option<Readonly<{ id: number; notice: Notice; en
 
 const stamp = Effect.fn('StampSnackbar')(function*({ id, lasting }: Readonly<{ id: number; lasting: Lasting }>) {
   const now = yield* DateTime.now
-  return Opt.some(Message.Stamped({ id, until: DateTime.addDuration(now, DURATIONS[lasting]) }))
+  const { forControls } = yield* TimeToAct
+  const stands = lasting === 'Long' ? yield* forControls(DURATIONS.Long) : DURATIONS.Short
+  return Opt.some(Message.Stamped({ id, until: DateTime.addDuration(now, stands) }))
 })
 
 // A snackbar stands from when it was told, not from when its page is shown: hidden under another page past its

@@ -17,13 +17,6 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **"Undo" lasts as long as the user needs.** Opus 5.5, `medium`. A snackbar's time is fixed
-  (`snackbarDuration` in `src/libs/material/durations.ts`), whatever Android's "Time to take action" asks
-  (`AccessibilityManager.getRecommendedTimeoutMillis`). It is a fact of the platform, with an adapter, as the
-  `add-service` skill says. With TalkBack, on 4 December 2026, "Product deleted. Undo. Button" was heard, and the
-  snackbar left before a finger exploring the screen reached "Undo". Done when a snackbar with an action stands for
-  the longer of the two, tried with the setting on, and "Known gaps" no longer lists it.
-
 - **TalkBack hears "Butter replaced Butter".** Opus 5.5, `high`: the cause is not known. After a name is typed in
   a field, TalkBack says each letter, then the whole text "replaced" by itself (seen on 4 December 2026, the
   `views` skill, "Screen readers"). To check first: whether the field's `value`, given back by the model, is written

@@ -25,6 +25,7 @@ import { LongPress } from '#infrastructure/long-press/long-press.ts'
 import { ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
 import type { StoredProduct } from '#infrastructure/storage/products.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
+import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
 import type * as Day from '#libs/dates/day.ts'
 import * as DigitDates from '#libs/dates/digit-dates.ts'
@@ -326,6 +327,9 @@ const haptics = Layer.succeed(Haptics, { perform: () => Effect.void })
 // A device that opens no link: a press does nothing that a test sees.
 const links = Layer.succeed(Links, { open: () => Effect.void })
 
+// A user who asks for no more time to take action than a snackbar's own.
+const timeToAct = Layer.succeed(TimeToAct, { forControls: Effect.succeed })
+
 /** Whether the command is a vibration, of any page. */
 const isVibration = (command: Command) => tagPath(command).endsWith(' › Vibrate')
 
@@ -356,6 +360,7 @@ const layer = Layer.mergeAll(
   links,
   longPress,
   productLookup,
+  timeToAct,
 )
 
 /**

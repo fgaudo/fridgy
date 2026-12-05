@@ -82,7 +82,7 @@ program. The root alone also has `programs/`, for a program two programs use. Th
 - **What a program needs from outside is the infrastructure's, and it asks for it as it is.** `src/app/` holds no
   service, adapter or layer but the root's. A store (`ProductStore`, `DateOrderStore`, in
   `src/infrastructure/storage/`) has one implementation, on `SqlClient`. What has alternatives is a service with an
-  adapter for each: the platform's facts (`back-button`, `barcode-camera`, `haptics`, `keyboard`, `links`, `long-press`) and the
+  adapter for each: the platform's facts (`back-button`, `barcode-camera`, `haptics`, `keyboard`, `links`, `long-press`, `time-to-act`) and the
   lookup on Open Food Facts (`product-lookup`), which a test answers itself. What runs nothing, a file of the build
   or a constant, is a module (`src/infrastructure/licenses`, `#package.json`), never a service. A program learns
   about writes from the storage's changes alone, never from what a write answers. A store takes a domain
@@ -203,8 +203,6 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
   than 200 products.
-- A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
-  TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
   (API 37 and API 29) and on a Galaxy S21.
 - A backup's restore of op-sqlite's database has not been tried (the `android-release` skill, "The emulator").

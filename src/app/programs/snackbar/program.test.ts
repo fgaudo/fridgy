@@ -4,15 +4,26 @@ import { dispatchViolations } from '@fgaudo/effect-tea/testing'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
 import * as Opt from 'effect/Option'
 import * as TestClock from 'effect/testing/TestClock'
 import * as fc from 'fast-check'
+import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
 import { utc } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { lasting, none, standing, state as stateOf } from './program.test_arbitrary.ts'
-import { type Command, type Event, type External, type Key, type Message, make, type State } from './program.ts'
+import {
+  type Command,
+  type Event,
+  type External,
+  type Key,
+  type Lasting,
+  type Message,
+  make,
+  type State,
+} from './program.ts'
 
 /** The notices of this test's own parent. */
 type Notice = 'SaveFailed' | 'Undo'
@@ -184,6 +195,36 @@ describe('Snackbar', () => {
     expect(shown.some(({ maybeUntil }) => Opt.isSome(maybeUntil))).toBe(true)
     expect(fc.sample(none<Notice>(), 10).every((s) => Opt.isNone(s.maybeStanding))).toBe(true)
   })
+})
+
+describe('Stamp', () => {
+  /** The time the snackbar is told to leave, read at a clock standing still, for a user who asks for `asked`. */
+  const stamped = (lasting: Lasting, asked: Duration.Duration) =>
+    Effect.runPromise(
+      Effect.gen(function*() {
+        const now = yield* DateTime.now
+        const message = yield* Snackbar.runCommand(Cmd.Stamp({ id: 2, lasting }))
+        return { now, message }
+      }).pipe(
+        Effect.provide(TestClock.layer()),
+        Effect.provideService(TimeToAct, { forControls: (original) => Effect.succeed(Duration.max(original, asked)) }),
+      ),
+    )
+
+  const asked = fc.integer({ min: 0, max: 120_000 }).map(Duration.millis)
+
+  test('gives one with an action the longer of 10 seconds and the time the user asks for', () =>
+    fc.assert(fc.asyncProperty(asked, async (time) => {
+      const { now, message } = await stamped('Long', time)
+      const until = DateTime.addDuration(now, Duration.max(Duration.seconds(10), time))
+      expect(message).toEqual(Opt.some(Msg.Stamped({ id: 2, until })))
+    })))
+
+  test('gives one without an action 4 seconds, whatever the user asks for', () =>
+    fc.assert(fc.asyncProperty(asked, async (time) => {
+      const { now, message } = await stamped('Short', time)
+      expect(message).toEqual(Opt.some(Msg.Stamped({ id: 2, until: DateTime.add(now, { seconds: 4 }) })))
+    })))
 })
 
 describe('the timer', () => {

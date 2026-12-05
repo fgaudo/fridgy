@@ -8,8 +8,9 @@ src/
 ├─ entrypoints/
 │  ├─ native.tsx         how the app is started on Android: op-sqlite as the storage, the lookup on Open Food
 │  │                     Facts through `fetch`, Android's back button, camera, vibrator, keyboard, delay of a
-│  │                     long press and links, the program started here, not by a component, so that a
-│  │                     recreated activity keeps the page shown, and drawn by React; the tests pick their own
+│  │                     long press, links and time to take action, the program started here, not by a
+│  │                     component, so that a recreated activity keeps the page shown, and drawn by React;
+│  │                     the tests pick their own
 │  ├─ storage-check.tsx  the storage's check on op-sqlite, an app of its own (`bun run storage-check`)
 │  └─ crash/             the screen a crash leaves, with the cause's text (detail.ts) and a button that runs the
 │                        program again
@@ -43,7 +44,9 @@ src/
 │                        client of Open Food Facts' API, open-food-facts/: how a code is normalized, asked for and
 │                        decoded); the licenses the About page shows, and the two files they are generated in
 │                        (licenses/); and the platform's facts: how far the keyboard covers the window (keyboard/),
-│                        the opening of a link (links/), the vibrations (haptics/, `docs/haptics.md`), and the app's
+│                        the opening of a link (links/), the vibrations (haptics/, `docs/haptics.md`), how long
+│                        the user asks a control that leaves by itself to stay, a snackbar with an action
+│                        (time-to-act/, Android's "Time to take action"), and the app's
 │                        own native modules, the back button that Android's predictive back is told of
 │                        (back-button/), the camera that reads barcodes (barcode-camera/) and the system's delay of
 │                        a long press (long-press/), each with the spec React Native's codegen reads (`Native*.ts`).
