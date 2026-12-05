@@ -17,12 +17,6 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **TalkBack hears "Butter replaced Butter".** Opus 5.5, `high`: the cause is not known. After a name is typed in
-  a field, TalkBack says each letter, then the whole text "replaced" by itself (seen on 4 December 2026, the
-  `views` skill, "Screen readers"). To check first: whether the field's `value`, given back by the model, is written
-  over what was typed, and whether a field the model does not hold says it too. Done when typing is heard once, or
-  the `views` skill says why it cannot be.
-
 - **Dates among English texts.** Sonnet 5.5, `medium`. The owner is asked first. `Day.format` writes in the
   runtime's language, so an Italian phone reads "Expires on 12 dic". Until the parked design below decides, either
   the dates are English as the texts are, or they stay the device's, and the parked step says it was chosen.

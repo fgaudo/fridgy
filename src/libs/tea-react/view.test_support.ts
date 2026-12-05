@@ -8,10 +8,11 @@ const internals = (React as unknown as Readonly<{
 }>).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 
 // A widget's hooks on its first draw, whose updates go nowhere: what it keeps changes no message it sends. A hook
-// it does not list fails the test.
+// it does not list fails the test. Nothing is rendered, so no effect runs.
 const firstDraw = {
   useState: (initial: unknown) => [typeof initial === 'function' ? initial() : initial, () => {}],
   useRef: (initial: unknown) => ({ current: initial }),
+  useLayoutEffect: () => {},
 }
 
 type Component = (props: unknown) => ReactNode
