@@ -8,7 +8,7 @@ import * as Opt from 'effect/Option'
 import type * as Expiration from '#app/programs/expiration/program.ts'
 import * as Product from '#domain/product.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
-import * as Day from '#libs/dates/day.ts'
+import type * as Day from '#libs/dates/day.ts'
 import type { Command, Event, Failure, Outputs, State, Tell, Transition } from './program.ts'
 
 export type Message = Data.TaggedEnum<{
@@ -81,7 +81,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.reject,
 
   // A failure gives the page back with its digits, and its name as the field shows it, a key typed during the write
-  // included. A success sends the product into the fridge, due by the day of the clock, and starts the next product
+  // included. A success sends the product into the fridge, and starts the next product
   // under it as the page opened: no name, no category, no digits. A name kept for a second package would leave "Add"
   // lit on a product with no date.
   Completed: ({ succeeded }) => (state) => {
@@ -96,23 +96,20 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
         tell: [telling('AddFailed')],
       }
     }
-    return Opt.match(state.maybeNow, {
-      onNone: () => Tea.defect('Completed before the clock has ticked: a product is made only once it has'),
-      onSome: (now): Transition => ({
-        state: {
-          ...state,
-          phase: { _tag: 'Acknowledging' },
-          name: '',
-          lookup: { _tag: 'Idle' },
-          maybeCategory: Opt.none(),
-        },
-        commands: [Command.Vibrate({ feedback: 'Confirm' })],
-        tell: [
-          { _tag: 'Fridge', message: { _tag: 'Admitted', product, today: Day.fromDateTime(now) } },
-          { _tag: 'Expiration', message: { _tag: 'Restarted' } },
-        ],
-      }),
-    })
+    return {
+      state: {
+        ...state,
+        phase: { _tag: 'Acknowledging' },
+        name: '',
+        lookup: { _tag: 'Idle' },
+        maybeCategory: Opt.none(),
+      },
+      commands: [Command.Vibrate({ feedback: 'Confirm' })],
+      tell: [
+        { _tag: 'Fridge', message: { _tag: 'Admitted', product } },
+        { _tag: 'Expiration', message: { _tag: 'Restarted' } },
+      ],
+    }
   },
 })
 

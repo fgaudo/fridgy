@@ -22,7 +22,7 @@ import { iconButton as drawIconButton } from '#material/icon-button.tsx'
 import { takesOrOff } from '#material/press.ts'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
-import { color, duration, easing, motion, pressed, type } from '#styles'
+import { color, duration, easing, motion, pressed, shape, type } from '#styles'
 import type { ListModel, Presence, ProductModel, Settling } from './list.ts'
 import type { Message, Model } from './program.ts'
 import type { ItemSelection, NoticeModel } from './selection.ts'
@@ -33,6 +33,12 @@ type Tone = 'Plain' | 'Variant' | 'Error'
 
 /** A supporting text of the row, and its tone. */
 type Shown = Readonly<{ text: string; tone: Tone }>
+
+/** How soon a product is due: a pill of its color around the time left, but `Later`, plain. */
+type Due = 'Expired' | 'Now' | 'Soon' | 'Later'
+
+/** The time left, and how soon that is. */
+type Sign = Readonly<{ text: string; due: Due }>
 
 const styles = StyleSheet.create({
   // At most 480dp wide, centered: the list is as wide as the screen, for the headline's color.
@@ -51,7 +57,8 @@ const styles = StyleSheet.create({
   itemText: { flex: 1 },
   headline: { ...type.bodyLarge },
   supporting: { ...type.bodyMedium },
-  sign: { ...type.labelSmall },
+  // The plain sign keeps the pill's padding, so that every sign ends at the same edge.
+  sign: { ...type.labelSmall, paddingHorizontal: 8, paddingVertical: 2, borderRadius: shape.full, overflow: 'hidden' },
   snackbar: { width: '100%', maxWidth: 480 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
 })
@@ -65,24 +72,30 @@ const tones: Readonly<Record<Tone, ColorValue>> = {
 // On the selected row's container, neither `error` nor `onSurfaceVariant` reaches 4.5:1 in the dark scheme.
 const tintOf = (selection: ItemSelection, tone: Tone) => selection.isSelected ? color.onSecondaryContainer : tones[tone]
 
-/**
- * The product's category on a disc colored by the days left, ringed by the time left; in the error's solid colors
- * once expired; on the plain surface when it never ends.
- */
+const pills: Readonly<Record<Exclude<Due, 'Later'>, Readonly<{ fill: ColorValue; text: ColorValue }>>> = {
+  Expired: { fill: color.expired, text: color.onExpired },
+  Now: { fill: color.expiringNowContainer, text: color.onExpiringNowContainer },
+  Soon: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
+}
+
+/** The time left: in its pill, the same selected or not; plain once it is far, in the row's tint. */
+const signStyle = (selection: ItemSelection, due: Due) =>
+  due === 'Later'
+    ? { color: tintOf(selection, 'Variant') }
+    : { color: pills[due].text, backgroundColor: pills[due].fill }
+
+/** The product's category on its disc, ringed by its time left while it has some. */
 const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode => {
   switch (status._tag) {
     case 'Everlasting':
-      return productAvatar({ _tag: 'Undated', icon })
     case 'Stale':
     case 'ExpiredYesterday':
-      return productAvatar({ _tag: 'Expired', icon })
+      return productAvatar({ _tag: 'Product', icon })
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
-      return ringedProductAvatar({ urgency: 'Now', icon, freshness: status.freshness })
     case 'ExpiringSoon':
-      return ringedProductAvatar({ urgency: 'Soon', icon, freshness: status.freshness })
     case 'Fresh':
-      return ringedProductAvatar({ urgency: 'Later', icon, freshness: status.freshness })
+      return ringedProductAvatar({ icon, freshness: status.freshness })
   }
 }
 
@@ -135,21 +148,22 @@ const spanSign = (span: Span) => {
 }
 
 /** The time left, the row's trailing supporting text, by the table of `docs/freshness.md`: none without an end. */
-const signOf = (status: ProductStatus): Opt.Option<Shown> => {
+const signOf = (status: ProductStatus): Opt.Option<Sign> => {
   switch (status._tag) {
     case 'Everlasting':
       return Opt.none()
     case 'Stale':
-      return Opt.some({ text: `${spanSign(status.ago)} ago`, tone: 'Error' })
+      return Opt.some({ text: `${spanSign(status.ago)} ago`, due: 'Expired' })
     case 'ExpiredYesterday':
-      return Opt.some({ text: '1d ago', tone: 'Error' })
+      return Opt.some({ text: '1d ago', due: 'Expired' })
     case 'ExpiringToday':
-      return Opt.some({ text: 'today', tone: 'Variant' })
+      return Opt.some({ text: 'today', due: 'Now' })
     case 'ExpiringTomorrow':
-      return Opt.some({ text: '1d', tone: 'Variant' })
+      return Opt.some({ text: '1d', due: 'Now' })
     case 'ExpiringSoon':
+      return Opt.some({ text: spanSign(status.left), due: 'Soon' })
     case 'Fresh':
-      return Opt.some({ text: spanSign(status.left), tone: 'Variant' })
+      return Opt.some({ text: spanSign(status.left), due: 'Later' })
   }
 }
 
@@ -247,7 +261,7 @@ const item = (
   badge: ReactNode,
   headline: string,
   maybeSupporting: Opt.Option<Shown>,
-  maybeSign: Opt.Option<Shown>,
+  maybeSign: Opt.Option<Sign>,
   label: string,
   { on }: Handlers<Message>,
 ) => (
@@ -302,7 +316,7 @@ const item = (
       </Box>
       {Opt.match(maybeSign, {
         onNone: () => null,
-        onSome: ({ text, tone }) => <Text style={[styles.sign, { color: tintOf(selection, tone) }]}>{text}</Text>,
+        onSome: ({ text, due }) => <Text style={[styles.sign, signStyle(selection, due)]}>{text}</Text>,
       })}
     </Touchable>
   </Animated.View>

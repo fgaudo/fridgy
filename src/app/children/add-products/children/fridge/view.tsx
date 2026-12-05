@@ -1,4 +1,3 @@
-import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import Animated, {
@@ -12,9 +11,9 @@ import type { Product } from '#domain/product.ts'
 import * as Day from '#libs/dates/day.ts'
 import { memoized, type View } from '#libs/tea-react/tea-react.ts'
 import type { CategoryIcon } from '#material/category-icon.tsx'
-import { type Disc, productDisc } from '#material/product-disc.tsx'
+import { productDisc } from '#material/product-disc.tsx'
 import { color, duration, easing, shape } from '#styles'
-import type { Due, Message, Model } from './program.ts'
+import type { Message, Model } from './program.ts'
 
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -157,18 +156,10 @@ const announced = ({ name, maybeExpirationDate }: Product) =>
     })
   }`
 
-const discOf = (due: Due, icon: CategoryIcon) =>
-  Match.valueTags(due, {
-    Never: (): Disc => ({ _tag: 'Undated', icon }),
-    Now: (): Disc => ({ _tag: 'Due', urgency: 'Now', icon }),
-    Soon: (): Disc => ({ _tag: 'Due', urgency: 'Soon', icon }),
-    Later: (): Disc => ({ _tag: 'Due', urgency: 'Later', icon }),
-  })
-
 /** A product's disc, as Home's list draws it, without its ring: its category's icon, or the generic one. */
-const disc = (due: Due, { maybeCategory }: Product) => (
+const disc = ({ maybeCategory }: Product) => (
   <Animated.View entering={flight} style={styles.disc}>
-    {productDisc(discOf(due, Opt.getOrElse(maybeCategory, (): CategoryIcon => 'generic')))}
+    {productDisc({ _tag: 'Product', icon: Opt.getOrElse(maybeCategory, (): CategoryIcon => 'generic') })}
   </Animated.View>
 )
 
@@ -193,7 +184,7 @@ const layer = (model: Model) =>
           </Box>
           <Box style={styles.compartment}>
             {model._tag === 'Open'
-              ? <Box key='product' style={styles.slot}>{disc(model.due, model.product)}</Box>
+              ? <Box key='product' style={styles.slot}>{disc(model.product)}</Box>
               : null}
             <Animated.View
               key={model._tag}

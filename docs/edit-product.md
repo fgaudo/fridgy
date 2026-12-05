@@ -234,8 +234,8 @@ text is read (the order's `Schema`, the fall-back to the device's locale), on `S
   mistyped as a later one after it had passed, and recording a product bought past its date. The domain's own rule
   decides: from the creation day.
 - **Which fields.** The creation date is not editable: nothing in the UI shows it as a date, only as the start of
-  the life the badge's disc colors, and a form for it would need a second date entry. Changing the expiration of
-  an old product stretches or shrinks that life, which is what the disc's color means.
+  the life the badge's ring draws, and a form for it would need a second date entry. Changing the expiration of
+  an old product stretches or shrinks that life, which is what the ring shows.
 - **The product in the flags, not re-read.** The page trusts the row the user tapped. Nothing writes the product
   while the page is shown: Home's subscriptions, its snackbar's timer included, run only while Home is shown (the
   root's `listening`), and its commands only insert or delete, never touch another id. The storage still refuses

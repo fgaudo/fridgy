@@ -18,7 +18,7 @@ import * as Product from '#domain/product.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from '#infrastructure/product-lookup/product-lookup.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
-import * as Day from '#libs/dates/day.ts'
+import type * as Day from '#libs/dates/day.ts'
 import type { Digit } from '#libs/dates/digit-date-entry.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { messagesSentBy, viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
@@ -544,11 +544,10 @@ describe('AddProducts update', () => {
 
   describe('Completed', () => {
     // A name kept for a second package would leave "Add" lit on a product with no date.
-    test('success sends the product into the fridge on the day of the clock, starts the next under it with no name, no category and no digits, and vibrates', () => {
+    test('success sends the product into the fridge, starts the next under it with no name, no category and no digits, and vibrates', () => {
       assertProperty([adding], (before) => {
         if (before.own.phase._tag !== 'Adding') return false
         const { product } = before.own.phase
-        const today = Day.fromDateTime(Opt.getOrThrow(before.own.maybeNow))
         const { after, commands } = step(Msg.Completed({ succeeded: true }), before)
         return Equal.equals(
           after.own,
@@ -565,7 +564,7 @@ describe('AddProducts update', () => {
           })
           && Equal.equals(
             fridgeOf(after),
-            Fridge.program.external({ _tag: 'Admitted', product, today })(fridgeOf(before)).state,
+            Fridge.program.external({ _tag: 'Admitted', product })(fridgeOf(before)).state,
           )
           && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Confirm' })])
       })

@@ -1,21 +1,19 @@
 // The fridge that a product added enters (`docs/product-flight.md`): away, open while the product is on its way, then
-// closing behind it, and away again, which it tells the page. The page tells it each product added, with the day of
-// its clock, one at a time. Its timers end the phases.
+// closing behind it, and away again, which it tells the page. The page tells it each product added, one at a time.
+// Its timers end the phases.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Match from 'effect/Match'
-import * as Opt from 'effect/Option'
-import * as Product from '#domain/product.ts'
-import type * as Day from '#libs/dates/day.ts'
+import type * as Product from '#domain/product.ts'
 import { duration } from '#libs/material-motion/durations.ts'
 import { after } from '#libs/timers/timers.ts'
 
 /**
  * A product added, on its way into the fridge. `id` is its number among those added, which names the visit of the
- * fridge: one that comes back is drawn anew. `addedOn` is the day of the page's clock as it was added.
+ * fridge: one that comes back is drawn anew.
  */
-export type Arrival = Readonly<{ id: number; product: Product.Product; addedOn: Day.Day }>
+export type Arrival = Readonly<{ id: number; product: Product.Product }>
 
 export type Fridge = Data.TaggedEnum<{
   Away: object
@@ -32,7 +30,7 @@ export type State = Readonly<{
 }>
 
 /** What the page tells: a product added, and the day of its clock then. */
-export type External = Readonly<{ _tag: 'Admitted'; product: Product.Product; today: Day.Day }>
+export type External = Readonly<{ _tag: 'Admitted'; product: Product.Product }>
 
 export type Message = Data.TaggedEnum<{
   // From subscriptions.
@@ -59,25 +57,10 @@ export type Key = Data.TaggedEnum<{
 
 const Key = Data.taggedEnum<Key>()
 
-/**
- * When a product entering the fridge is due, as the disc of its row in Home's list tells it: the domain's
- * `Product.ExpirationStatus` (`docs/freshness.md`). A product just added has not expired: one whose day ends during
- * its flight is due now.
- */
-export type Due = Data.TaggedEnum<{
-  Never: object
-  /** `ExpiringNow`, or `Expired`. */
-  Now: object
-  /** `ExpiringSoon`. */
-  Soon: object
-  /** `Fresh`. */
-  Later: object
-}>
-
-/** `visit` is the product's id; `due` colors its disc, which shows the product's category. */
+/** `visit` is the product's id. */
 export type Model = Data.TaggedEnum<{
   Away: object
-  Open: Readonly<{ visit: number; product: Product.Product; due: Due }>
+  Open: Readonly<{ visit: number; product: Product.Product }>
   Closing: Readonly<{ visit: number; product: Product.Product }>
 }>
 
@@ -86,19 +69,6 @@ export type Model = Data.TaggedEnum<{
 const ARRIVAL_DURATION = Duration.millis(duration.short2 + duration.medium4)
 
 const CLOSING_DURATION = Duration.millis(duration.short3)
-
-/** When a product is due, by the domain's status on `today`. */
-const dueOf = (today: Day.Day, { maybeExpirationDate }: Product.Product): Due =>
-  Opt.match(maybeExpirationDate, {
-    onNone: (): Due => ({ _tag: 'Never' }),
-    onSome: (expirationDate): Due =>
-      Match.valueTags(Product.expirationStatus(today)(expirationDate), {
-        Expired: (): Due => ({ _tag: 'Now' }),
-        ExpiringNow: (): Due => ({ _tag: 'Now' }),
-        ExpiringSoon: (): Due => ({ _tag: 'Soon' }),
-        Fresh: (): Due => ({ _tag: 'Later' }),
-      }),
-  })
 
 const { make } = Tea.program<{
   state: State
@@ -113,12 +83,12 @@ export const program = make({
   init: { state: { added: 0, fridge: { _tag: 'Away' } } },
 
   // The page waits for the fridge to go before it adds the next product.
-  external: ({ product, today }) => (state) =>
+  external: ({ product }) => (state) =>
     state.fridge._tag === 'Away'
       ? {
         state: {
           added: state.added + 1,
-          fridge: { _tag: 'Open', arrival: { id: state.added, product, addedOn: today } },
+          fridge: { _tag: 'Open', arrival: { id: state.added, product } },
         },
       }
       : Tea.defect('Admitted while the fridge is there: the page adds a product only once the fridge has gone'),
@@ -149,16 +119,10 @@ export const program = make({
     Closing: ({ id }) => after(CLOSING_DURATION, Message.FridgeClosed({ id })),
   }),
 
-  // A product just added is due by the day it was added on: the fridge needs no clock.
   makeModel: (state) =>
     Match.valueTags(state.fridge, {
       Away: (): Model => ({ _tag: 'Away' }),
-      Open: ({ arrival: { id, product, addedOn } }): Model => ({
-        _tag: 'Open',
-        visit: id,
-        product,
-        due: dueOf(addedOn, product),
-      }),
+      Open: ({ arrival: { id, product } }): Model => ({ _tag: 'Open', visit: id, product }),
       Closing: ({ arrival: { id, product } }): Model => ({ _tag: 'Closing', visit: id, product }),
     }),
 })

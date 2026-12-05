@@ -22,8 +22,7 @@ which flew on an arc) is gone: its measuring of the DOM has no counterpart in a 
 - **It starts when the write has completed**, not when the button is pressed: a failed write would otherwise have
   to undo it.
 - **The product is its disc.** What flies in, from the window's left edge, is the disc that leads its row in Home's
-  list, without the ring (`docs/freshness.md`): the category's icon, or the generic one, in the colors of the days
-  left, by the same `Product.expirationStatus`. It shows what entered the fridge and how it will be listed, at one
+  list, without the ring (`docs/freshness.md`): the category's icon, or the generic one. It shows what entered the fridge and how it will be listed, at one
   size whatever the name. A name flew first: a long one did not fit. The disc shrinks into the fridge's lower
   compartment, between its inside and its door. The inside is the lightest surface, under any disc.
 - **It is the only acknowledgement on screen**, on a layer over the whole page, Material's scrim under it, which
@@ -63,8 +62,7 @@ the timers, closed for the last `short3`, and goes.
   centred in it, 144dp tall, whatever the keyboard does under it. The layer is keyed by its visit (the product's
   number), so that one fading away and the next stand apart; the door by the phase, so that closing plays its
   motion. The disc rests inside the compartment invisible, as its flight leaves it, until its arrival removes
-  it. The model gives the product, whose category the disc shows, and its `Due`, counted from the day it was added
-  on: the fridge needs no clock of its own.
+  it. The model gives the product, whose category the disc shows.
 
 ## Verified, and not
 

@@ -39,10 +39,10 @@ category for what is not food; the categories' names and the time's signs in the
 7. **The icons are Tabler's**, the outline ones. Material Symbols, the app's icon font, has no cheese, milk, carrot
    or meat. Tabler's are drawn on the same 24dp grid with a round 2dp stroke, as Material Symbols Rounded is, so
    the two sit together.
-8. **The icon is in the disc.** The owner chose it over an icon at the row's end. Nothing is lost: the disc's color
-   and its ring still tell the urgency, the date moves under the name, and the time left becomes a column of its
-   own, Material's trailing supporting text, centered on the row (the owner, 5 December 2026). The name gives it
-   the sign's width.
+8. **The icon is in the disc.** The owner chose it over an icon at the row's end. The disc is the category's alone:
+   the time left tells the urgency, in a pill, and the ring the time in the fridge (`freshness.md`). The date moves
+   under the name, and the time left becomes a column of its own, Material's trailing supporting text, centered on
+   the row (the owner, 5 December 2026). The name gives it the sign's width.
 9. **A product that never expires has neither date nor sign**: its row is its name alone, its disc on the plain
    surface. `No expiration` told nothing more, and the owner found a `∞` in its place noise (5 December 2026). A
    screen reader still hears "no expiration".
@@ -119,26 +119,25 @@ What the server says is sometimes wrong, and the app takes it: a lentil salad ca
 
 Material's two-line list item, 72dp at least, as today. Read from its start:
 
-- **The disc**, 40dp, with its ring, its colors and its 50dp slot as [`freshness.md`](freshness.md) has them. Its
-  face is the category's icon, 24dp, in the disc's `on` color, or the generic icon. A product that never expires has
-  its icon on `surfaceContainerHighest`. A selected row's disc is the check, and stored data that is not a product
-  has the error's icon, as today.
+- **The disc**, 40dp, with its ring and its 50dp slot as [`freshness.md`](freshness.md) has them. Its face is the
+  category's icon, 24dp, in `onSurface` on `surfaceContainerHighest`, or the generic icon. A selected row's disc is
+  the check, and stored data that is not a product has the error's icon, as today.
 - **The name**, on one line, as wide as the time left leaves it.
 - **Under it, the date**: `Expires Dec 8`, the day as `Day.format` writes it with the short month. The year is
   added when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that
   never expires has no date.
-- **At the row's end, the time left**, Material's trailing supporting text: `labelSmall` in `onSurfaceVariant`,
-  centered on the row as the disc is:
+- **At the row's end, the time left**, Material's trailing supporting text, `labelSmall`, centered on the row as the
+  disc is, in a pill while the product is due ([`freshness.md`](freshness.md)):
 
-  | Days to the expiration day | Sign                                             |
-  | -------------------------- | ------------------------------------------------ |
-  | 0                          | `today`                                          |
-  | 1 to 13                    | `1d` to `13d`                                    |
-  | 14 to 62                   | `2w` to `8w`, whole weeks                        |
-  | 63 to 729                  | `2mo` to `24mo`, whole spans of 30 days          |
-  | 730 or more                | `2y` and up, whole spans of 365 days             |
-  | past                       | the same count, then `ago`, in `error`: `1d ago` |
-  | no expiration              | none                                             |
+  | Days to the expiration day | Sign                                    |
+  | -------------------------- | --------------------------------------- |
+  | 0                          | `today`                                 |
+  | 1 to 13                    | `1d` to `13d`                           |
+  | 14 to 62                   | `2w` to `8w`, whole weeks               |
+  | 63 to 729                  | `2mo` to `24mo`, whole spans of 30 days |
+  | 730 or more                | `2y` and up, whole spans of 365 days    |
+  | past                       | the same count, then `ago`: `1d ago`    |
+  | no expiration              | none                                    |
 
   The count is rounded down: the sign never says more time than there is. It is a rough distance, and the date
   beside it is exact. The days are the calendar's, as [`dates.md`](dates.md) counts them.

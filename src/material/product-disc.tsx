@@ -5,17 +5,10 @@ import { color, icon, shape } from '#styles'
 import CircularProgress from './CircularProgressNativeComponent.ts'
 import { type CategoryIcon, categoryIcon } from './category-icon.tsx'
 
-/** How soon a product that has not expired is due: the disc's color (`docs/freshness.md`). */
-export type Urgency = 'Now' | 'Soon' | 'Later'
-
 /** What a product's disc shows. */
 export type Disc = Data.TaggedEnum<{
-  /** The product's category, colored by how soon it is due. */
-  Due: Readonly<{ urgency: Urgency; icon: CategoryIcon }>
-  /** The product's category, in the error's solid colors. */
-  Expired: Readonly<{ icon: CategoryIcon }>
-  /** The product's category, on the plain surface: it has no expiration. */
-  Undated: Readonly<{ icon: CategoryIcon }>
+  /** The product's category. How soon it is due is the row's to tell (`docs/freshness.md`). */
+  Product: Readonly<{ icon: CategoryIcon }>
   /** A check: its row is selected. */
   Selected: object
   /** An icon in the error's colors: stored data that is not a product. */
@@ -34,32 +27,15 @@ const styles = StyleSheet.create({
 
 type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
 
-const urgencies: Readonly<Record<Urgency, Readonly<{ disc: Colors; arc: ColorValue }>>> = {
-  Now: {
-    disc: { fill: color.expiringNowContainer, text: color.onExpiringNowContainer },
-    arc: color.expiringNow,
-  },
-  Soon: {
-    disc: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
-    arc: color.expiringSoon,
-  },
-  Later: { disc: { fill: color.freshContainer, text: color.onFreshContainer }, arc: color.fresh },
-}
-
 const colorsOf = Match.typeTags<Disc, Colors>()({
-  Due: ({ urgency }) => urgencies[urgency].disc,
-  // Louder than the container of a product about to expire.
-  Expired: () => ({ fill: color.expired, text: color.onExpired }),
-  Undated: () => ({ fill: color.surfaceContainerHighest, text: color.onSurface }),
+  Product: () => ({ fill: color.surfaceContainerHighest, text: color.onSurface }),
   Selected: () => ({ fill: color.primary, text: color.onPrimary }),
   Invalid: () => ({ fill: color.errorContainer, text: color.onErrorContainer }),
 })
 
 const face = (disc: Disc, tint: ColorValue) =>
   Match.valueTags(disc, {
-    Due: (due) => categoryIcon(due.icon, tint),
-    Expired: (expired) => categoryIcon(expired.icon, tint),
-    Undated: (undated) => categoryIcon(undated.icon, tint),
+    Product: (product) => categoryIcon(product.icon, tint),
     Selected: () => icon('check', tint),
     Invalid: () => icon('error', tint),
   })
@@ -71,15 +47,16 @@ export const productDisc = (disc: Disc) => {
 }
 
 /**
- * Material's determinate circular progress indicator around the disc: the share of the product's time in the fridge
- * still ahead, from twelve o'clock, clockwise (`docs/freshness.md`).
+ * Material's determinate circular progress indicator around the disc, in its own roles: the share of the product's time
+ * in the fridge still ahead, from twelve o'clock, clockwise (`docs/freshness.md`). The track is `outlineVariant`, not
+ * Material's `secondaryContainer`, which the disc's fill nearly matches.
  */
-const ring = (freshness: number, arc: ColorValue) => (
+const ring = (freshness: number) => (
   <CircularProgress
     style={StyleSheet.absoluteFill}
     progress={freshness}
-    indicatorColor={arc}
-    trackColor={color.secondaryContainer}
+    indicatorColor={color.primary}
+    trackColor={color.outlineVariant}
     thickness={RING_WIDTH}
   />
 )
@@ -89,10 +66,10 @@ export const productAvatar = (disc: Disc) => <Box style={styles.slot}>{productDi
 
 /** The avatar of a product due, ringed by the share of its time in the fridge still ahead (`freshness`, 0 to 1). */
 export const ringedProductAvatar = (
-  { urgency, icon, freshness }: Readonly<{ urgency: Urgency; icon: CategoryIcon; freshness: number }>,
+  { icon, freshness }: Readonly<{ icon: CategoryIcon; freshness: number }>,
 ) => (
   <Box style={styles.slot}>
-    {ring(freshness, urgencies[urgency].arc)}
-    {productDisc({ _tag: 'Due', urgency, icon })}
+    {ring(freshness)}
+    {productDisc({ _tag: 'Product', icon })}
   </Box>
 )

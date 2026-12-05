@@ -2,13 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import * as Equal from 'effect/Equal'
-import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
-import * as Product from '#domain/product.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { away, external, message, state, there } from './program.test_arbitrary.ts'
-import { type Due, type Event, type Key, type Message, type Model, program, type State } from './program.ts'
+import { type Event, type Key, type Message, type Model, program, type State } from './program.ts'
 import { view } from './view.tsx'
 
 const Msg = Data.taggedEnum<Message>()
@@ -68,12 +66,12 @@ describe('Fridge update', () => {
 
 describe('Admitted', () => {
   // Two products added within a second have the same creation date: their numbers tell them apart.
-  test('brings the fridge with the product, by its number, on the day told', () => {
+  test('brings the fridge with the product, by its number', () => {
     assertProperty([away, external], (before, told) =>
       Equal.equals(program.external(told)(before), {
         state: {
           added: before.added + 1,
-          fridge: { _tag: 'Open', arrival: { id: before.added, product: told.product, addedOn: told.today } },
+          fridge: { _tag: 'Open', arrival: { id: before.added, product: told.product } },
         },
       }))
   })
@@ -100,8 +98,7 @@ test('times the product on its way into the fridge, then the closing behind it',
 })
 
 describe('the model', () => {
-  // A product just added has not expired: one whose day ends during its flight is due now.
-  test('shows the product by the visit of its number, due by the domain\'s status on the day it was added on', () => {
+  test('shows the product by the visit of its number', () => {
     assertProperty([state], (s) => {
       const { fridge } = s
       const expected: Model = fridge._tag === 'Open'
@@ -109,15 +106,6 @@ describe('the model', () => {
           _tag: 'Open',
           visit: fridge.arrival.id,
           product: fridge.arrival.product,
-          due: Opt.match(fridge.arrival.product.maybeExpirationDate, {
-            onNone: (): Due => ({ _tag: 'Never' }),
-            onSome: (expirationDate): Due => {
-              const { _tag } = Product.expirationStatus(fridge.arrival.addedOn)(expirationDate)
-              return {
-                _tag: _tag === 'Expired' || _tag === 'ExpiringNow' ? 'Now' : _tag === 'ExpiringSoon' ? 'Soon' : 'Later',
-              }
-            },
-          }),
         }
         : fridge._tag === 'Closing'
         ? { _tag: 'Closing', visit: fridge.arrival.id, product: fridge.arrival.product }
@@ -137,11 +125,9 @@ describe('the model', () => {
   })
 
   // Guards against the properties above passing on one case only.
-  test('the arbitrary state covers every phase, and every due', () => {
+  test('the arbitrary state covers every phase', () => {
     const models = fc.sample(state, 1_000).map(makeModel)
-    const dues = models.flatMap((model) => model._tag === 'Open' ? [model.due._tag] : [])
     expect(new Set(models.map((model) => model._tag))).toEqual(new Set(['Away', 'Open', 'Closing']))
-    expect(new Set(dues)).toEqual(new Set(['Never', 'Now', 'Soon', 'Later']))
   })
 })
 
