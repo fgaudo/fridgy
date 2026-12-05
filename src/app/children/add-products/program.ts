@@ -124,7 +124,7 @@ export type PageShown = Readonly<{
  * The page's controls, while it takes nothing: under the scanner and while it waits. Each is drawn on where it was,
  * or where it will be once the page takes input again, so that nothing changes meanwhile.
  */
-export type HeldShown = Readonly<{
+type HeldShown = Readonly<{
   /** The name's clearing button. */
   clearName: Held
   scan: Held

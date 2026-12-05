@@ -63,7 +63,7 @@ const Fields = Schema.Struct({
 const decodeFields = Schema.decodeUnknownEffect(Fields)
 
 /** The first subtag of a language tag of 2 or 3 letters: it goes into the URL, so anything else is English. */
-const languageOf = (language: string) => /^[a-z]{2,3}$/.test(language) ? language : 'en'
+export const languageOf = (language: string) => /^[a-z]{2,3}$/.test(language) ? language : 'en'
 
 const nonBlank = (maybe: string | undefined) => Opt.flatMap(Opt.fromNullishOr(maybe), NormalizedString.fromString)
 

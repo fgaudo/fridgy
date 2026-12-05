@@ -37,7 +37,7 @@ export const closeScanner: Message = Message.ScanClosed()
 export const canScan = (state: State) => state.camera === 'Available'
 
 /** Whether the camera is read: while the scanner is open, until it fails. */
-export const isScanning = (state: State) => state.phase._tag === 'Scanning' && canScan(state)
+const isScanning = (state: State) => state.phase._tag === 'Scanning' && canScan(state)
 
 export const scanner: Tea.Subscription<Message, BarcodeCamera> = Channel.unwrap(
   Effect.map(Effect.service(BarcodeCamera), ({ barcodes }) =>

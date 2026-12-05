@@ -5,7 +5,7 @@
 export type Spring = Readonly<{ dampingRatio: number; stiffness: number }>
 
 /** A motion scheme's springs: `spatial` for what moves or changes shape, `effects` for color and opacity. */
-export type MotionScheme = Readonly<
+type MotionScheme = Readonly<
   Record<'fastSpatial' | 'defaultSpatial' | 'slowSpatial' | 'fastEffects' | 'defaultEffects' | 'slowEffects', Spring>
 >
 
@@ -30,7 +30,7 @@ export const motionScheme: Readonly<Record<'standard' | 'expressive', MotionSche
 }
 
 /** A spring's motion from 0 to 1, as a duration in ms and the positions evenly spaced over it. */
-export type SpringCurve = Readonly<{ duration: number; points: ReadonlyArray<number> }>
+type SpringCurve = Readonly<{ duration: number; points: ReadonlyArray<number> }>
 
 // Compose's `Spring.DefaultDisplacementThreshold`: a spring this close to its end has settled.
 const settledWithin = 0.01

@@ -283,7 +283,7 @@ const iconButton = (name: string, label: string, maybeMessage: Opt.Option<Messag
   })
 
 /** The pieces of the contextual top app bar: its leading and trailing icon buttons, and its title. */
-export type SelectionBar = Readonly<{ leading: ReactNode; title: string; trailing: ReactNode }>
+type SelectionBar = Readonly<{ leading: ReactNode; title: string; trailing: ReactNode }>
 
 /** Material's contextual top app bar, as pieces Home draws in its bar's shape. Nothing while no product is selected. */
 export const selectionBar = (model: Model, dispatch: Dispatch<Message>): SelectionBar | undefined => {

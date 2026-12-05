@@ -769,7 +769,6 @@ describe('the lookup', () => {
   const found = (name: string, maybeBrand: Opt.Option<string>): FoundProduct => ({
     name,
     maybeBrand,
-    maybeQuantity: Opt.some('500 g'),
     url: `https://world.openfoodfacts.org/product/${code}`,
   })
 

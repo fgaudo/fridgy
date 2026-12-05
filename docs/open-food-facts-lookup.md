@@ -142,8 +142,8 @@ the page through the `links` service, as About's links do.
   stand for (see "Barcodes"). The program and the service never see anything else. The lookup's adapter still
   answers `None` to a barcode that is not digits, without a request, defensively.
 - **The service** `ProductLookup` is a one-off read, an `Effect`, not a `Source`. It answers `Some(found)` with
-  the name in the device's language when Open Food Facts has it, else in the main one, the first brand, the
-  quantity and the product's page. It answers `None` when the product is unknown or has no name, and fails with
+  the name in the device's language when Open Food Facts has it, else in the main one, the first brand and
+  the product's page. It answers `None` when the product is unknown or has no name, and fails with
   `ProductLookupError` when the answer cannot be had. The device's language is the first subtag of
   `navigator.language` (`it-IT` → `it`), or of `Intl`'s locale where `navigator` has no `language`. React Native's
   `navigator` has none (it holds only `product`), so on the phone the language is `Intl`'s. The client sends

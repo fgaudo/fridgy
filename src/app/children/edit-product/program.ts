@@ -33,7 +33,7 @@ export type Edited = Readonly<{
   fields: Fields
 }>
 
-export type Form = Data.TaggedEnum<{
+type Form = Data.TaggedEnum<{
   /** Until the clock has told the time: the date offers no day without today, and a product is edited in a zone. */
   Loading: object
   Editing: Edited

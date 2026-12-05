@@ -153,7 +153,7 @@ describe('ProductLookup on Open Food Facts', () => {
 
   const lookup = (barcode: string) => ProductLookup.use(({ lookup }) => lookup(barcode))
 
-  test('a found product answers its name, its first brand, its quantity and its page', () =>
+  test('a found product answers its name, its first brand and its page', () =>
     check(fc.tuple(barcode, known), (code, server) =>
       Effect.gen(function*() {
         const answer = yield* Ref.get(server.script)
@@ -162,7 +162,6 @@ describe('ProductLookup on Open Food Facts', () => {
         return Opt.isSome(found)
           && found.value.name === answer.name
           && Equal.equals(found.value.maybeBrand, Opt.fromNullishOr(answer.brands[0]))
-          && Equal.equals(found.value.maybeQuantity, answer.maybeQuantity)
           && found.value.url.startsWith(productUrl(''))
       })))
 

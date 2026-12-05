@@ -14,8 +14,6 @@ export type FoundProduct = Readonly<{
   name: string
   /** The first of its brands, never blank. */
   maybeBrand: Opt.Option<string>
-  /** Its quantity as written on the package, never blank. */
-  maybeQuantity: Opt.Option<string>
   /** The product's page, for the attribution the licence asks for. */
   url: string
 }>

@@ -60,7 +60,7 @@ export type Message = Data.TaggedEnum<{
 const Message = Data.taggedEnum<Message>()
 
 /** The settling timer is keyed by the ids arriving and leaving: a new one starts it anew. */
-export type Settle = Data.TaggedEnum<{
+type Settle = Data.TaggedEnum<{
   Settling: { arrivals: HashSet.HashSet<Domain.ProductId>; departures: HashSet.HashSet<Domain.ProductId> }
 }>
 

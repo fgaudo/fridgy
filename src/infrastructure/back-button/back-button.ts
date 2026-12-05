@@ -1,15 +1,10 @@
 import * as Channel from 'effect/Channel'
 import * as Context from 'effect/Context'
-import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Queue from 'effect/Queue'
 import * as Semaphore from 'effect/Semaphore'
 import * as Stream from 'effect/Stream'
 import * as Source from '#libs/source/source.ts'
-
-export class BackButtonError extends Data.TaggedError('BackButtonError')<{
-  readonly cause: unknown
-}> {}
 
 /**
  * The platform's back button (Android's). The button is the app's only while it is observed: otherwise the

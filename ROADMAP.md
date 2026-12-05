@@ -17,18 +17,6 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **What nothing uses.** Opus 5.5, `medium`. Each is checked by a search again before it goes.
-  - Exports no other file names: `BackButtonError`, `NOT_FOUND_DAYS` (the lookup's test writes "a week" itself),
-    `HeldShown`, `isScanning`, `Form` in `edit-product`, `Settle`, `SelectionBar`, `MotionScheme`, `SpringCurve`.
-  - `maybeQuantity` in `FoundProduct`, which no program reads.
-  - The cache's `maybeLanguage`: the adapter writes the device's language as it is, the client asks in
-    `languageOf` of it, and nothing reads the column. Write the language asked, or stop writing it; the column
-    stays, migrations being append-only.
-  - The Android template's launcher resources, which nothing references: `res/drawable/ic_launcher_background.xml`,
-    `res/drawable-v24/ic_launcher_foreground.xml`, `res/values/ic_launcher_background.xml`.
-  - `@effect/sql-sqlite-react-native` stays, though only its migrator is used and that is `Migrator.make({})` of
-    `effect` today: it may come to differ (the owner, 4 December 2026).
-
 - **Tests the storage's rules lack.** Opus 5.5, `medium`. To check first. The lookup's adapter takes a cache that
   cannot be read as a miss, and still answers when the cache cannot be written
   (`product-lookup.open-food-facts.ts`): no test fails either. `DateOrderStore` falls back on the locale's order for

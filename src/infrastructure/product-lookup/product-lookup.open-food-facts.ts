@@ -3,7 +3,7 @@ import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
-import { normalizeCode, OpenFoodFacts } from '#infrastructure/open-food-facts/open-food-facts.ts'
+import { languageOf, normalizeCode, OpenFoodFacts } from '#infrastructure/open-food-facts/open-food-facts.ts'
 import { BarcodeCache, type Row } from '#infrastructure/storage/barcodes.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from './product-lookup.ts'
@@ -12,7 +12,7 @@ import { type FoundProduct, ProductLookup, ProductLookupError } from './product-
  * How long a product unknown to Open Food Facts is not asked for again: someone may add it meanwhile. A known one
  * is never asked for again.
  */
-export const NOT_FOUND_DAYS = 7
+const NOT_FOUND_DAYS = 7
 
 // The device's language, the first subtag of its tag (`it-IT` → `it`): the one the product's name is asked in.
 const language = Effect.sync(() =>
@@ -39,7 +39,6 @@ const cachedOf = (row: Row, now: DateTime.Utc): Cached => {
           row.maybeBrands,
           (brands) => Arr.head(Arr.getSomes(brands.split(',').map(NormalizedString.fromString))),
         ),
-        maybeQuantity: Opt.flatMap(row.maybeQuantity, NormalizedString.fromString),
       }),
   )
 }
@@ -86,18 +85,14 @@ export const layerOnClient = Layer.effect(
             maybeName: Opt.some(product.name),
             maybeBrands: Arr.isReadonlyArrayNonEmpty(product.brands) ? Opt.some(product.brands.join(', ')) : Opt.none(),
             maybeQuantity: product.maybeQuantity,
-            maybeLanguage: Opt.some(lang),
+            maybeLanguage: Opt.some(languageOf(lang)),
             lookedUpAt: now,
           }),
         })
         yield* cache.write(row).pipe(
           Effect.catch((error) => Effect.logWarning('Could not cache the product', error)),
         )
-        return Opt.map(
-          maybeProduct,
-          (product) =>
-            found({ name: product.name, maybeBrand: Arr.head(product.brands), maybeQuantity: product.maybeQuantity }),
-        )
+        return Opt.map(maybeProduct, (product) => found({ name: product.name, maybeBrand: Arr.head(product.brands) }))
       },
       Effect.withLogSpan('ProductLookup'),
     )
