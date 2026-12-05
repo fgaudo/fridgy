@@ -1,17 +1,17 @@
 import { describe, test } from 'bun:test'
-import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
 import * as Queue from 'effect/Queue'
+import * as References from 'effect/References'
 import * as Schema from 'effect/Schema'
 import * as fc from 'fast-check'
 import { arbitrary as order } from '#libs/dates/date-order.test_arbitrary.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import { checkOnFreshLayer } from '#libs/testing/fresh-layer.test_support.ts'
 import { DateOrderStore, KEY } from './date-order.ts'
-import { readSetting, writeSetting } from './settings.test_support.ts'
+import { readSetting, writeSetting, writeUnreadableSetting } from './settings.test_support.ts'
 import { SettingStore } from './settings.ts'
 import * as SqliteMemory from './sqlite.memory.test_support.ts'
 
@@ -33,14 +33,37 @@ const current = Effect.gen(function*() {
   return yield* Effect.flatMap(Channel.runHead(changes), Effect.fromOption).pipe(Effect.orDie)
 })
 
+// The store warns of what it falls back from, at every run.
+const quietly = Effect.provideService(References.MinimumLogLevel, 'Error')
+
 describe('DateOrderStore', () => {
-  test('emits an order from the start, with nothing kept', () =>
+  test('emits the locale\'s order from the start, with nothing kept', () =>
     checkOnFreshLayer(
       layer,
       fc.constant(undefined),
       Effect.fnUntraced(function*() {
-        return Arr.contains(DateOrder.all, yield* current)
+        return (yield* current) === DateOrder.ofLocale()
       }),
+    ))
+
+  test('emits the locale\'s order for a kept text that is no order', () =>
+    checkOnFreshLayer(
+      layer,
+      fc.string().filter((text) => Opt.isNone(decode(text))),
+      Effect.fnUntraced(function*(text) {
+        yield* writeSetting(KEY, text)
+        return (yield* current) === DateOrder.ofLocale()
+      }, quietly),
+    ))
+
+  test('emits the locale\'s order when what is kept cannot be read', () =>
+    checkOnFreshLayer(
+      layer,
+      fc.constant(undefined),
+      Effect.fnUntraced(function*() {
+        yield* writeUnreadableSetting(KEY)
+        return (yield* current) === DateOrder.ofLocale()
+      }, quietly),
     ))
 
   test('emits the order kept before it, from the start', () =>

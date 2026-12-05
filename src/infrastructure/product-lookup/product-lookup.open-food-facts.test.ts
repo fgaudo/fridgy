@@ -7,6 +7,7 @@ import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as References from 'effect/References'
+import type * as Sql from 'effect/sql'
 import * as TestClock from 'effect/testing/TestClock'
 import * as fc from 'fast-check'
 import {
@@ -15,7 +16,7 @@ import {
   OpenFoodFactsError,
   type Product,
 } from '#infrastructure/open-food-facts/open-food-facts.ts'
-import { readRow, writeRow } from '#infrastructure/storage/barcodes.test_support.ts'
+import { readRow, refuseWrites, writeRow, writeUnreadableRow } from '#infrastructure/storage/barcodes.test_support.ts'
 import { BarcodeCache } from '#infrastructure/storage/barcodes.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
@@ -130,7 +131,7 @@ describe('ProductLookup on Open Food Facts', () => {
     property: (
       a: A,
       server: Readonly<{ script: Ref.Ref<Answer>; requests: Effect.Effect<number> }>,
-    ) => Effect.Effect<boolean, never, ProductLookup | BarcodeCache>,
+    ) => Effect.Effect<boolean, never, ProductLookup | BarcodeCache | Sql.SqlClient.SqlClient>,
   ) =>
     fc.assert(
       fc.asyncProperty(arbitrary, ([a, first]) =>
@@ -243,5 +244,26 @@ describe('ProductLookup on Open Food Facts', () => {
         yield* cacheBlankName(code)
         const found = yield* Effect.orDie(lookup(code))
         return Opt.isSome(found) && (yield* server.requests) === 1
+      })))
+
+  test('a cached row that cannot be read is a miss: the product is asked for, and cached in its place', () =>
+    check(fc.tuple(barcode, known), (code, server) =>
+      Effect.gen(function*() {
+        yield* writeUnreadableRow(Opt.getOrThrow(normalizeCode(code)))
+        const found = yield* Effect.orDie(lookup(code))
+        const again = yield* Effect.orDie(lookup(code))
+        return Opt.isSome(found) && Opt.isSome(again) && (yield* server.requests) === 1
+      })))
+
+  test('a product found when the cache cannot be written is answered, and asked for again at the next lookup', () =>
+    check(fc.tuple(barcode, known), (code, server) =>
+      Effect.gen(function*() {
+        yield* refuseWrites
+        const found = yield* Effect.orDie(lookup(code))
+        const again = yield* Effect.orDie(lookup(code))
+        const answer = yield* Ref.get(server.script)
+        return answer._tag === 'Known'
+          && Opt.isSome(found) && found.value.name === answer.name
+          && Opt.isSome(again) && !(yield* isCached(code)) && (yield* server.requests) === 2
       })))
 })

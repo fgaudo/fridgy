@@ -17,12 +17,6 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **Tests the storage's rules lack.** Opus 5.5, `medium`. To check first. The lookup's adapter takes a cache that
-  cannot be read as a miss, and still answers when the cache cannot be written
-  (`product-lookup.open-food-facts.ts`): no test fails either. `DateOrderStore` falls back on the locale's order for
-  a stored text that is no order, and on a read that fails: its test checks only that some order comes. Done when
-  each has a test in the store's or the adapter's own file.
-
 - **The launcher's themed icon.** Opus 5.5, `medium`. `mipmap-anydpi-v26/ic_launcher.xml` has no `<monochrome>`
   layer, so Android 13's themed icons leave Fridgy's as it is. To check first: whether the generator of
   `bun run update-assets` writes one. Done when the icon follows the theme on the emulator, and the
