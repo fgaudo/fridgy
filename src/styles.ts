@@ -12,9 +12,9 @@ import {
   linear,
   withTiming,
 } from 'react-native-reanimated'
-import { duration } from '#libs/material/durations.ts'
-import { type CubicBezier, easing as curves } from '#libs/material/easing.ts'
-import { curveOf, motionScheme } from '#libs/material/springs.ts'
+import { duration } from '#libs/material-motion/durations.ts'
+import { type CubicBezier, easing as curves } from '#libs/material-motion/easing.ts'
+import { curveOf, motionScheme } from '#libs/material-motion/springs.ts'
 import { pressedRoles, roles } from './palette.generated.ts'
 
 export { duration }

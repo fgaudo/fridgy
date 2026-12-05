@@ -54,7 +54,8 @@ src/
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
 │                        views' handlers, the memo of a child's view, the renderer that draws the app or a screen in
 │                        its place, test support),
-│                        sources, timers (a zoned clock, a one-shot timer), Material's durations, branded numbers,
+│                        sources, timers (a zoned clock, a one-shot timer), Material's motion tokens (material-motion), branded
+│                        numbers,
 │                        dates (a day of the calendar, with no zone; the orders of a date's digits, the days they
 │                        name, the rules of typing them on a keypad), test helpers, …
 │                        The rules of typing a date have one user, the date entry (`app/programs/expiration`), and

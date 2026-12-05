@@ -10,7 +10,7 @@ import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
-import { snackbarDuration } from '#libs/material/durations.ts'
+import { snackbarDuration } from '#libs/material-motion/durations.ts'
 
 /** Material shows one snackbar at a time: one that comes after another waits for it to leave. */
 export type Entrance = 'Alone' | 'AfterAnother'

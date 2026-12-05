@@ -39,7 +39,7 @@ a page rises over it and sinks back to it. What enters decelerates, over `medium
    right (`transformOrigin`). The scrim has no motion: it is invisible.
 6. **Durations, curves and springs are Material's tokens, in `src/styles.ts`.** A view names a token
    (`duration.medium4`, `easing.emphasizedDecelerate`), never a number of milliseconds. The tokens are written in
-   `src/libs/material/` (`durations.ts`, `easing.ts`, `springs.ts`), with no React Native, so that a program's timer
+   `src/libs/material-motion/` (`durations.ts`, `easing.ts`, `springs.ts`), with no React Native, so that a program's timer
    that waits for a motion to end (the fridge's phases, the rows that settle) names the same tokens. Their values are
    Compose Material 3's (`MotionTokens`, `StandardMotionTokens`, `ExpressiveMotionTokens` in androidx), read on
    3 December 2026, the whole scale of each. `src/styles.ts` makes them Reanimated's: an easing for an animation

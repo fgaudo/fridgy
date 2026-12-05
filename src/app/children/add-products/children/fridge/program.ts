@@ -8,7 +8,7 @@ import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Product from '#domain/product.ts'
 import type * as Day from '#libs/dates/day.ts'
-import { duration } from '#libs/material/durations.ts'
+import { duration } from '#libs/material-motion/durations.ts'
 import { after } from '#libs/timers/timers.ts'
 
 /**

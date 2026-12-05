@@ -113,7 +113,7 @@ takes two choices, in this order:
   FAB").
 - **What it says.** A motion tells what happened (a product entering the fridge, a row closing its place), and is
   designed once, in `docs/`, with its phases and durations, before it is drawn. Durations, curves and springs are
-  Material's tokens, named in `src/styles.ts` from `src/libs/material/` (the durations, which a program's timer that
+  Material's tokens, named in `src/styles.ts` from `src/libs/material-motion/` (the durations, which a program's timer that
   waits for a motion uses too; the easing curves; the springs of the motion scheme, Expressive's), never a number in
   a view or a timer. A CSS transition takes a spring as `curveOf` draws it. Android's "Remove animations" makes them instant, as
   Android's own are: Reanimated's default.
