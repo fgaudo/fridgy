@@ -5,6 +5,7 @@ import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
 import * as Equal from 'effect/Equal'
 import * as HashSet from 'effect/HashSet'
+import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as fc from 'fast-check'
@@ -42,6 +43,7 @@ import {
 } from './program.test_arbitrary.ts'
 import { type Command, type Event, type Message, program, type State } from './program.ts'
 import { type Notice, productsOf, type Selection } from './selection.ts'
+import * as Status from './status.ts'
 
 const Msg = Data.taggedEnum<Message>()
 const Cmd = Data.taggedEnum<Command>()
@@ -717,32 +719,127 @@ describe('Products model', () => {
           const now = Opt.getOrThrow(s.own.maybeNow)
           const freshness = Domain.freshness(now)(expiration)
           const status = Domain.expirationStatus(Day.fromDateTime(now))(expiration.expirationDate)
-          switch (status._tag) {
-            case 'Expired':
-              return status.daysAgo === 1
-                ? row.status._tag === 'ExpiredYesterday'
-                : row.status._tag === 'Stale' && row.status.daysAgo === status.daysAgo
-            case 'ExpiringNow':
-              return row.status._tag === (status.daysLeft === 0 ? 'ExpiringToday' : 'ExpiringTomorrow')
-                && 'freshness' in row.status
-                && row.status.freshness === freshness
-            case 'ExpiringSoon':
-            case 'Fresh':
-              return row.status._tag === status._tag
-                && row.status.inDays === status.daysLeft
-                && row.status.freshness === freshness
+          const expirationDate = {
+            day: expiration.expirationDate,
+            withYear: Day.toParts(expiration.expirationDate).year !== Day.toParts(Day.fromDateTime(now)).year,
           }
+          const expected: Status.ProductStatus = Match.valueTags(status, {
+            Expired: ({ daysAgo }): Status.ProductStatus =>
+              daysAgo === 1
+                ? { _tag: 'ExpiredYesterday', expirationDate }
+                : { _tag: 'Stale', expirationDate, ago: Status.spanOf(daysAgo) },
+            ExpiringNow: ({ daysLeft }): Status.ProductStatus => ({
+              _tag: daysLeft === 0 ? 'ExpiringToday' : 'ExpiringTomorrow',
+              expirationDate,
+              freshness,
+            }),
+            ExpiringSoon: ({ daysLeft }): Status.ProductStatus => ({
+              _tag: 'ExpiringSoon',
+              expirationDate,
+              left: Status.spanOf(daysLeft),
+              freshness,
+            }),
+            Fresh: ({ daysLeft }): Status.ProductStatus => ({
+              _tag: 'Fresh',
+              expirationDate,
+              left: Status.spanOf(daysLeft),
+              freshness,
+            }),
+          })
+          return Equal.equals(row.status, expected)
         },
       })
     })
   }
 
-  test('a valid product has the domain\'s status, with yesterday, today and tomorrow told apart, and the domain\'s freshness', () => {
+  test('a valid product has the domain\'s status, with yesterday, today and tomorrow told apart, the domain\'s freshness, its days as a span and its year when it is not today\'s', () => {
     assertProperty([shown], hasDomainStatus)
   })
 
   test('a valid product within a week of its expiration day has the domain\'s status', () => {
     assertProperty([dueWithinAWeek], hasDomainStatus)
+  })
+
+  test('a valid product\'s row has its category, or none', () => {
+    assertProperty([shown], (s) => {
+      const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
+      return listedRows(s).every((row, index) => {
+        const item = items[index]
+        return row._tag !== 'Valid' || item?._tag !== 'Valid'
+          || Equal.equals(row.maybeCategory, item.product.maybeCategory)
+      })
+    })
+  })
+
+  /** The status of a product created long ago that expires `days` days after 15 June 2026, at noon in UTC. */
+  const statusIn = (days: Opt.Option<number>) => {
+    const now = DateTime.makeZonedUnsafe('2026-06-15T12:00:00Z', { timeZone: 'UTC' })
+    const product = Opt.getOrThrow(Domain.fromSnapshot({
+      maybeName: Opt.some('Milk'),
+      maybeCreationDate: Opt.some(DateTime.makeUnsafe('2000-01-01T00:00:00Z')),
+      maybeExpirationDate: Opt.some(
+        Opt.map(days, (n) => Day.addDays(Day.makeUnsafe({ year: 2026, month: 6, day: 15 }), n)),
+      ),
+      maybeCategory: Opt.none(),
+    }))
+    return Opt.getOrThrow(Status.maybeStatusAt(Opt.some(now), product))
+  }
+
+  /** The tag of a status, and its span when it has one: what the sign is written from. */
+  const signOf = (status: Status.ProductStatus) =>
+    status._tag === 'Stale'
+      ? `${status.ago.count} ${status.ago._tag} ago`
+      : status._tag === 'ExpiringSoon' || status._tag === 'Fresh'
+      ? `${status.left.count} ${status.left._tag}`
+      : status._tag
+
+  // `docs/freshness.md`, "The time left": each row of its table, at its ends.
+  test('the time left is today, then days to 13, whole weeks to 62, spans of 30 days to 729, of 365 days after', () => {
+    const signs = [0, 1, 2, 13, 14, 20, 21, 62, 63, 89, 90, 729, 730, 1094, 1095, -1, -2, -13, -14, -730]
+      .map((days) => [days, signOf(statusIn(Opt.some(days)))])
+    expect(Object.fromEntries(signs)).toEqual({
+      0: 'ExpiringToday',
+      1: 'ExpiringTomorrow',
+      2: '2 Days',
+      13: '13 Days',
+      14: '2 Weeks',
+      20: '2 Weeks',
+      21: '3 Weeks',
+      62: '8 Weeks',
+      63: '2 Months',
+      89: '2 Months',
+      90: '3 Months',
+      729: '24 Months',
+      730: '2 Years',
+      1094: '2 Years',
+      1095: '3 Years',
+      [-1]: 'ExpiredYesterday',
+      [-2]: '2 Days ago',
+      [-13]: '13 Days ago',
+      [-14]: '2 Weeks ago',
+      [-730]: '2 Years ago',
+    })
+    expect(statusIn(Opt.none())._tag).toBe('Everlasting')
+  })
+
+  const daysIn: Readonly<Record<Status.Span['_tag'], number>> = { Days: 1, Weeks: 7, Months: 30, Years: 365 }
+
+  test('a span never says more time than there is, and says all of it but less than one of its units', () => {
+    assertProperty([fc.integer({ min: 1, max: 100_000 }).map(PositiveInteger.makeUnsafe)], (days) => {
+      const span = Status.spanOf(days)
+      const unit = daysIn[span._tag]
+      return span.count * unit <= days && days < (span.count + 1) * unit
+    })
+  })
+
+  test('a date is written with its year exactly when the year is not today\'s', () => {
+    const withYear = (days: number) => {
+      const status = statusIn(Opt.some(days))
+      return status._tag === 'Everlasting' ? undefined : status.expirationDate.withYear
+    }
+    // 15 June 2026: the last day of 2026 is 199 days ahead, the first of 2025 is 530 days behind.
+    expect([withYear(0), withYear(199), withYear(200), withYear(-165), withYear(-166)])
+      .toEqual([false, false, true, false, true])
   })
 
   // Whatever the list shows: the last products may have just been deleted.

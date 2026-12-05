@@ -2,7 +2,7 @@ import { type ColorValue, StyleSheet, Text } from 'react-native'
 import type { Leading } from './text-field.tsx'
 
 /** A product's category, as the app's design draws it (`docs/product-category.md`, "The categories"). */
-type Category = 'dairy' | 'eggs' | 'produce' | 'meat' | 'fish' | 'grains' | 'meals' | 'snacks' | 'drinks'
+export type Category = 'dairy' | 'eggs' | 'produce' | 'meat' | 'fish' | 'grains' | 'meals' | 'snacks' | 'drinks'
 
 /** What a category icon shows: a category, or the generic icon of a product with none. */
 export type CategoryIcon = Category | 'generic'
@@ -22,7 +22,7 @@ const glyphs: Readonly<Record<CategoryIcon, string>> = {
 }
 
 /** What a screen reader calls a category. */
-const categoryNames: Readonly<Record<Category, string>> = {
+export const categoryNames: Readonly<Record<Category, string>> = {
   dairy: 'Dairy',
   eggs: 'Eggs',
   produce: 'Fruit and vegetables',

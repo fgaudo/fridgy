@@ -9,38 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### Home's row: the category in the disc
-
-The last step of [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December 2026:
-read it first. It holds the decisions, the tables and the facts checked. The step says here only what to build of
-it and how to tell that it is done. Where it finds the design wrong, it corrects the document, and says so in its
-commit.
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step. The font and the icon's component are there: `categoryIcon` in
-`src/material/category-icon.tsx`, its case `generic` for a product with none, and beside it the names a screen reader
-hears (`categoryNames`, exported once the row's label reads them). `bun run fill-storage` already gives
-each product the category of its food, every category and none among them.
-
-**Why.** The design's decisions 8 and 9, and "Home's row".
-
-**How.**
-
-- The product's disc (`src/material/product-disc.tsx`) has the category's icon as its face, wherever it had the
-  day and the month or `∞`. The fridge of the page that adds products draws it too.
-- The row: the date under the name, the time left at the end of the date's line, by the design's table. The sign is
-  a pure function of the days, tested. The row's label for a screen reader, in words.
-- Home's model carries what the row now draws: the category, and whether the date needs its year.
-- `docs/freshness.md` is rewritten as the row is now drawn, and `docs/product-flight.md` for the disc. The design's
-  first paragraph loses its sentence on what is not built, and the item of `AGENTS.md`'s "Known gaps" that names
-  these steps goes.
-
-**Done when** a property holds that the sign never says more time than there is, and a test has each row of the
-design's table of signs. On the emulator, with `bun run fill-storage 200`, on the reference screen: the rows at 100%
-and at 200%, in the light and in the dark theme, each category's icon and the generic one, an expired product and
-one that never expires; with TalkBack, a row heard with its category and its time in words. A fling of the 200
-rows is measured again as `docs/testing.md`, "Many products", says, and its figure written there.
+None now.
 
 ## Any time
 

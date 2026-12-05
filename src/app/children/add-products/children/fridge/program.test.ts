@@ -115,7 +115,6 @@ describe('the model', () => {
               const { _tag } = Product.expirationStatus(fridge.arrival.addedOn)(expirationDate)
               return {
                 _tag: _tag === 'Expired' || _tag === 'ExpiringNow' ? 'Now' : _tag === 'ExpiringSoon' ? 'Soon' : 'Later',
-                expirationDate,
               }
             },
           }),

@@ -67,14 +67,14 @@ const Key = Data.taggedEnum<Key>()
 export type Due = Data.TaggedEnum<{
   Never: object
   /** `ExpiringNow`, or `Expired`. */
-  Now: Readonly<{ expirationDate: Day.Day }>
+  Now: object
   /** `ExpiringSoon`. */
-  Soon: Readonly<{ expirationDate: Day.Day }>
+  Soon: object
   /** `Fresh`. */
-  Later: Readonly<{ expirationDate: Day.Day }>
+  Later: object
 }>
 
-/** `visit` is the product's id; `due` colors its disc. */
+/** `visit` is the product's id; `due` colors its disc, which shows the product's category. */
 export type Model = Data.TaggedEnum<{
   Away: object
   Open: Readonly<{ visit: number; product: Product.Product; due: Due }>
@@ -93,10 +93,10 @@ const dueOf = (today: Day.Day, { maybeExpirationDate }: Product.Product): Due =>
     onNone: (): Due => ({ _tag: 'Never' }),
     onSome: (expirationDate): Due =>
       Match.valueTags(Product.expirationStatus(today)(expirationDate), {
-        Expired: (): Due => ({ _tag: 'Now', expirationDate }),
-        ExpiringNow: (): Due => ({ _tag: 'Now', expirationDate }),
-        ExpiringSoon: (): Due => ({ _tag: 'Soon', expirationDate }),
-        Fresh: (): Due => ({ _tag: 'Later', expirationDate }),
+        Expired: (): Due => ({ _tag: 'Now' }),
+        ExpiringNow: (): Due => ({ _tag: 'Now' }),
+        ExpiringSoon: (): Due => ({ _tag: 'Soon' }),
+        Fresh: (): Due => ({ _tag: 'Later' }),
       }),
   })
 

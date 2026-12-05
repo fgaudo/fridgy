@@ -1,21 +1,21 @@
 import type * as Data from 'effect/Data'
 import * as Match from 'effect/Match'
-import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
-import * as Day from '#libs/dates/day.ts'
-import { color, icon, shape, type } from '#styles'
+import { View as Box, type ColorValue, StyleSheet } from 'react-native'
+import { color, icon, shape } from '#styles'
 import CircularProgress from './CircularProgressNativeComponent.ts'
+import { type CategoryIcon, categoryIcon } from './category-icon.tsx'
 
 /** How soon a product that has not expired is due: the disc's color (`docs/freshness.md`). */
 export type Urgency = 'Now' | 'Soon' | 'Later'
 
 /** What a product's disc shows. */
 export type Disc = Data.TaggedEnum<{
-  /** The expiration day, colored by how soon it is due. */
-  Due: Readonly<{ urgency: Urgency; date: Day.Day }>
-  /** The expiration day, in the error's solid colors. */
-  Expired: Readonly<{ date: Day.Day }>
-  /** An infinity sign: the product has no expiration. */
-  Undated: object
+  /** The product's category, colored by how soon it is due. */
+  Due: Readonly<{ urgency: Urgency; icon: CategoryIcon }>
+  /** The product's category, in the error's solid colors. */
+  Expired: Readonly<{ icon: CategoryIcon }>
+  /** The product's category, on the plain surface: it has no expiration. */
+  Undated: Readonly<{ icon: CategoryIcon }>
   /** A check: its row is selected. */
   Selected: object
   /** An icon in the error's colors: stored data that is not a product. */
@@ -30,9 +30,6 @@ const SLOT = 40 + 2 * (2 + RING_WIDTH)
 const styles = StyleSheet.create({
   slot: { width: SLOT, height: SLOT, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 40, height: 40, borderRadius: shape.full, alignItems: 'center', justifyContent: 'center' },
-  date: { textAlign: 'center' },
-  day: { ...type.titleSmall, lineHeight: 16 },
-  month: { ...type.labelSmall, lineHeight: 12 },
 })
 
 type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
@@ -58,22 +55,11 @@ const colorsOf = Match.typeTags<Disc, Colors>()({
   Invalid: () => ({ fill: color.errorContainer, text: color.onErrorContainer }),
 })
 
-/**
- * The day and month, at their size whatever the font, as an icon: the disc keeps its 40dp. One text of two lines,
- * so that a row creates one native view for both.
- */
-const day = (date: Day.Day, tint: ColorValue) => (
-  <Text allowFontScaling={false} style={[styles.date, { color: tint }]}>
-    <Text style={styles.day}>{`${Day.toParts(date).day}\n`}</Text>
-    <Text style={styles.month}>{Day.format(date, { month: 'short' })}</Text>
-  </Text>
-)
-
 const face = (disc: Disc, tint: ColorValue) =>
   Match.valueTags(disc, {
-    Due: ({ date }) => day(date, tint),
-    Expired: ({ date }) => day(date, tint),
-    Undated: () => <Text allowFontScaling={false} style={[type.titleMedium, { color: tint }]}>∞</Text>,
+    Due: (due) => categoryIcon(due.icon, tint),
+    Expired: (expired) => categoryIcon(expired.icon, tint),
+    Undated: (undated) => categoryIcon(undated.icon, tint),
     Selected: () => icon('check', tint),
     Invalid: () => icon('error', tint),
   })
@@ -103,10 +89,10 @@ export const productAvatar = (disc: Disc) => <Box style={styles.slot}>{productDi
 
 /** The avatar of a product due, ringed by the share of its time in the fridge still ahead (`freshness`, 0 to 1). */
 export const ringedProductAvatar = (
-  { urgency, date, freshness }: Readonly<{ urgency: Urgency; date: Day.Day; freshness: number }>,
+  { urgency, icon, freshness }: Readonly<{ urgency: Urgency; icon: CategoryIcon; freshness: number }>,
 ) => (
   <Box style={styles.slot}>
     {ring(freshness, urgencies[urgency].arc)}
-    {productDisc({ _tag: 'Due', urgency, date })}
+    {productDisc({ _tag: 'Due', urgency, icon })}
   </Box>
 )

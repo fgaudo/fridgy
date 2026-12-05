@@ -1,8 +1,6 @@
 # Design: a product's category, and Home's row with it
 
-Decided with the owner on 5 December 2026, from mockups of Home's row at 320dp. Not all of it is built: the steps
-still open are in [`ROADMAP.md`](../ROADMAP.md), and until the last one is done [`freshness.md`](freshness.md) tells
-the row as it is drawn. Read [`AGENTS.md`](../AGENTS.md), the `add-service`, `add-program` and `views` skills, and
+Decided with the owner on 5 December 2026, from mockups of Home's row at 320dp. Read [`AGENTS.md`](../AGENTS.md), the `add-service`, `add-program` and `views` skills, and
 [`open-food-facts-lookup.md`](open-food-facts-lookup.md) before building it. Every fact about Open Food Facts below
 was checked against the live server on 2026-12-05 with `curl`, and every fact about Tabler's package against its
 version 3.55.0 on the same day. Re-check what the code relies on before trusting it.
@@ -12,7 +10,7 @@ version 3.55.0 on the same day. Re-check what the code relies on before trusting
 A product scanned and found on Open Food Facts takes one of nine broad categories, kept with the product. Home's
 row shows it as an icon in the product's disc. A product typed by hand, or one Open Food Facts says nothing general
 of, has no category, and its disc shows a generic icon. The row is drawn again around the icon: the icon in the
-disc, the expiration date under the name, the time left at the end of that line.
+disc, the expiration date under the name, the time left at the row's end.
 
 Out of scope: choosing or correcting a category by hand, on any page; filtering, sorting or searching by category; a
 category for what is not food; the categories' names and the time's signs in the user's language (see "Later").
@@ -43,9 +41,11 @@ category for what is not food; the categories' names and the time's signs in the
    the two sit together.
 8. **The icon is in the disc.** The owner chose it over an icon at the row's end. Nothing is lost: the disc's color
    and its ring still tell the urgency, the date moves under the name, and the time left becomes a column of its
-   own. The name keeps its width.
-9. **A product that never expires says `∞`** where the others say the time left, and has no line of text for it:
-   `No expiration` told nothing more.
+   own, Material's trailing supporting text, centered on the row (the owner, 5 December 2026). The name gives it
+   the sign's width.
+9. **A product that never expires has neither date nor sign**: its row is its name alone, its disc on the plain
+   surface. `No expiration` told nothing more, and the owner found a `∞` in its place noise (5 December 2026). A
+   screen reader still hears "no expiration".
 10. **The live server is checked every day**, outside the tests. The app cannot tell that the API changed: it
     sends nothing. A check that fails on GitHub tells the owner (see "The daily check").
 
@@ -123,11 +123,12 @@ Material's two-line list item, 72dp at least, as today. Read from its start:
   face is the category's icon, 24dp, in the disc's `on` color, or the generic icon. A product that never expires has
   its icon on `surfaceContainerHighest`. A selected row's disc is the check, and stored data that is not a product
   has the error's icon, as today.
-- **The name**, on one line, as wide as today: 214dp on the reference screen.
+- **The name**, on one line, as wide as the time left leaves it.
 - **Under it, the date**: `Expires Dec 8`, the day as `Day.format` writes it with the short month. The year is
   added when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that
   never expires has no date.
-- **At the end of the date's line, the time left**, in `titleSmall` and `onSurface`:
+- **At the row's end, the time left**, Material's trailing supporting text: `labelSmall` in `onSurfaceVariant`,
+  centered on the row as the disc is:
 
   | Days to the expiration day | Sign                                             |
   | -------------------------- | ------------------------------------------------ |
@@ -137,12 +138,12 @@ Material's two-line list item, 72dp at least, as today. Read from its start:
   | 63 to 729                  | `2mo` to `24mo`, whole spans of 30 days          |
   | 730 or more                | `2y` and up, whole spans of 365 days             |
   | past                       | the same count, then `ago`, in `error`: `1d ago` |
-  | no expiration              | `∞`, in `onSurfaceVariant`                       |
+  | no expiration              | none                                             |
 
   The count is rounded down: the sign never says more time than there is. It is a rough distance, and the date
   beside it is exact. The days are the calendar's, as [`dates.md`](dates.md) counts them.
 
-With a large font the date wraps under itself, and the sign stays on the date's first line. The row grows.
+With a large font the date wraps under itself, and the row grows. The disc and the sign stay centered on it.
 
 A screen reader hears the words, never the sign: the name, the category's name, the date, the time left
 (`today`, `tomorrow`, `in 3 days`, `in 3 weeks`, `2 days ago`, `no expiration`) and, with a ring, the share of its
@@ -298,8 +299,14 @@ Beyond what [`open-food-facts-lookup.md`](open-food-facts-lookup.md) has. Verifi
 
 ## Verified, and not
 
-The mockups of Home's row were drawn in a browser, with the app's colors and sizes: the row was not seen on the
-emulator.
+Home's row was seen on the emulator on 2026-12-05, API 37, a release signed with the debug key, on the reference,
+with `bun run fill-storage 200`: at 100% and at 200%, in the light and the dark theme, a row selected, each
+category's icon and the generic one, expired rows and rows that never expire. At 200% the date wraps under itself,
+the disc and the time left stay centered, and a long name is cut sooner than at 100%. TalkBack 17 heard
+"Milk, Dairy, Expired Nov 30, 5 days ago", "Pesto alla genovese 6, Expires Dec 7, in 2 days, 100% of its time
+left" (no category) and "Carrots 9, Fruit and vegetables, no expiration". Its fling is in
+[`testing.md`](testing.md), "Many products". Not seen: a row in months or years, which `fill-storage` does not
+write; the table of signs is tested.
 
 The name field's icon was seen on the emulator on 2026-12-05, API 37, a debug build, on the reference at 100% and at
 200%. The barcodes came from a scratch adapter of the camera, the host having no webcam, and were looked up on the

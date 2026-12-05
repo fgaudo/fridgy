@@ -207,9 +207,6 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   by itself: React Native writes a controlled `TextInput`'s whole text again at each key, and that TalkBack reads it
   as a replacement (the `views` skill, "Screen readers"). TalkBack 17.0.1 is said to have fixed it
   (react/react-native#48233, 27 July 2026; Google's issue 445102895): not checked here.
-- `docs/product-category.md` tells a product's category, its icon in Home's row and a daily check of Open Food
-  Facts: not all of it is built. The steps still open are in `ROADMAP.md`, "Next, in order"; the last one removes
-  this item.
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

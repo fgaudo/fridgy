@@ -136,6 +136,12 @@ every length, each category and none, days from five ago to two months ahead, on
 the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,
 as `docs/motion.md` says.
 
+Home's row with the category's disc and the time left in its trailing text, measured on 5 December 2026 on the
+emulator (API 37, the reference screen, a release on Vulkan at 60 Hz), with 200 products: the flings of
+`docs/motion.md` ("A fling"), three runs, each 1 frame late of 634 to 637 (0.16%), the 99th percentile 16 to 21 ms,
+no vsync missed. The figures of `docs/motion.md` are of a phone at 120 Hz, and not comparable: the row was not
+measured on the phone.
+
 The frames do not see the JavaScript, which draws before a frame mounts what it drew: with many rows it is the
 larger part, and a draw that makes no frame late still shows late. A scratch build, never committed, times it in
 `#libs/tea-react/renderer.ts`: the view given to `Draw` is wrapped in one that reads `performance.now()`, calls the

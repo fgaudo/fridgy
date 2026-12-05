@@ -4,7 +4,7 @@ import type * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
 import type { Key, ReactNode } from 'react'
-import { View as Box, StyleSheet, Text } from 'react-native'
+import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated, {
   type EntryAnimationsValues,
@@ -14,7 +14,9 @@ import Animated, {
   LinearTransition,
   withTiming,
 } from 'react-native-reanimated'
+import * as Day from '#libs/dates/day.ts'
 import { type Handlers, handlers, memoized, memoizedValue, type View } from '#libs/tea-react/tea-react.ts'
+import { type CategoryIcon, categoryNames } from '#material/category-icon.tsx'
 import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
 import { iconButton as drawIconButton } from '#material/icon-button.tsx'
 import { takesOrOff } from '#material/press.ts'
@@ -24,9 +26,13 @@ import { color, duration, easing, motion, pressed, type } from '#styles'
 import type { ListModel, Presence, ProductModel, Settling } from './list.ts'
 import type { Message, Model } from './program.ts'
 import type { ItemSelection, NoticeModel } from './selection.ts'
-import type { ProductStatus } from './status.ts'
+import type { DateShown, ProductStatus, Span } from './status.ts'
 
-type Look = 'Plain' | 'Error'
+/** The role a text of the row is drawn in, unless the row is selected. */
+type Tone = 'Plain' | 'Variant' | 'Error'
+
+/** A supporting text of the row, and its tone. */
+type Shown = Readonly<{ text: string; tone: Tone }>
 
 const styles = StyleSheet.create({
   // At most 480dp wide, centered: the list is as wide as the screen, for the headline's color.
@@ -45,33 +51,43 @@ const styles = StyleSheet.create({
   itemText: { flex: 1 },
   headline: { ...type.bodyLarge },
   supporting: { ...type.bodyMedium },
+  sign: { ...type.labelSmall },
   snackbar: { width: '100%', maxWidth: 480 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
 })
 
+const tones: Readonly<Record<Tone, ColorValue>> = {
+  Plain: color.onSurface,
+  Variant: color.onSurfaceVariant,
+  Error: color.error,
+}
+
+// On the selected row's container, neither `error` nor `onSurfaceVariant` reaches 4.5:1 in the dark scheme.
+const tintOf = (selection: ItemSelection, tone: Tone) => selection.isSelected ? color.onSecondaryContainer : tones[tone]
+
 /**
- * The expiration day on a disc colored by the days left, ringed by the time left; in the error's solid colors once
- * expired; an infinity sign when it never ends.
+ * The product's category on a disc colored by the days left, ringed by the time left; in the error's solid colors
+ * once expired; on the plain surface when it never ends.
  */
-const freshnessBadge = (status: ProductStatus): ReactNode => {
+const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode => {
   switch (status._tag) {
     case 'Everlasting':
-      return productAvatar({ _tag: 'Undated' })
+      return productAvatar({ _tag: 'Undated', icon })
     case 'Stale':
     case 'ExpiredYesterday':
-      return productAvatar({ _tag: 'Expired', date: status.expirationDate })
+      return productAvatar({ _tag: 'Expired', icon })
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
-      return ringedProductAvatar({ urgency: 'Now', date: status.expirationDate, freshness: status.freshness })
+      return ringedProductAvatar({ urgency: 'Now', icon, freshness: status.freshness })
     case 'ExpiringSoon':
-      return ringedProductAvatar({ urgency: 'Soon', date: status.expirationDate, freshness: status.freshness })
+      return ringedProductAvatar({ urgency: 'Soon', icon, freshness: status.freshness })
     case 'Fresh':
-      return ringedProductAvatar({ urgency: 'Later', date: status.expirationDate, freshness: status.freshness })
+      return ringedProductAvatar({ urgency: 'Later', icon, freshness: status.freshness })
   }
 }
 
 /** What TalkBack reads of the ring, which draws no text. */
-const timeLeftText = (status: ProductStatus): Opt.Option<string> => {
+const ringText = (status: ProductStatus): Opt.Option<string> => {
   switch (status._tag) {
     case 'Everlasting':
     case 'Stale':
@@ -85,21 +101,88 @@ const timeLeftText = (status: ProductStatus): Opt.Option<string> => {
   }
 }
 
-const supportingText = (status: ProductStatus) => {
+// The short month, and no weekday: a date read off a package has none.
+const formatDate = ({ day, withYear }: DateShown) =>
+  Day.format(day, withYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' })
+
+/** The expiration date, under the name: none for a product that never expires. */
+const dateOf = (status: ProductStatus): Opt.Option<Shown> => {
   switch (status._tag) {
     case 'Everlasting':
-      return 'No expiration'
+      return Opt.none()
     case 'Stale':
-      return `Expired ${status.daysAgo} days ago`
     case 'ExpiredYesterday':
-      return 'Expired yesterday'
+      return Opt.some({ text: `Expired ${formatDate(status.expirationDate)}`, tone: 'Error' })
     case 'ExpiringToday':
-      return 'Expires today'
     case 'ExpiringTomorrow':
-      return 'Expires tomorrow'
     case 'ExpiringSoon':
     case 'Fresh':
-      return `Expires in ${status.inDays} days`
+      return Opt.some({ text: `Expires ${formatDate(status.expirationDate)}`, tone: 'Variant' })
+  }
+}
+
+const spanSign = (span: Span) => {
+  switch (span._tag) {
+    case 'Days':
+      return `${span.count}d`
+    case 'Weeks':
+      return `${span.count}w`
+    case 'Months':
+      return `${span.count}mo`
+    case 'Years':
+      return `${span.count}y`
+  }
+}
+
+/** The time left, the row's trailing supporting text, by the table of `docs/freshness.md`: none without an end. */
+const signOf = (status: ProductStatus): Opt.Option<Shown> => {
+  switch (status._tag) {
+    case 'Everlasting':
+      return Opt.none()
+    case 'Stale':
+      return Opt.some({ text: `${spanSign(status.ago)} ago`, tone: 'Error' })
+    case 'ExpiredYesterday':
+      return Opt.some({ text: '1d ago', tone: 'Error' })
+    case 'ExpiringToday':
+      return Opt.some({ text: 'today', tone: 'Variant' })
+    case 'ExpiringTomorrow':
+      return Opt.some({ text: '1d', tone: 'Variant' })
+    case 'ExpiringSoon':
+    case 'Fresh':
+      return Opt.some({ text: spanSign(status.left), tone: 'Variant' })
+  }
+}
+
+// Every span the model gives counts 2 at least.
+const spanWords = (span: Span) => {
+  switch (span._tag) {
+    case 'Days':
+      return `${span.count} days`
+    case 'Weeks':
+      return `${span.count} weeks`
+    case 'Months':
+      return `${span.count} months`
+    case 'Years':
+      return `${span.count} years`
+  }
+}
+
+/** The time left as a screen reader hears it, in words: never the sign. */
+const timeLeftWords = (status: ProductStatus) => {
+  switch (status._tag) {
+    case 'Everlasting':
+      return 'no expiration'
+    case 'Stale':
+      return `${spanWords(status.ago)} ago`
+    case 'ExpiredYesterday':
+      return 'yesterday'
+    case 'ExpiringToday':
+      return 'today'
+    case 'ExpiringTomorrow':
+      return 'tomorrow'
+    case 'ExpiringSoon':
+    case 'Fresh':
+      return `in ${spanWords(status.left)}`
   }
 }
 
@@ -151,9 +234,9 @@ const rowMotion = {
 const fadingOut = FadeOut.duration(duration.short4).easing(easing.emphasizedAccelerate)
 
 /**
- * Material's two-line list item, with a leading avatar: 72dp at least, taller when a large font wraps the supporting
- * text. A long press selects it; a tap does what the model says. A row leaving is drawn closed, its frame and
- * opacity at 0, and its layout transition plays the change.
+ * Material's two-line list item, with a leading avatar and a trailing supporting text, both centered: 72dp at least,
+ * taller when a large font wraps the supporting text. A long press selects it; a tap does what the model says. A row leaving is drawn
+ * closed, its frame and opacity at 0, and its layout transition plays the change.
  */
 const item = (
   key: Key,
@@ -163,9 +246,9 @@ const item = (
   maybeLongPressDelay: Opt.Option<Duration.Duration>,
   badge: ReactNode,
   headline: string,
-  supporting: string,
-  maybeNote: Opt.Option<string>,
-  look: Look,
+  maybeSupporting: Opt.Option<Shown>,
+  maybeSign: Opt.Option<Shown>,
+  label: string,
   { on }: Handlers<Message>,
 ) => (
   <Animated.View
@@ -188,7 +271,7 @@ const item = (
     />
     <Touchable
       accessibilityRole='button'
-      accessibilityLabel={[headline, supporting, ...Opt.toArray(maybeNote)].join(', ')}
+      accessibilityLabel={label}
       accessibilityState={{ selected: selection.isSelected }}
       // A screen reader asks for the long press as this action, its double tap held.
       accessibilityActions={Opt.match(selection.maybeToggle, {
@@ -207,31 +290,27 @@ const item = (
     >
       {avatar(selection, badge)}
       <Box style={styles.itemText}>
-        <Text
-          numberOfLines={1}
-          style={[styles.headline, { color: selection.isSelected ? color.onSecondaryContainer : color.onSurface }]}
-        >
+        <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
           {headline}
         </Text>
-        {/* On the selected row's container, neither `error` nor `onSurfaceVariant` reaches 4.5:1 in the dark scheme. */}
-        <Text
-          style={[
-            styles.supporting,
-            {
-              color: selection.isSelected
-                ? color.onSecondaryContainer
-                : look === 'Error'
-                ? color.error
-                : color.onSurfaceVariant,
-            },
-          ]}
-        >
-          {supporting}
-        </Text>
+        {Opt.match(maybeSupporting, {
+          onNone: () => null,
+          onSome: ({ text, tone }) => (
+            <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
+          ),
+        })}
       </Box>
+      {Opt.match(maybeSign, {
+        onNone: () => null,
+        onSome: ({ text, tone }) => <Text style={[styles.sign, { color: tintOf(selection, tone) }]}>{text}</Text>,
+      })}
     </Touchable>
   </Animated.View>
 )
+
+const headlineOf = (maybeName: Opt.Option<string>) => Opt.getOrElse(maybeName, () => 'Unnamed product')
+
+const invalidText = 'Not a valid product'
 
 /** Stored data that is not a product: it can still be selected and deleted, so that the list can be cleaned. */
 const invalidItem = (
@@ -247,12 +326,22 @@ const invalidItem = (
     settling,
     maybeLongPressDelay,
     productAvatar({ _tag: 'Invalid' }),
-    Opt.getOrElse(product.maybeName, () => 'Unnamed product'),
-    'Not a valid product',
+    headlineOf(product.maybeName),
+    Opt.some({ text: invalidText, tone: 'Error' }),
     Opt.none(),
-    'Error',
+    `${headlineOf(product.maybeName)}, ${invalidText}`,
     events,
   )
+
+/** The row in words: the name, the category, the date, the time left and, with a ring, the share of it left. */
+const labelOf = ({ name, maybeCategory, status }: Data.TaggedEnum.Value<ProductModel, 'Valid'>) =>
+  [
+    name,
+    ...Opt.toArray(Opt.map(maybeCategory, (category) => categoryNames[category])),
+    ...Opt.toArray(Opt.map(dateOf(status), ({ text }) => text)),
+    timeLeftWords(status),
+    ...Opt.toArray(ringText(status)),
+  ].join(', ')
 
 const validItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Valid'>,
@@ -266,11 +355,11 @@ const validItem = (
     product.presence,
     settling,
     maybeLongPressDelay,
-    freshnessBadge(product.status),
+    freshnessBadge(product.status, Opt.getOrElse(product.maybeCategory, (): CategoryIcon => 'generic')),
     product.name,
-    supportingText(product.status),
-    timeLeftText(product.status),
-    product.status._tag === 'Stale' || product.status._tag === 'ExpiredYesterday' ? 'Error' : 'Plain',
+    dateOf(product.status),
+    signOf(product.status),
+    labelOf(product),
     events,
   )
 

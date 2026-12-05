@@ -13,6 +13,7 @@ import * as HashSet from 'effect/HashSet'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Result from 'effect/Result'
+import type * as Category from '#domain/category.ts'
 import * as Domain from '#domain/product.ts'
 import { ProductStore, type ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import { duration } from '#libs/material-motion/durations.ts'
@@ -84,6 +85,7 @@ export type ProductModel = Data.TaggedEnum<{
       selection: Selection.ItemSelection
       presence: Presence
       name: string
+      maybeCategory: Opt.Option<Category.Category>
       status: Status.ProductStatus
     }
   >
@@ -252,6 +254,7 @@ export const model = (state: State): ListModel => {
           selection: Selection.itemSelectionOf(state.selection, id, presence, true),
           presence,
           name: product.name,
+          maybeCategory: product.maybeCategory,
           status,
         })),
     })))
