@@ -54,7 +54,7 @@ category for what is not food; the categories' names and the time's signs in the
 | Category  | Read by a screen reader as | Holds                                                          | Icon              |
 | --------- | -------------------------- | -------------------------------------------------------------- | ----------------- |
 | `dairy`   | Dairy                      | milk, yogurt, cheese, cream, butter, dairy desserts            | `cheese`          |
-| `eggs`    | Eggs                       | eggs                                                           | `egg`             |
+| `eggs`    | Eggs                       | eggs                                                           | `eggs`            |
 | `produce` | Fruit and vegetables       | fruit, vegetables, legumes, dried fruit                        | `carrot`          |
 | `meat`    | Meat                       | meat, poultry, cured and cooked meats                          | `meat`            |
 | `fish`    | Fish                       | fish and seafood, fresh, smoked or canned                      | `fish`            |
@@ -205,7 +205,7 @@ Tabler's font draws an icon by its codepoint, not by its name:
 | Icon              | Codepoint |
 | ----------------- | --------- |
 | `cheese`          | `U+EF26`  |
-| `egg`             | `U+EB8A`  |
+| `eggs`            | `U+F500`  |
 | `carrot`          | `U+F21C`  |
 | `meat`            | `U+EF12`  |
 | `fish`            | `U+EF2B`  |
