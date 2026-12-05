@@ -15,7 +15,8 @@ import * as Schema from 'effect/Schema'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
 import { version } from '#package.json'
 
-const USER_AGENT = `Fridgy/${version} (fgaudo+fridgy@gmail.com)`
+/** How the API asks every client to identify itself: a name, a version and a contact. */
+export const USER_AGENT = `Fridgy/${version} (fgaudo+fridgy@gmail.com)`
 
 export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
   readonly cause: unknown

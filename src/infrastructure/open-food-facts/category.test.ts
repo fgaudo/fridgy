@@ -58,6 +58,8 @@ const products: ReadonlyArray<
 // Every tag either table knows.
 const known = [
   'en:milk-and-dairy-products',
+  'en:fresh-cheese',
+  'en:processed-cheese',
   'en:eggs',
   'en:ice-cream',
   'en:sugary-snacks',
@@ -108,6 +110,11 @@ describe('categoryOf', () => {
       expect(categoryOf(foodGroups, categories)).toEqual(category)
     })
   }
+
+  test('a cheese the taxonomy gives no parent is dairy', () => {
+    expect(categoryOf(['en:fresh-cheese'], [])).toEqual(Opt.some('dairy'))
+    expect(categoryOf(['en:processed-cheese'], [])).toEqual(Opt.some('dairy'))
+  })
 
   test('reads the food groups from the most specific: poultry under meat is meat', () => {
     expect(categoryOf(['en:fish-meat-eggs', 'en:meat', 'en:poultry'], [])).toEqual(Opt.some('meat'))

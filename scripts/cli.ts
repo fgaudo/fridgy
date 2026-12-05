@@ -1,23 +1,33 @@
 import { Database } from 'bun:sqlite'
 import * as EffBun from '@effect/platform-bun'
+import * as Arr from 'effect/Array'
+import * as ConfigProvider from 'effect/ConfigProvider'
 import * as Console from 'effect/Console'
 import * as Cli from 'effect/cli'
 import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as FS from 'effect/FileSystem'
+import * as FetchHttpClient from 'effect/http/FetchHttpClient'
+import * as HttpClient from 'effect/http/HttpClient'
+import * as HttpClientResponse from 'effect/http/HttpClientResponse'
+import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as Process from 'effect/process'
+import * as Schedule from 'effect/Schedule'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import * as Woff2 from 'wawoff2'
 import type * as Category from '#domain/category.ts'
 import { Entries } from '#infrastructure/licenses/licenses.ts'
+import { categoryOf } from '#infrastructure/open-food-facts/category.ts'
+import { OpenFoodFacts, type OpenFoodFactsError, USER_AGENT } from '#infrastructure/open-food-facts/open-food-facts.ts'
 import * as StorageCheck from '#infrastructure/storage/check.ts'
 import { ProductExpirationSchema, ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as Licenses from './licenses.ts'
+import * as OffCheck from './open-food-facts-check.ts'
 import { colorResources, paletteModule, surface } from './palette.ts'
 
 const root = Effect.gen(function*() {
@@ -476,6 +486,115 @@ const storageCheckCommand = Cli.Command.make(
   }),
 )
 
+class OpenFoodFactsUnreachable extends Data.TaggedError('OpenFoodFactsUnreachable')<{
+  readonly what: string
+  readonly cause: unknown
+}> {
+  override get message() {
+    return `Open Food Facts is unreachable: ${this.what} had no answer after three tries, a minute apart (${this.cause})`
+  }
+}
+
+class OpenFoodFactsChanged extends Data.TaggedError('OpenFoodFactsChanged')<{
+  readonly differences: ReadonlyArray<string>
+  readonly everyProduct: boolean
+}> {
+  override get message() {
+    const why = this.everyProduct
+      ? 'Every product differs: the API has likely changed.'
+      : 'A product that differs alone was likely edited by a contributor: correct its expectation.'
+    return ['Open Food Facts has changed:', ...this.differences.map((line) => `- ${line}`), why].join('\n')
+  }
+}
+
+// GitHub's runners share their addresses, which Open Food Facts limits and bans by.
+const retryUnanswered = <E>(isUnanswered: (error: E) => boolean) => ({
+  schedule: Schedule.spaced('1 minute'),
+  times: 2,
+  while: isUnanswered,
+})
+
+/** What the live server says of each expected product, mapped by the app's own client and function. */
+const checkProducts = Effect.gen(function*() {
+  const openFoodFacts = yield* OpenFoodFacts
+  return yield* Effect.forEach(
+    OffCheck.expectations,
+    Effect.fnUntraced(function*({ code, product, category }, index) {
+      // One request at a time, a few seconds apart: the API limits each address.
+      if (index > 0) yield* Effect.sleep('3 seconds')
+      const name = `${product} (${code})`
+      const difference = yield* openFoodFacts.fetchProduct(code, 'en').pipe(
+        Effect.retry(retryUnanswered((error: OpenFoodFactsError) => OffCheck.isUnanswered(error.cause))),
+        Effect.map((found) =>
+          OffCheck.productDifference(
+            category,
+            Opt.map(found, ({ foodGroups, categories }) => ({ maybeCategory: categoryOf(foodGroups, categories) })),
+          )
+        ),
+        Effect.catchTag('OpenFoodFactsError', ({ cause }) =>
+          OffCheck.isUnanswered(cause)
+            ? Effect.fail(new OpenFoodFactsUnreachable({ what: name, cause }))
+            : Effect.succeedSome(`answered what the client cannot read (${cause})`)),
+      )
+      yield* Console.log(`${name}: ${Opt.getOrElse(difference, () => `${category}, as expected`)}`)
+      return Opt.map(difference, (line) => `${name} ${line}`)
+    }),
+  )
+})
+
+/** What differs between the taxonomy of the food groups and the table that reads them. */
+const checkTaxonomy = Effect.gen(function*() {
+  const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
+  const differences = yield* client.get(OffCheck.TAXONOMY_URL, { headers: { 'User-Agent': USER_AGENT } }).pipe(
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(OffCheck.Taxonomy)),
+    Effect.timeout('30 seconds'),
+    Effect.retry(retryUnanswered(OffCheck.isUnanswered)),
+    Effect.map(OffCheck.taxonomyDifferences),
+    Effect.catch((cause) =>
+      OffCheck.isUnanswered(cause)
+        ? Effect.fail(new OpenFoodFactsUnreachable({ what: 'the taxonomy of the food groups', cause }))
+        : Effect.succeed([`the taxonomy of the food groups answered what the check cannot read (${cause})`])
+    ),
+  )
+  yield* Console.log(`The taxonomy of the food groups: ${differences.length === 0 ? 'as expected' : 'changed'}`)
+  return differences
+})
+
+// The daily check of Open Food Facts (`docs/product-category.md`, "The daily check"), against the live server: its
+// six products through the app's client, and the taxonomy of the food groups. It fails as unreachable or as
+// changed, and tells which.
+const openFoodFactsCheckCommand = Cli.Command.make(
+  'open-food-facts-check',
+  {
+    baseUrl: Cli.Flag.String('base-url').pipe(
+      Cli.Flag.withDescription('The products\' server, in place of the live one'),
+      Cli.Flag.optional,
+    ),
+  },
+  ({ baseUrl }) =>
+    Effect.gen(function*() {
+      const products = Arr.getSomes(yield* checkProducts)
+      const differences = [...products, ...yield* checkTaxonomy]
+      if (differences.length > 0) {
+        return yield* new OpenFoodFactsChanged({
+          differences,
+          everyProduct: products.length === OffCheck.expectations.length,
+        })
+      }
+      yield* Console.log('Open Food Facts answers as expected.')
+    }).pipe(
+      Effect.provide(
+        OpenFoodFacts.layer.pipe(
+          Layer.provideMerge(FetchHttpClient.layer),
+          Layer.provide(Opt.match(baseUrl, {
+            onNone: () => Layer.empty,
+            onSome: (url) => ConfigProvider.layer(ConfigProvider.fromUnknown({ openFoodFacts: { baseUrl: url } })),
+          })),
+        ),
+      ),
+    ),
+)
+
 EffBun.BunRuntime.runMain(
   Cli.Command.make('cli.ts').pipe(
     Cli.Command.withSubcommands([
@@ -487,6 +606,7 @@ EffBun.BunRuntime.runMain(
       failingStorageCommand,
       fillStorageCommand,
       storageCheckCommand,
+      openFoodFactsCheckCommand,
     ]),
     Cli.Command.run({ version: '1.0' }),
     Effect.provide(EffBun.BunServices.layer),

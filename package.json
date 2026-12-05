@@ -31,6 +31,7 @@
     "failing-storage": "bun ./scripts/cli.ts failing-storage",
     "fill-storage": "bun ./scripts/cli.ts fill-storage",
     "storage-check": "bun ./scripts/cli.ts storage-check",
+    "open-food-facts-check": "bun ./scripts/cli.ts open-food-facts-check",
     "start": "react-native start",
     "bundle": "react-native bundle --platform android --dev false --entry-file src/entrypoints/native.tsx --bundle-output out/index.android.bundle --assets-dest out/assets",
     "typecheck": "tsc --noEmit",

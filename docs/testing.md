@@ -38,13 +38,14 @@ not here.
 
 ## The layers
 
-| Layer                                         | When                                                                                          | Covers                                                                                                                                                                                                                                                          | Does not cover                                                                            |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The tests (`bun test`, typecheck, lint)       | every change                                                                                  | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
-| The bundle check (`bun run bundle`)           | every push (CI)                                                                               | that Metro resolves every module from both entrypoints, that Hermes compiles the result, that the About page lists the bundle's packages, each under a license the app may ship with, and that the palette's files are what `scripts/palette.ts` makes          | running it                                                                                |
-| The Android build (`./gradlew assembleDebug`) | a change of `android/`, a dependency or a spec (CI), for x86_64                               | that the app's native modules, the codegen, the autolinking and the Gradle scripts compile, and that Gradle bundles the JavaScript                                                                                                                              | the other architectures, R8 and a release's build types; running it                       |
-| The storage's check (`bun run storage-check`) | before a release, and after a change of op-sqlite's client, of op-sqlite or of the migrations | on the device that `adb` reaches, that op-sqlite reads back a write and that its update hook tells every list of an insert, an update and a delete                                                                                                              | what the stores' own tests check, on wa-sqlite                                            |
-| The emulator, on the target image             | before a release, by hand                                                                     | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
+| Layer                                                                | When                                                                                          | Covers                                                                                                                                                                                                                                                          | Does not cover                                                                            |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The tests (`bun test`, typecheck, lint)                              | every change                                                                                  | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
+| The bundle check (`bun run bundle`)                                  | every push (CI)                                                                               | that Metro resolves every module from both entrypoints, that Hermes compiles the result, that the About page lists the bundle's packages, each under a license the app may ship with, and that the palette's files are what `scripts/palette.ts` makes          | running it                                                                                |
+| The Android build (`./gradlew assembleDebug`)                        | a change of `android/`, a dependency or a spec (CI), for x86_64                               | that the app's native modules, the codegen, the autolinking and the Gradle scripts compile, and that Gradle bundles the JavaScript                                                                                                                              | the other architectures, R8 and a release's build types; running it                       |
+| The storage's check (`bun run storage-check`)                        | before a release, and after a change of op-sqlite's client, of op-sqlite or of the migrations | on the device that `adb` reaches, that op-sqlite reads back a write and that its update hook tells every list of an insert, an update and a delete                                                                                                              | what the stores' own tests check, on wa-sqlite                                            |
+| The daily check of Open Food Facts (`bun run open-food-facts-check`) | every day (`.github/workflows/open-food-facts.yml`), and from the Actions tab                 | that the live server answers six products as the app's client reads them, each with its category, and that the taxonomy of the food groups is the one the mapping reads                                                                                         | the app, the cache, a product other than the six, the search endpoint                     |
+| The emulator, on the target image                                    | before a release, by hand                                                                     | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
 
 ### The tests on every change
 
@@ -79,6 +80,20 @@ happens in time: a product added with a category, edited and deleted, and a sett
 start. The same check runs in `bun test` on wa-sqlite, where it also fails on an engine whose hook is off. The
 stores' whole tests do not run on the device: they need `bun:test`, and what they check beyond the hook is SQLite's,
 the same on both engines.
+
+### The daily check of Open Food Facts
+
+Every test of the lookup answers for the server: none reaches it. The app cannot tell that the API changed, since it
+reports nothing. `bun run open-food-facts-check` asks the live server, through the app's own client and its own
+mapping of tags (`scripts/open-food-facts-check.ts`), for the six products of `product-category.md`, "The daily
+check", and reads the taxonomy of the food groups. It fails in one of two ways, and says which. Unreachable: a
+request had no answer, a `429` or a `5xx` after three tries a minute apart. Changed: a product not found, or mapped
+elsewhere, or a broad food group the mapping neither reads nor leaves out on purpose; each difference has a line.
+`--base-url` points the products' requests at another server.
+
+`.github/workflows/open-food-facts.yml` runs it every day, at 05:37 UTC, and from the Actions tab. It reads the
+repository and writes nothing. A failed run is told by GitHub, by email, to whoever last changed its `cron`. The check
+finds a change and repairs nothing: a phone keeps the mapping it shipped with until the next release.
 
 ### The emulator, on the target image
 
@@ -184,6 +199,9 @@ module, and after the first release of each of those. Its result is written in t
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
 - Verified on 2026-12-05, in the emulator on API 37, with `bun run storage-check`: the check passes with the
   column `category` in the first migration, its product written and read back with a category.
+- Verified on 2026-12-05, with `bun run open-food-facts-check` from this machine: it passes against the live server;
+  with Nutella expected as `drinks` it fails as changed and names it; with `--base-url http://127.0.0.1:9` it fails
+  as unreachable after two minutes. Not seen: a run of the workflow on GitHub.
 - Verified on 2026-12-04, in the emulator on API 37, with the release build: the scanner across a recreated
   activity, a change of the theme or of the font size with its camera on and with its permission's dialog up
   (`open-food-facts-lookup.md`, "Verified, and not"). The pass found two bugs, fixed the same day: the camera

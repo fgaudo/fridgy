@@ -1,0 +1,29 @@
+name: Open Food Facts
+
+# The daily check of the live server (`docs/product-category.md`, "The daily check"). GitHub tells a failed run by
+# email to whoever last changed the `cron`.
+on:
+  schedule:
+    # Off the hour, when scheduled runs crowd GitHub's queue.
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-food-facts
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Six requests and the taxonomy, a few seconds apart; an unanswered one is tried three times, a minute apart.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run open-food-facts-check

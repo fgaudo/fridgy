@@ -106,6 +106,7 @@ is tested, and why a release is checked where it is, in [`docs/testing.md`](docs
 | `bun run failing-storage <mode>`  | Make the debug build's writes fail on the device `adb` reaches, to see their snackbars (`docs/testing.md`) |
 | `bun run fill-storage <count>`    | Replace the debug build's products with `count` others on the device `adb` reaches (`docs/testing.md`)     |
 | `bun run storage-check`           | Check op-sqlite, the phone's engine, on the device or emulator that `adb` reaches (`docs/testing.md`)      |
+| `bun run open-food-facts-check`   | Check that Open Food Facts' live server still answers as the app reads it (`docs/testing.md`)              |
 | `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                        |
 | `bunx dprint fmt <files>`         | Format the files you changed; CI checks the whole tree with `bunx dprint check`                            |
 | `bun run update-licenses`         | Regenerate the About page's list of the JavaScript's packages, from Metro's bundle                         |

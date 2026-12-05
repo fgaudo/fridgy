@@ -76,7 +76,7 @@ table decides:
 
 | Tag                                                                       | Category  |
 | ------------------------------------------------------------------------- | --------- |
-| `en:milk-and-dairy-products`                                              | `dairy`   |
+| `en:milk-and-dairy-products`, `en:fresh-cheese`, `en:processed-cheese`    | `dairy`   |
 | `en:eggs`                                                                 | `eggs`    |
 | `en:ice-cream`, `en:sugary-snacks`, `en:salty-snacks`                     | `snacks`  |
 | `en:soups`, `en:fresh-soups`, `en:dehydrated-soups`, `en:composite-foods` | `meals`   |
@@ -241,14 +241,15 @@ server through the app's own client and maps the answer with the app's own funct
   Each must be found, with a name that is not blank, and map to its category. The name's text is not compared:
   anyone may edit it.
 - **The taxonomy of the food groups**
-  (`https://static.openfoodfacts.org/data/taxonomies/food_groups.json`). Every tag of the first table must be in
-  it. Every group without a parent must be in the table or in the list left out on purpose: a new broad group fails
-  the check.
+  (`https://static.openfoodfacts.org/data/taxonomies/food_groups.json`), after the products. Every tag of the first
+  table must be in it. Every group without a parent must be in the table or in the list left out on purpose: a new
+  broad group fails the check.
 
 One product that maps elsewhere was edited by a contributor: its expectation is corrected. All of them failing is
 the API. The check tells the two apart in what it prints.
 
-A request that gets no answer, a `429` or a `5xx` is tried again, three times, a minute apart. GitHub's runners
+A request that gets no answer, a `429` or a `5xx` is tried three times in all, a minute apart, and the first one
+that never gets an answer ends the check. GitHub's runners
 share their addresses, and Open Food Facts limits and bans by address. A check that never reached the server fails
 too, and says that it is unreachable, not changed.
 
@@ -266,10 +267,11 @@ Beyond what [`open-food-facts-lookup.md`](open-food-facts-lookup.md) has. Verifi
 - **`food_groups_tags`** has one to three tags, the broad group first:
   `["en:milk-and-dairy-products","en:cheese"]`, `["en:fish-meat-eggs","en:meat","en:poultry"]`,
   `["en:alcoholic-beverages"]`. Every product read had it.
-- **Its taxonomy** has 16 groups without a parent: `en:alcoholic-beverages`, `en:baby-foods-and-milks`,
+- **Its taxonomy** has 91 groups, 16 of them without a parent: `en:alcoholic-beverages`, `en:baby-foods-and-milks`,
   `en:beverages`, `en:cereals-and-potatoes`, `en:composite-foods`, `en:fats-and-sauces`, `en:fish-meat-eggs`,
   `en:fresh-cheese`, `en:fruits-and-vegetables`, `en:milk-and-dairy-products`, `en:processed-cheese`,
-  `en:salty-snacks`, `en:sugary-snacks`, and `en:unknown-food-group-1` to `-3`. The soups (`en:soups`,
+  `en:salty-snacks`, `en:sugary-snacks`, and `en:unknown-food-group-1` to `-3`. Two of them are cheeses, though
+  `en:cheese` is under `en:milk-and-dairy-products`: they are `dairy` in the first table. The soups (`en:soups`,
   `en:fresh-soups`, `en:dehydrated-soups`) are under `en:fruits-and-vegetables`.
 - **`categories_tags`** has four to twenty tags or more, in several languages (`fr:pates-a-tartiner`,
   `pt:bebidas cafeína`), the broad ones first.

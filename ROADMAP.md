@@ -9,37 +9,10 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The three steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
+The two steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
 2026: read it first. It holds the decisions, the tables and the facts checked. A step says here only what to build
 of it and how to tell that it is done. Where a step finds the design wrong, it corrects the document, and says so in
 its commit.
-
-### The daily check of Open Food Facts
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step. The check runs the app's client, `OpenFoodFacts.fetchProduct`, whose `Product`
-carries the two lists of tags, and its mapping, `categoryOf` in `src/infrastructure/open-food-facts/category.ts`.
-
-**Why.** The design's decision 10 and "The daily check". The lookup of a name has run the same risk since it was
-written.
-
-**How.**
-
-- A command of `scripts/cli.ts`, `open-food-facts-check`, and `bun run open-food-facts-check`. It reads the design's
-  six products through the app's client, and the taxonomy of the food groups. It is no test: `bun run test` reaches
-  no server.
-- What it prints tells three outcomes apart: all as expected; unreachable (no answer, a `429` or a `5xx`, after
-  three tries a minute apart); changed, with each product or tag that differs. The last two fail the command.
-- A workflow of its own, `.github/workflows/open-food-facts.yml`: a `schedule`, once a day and off the hour, and
-  `workflow_dispatch`. It reads the repository and writes nothing.
-- `docs/testing.md` gains the layer: when it runs, what it covers and what it does not. `README.md` lists the
-  command.
-
-**Done when** the command passes against the live server. With one expectation made wrong in a scratch change, not
-committed, it fails and names that product. With the base URL pointed at a host that does not answer, it fails as
-unreachable. The owner has run the workflow once from GitHub's page after the push, and it passed: write here that
-it is still to do if the step ends before.
 
 ### The category on the pages that add and edit a product
 
@@ -106,7 +79,19 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-None now.
+### Run the daily check of Open Food Facts once on GitHub
+
+**Model and effort.** None: the owner's, from GitHub's page.
+
+**Depends on** the push of the commit that adds `.github/workflows/open-food-facts.yml`.
+
+**Why.** The check passed from a development machine on 5 December 2026 (`docs/testing.md`, "Verified, and not"),
+never on a runner, whose address Open Food Facts may limit.
+
+**How.** The Actions tab, "Open Food Facts", "Run workflow" on `main`.
+
+**Done when** the run passed, and `docs/testing.md`'s entry of 5 December 2026 no longer says it was not seen. If it
+fails as unreachable, the retries are the first thing to look at.
 
 ## Parked
 
