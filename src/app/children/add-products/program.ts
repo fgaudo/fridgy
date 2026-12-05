@@ -93,6 +93,9 @@ const Event = Data.taggedEnum<Event>()
 /** The platform's back button, which the root tells the page shown. */
 export type External = Readonly<{ _tag: 'BackPressed' }>
 
+/** Whether a press of the back button leaves the page, which Android's back gesture previews. */
+export type Output = Readonly<{ backLeaves: boolean }>
+
 type Key = 'clock' | 'keyboard' | Scanner.Key | Name.Key
 
 /** The snackbar over the page: the failure told, drawn anew for each id. */
@@ -179,6 +182,7 @@ const { withChildren } = Tea.program<{
   command: Command
   event: Event
   external: External
+  output: Output
   key: Key
 }>()
 
@@ -278,6 +282,8 @@ export const program = withChildren(children).make({
       : state.phase._tag === 'Scanning'
       ? { state: { ...state, phase: { _tag: 'Editing' } } }
       : { state },
+
+  output: (state) => ({ backLeaves: leaves(state) }),
 
   onEvent: {
     Expiration: () => Submission.orderNotKept,

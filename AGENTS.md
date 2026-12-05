@@ -205,7 +205,7 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   than 200 products.
 - On Android 16 and later, Android's back gesture previews nothing over a page: it shows where it leads only out of
   the app (`docs/motion.md`, "Android's predictive back", the page's preview designed and not drawn). `ROADMAP.md`,
-  "A page says whether a press leaves it" and "The page follows the gesture".
+  "The page follows the gesture".
 - A snackbar's "Undo" leaves after Material's 10 seconds, whatever Android's "Time to take action" asks: with
   TalkBack it can leave before it is reached. `ROADMAP.md`, ""Undo" lasts as long as the user needs".
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

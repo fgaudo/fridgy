@@ -106,7 +106,10 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   subscription, keyed `back-button`, runs while a page is over Home, or while Home's `output` says that it has
   something to close (`takesBack`), and otherwise the platform leaves the app. The root tells each press to the
   page shown, as the external message `BackPressed`. A page over Home answers it in `external`, in every state: it
-  closes what it has open, asks to be left, or holds the press during a write. Home, and a child that holds what a
+  closes what it has open, asks to be left, or holds the press during a write. It says in its `output` whether a
+  press leaves it (`backLeaves`), by the predicate `external` answers by, and its test holds the two together; the
+  root's model gives it with the page's case, for Android's back gesture to preview (`docs/motion.md`, decision 6).
+  Home, and a child that holds what a
   press closes (`Products`, its selection), say so in their `output`, which the parent reads in its own `output`
   and in `external`, where it passes the press on: what is on top closes first (Home's menu, then the selection).
   No program but the root subscribes to the button.

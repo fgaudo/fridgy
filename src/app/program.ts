@@ -37,11 +37,12 @@ type Key = 'back-button'
 export type Model = Readonly<{
   /** Kept as it is under a page, so that Home is drawn again only when its state changes. */
   home: Home.Model
+  /** A page over Home carries whether a press of the back button leaves it, as the page says. */
   page: Data.TaggedEnum<{
     Home: object
-    AddProducts: { instance: number; model: AddProducts.Model }
-    EditProduct: { instance: number; model: EditProduct.Model }
-    About: { instance: number; model: About.Model }
+    AddProducts: { instance: number; model: AddProducts.Model; backLeaves: boolean }
+    EditProduct: { instance: number; model: EditProduct.Model; backLeaves: boolean }
+    About: { instance: number; model: About.Model; backLeaves: boolean }
   }>
 }>
 
@@ -112,20 +113,29 @@ export const program = withChildren({
     home: children.Home(),
     page: Opt.getOrElse(
       Opt.firstSomeOf<Model['page']>([
-        Opt.zipWith(
-          children.AddProducts.instance(),
-          children.AddProducts(),
-          (instance, model) => PageModel.AddProducts({ instance, model }),
+        Opt.map(
+          Opt.all({
+            instance: children.AddProducts.instance(),
+            model: children.AddProducts(),
+            output: children.AddProducts.output(),
+          }),
+          ({ instance, model, output }) => PageModel.AddProducts({ instance, model, backLeaves: output.backLeaves }),
         ),
-        Opt.zipWith(
-          children.EditProduct.instance(),
-          children.EditProduct(),
-          (instance, model) => PageModel.EditProduct({ instance, model }),
+        Opt.map(
+          Opt.all({
+            instance: children.EditProduct.instance(),
+            model: children.EditProduct(),
+            output: children.EditProduct.output(),
+          }),
+          ({ instance, model, output }) => PageModel.EditProduct({ instance, model, backLeaves: output.backLeaves }),
         ),
-        Opt.zipWith(
-          children.About.instance(),
-          children.About(),
-          (instance, model) => PageModel.About({ instance, model }),
+        Opt.map(
+          Opt.all({
+            instance: children.About.instance(),
+            model: children.About(),
+            output: children.About.output(),
+          }),
+          ({ instance, model, output }) => PageModel.About({ instance, model, backLeaves: output.backLeaves }),
         ),
       ]),
       () => PageModel.Home(),

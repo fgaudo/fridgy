@@ -9,28 +9,15 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The two steps left of Android's predictive back, designed in `docs/motion.md` ("Android's predictive back"): its
-decisions and facts are there, and are not repeated here. The way out of the app is drawn.
+The step left of Android's predictive back, designed in `docs/motion.md` ("Android's predictive back"): its
+decisions and facts are there, and are not repeated here. The way out of the app is drawn, and each page over Home
+says whether a press leaves it: `backLeaves` in its `output`, which the root's model gives with the page's case.
 
-### 1. A page says whether a press leaves it
-
-**Model and effort.** Opus 5.5, `medium`.
-
-**Depends on** no other step.
-
-**How.** Decision 6. AddProducts, EditProduct and About declare `backLeaves` in their `output`, by the predicate
-their `external` answers the press by (`leaves` in AddProducts, the form not `Saving` in EditProduct, always in
-About). The root's model gives it with the page's case. Nothing draws by it until step 2, which is why it comes
-right before it.
-
-**Done when** each page's `program.test.ts` has the property that a press asks to leave exactly while the output
-says so, and the root's tests read the page's `backLeaves` in its model.
-
-### 2. The page follows the gesture
+### 1. The page follows the gesture
 
 **Model and effort.** Opus 5.5, `high`: native views, and a motion checked frame by frame.
 
-**Depends on** step 1.
+**Depends on** no other step.
 
 **How.** Decisions 5 and 7 to 12, "The choreography", with the `views` skill. A widget of `src/material/`, of two
 native views: the surface, around the page and inside the element that carries its entering and exiting

@@ -253,6 +253,14 @@ describe('EditProduct update', () => {
     })
   })
 
+  // Android's back gesture previews leaving the page while the output says a press leaves it.
+  test('the back button asks to leave the page exactly while the output says that it leaves', () => {
+    assertProperty([state], (before) => {
+      const { events } = applyAll(program.external, [{ _tag: 'BackPressed' }], before)
+      return program.output(before).backLeaves === Equal.equals(events, [Ev.LeaveRequested()])
+    })
+  })
+
   test('KeyboardMoved keeps how far the keyboard covers the page, in every state', () => {
     assertProperty(
       [state, keyboardInset],

@@ -47,6 +47,7 @@ import {
   openAbout,
   openAddProducts,
   openMenu,
+  openScanner,
   orderShown,
   pendingWork,
   perform,
@@ -97,6 +98,10 @@ const shown = (user: User) => Effect.map(user.model, ({ page }) => page._tag)
 
 /** Home's model, while Home is shown. */
 const homeShown = ({ home, page }: Model): Opt.Option<Home.Model> => page._tag === 'Home' ? Opt.some(home) : Opt.none()
+
+/** Whether a press of the back button leaves the page shown over Home, as the root's model gives it. */
+const backLeavesShown = ({ page }: Model): Opt.Option<boolean> =>
+  page._tag === 'Home' ? Opt.none() : Opt.some(page.backLeaves)
 
 /** Home's list, while Home is shown: each valid product's id, name and whether it expires, in order. */
 const rowsOf = (model: Model) =>
@@ -534,6 +539,46 @@ describe('Navigation', () => {
       expect(yield* shown(user)).toBe('Home')
       expect(yield* pendingWork(user)).toEqual([])
       expect(yield* listed(user)).toEqual(before)
+    })))
+
+  // What Android's back gesture previews: a page says whether a press leaves it, and the root's model carries it.
+  test('the model says that back leaves About, and not Home, where the gesture is the platform\'s', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.none())
+      yield* perform(user, openAbout)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      yield* user.runAll
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+    })))
+
+  test('the model says that back leaves the page that adds products, but not while its scanner is open or a product is being added', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      yield* user.send(openAddProducts)
+      yield* checkCamera(user)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      yield* user.send(openScanner)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(false))
+      yield* back(user)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      yield* user.send(typeName('Milk'))
+      yield* hearTime(user, 'AddProducts › clock')
+      yield* user.send(addProduct)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(false))
+      // Once written, the product is acknowledged under the fridge, and the page is left as before.
+      yield* user.run(isAdd)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+    })))
+
+  test('the model says that back leaves the page that edits a product, but not while it is being saved', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      yield* addSaltAndMilk(user)
+      yield* user.send(tapFirstProduct)
+      yield* loadEditPage(user)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(false))
+      yield* user.run(isSave)
+      expect(backLeavesShown(yield* user.model)).toEqual(Opt.none())
     })))
 
   // The deletion completes before the storage's change reaches the list: the frame still shows the product, whose

@@ -110,6 +110,9 @@ const Event = Data.taggedEnum<Event>()
 /** The platform's back button, which the root tells the page shown. */
 export type External = Readonly<{ _tag: 'BackPressed' }>
 
+/** Whether a press of the back button leaves the page, which Android's back gesture previews. */
+export type Output = Readonly<{ backLeaves: boolean }>
+
 export type Key = 'clock' | 'keyboard'
 
 const Snackbar = SnackbarProgram.make<Failure>()
@@ -234,6 +237,7 @@ const { withChildren } = Tea.program<{
   command: Command
   event: Event
   external: External
+  output: Output
   flags: Flags
   key: Key
 }>()
@@ -251,6 +255,9 @@ const children = {
   }),
   Snackbar: Tea.child(Snackbar),
 }
+
+/** Whether the back button leaves the page: not while a product is being saved. */
+const backLeaves = (state: State) => state.form._tag !== 'Saving'
 
 type Step = Tea.Step<State, Command, Event, Tea.TellOf<typeof children>>
 
@@ -344,7 +351,9 @@ export const program = withChildren(children).make({
     }),
 
   // The page is not left in the middle of a write: the press is held. Otherwise the changes are discarded.
-  external: () => (state) => state.form._tag === 'Saving' ? { state } : { state, events: [Event.LeaveRequested()] },
+  external: () => (state) => backLeaves(state) ? { state, events: [Event.LeaveRequested()] } : { state },
+
+  output: (state) => ({ backLeaves: backLeaves(state) }),
 
   onEvent: {
     // The order picked stays in use for this date either way: only the failure to keep it is told, unless the

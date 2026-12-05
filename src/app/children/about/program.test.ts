@@ -113,6 +113,14 @@ describe('About update', () => {
     })
   })
 
+  // Android's back gesture previews leaving the page while the output says a press leaves it.
+  test('the back button asks to leave the page exactly while the output says that it leaves', () => {
+    assertProperty([state], (before) => {
+      const { events } = applyAll(program.external, [{ _tag: 'BackPressed' }], before)
+      return program.output(before).backLeaves === Equal.equals(events, [Ev.LeaveRequested()])
+    })
+  })
+
   test('LinkPressed opens its URL, and changes nothing', () => {
     assertProperty([state, fc.webUrl()], (before, url) => {
       const { after, commands, events } = step(Msg.LinkPressed({ url }), before)

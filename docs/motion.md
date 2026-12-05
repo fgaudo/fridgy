@@ -380,8 +380,8 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
 
 ## Android's predictive back
 
-Designed on 4 December 2026. The way out of the app is drawn (decisions 2 to 4). A page's preview is not: its
-steps are in `ROADMAP.md`, and until they are done, a swipe over a page shows nothing before it is released
+Designed on 4 December 2026. The way out of the app is drawn (decisions 2 to 4), and each page says whether a press
+leaves it (decision 6). A page's preview is not drawn: its step is in `ROADMAP.md`, and until they are done, a swipe over a page shows nothing before it is released
 ("Known gaps" in `AGENTS.md`).
 
 Predictive back shows where a back gesture leads while the finger still holds it. Released, it goes there. Taken

@@ -43,6 +43,9 @@ const Command = Data.taggedEnum<Command>()
 /** The platform's back button, which the root tells the page shown. */
 export type External = Readonly<{ _tag: 'BackPressed' }>
 
+/** Whether a press of the back button leaves the page, which Android's back gesture previews. */
+export type Output = Readonly<{ backLeaves: boolean }>
+
 const loadLicenses = Effect.fn('LoadLicenses')(
   function*() {
     return Opt.some(Own.LicensesLoaded({ licenses: yield* Licenses.all }))
@@ -111,6 +114,7 @@ const { make } = Tea.program<{
   command: Command
   event: Event
   external: External
+  output: Output
 }>()
 
 export const program = make({
@@ -145,6 +149,8 @@ export const program = make({
   }),
 
   external: () => (state) => ({ state, events: [Event.LeaveRequested()] }),
+
+  output: () => ({ backLeaves: true }),
 
   makeModel: (state) => ({
     back: Own.Closed(),

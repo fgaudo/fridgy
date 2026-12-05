@@ -576,6 +576,14 @@ describe('AddProducts update', () => {
     })
   })
 
+  // Android's back gesture previews leaving the page while the output says a press leaves it.
+  test('the back button asks to leave the page exactly while the output says that it leaves', () => {
+    assertProperty([state], (before) => {
+      const { events } = applyAll(program.external, [{ _tag: 'BackPressed' }], before)
+      return program.output(before).backLeaves === Equal.equals(events, [Ev.LeaveRequested()])
+    })
+  })
+
   // Guards against the properties above passing only on rejections.
   test('the arbitrary states describe a product at times, and at times not', () => {
     const models = fc.sample(editing, 1_000).map(makeModel)
