@@ -79,6 +79,7 @@ const storedWith = (ids: ReadonlyArray<Domain.ProductId>): ReadonlyArray<StoredP
     maybeName: Opt.some(`Product ${id}`),
     maybeCreationDate: Opt.none(),
     maybeExpirationDate: Opt.some(Opt.none()),
+    maybeCategory: Opt.none(),
   }))
 
 /** The snackbar standing in a state, as the library keeps it. */

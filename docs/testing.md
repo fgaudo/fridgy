@@ -75,7 +75,7 @@ nothing on screen would change after a write, and every test would still pass. `
 check (`src/infrastructure/storage/check.ts`) as an app of its own, the `storageCheck` build type, built as the
 release is and beside the app and its data. It installs the app on the device or emulator that `adb` reaches
 (`ANDROID_SERIAL` picks one when there are several) and starts it on an empty database. It fails unless every step
-happens in time: a product added, edited and deleted, and a setting changed, each seen by the list open since the
+happens in time: a product added with a category, edited and deleted, and a setting changed, each seen by the list open since the
 start. The same check runs in `bun test` on wa-sqlite, where it also fails on an engine whose hook is off. The
 stores' whole tests do not run on the device: they need `bun:test`, and what they check beyond the hook is SQLite's,
 the same on both engines.
@@ -115,7 +115,7 @@ product that is gone. The tests of the edit page's `Gone` state cover it, and th
 
 Home is checked with 200 products (the `android-release` skill, "What the app is checked on"). `bun run
 fill-storage 200` replaces the products of the debug build on the device `adb` reaches with 200 others: names of
-every length, days from five ago to two months ahead, one in seven without a day. It goes through `run-as`, as
+every length, each category and none, days from five ago to two months ahead, one in seven without a day. It goes through `run-as`, as
 `failing-storage` does, and stops the app. Frames are measured on a release: one signed with the debug key
 (`android-release`, "The emulator") has the debug build's application id and key, and `adb install -r` of it over
 the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,
@@ -182,6 +182,8 @@ module, and after the first release of each of those. Its result is written in t
   in time (`ROADMAP.md`).
 - Verified on 2026-12-03, in the emulator on API 37, with `bun run storage-check`: the check passes on op-sqlite,
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
+- Verified on 2026-12-05, in the emulator on API 37, with `bun run storage-check`: the check passes after the
+  migration `0000002_add_product_category`, its product written and read back with a category.
 - Verified on 2026-12-04, in the emulator on API 37, with the release build: the scanner across a recreated
   activity, a change of the theme or of the font size with its camera on and with its permission's dialog up
   (`open-food-facts-lookup.md`, "Verified, and not"). The pass found two bugs, fixed the same day: the camera

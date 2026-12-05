@@ -41,6 +41,8 @@ const ProductColumns = {
   id: ProductIdColumn,
   name: Schema.String,
   creationDate: Schema.DateTimeUtcFromString,
+  // The text, which the domain judges: the store does not know what it means.
+  category: Schema.String,
 } as const
 
 const ProductExpirationColumns = {
@@ -58,13 +60,18 @@ const Row = Schema.Struct({
   name: Schema.Unknown,
   creationDate: Schema.Unknown,
   expirationDate: Schema.Unknown,
+  category: Schema.Unknown,
 })
 
 const readName = Schema.decodeUnknownOption(ProductColumns.name)
 const readCreationDate = Schema.decodeUnknownOption(ProductColumns.creationDate)
 const readExpirationDate = Schema.decodeUnknownOption(ProductExpirationColumns.date)
+const readCategory = Schema.decodeUnknownOption(ProductColumns.category)
 
-/** What a row holds. A missing expiration is a product that never expires: the schema stores no `NULL` date. */
+/**
+ * What a row holds. A missing expiration is a product that never expires: the schema stores no `NULL` date. A
+ * `NULL` category is none.
+ */
 const readRow = (row: typeof Row.Type): StoredProduct => ({
   id: row.id,
   maybeName: readName(row.name),
@@ -72,6 +79,7 @@ const readRow = (row: typeof Row.Type): StoredProduct => ({
   maybeExpirationDate: Predicate.isNullish(row.expirationDate)
     ? Opt.some(Opt.none())
     : Opt.map(readExpirationDate(row.expirationDate), Opt.some),
+  maybeCategory: readCategory(row.category),
 })
 
 class Product extends SchemaX.Model.Class<Product>('Product')({
@@ -82,6 +90,7 @@ class Product extends SchemaX.Model.Class<Product>('Product')({
   }),
   [ProductSchema.columns.name]: ProductColumns.name,
   [ProductSchema.columns.creationDate]: ProductColumns.creationDate,
+  [ProductSchema.columns.category]: SchemaX.Model.FieldOption(ProductColumns.category),
 }) {}
 
 class ProductExpiration extends SchemaX.Model.Class<ProductExpiration>(
@@ -124,6 +133,7 @@ export class ProductStore extends Context.Service<ProductStore>()(
       const id = sql(`${product_table}.${product.id}`)
       const name = sql(`${product_table}.${product.name}`)
       const creationDate = sql(`${product_table}.${product.creationDate}`)
+      const category = sql(`${product_table}.${product.category}`)
       const expirationDate = sql(`${expiration_table}.${expiration.date}`)
       const productId = sql(`${expiration_table}.${expiration.productId}`)
       /**
@@ -135,7 +145,9 @@ export class ProductStore extends Context.Service<ProductStore>()(
         Result: Row,
         execute: () =>
           sql`
-            SELECT ${id} AS id, ${name} AS name, ${creationDate} AS creationDate, ${expirationDate} AS expirationDate
+            SELECT
+              ${id} AS id, ${name} AS name, ${creationDate} AS creationDate, ${expirationDate} AS expirationDate,
+              ${category} AS category
             FROM ${sql(product_table)} LEFT JOIN ${sql(expiration_table)} ON ${id} = ${productId}
             ORDER BY ${expirationDate} IS NULL, ${expirationDate}, ${id}
           `,
@@ -162,7 +174,11 @@ export class ProductStore extends Context.Service<ProductStore>()(
         ),
       )
       const insertOne = Effect.fnUntraced(function*(snapshot: Domain.Snapshot) {
-        const stored = yield* repository.insert({ creation_date: snapshot.creationDate, name: snapshot.name })
+        const stored = yield* repository.insert({
+          creation_date: snapshot.creationDate,
+          name: snapshot.name,
+          category: snapshot.maybeCategory,
+        })
         yield* Opt.match(snapshot.maybeExpirationDate, {
           onNone: () => Effect.void,
           onSome: (date) => Effect.asVoid(expirations.insert({ date, product_id: stored.id })),
@@ -194,12 +210,15 @@ export class ProductStore extends Context.Service<ProductStore>()(
           id: ProductColumns.id,
           name: ProductColumns.name,
           creationDate: ProductColumns.creationDate,
+          category: Schema.NullOr(ProductColumns.category),
         }),
         Result: Schema.Struct({ id: ProductColumns.id }),
         execute: (request) =>
           sql`
             UPDATE ${sql(product_table)}
-            SET ${sql(product.name)} = ${request.name}, ${sql(product.creationDate)} = ${request.creationDate}
+            SET
+              ${sql(product.name)} = ${request.name}, ${sql(product.creationDate)} = ${request.creationDate},
+              ${sql(product.category)} = ${request.category}
             WHERE ${sql(product.id)} = ${request.id}
             RETURNING ${sql(product.id)} AS id
           `,
@@ -227,7 +246,12 @@ export class ProductStore extends Context.Service<ProductStore>()(
        */
       const write = Effect.fnUntraced(
         function*(id: Domain.ProductId, snapshot: Domain.Snapshot) {
-          const maybeUpdated = yield* updateRow({ id, name: snapshot.name, creationDate: snapshot.creationDate })
+          const maybeUpdated = yield* updateRow({
+            id,
+            name: snapshot.name,
+            creationDate: snapshot.creationDate,
+            category: Opt.getOrNull(snapshot.maybeCategory),
+          })
           if (Opt.isNone(maybeUpdated)) return Opt.none<void>()
           yield* Opt.match(snapshot.maybeExpirationDate, {
             onNone: () => deleteExpiration(id),

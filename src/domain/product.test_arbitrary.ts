@@ -7,6 +7,7 @@ import * as Day from '#libs/dates/day.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.test_arbitrary.ts'
 import { utc } from '#libs/testing/date-time.test_arbitrary.ts'
+import * as Category from './category.test_arbitrary.ts'
 import * as Product from './product.ts'
 
 const DAY = 86_400_000
@@ -16,6 +17,7 @@ export const unvalidatedSnapshot: fc.Arbitrary<Product.UnvalidatedSnapshot> = fc
   maybeName: maybe(fc.string()),
   maybeCreationDate: maybe(utc),
   maybeExpirationDate: maybe(maybe(day)),
+  maybeCategory: maybe(fc.oneof(Category.arbitrary, Category.otherText)),
 })
 
 // Expirations are an offset from the creation date, as a product is made: from the day before it in UTC, which
@@ -25,12 +27,14 @@ export const validSnapshot: fc.Arbitrary<Product.UnvalidatedSnapshot> = fc.recor
   name: NormalizedString.arbitrary,
   creation: fc.integer({ min: DAY, max: 4_102_444_800_000 }),
   maybeLifetime: maybe(fc.integer({ min: -DAY, max: 1_000_000_000_000 })),
-}).map(({ name, creation, maybeLifetime }) => ({
+  maybeCategory: maybe(Category.arbitrary),
+}).map(({ name, creation, maybeLifetime, maybeCategory }) => ({
   maybeName: Opt.some(name),
   maybeCreationDate: Opt.some(DateTime.makeUnsafe(creation)),
   maybeExpirationDate: Opt.some(
     Opt.map(maybeLifetime, (lifetime) => Day.fromDateTime(DateTime.makeUnsafe(creation + lifetime))),
   ),
+  maybeCategory,
 }))
 
 /** The `n`th id the storage gives, from 1: a row's id. For tests whose ids must meet. */

@@ -53,4 +53,10 @@ export const migrations = {
       }),
     )
   }),
+  // A product's category is its text (`docs/product-category.md`), NULL for none. The rows stored before have none.
+  '0000002_add_product_category': Effect.gen(function*() {
+    const sql = yield* Sql.SqlClient.SqlClient
+    const product = ProductSchema
+    yield* sql`ALTER TABLE ${sql(product.table)} ADD COLUMN ${sql(product.columns.category)} TEXT`
+  }),
 }

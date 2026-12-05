@@ -505,9 +505,16 @@ describe('the model', () => {
     const now = DateTime.makeZonedUnsafe('2026-10-28T12:00:00Z', { timeZone: 'Europe/Rome' })
     const day = Schema.decodeSync(Day.Schema)
     const milk = Opt.getOrThrow(
-      Product.make({ name: 'Milk', creationDate, maybeExpirationDate: Opt.some(day('2026-11-05')) }),
+      Product.make({
+        name: 'Milk',
+        creationDate,
+        maybeExpirationDate: Opt.some(day('2026-11-05')),
+        maybeCategory: Opt.none(),
+      }),
     )
-    const everlasting = Opt.getOrThrow(Product.make({ name: 'Salt', creationDate, maybeExpirationDate: Opt.none() }))
+    const everlasting = Opt.getOrThrow(
+      Product.make({ name: 'Salt', creationDate, maybeExpirationDate: Opt.none(), maybeCategory: Opt.none() }),
+    )
     /** The page on `original`, its name and its date as given, the date read in `DMY`. */
     const opened = (
       { original = milk, name = original.name, date = { _tag: 'Kept' } }: Readonly<{

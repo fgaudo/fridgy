@@ -85,7 +85,8 @@ const describedOf = (s: Whole) => {
   return Opt.flatMap(maybeExpiration, (maybeExpirationDate) =>
     Opt.flatMap(
       s.own.maybeNow,
-      (creationDate) => Product.make({ name: s.own.name, creationDate, maybeExpirationDate }),
+      (creationDate) =>
+        Product.make({ name: s.own.name, creationDate, maybeExpirationDate, maybeCategory: Opt.none() }),
     ))
 }
 

@@ -11,11 +11,16 @@ import * as Integer from '#libs/numbers/integer.ts'
 import { ProductExpirationSchema, ProductSchema } from './schema.ts'
 
 /**
- * Stores a row that no write of the app makes, its creation date and its expiration being any text, answering
- * with its id. `None` stores no expiration.
+ * Stores a row that no write of the app makes, its creation date, its expiration and its category being any text,
+ * answering with its id. `None` stores no expiration, and no category.
  */
 export const insertRow = Effect.fnUntraced(function*(
-  row: Readonly<{ name: string; creationDate: string; maybeExpirationDate: Opt.Option<string> }>,
+  row: Readonly<{
+    name: string
+    creationDate: string
+    maybeExpirationDate: Opt.Option<string>
+    maybeCategory: Opt.Option<string>
+  }>,
 ) {
   const sql = yield* SqlClient.SqlClient
   const { table: productTable, columns: product } = ProductSchema
@@ -25,8 +30,8 @@ export const insertRow = Effect.fnUntraced(function*(
     Result: Schema.Struct({ id: Integer.Schema }),
     execute: () =>
       sql`
-        INSERT INTO ${sql(productTable)} (${sql(product.name)}, ${sql(product.creationDate)})
-        VALUES (${row.name}, ${row.creationDate})
+        INSERT INTO ${sql(productTable)} (${sql(product.name)}, ${sql(product.creationDate)}, ${sql(product.category)})
+        VALUES (${row.name}, ${row.creationDate}, ${Opt.getOrNull(row.maybeCategory)})
         RETURNING ${sql(product.id)} AS id
       `,
   })().pipe(Effect.orDie)

@@ -46,7 +46,8 @@ const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<P
     (maybeExpirationDate) =>
       Opt.flatMap(
         state.maybeNow,
-        (creationDate) => Product.make({ name: state.name, creationDate, maybeExpirationDate }),
+        (creationDate) =>
+          Product.make({ name: state.name, creationDate, maybeExpirationDate, maybeCategory: Opt.none() }),
       ),
   )
 

@@ -8,6 +8,7 @@ import * as Day from '#libs/dates/day.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
 import * as UnitInterval from '#libs/numbers/unit-interval.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
+import * as Category from './category.ts'
 
 /** A product that follows every rule of a product: only `make`, `edit` and `fromSnapshot` can make one. */
 export type Product = Brand.Branded<
@@ -15,6 +16,7 @@ export type Product = Brand.Branded<
     name: NormalizedString.NormalizedString
     creationDate: DateTime.Utc
     maybeExpirationDate: Opt.Option<Day.Day>
+    maybeCategory: Opt.Option<Category.Category>
   }>,
   'Product'
 >
@@ -45,6 +47,7 @@ export type Snapshot = Brand.Branded<
     name: string
     creationDate: DateTime.Utc
     maybeExpirationDate: Opt.Option<Day.Day>
+    maybeCategory: Opt.Option<Category.Category>
   }>,
   'ProductSnapshot'
 >
@@ -53,12 +56,14 @@ const _Snapshot = Brand.nominal<Snapshot>()
 
 /**
  * A product as a storage reads it back: each field is `None` when what is stored cannot be read. The expiration
- * read is itself an `Option`: `Some(None)` is a product that never expires.
+ * read is itself an `Option`: `Some(None)` is a product that never expires. The category is the text stored, `None`
+ * when there is none or it is not text: the storage does not know what it means.
  */
 export type UnvalidatedSnapshot = Readonly<{
   maybeName: Opt.Option<string>
   maybeCreationDate: Opt.Option<DateTime.Utc>
   maybeExpirationDate: Opt.Option<Opt.Option<Day.Day>>
+  maybeCategory: Opt.Option<string>
 }>
 
 /** A product's name, from what the user typed: normalized, and never blank. */
@@ -85,6 +90,7 @@ export const make = (
     name: string
     creationDate: DateTime.Zoned
     maybeExpirationDate: Opt.Option<Day.Day>
+    maybeCategory: Opt.Option<Category.Category>
   }>,
 ): Opt.Option<Product> =>
   Opt.gen(function*() {
@@ -93,7 +99,12 @@ export const make = (
       return yield* Opt.none()
     }
     const creationDate = DateTime.toUtc(input.creationDate)
-    return _Product({ name, creationDate, maybeExpirationDate: input.maybeExpirationDate })
+    return _Product({
+      name,
+      creationDate,
+      maybeExpirationDate: input.maybeExpirationDate,
+      maybeCategory: input.maybeCategory,
+    })
   })
 
 /**
@@ -110,7 +121,10 @@ export const canBeEditedToExpireOn = (
     || Opt.exists(product.maybeExpirationDate, (date) => Order.isGreaterThanOrEqualTo(Day.Order)(expirationDate, date))
 }
 
-/** `product` with the name and the expiration edited in `zone`; `None` when they break a rule of a product. */
+/**
+ * `product` with the name and the expiration edited in `zone`; `None` when they break a rule of a product. The
+ * category is kept: only a scan gives one.
+ */
 export const edit = (
   product: Product,
   input: Readonly<{ name: string; maybeExpirationDate: Opt.Option<Day.Day> }>,
@@ -121,14 +135,20 @@ export const edit = (
     if (Opt.exists(input.maybeExpirationDate, (date) => !canBeEditedToExpireOn(product, zone)(date))) {
       return yield* Opt.none()
     }
-    return _Product({ name, creationDate: product.creationDate, maybeExpirationDate: input.maybeExpirationDate })
+    return _Product({
+      name,
+      creationDate: product.creationDate,
+      maybeExpirationDate: input.maybeExpirationDate,
+      maybeCategory: product.maybeCategory,
+    })
   })
 
 /**
  * A stored product, as a storage gives it back. More forgiving than `make`: a name that is no longer valid
  * is replaced, so that the product can still be shown and deleted. An expiration that cannot be read is no
  * product, never one that never expires. The expiration is not checked against the creation: the creation's day
- * depends on the zone the product was created in.
+ * depends on the zone the product was created in. A text that is no category, written by a later version or
+ * damaged, is no category: it never hides the product.
  */
 export const fromSnapshot = (p: UnvalidatedSnapshot): Opt.Option<Product> =>
   Opt.gen(function*() {
@@ -143,11 +163,12 @@ export const fromSnapshot = (p: UnvalidatedSnapshot): Opt.Option<Product> =>
       p.maybeCreationDate,
       p.maybeExpirationDate,
     ])
-    return _Product({ creationDate, maybeExpirationDate, name })
+    const maybeCategory = Opt.flatMap(p.maybeCategory, Category.fromText)
+    return _Product({ creationDate, maybeExpirationDate, name, maybeCategory })
   })
 
-export const toSnapshot = ({ name, creationDate, maybeExpirationDate }: Product): Snapshot =>
-  _Snapshot({ name, creationDate, maybeExpirationDate })
+export const toSnapshot = ({ name, creationDate, maybeExpirationDate, maybeCategory }: Product): Snapshot =>
+  _Snapshot({ name, creationDate, maybeExpirationDate, maybeCategory })
 
 export const maybeExpiration = ({ creationDate, maybeExpirationDate }: Product): Opt.Option<Expiration> =>
   Opt.map(maybeExpirationDate, (expirationDate) => _Expiration({ creationDate, expirationDate }))

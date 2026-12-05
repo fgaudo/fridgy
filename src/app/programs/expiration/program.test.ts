@@ -651,7 +651,12 @@ describe('the model', () => {
     const now = DateTime.makeZonedUnsafe('2026-10-28T12:00:00Z', { timeZone: 'Europe/Rome' })
     const day = Schema.decodeSync(Day.Schema)
     const milk = Opt.getOrThrow(
-      Product.make({ name: 'Milk', creationDate, maybeExpirationDate: Opt.some(day('2026-11-05')) }),
+      Product.make({
+        name: 'Milk',
+        creationDate,
+        maybeExpirationDate: Opt.some(day('2026-11-05')),
+        maybeCategory: Opt.none(),
+      }),
     )
     const opened: State = {
       maybeStored: Opt.some(milk),

@@ -10,6 +10,7 @@ import * as Day from '#libs/dates/day.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
+import * as CategoryArbitrary from './category.test_arbitrary.ts'
 import * as ProductArbitrary from './product.test_arbitrary.ts'
 import * as Product from './product.ts'
 
@@ -38,10 +39,11 @@ const readBack = (snapshot: Product.Snapshot): Product.UnvalidatedSnapshot => ({
   maybeName: Opt.some(snapshot.name),
   maybeCreationDate: Opt.some(snapshot.creationDate),
   maybeExpirationDate: Opt.some(snapshot.maybeExpirationDate),
+  maybeCategory: snapshot.maybeCategory,
 })
 
 describe('Product snapshots', () => {
-  test('a stored product reads back as the same product', () => {
+  test('a stored product reads back as the same product, its category included', () => {
     fc.assert(
       fc.property(product, (p) => Equal.equals(Product.fromSnapshot(readBack(Product.toSnapshot(p))), Opt.some(p))),
     )
@@ -51,7 +53,8 @@ describe('Product snapshots', () => {
     fc.assert(
       fc.property(
         product,
-        (p) => Object.keys(Product.toSnapshot(p)).sort().join() === 'creationDate,maybeExpirationDate,name',
+        (p) =>
+          Object.keys(Product.toSnapshot(p)).sort().join() === 'creationDate,maybeCategory,maybeExpirationDate,name',
       ),
     )
   })
@@ -74,6 +77,17 @@ describe('Product snapshots', () => {
     )
   })
 
+  // A later version may know more categories, and stored data may be damaged: the product is still shown.
+  test('a stored text that is no category gives the product without a category, as it would be without the text', () => {
+    fc.assert(
+      fc.property(validInput, CategoryArbitrary.otherText, (input, text) => {
+        const read = Product.fromSnapshot({ ...input, maybeCategory: Opt.some(text) })
+        return Opt.exists(read, (p) => Opt.isNone(p.maybeCategory))
+          && Equal.equals(read, Product.fromSnapshot({ ...input, maybeCategory: Opt.none() }))
+      }),
+    )
+  })
+
   test('a stored product whose expiration cannot be read is no product', () => {
     fc.assert(
       fc.property(
@@ -85,7 +99,12 @@ describe('Product snapshots', () => {
 })
 
 describe('New products', () => {
-  const input = fc.record({ name: fc.string(), creationDate: zoned, maybeExpirationDate: maybe(anyDay) })
+  const input = fc.record({
+    name: fc.string(),
+    creationDate: zoned,
+    maybeExpirationDate: maybe(anyDay),
+    maybeCategory: maybe(CategoryArbitrary.arbitrary),
+  })
 
   test('a new product is made exactly from a name and an expiration not on a day before its creation, in its zone', () => {
     fc.assert(fc.property(input, (i) =>
@@ -98,30 +117,41 @@ describe('New products', () => {
       )))
   })
 
-  test('a new product has the normalized name, and reads back as itself once stored', () => {
+  test('a new product has the normalized name and the category given, and reads back as itself once stored', () => {
     fc.assert(fc.property(input, (i) =>
       Opt.match(Product.make(i), {
         onNone: () => true,
         onSome: (p) =>
           Opt.contains(NormalizedString.fromString(i.name), p.name)
+          && Equal.equals(p.maybeCategory, i.maybeCategory)
           && Equal.equals(Product.fromSnapshot(readBack(Product.toSnapshot(p))), Opt.some(p)),
       })))
   })
 
   test('a blank name is not a name, although a stored one is replaced', () => {
     const creationDate = inUtc(0)
-    expect(Opt.isNone(Product.make({ name: ' \t ', creationDate, maybeExpirationDate: Opt.none() }))).toBe(true)
+    expect(
+      Opt.isNone(
+        Product.make({ name: ' \t ', creationDate, maybeExpirationDate: Opt.none(), maybeCategory: Opt.none() }),
+      ),
+    ).toBe(true)
     expect(Opt.isSome(Product.fromSnapshot({
       maybeName: Opt.some(' \t '),
       maybeCreationDate: Opt.some(DateTime.toUtc(creationDate)),
       maybeExpirationDate: Opt.some(Opt.none()),
+      maybeCategory: Opt.none(),
     }))).toBe(true)
   })
 
   // In UTC, it is already October 31 in New York at 20:30, and still October 29 in Tokyo at 08:30.
   test('a product may expire today in the zone it is created in, far from UTC either way', () => {
     const makeAt = (creationDate: DateTime.Zoned, expiration: string) =>
-      Product.make({ name: 'Milk', creationDate, maybeExpirationDate: Opt.some(day(expiration)) })
+      Product.make({
+        name: 'Milk',
+        creationDate,
+        maybeExpirationDate: Opt.some(day(expiration)),
+        maybeCategory: Opt.none(),
+      })
     expect(Opt.isSome(makeAt(onOctober30('America/New_York', 20, 30), '2026-10-30'))).toBe(true)
     expect(Opt.isNone(makeAt(onOctober30('America/New_York', 20, 30), '2026-10-29'))).toBe(true)
     expect(Opt.isSome(makeAt(onOctober30('Asia/Tokyo', 8, 30), '2026-10-30'))).toBe(true)
@@ -146,6 +176,22 @@ describe('Edited products', () => {
               Equal.equals(edited.creationDate, p.creationDate)
               && Opt.contains(NormalizedString.fromString(name), edited.name)
               && Equal.equals(edited.maybeExpirationDate, maybeExpirationDate),
+          }),
+      ),
+    )
+  })
+
+  test('an edit never changes the category', () => {
+    fc.assert(
+      fc.property(
+        product,
+        fc.string(),
+        maybe(anyDay),
+        zone,
+        (p, name, maybeExpirationDate, zone) =>
+          Opt.match(Product.edit(p, { name, maybeExpirationDate }, zone), {
+            onNone: () => true,
+            onSome: (edited) => Equal.equals(edited.maybeCategory, p.maybeCategory),
           }),
       ),
     )
@@ -237,6 +283,7 @@ describe('Product expiration', () => {
       name: 'Milk',
       creationDate: inUtc(0),
       maybeExpirationDate: Opt.some(day('1970-01-03')),
+      maybeCategory: Opt.none(),
     }))))
     const daysAt = (ms: number) => daysOf(inUtc(ms), expiration)
     expect(daysAt(0)).toBe('2 until')
@@ -257,6 +304,7 @@ describe('Product expiration', () => {
       name: 'Milk',
       creationDate: creation,
       maybeExpirationDate: Opt.some(day('1970-01-02')),
+      maybeCategory: Opt.none(),
     }))))
     const freshnessAt = (ms: number): number => Product.freshness(inUtc(ms))(expiration)
     expect(freshnessAt(0)).toBe(1)
@@ -275,6 +323,7 @@ describe('Product expiration', () => {
         maybeName: Opt.some('Milk'),
         maybeCreationDate: Opt.some(DateTime.makeUnsafe('2026-10-01T00:00:00Z')),
         maybeExpirationDate: Opt.some(Opt.some(day(date))),
+        maybeCategory: Opt.none(),
       }))))
     const statusAt = (now: DateTime.Zoned, date: string) => daysOf(now, expiringOn(date))
     expect(statusAt(onOctober30('America/New_York', 20, 30), '2026-10-30')).toBe('0 until')

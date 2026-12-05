@@ -77,6 +77,7 @@ export const check = Effect.fn('StorageCheck')(function*(within: Duration.Input)
     name: 'Storage check',
     creationDate,
     maybeExpirationDate: Opt.some(Day.addDays(Day.fromDateTime(creationDate), 3)),
+    maybeCategory: Opt.some('dairy'),
   })
   if (Opt.isNone(made)) return yield* Effect.die('The check makes a product that breaks a rule of a product')
   const product = made.value

@@ -9,41 +9,17 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The five steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
+The four steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
 2026: read it first. It holds the decisions, the tables and the facts checked. A step says here only what to build
 of it and how to tell that it is done. Where a step finds the design wrong, it corrects the document, and says so in
 its commit.
-
-### A product's category, in the domain and the store
-
-**Model and effort.** Opus 5.5, `high`: the domain's invariants, and a migration.
-
-**Depends on** no other step.
-
-**Why.** The design's decisions 2 and 6, and "The data". Nothing a user sees changes yet.
-
-**How.**
-
-- The domain: a category, one of the eight texts of the design's table, with its test arbitrary. `Product` gains
-  `maybeCategory`. `make` takes it, `edit` keeps it, `toSnapshot` carries it. `UnvalidatedSnapshot` has the stored
-  text, none when there is none or it is not text. `fromSnapshot` reads a text that is no category as no category:
-  the product stays valid.
-- The store: the column `category` on `product`, text, `NULL` for none, in `schema.ts` and in a new migration,
-  `0000002_…`. The list reads it, `insertAll` and `update` write it.
-- Every caller of `Product.make` passes no category for now.
-- `bun run fill-storage` gives its products a category in turn, the eight and none, so that the last step has rows
-  to look at.
-
-**Done when** the domain's tests hold these as properties: a product's snapshot, read back, is the same product,
-category included; a stored text that is no category gives the product without one; `edit` never changes the
-category. The store's test writes and reads a category and its absence. `bun run storage-check` passes on the
-emulator, as `docs/testing.md` asks after a change of the migrations.
 
 ### The category from Open Food Facts
 
 **Model and effort.** Opus 5.5, `high`: a decoding that must never fail the name, and the cache's migration.
 
-**Depends on** "A product's category, in the domain and the store".
+**Depends on** no other step. A product already has `maybeCategory` (`src/domain/category.ts`), stored in the
+column `category`, from the migration `0000002_add_product_category`.
 
 **Why.** The design's decisions 5 and 6, "From Open Food Facts' tags to a category" and "The data".
 
@@ -127,8 +103,8 @@ screen at 100% and at 200%, a barcode scanned shows its icon in the field, and T
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** "A product's category, in the domain and the store", for the rows of `fill-storage`, and on "The
-category on the pages that add and edit a product", for the font and the icon's component.
+**Depends on** "The category on the pages that add and edit a product", for the font and the icon's component.
+`bun run fill-storage` already gives each product the category of its food, every category and none among them.
 
 **Why.** The design's decisions 8 and 9, and "Home's row".
 

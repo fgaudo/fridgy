@@ -12,6 +12,7 @@ import * as Process from 'effect/process'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import * as Woff2 from 'wawoff2'
+import type * as Category from '#domain/category.ts'
 import { Entries } from '#infrastructure/licenses/licenses.ts'
 import * as StorageCheck from '#infrastructure/storage/check.ts'
 import { ProductExpirationSchema, ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
@@ -345,38 +346,40 @@ const failingStorageCommand = Cli.Command.make(
   }),
 )
 
-const foods = [
-  'Milk',
-  'Greek yogurt',
-  'Butter',
-  'Parmigiano Reggiano',
-  'Eggs',
-  'Mozzarella di bufala',
-  'Ham',
-  'Smoked salmon',
-  'Spinach',
-  'Cherry tomatoes',
-  'Orange juice',
-  'Chicken breast',
-  'Ricotta',
-  'Pesto alla genovese',
-  'Carrots',
-  'Mascarpone',
-  'Tofu',
-  'Strawberries',
-  'Hummus',
-  'Minced beef',
-] as const
+// Each category, and none, at least once.
+const foods: ReadonlyArray<readonly [string, Category.Category | null]> = [
+  ['Milk', 'dairy'],
+  ['Greek yogurt', 'dairy'],
+  ['Butter', 'dairy'],
+  ['Parmigiano Reggiano', 'dairy'],
+  ['Eggs', 'dairy'],
+  ['Mozzarella di bufala', 'dairy'],
+  ['Ham', 'meat'],
+  ['Smoked salmon', 'fish'],
+  ['Spinach', 'produce'],
+  ['Cherry tomatoes', 'produce'],
+  ['Orange juice', 'drinks'],
+  ['Chicken breast', 'meat'],
+  ['Dark chocolate', 'snacks'],
+  ['Pesto alla genovese', null],
+  ['Carrots', 'produce'],
+  ['Sourdough bread', 'grains'],
+  ['Tofu', null],
+  ['Strawberries', 'produce'],
+  ['Lasagne', 'meals'],
+  ['Minced beef', 'meat'],
+]
 
 /**
- * The `index`th of the products that fill the storage: names of every length, and a day from five days ago to two
- * months ahead, none on every seventh.
+ * The `index`th of the products that fill the storage: names of every length, the category of the food or none,
+ * and a day from five days ago to two months ahead, none on every seventh.
  */
 const fillerProduct = (index: number, today: Day.Day) => {
   const round = Math.floor(index / foods.length)
-  const food = foods[index % foods.length] ?? 'Food'
+  const [food, category] = foods[index % foods.length] ?? ['Food', null]
   return {
     name: round === 0 ? food : `${food} ${round + 1}`,
+    category,
     maybeDay: index % 7 === 6 ? Opt.none() : Opt.some(Day.addDays(today, ((index * 17) % 66) - 5)),
   }
 }
@@ -398,7 +401,8 @@ const fillStorageCommand = Cli.Command.make(
     const expiration = ProductExpirationSchema
     yield* editDeviceDatabase('fill-storage', (db) => {
       const insertProduct = db.prepare(
-        `INSERT INTO ${product.table}(${product.columns.name}, ${product.columns.creationDate}) VALUES (?, ?)`,
+        `INSERT INTO ${product.table}(${product.columns.name}, ${product.columns.creationDate}, ${product.columns.category})
+        VALUES (?, ?, ?)`,
       )
       const insertExpiration = db.prepare(
         `INSERT INTO ${expiration.table}(${expiration.columns.productId}, ${expiration.columns.date}) VALUES (?, ?)`,
@@ -407,8 +411,8 @@ const fillStorageCommand = Cli.Command.make(
         // The trigger deletes the expirations with them.
         db.run(`DELETE FROM ${product.table}`)
         for (let index = 0; index < count; index++) {
-          const { name, maybeDay } = fillerProduct(index, today)
-          const { lastInsertRowid } = insertProduct.run(name, created)
+          const { name, category, maybeDay } = fillerProduct(index, today)
+          const { lastInsertRowid } = insertProduct.run(name, created, category)
           if (Opt.isSome(maybeDay)) insertExpiration.run(lastInsertRowid, maybeDay.value)
         }
       })()

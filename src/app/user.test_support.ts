@@ -138,12 +138,13 @@ export const hearOrder = Effect.fnUntraced(function*(user: User, order: DateOrde
 /** `product`, as the storage sends it, under the `n`th id. */
 export const stored = (
   n: number,
-  { name, creationDate, maybeExpirationDate }: Product.Product,
+  { name, creationDate, maybeExpirationDate, maybeCategory }: Product.Product,
 ): StoredProduct => ({
   id: nthId(n),
   maybeName: Opt.some(name),
   maybeCreationDate: Opt.some(creationDate),
   maybeExpirationDate: Opt.some(maybeExpirationDate),
+  maybeCategory,
 })
 
 /** `products`, in this order, as the storage sends them to Home's list. */

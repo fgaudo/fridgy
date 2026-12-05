@@ -9,9 +9,11 @@ import * as Order from 'effect/Order'
 import * as Queue from 'effect/Queue'
 import * as Result from 'effect/Result'
 import * as fc from 'fast-check'
+import * as CategoryArbitrary from '#domain/category.test_arbitrary.ts'
 import * as ProductArbitrary from '#domain/product.test_arbitrary.ts'
 import * as Product from '#domain/product.ts'
 import * as Day from '#libs/dates/day.ts'
+import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { checkOnFreshLayer } from '#libs/testing/fresh-layer.test_support.ts'
 import { insertRow, refuseWritesOf } from './products.test_support.ts'
 import { ProductStore, type StoredProduct } from './products.ts'
@@ -87,6 +89,10 @@ const expiring = ProductArbitrary.arbitrary.filter((product) => Opt.isSome(produ
 
 const everlasting = ProductArbitrary.arbitrary.filter((product) => Opt.isNone(product.maybeExpirationDate))
 
+const withCategory = ProductArbitrary.arbitrary.filter((product) => Opt.isSome(product.maybeCategory))
+
+const withoutCategory = ProductArbitrary.arbitrary.filter((product) => Opt.isNone(product.maybeCategory))
+
 describe('the list', () => {
   test('shows a written product as itself, under the id it was given', () =>
     checkOnFreshLayer(
@@ -134,8 +140,13 @@ describe('the list', () => {
       Effect.fnUntraced(function*(products) {
         const ids = yield* Effect.forEach(products, add)
         const unreadable = yield* Effect.forEach([
-          { name: 'Milk', creationDate: 'not a date', maybeExpirationDate: Opt.none() },
-          { name: 'Eggs', creationDate: '2026-11-26T10:00:00.000Z', maybeExpirationDate: Opt.some('not a day') },
+          { name: 'Milk', creationDate: 'not a date', maybeExpirationDate: Opt.none(), maybeCategory: Opt.none() },
+          {
+            name: 'Eggs',
+            creationDate: '2026-11-26T10:00:00.000Z',
+            maybeExpirationDate: Opt.some('not a day'),
+            maybeCategory: Opt.none(),
+          },
         ], (row) => Effect.map(insertRow(row), (id) => ({ id, name: row.name })))
         const listed = yield* list
         return listed.length === products.length + unreadable.length
@@ -151,6 +162,22 @@ describe('the list', () => {
           && products.every((product, index) =>
             Opt.exists(Arr.get(ids, index).pipe(Opt.flatMap((id) => withId(listed, id))), isProductOf(product))
           )
+      }),
+    ))
+
+  // The store does not know what a category means: a text no version of the app wrote reaches the domain as it is.
+  test('shows a stored category as its text, whatever the text, and its absence as none', () =>
+    checkOnFreshLayer(
+      layer,
+      maybe(fc.oneof(CategoryArbitrary.arbitrary, CategoryArbitrary.otherText)),
+      Effect.fnUntraced(function*(maybeCategory) {
+        const id = yield* insertRow({
+          name: 'Milk',
+          creationDate: '2026-11-26T10:00:00.000Z',
+          maybeExpirationDate: Opt.none(),
+          maybeCategory,
+        })
+        return Opt.exists(withId(yield* list, id), (stored) => Equal.equals(stored.maybeCategory, maybeCategory))
       }),
     ))
 
@@ -318,6 +345,23 @@ describe('update', () => {
         yield* update(id, first)
         const isRemoved = yield* readsBackAs(id, first)
         return isAdded && isChanged && isRemoved && (yield* list).length === 1
+      }),
+    ))
+
+  // The list reads the category from the product's own row: one not written, or not cleared, would show.
+  test('adds, changes and removes the category with the product', () =>
+    checkOnFreshLayer(
+      layer,
+      fc.tuple(withoutCategory, withCategory, withCategory),
+      Effect.fnUntraced(function*([first, added, changed]) {
+        const id = yield* add(first)
+        yield* update(id, added)
+        const isAdded = yield* readsBackAs(id, added)
+        yield* update(id, changed)
+        const isChanged = yield* readsBackAs(id, changed)
+        yield* update(id, first)
+        const isRemoved = yield* readsBackAs(id, first)
+        return isAdded && isChanged && isRemoved
       }),
     ))
 
