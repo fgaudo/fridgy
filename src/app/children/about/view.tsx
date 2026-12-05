@@ -144,7 +144,7 @@ const intro = (model: Model, on: On): ReactElement => (
       {row('code', ['The source code is on ', link(on, model.links.source, 'GitHub'), '.'])}
       {/* The attribution Open Food Facts' licence asks for: the licenses below come from npm and cannot carry it. */}
       {row('barcode', [
-        'Product names from ',
+        'Product names and categories from ',
         link(on, model.links.openFoodFacts, 'Open Food Facts'),
         ', under the ',
         link(on, model.links.openDatabaseLicense, 'Open Database License'),

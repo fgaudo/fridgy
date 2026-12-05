@@ -1,21 +1,22 @@
 # Design: naming a scanned product from Open Food Facts
 
 The code is the page that adds products (`src/app/children/add-products/`, the lookup in `name.ts`, the scanner in
-`scanner.ts`), the lookup `src/infrastructure/product-lookup/`, the camera `src/infrastructure/barcode-camera/` with
-its native module, the client `src/infrastructure/open-food-facts/` and the cache
-`src/infrastructure/storage/barcodes.ts`. Read [`AGENTS.md`](../AGENTS.md), the `add-service` and `add-program`
-skills and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing them. The page's
-layout is [`add-products.md`](add-products.md), its motion [`motion.md`](motion.md). Every fact about the Open Food
-Facts API below was checked against the live server on 2026-10-27 with `curl`. Re-check what the code relies on
-(marked **verified**) before trusting it: the API may have moved.
+`scanner.ts`), the lookup `src/infrastructure/product-lookup/`, the camera `src/infrastructure/barcode-camera/` with its
+native module, the client `src/infrastructure/open-food-facts/` and the cache `src/infrastructure/storage/barcodes.ts`.
+The category a product's tags give is [`product-category.md`](product-category.md)'s. Read [`AGENTS.md`](../AGENTS.md),
+the `add-service` and `add-program` skills and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`,
+before changing them. The page's layout is [`add-products.md`](add-products.md), its motion [`motion.md`](motion.md).
+Every fact about the Open Food Facts API below was checked against the live server on 2026-10-27 with `curl`, and the
+request with its tags on 2026-12-05. Re-check what the code relies on (marked **verified**) before trusting it: the API
+may have moved.
 
 ## What it does
 
 A scanned barcode is looked up on Open Food Facts, and the answer is cached in the app's SQLite database. The name
-field, emptied by the scan, takes the product's name when the product is known. When it is unknown or the lookup
-fails, the field stays empty, for the user to type the name. Out of scope: product images, nutrition data,
-contributing products to Open Food Facts, looking up a typed barcode, a column linking a stored product to its
-barcode (see "Later").
+field, emptied by the scan, takes the product's name when the product is known, and the lookup answers its category too.
+When it is unknown or the lookup fails, the field stays empty, for the user to type the name. Out of scope: product
+images, nutrition data, contributing products to Open Food Facts, looking up a typed barcode, a column linking a stored
+product to its barcode (see "Later").
 
 ## Decisions
 
@@ -49,11 +50,11 @@ barcode (see "Later").
   function of `name.ts`): `Barilla` + `Spaghetti n.5` gives `Barilla Spaghetti n.5`; `Nutella` + `Nutella` gives
   `Nutella`; `Coca cola` + `Coca cola can` gives `Coca cola can`. The quantity is not used. The result goes through
   `Product.make` like a typed name: it is not assumed valid.
-- **The cache stores the raw fields** (name, brands, quantity, language), not the composed name, so that the
-  composition may change without refetching. A `found` row is served whatever its age, a `not_found` row for
-  `NOT_FOUND_DAYS` (7). A failure is never cached. A `found` row with a blank name, which no version writes, is a
-  miss. The cached name stays in the language of the lookup even if the device's language changes later: accepted,
-  the name is editable.
+- **The cache stores the raw fields** (name, brands, quantity, language, the two lists of tags), not the composed name
+  nor the category, so that the composition and the mapping may change without refetching. A `found` row is served
+  whatever its age, a `not_found` row for `NOT_FOUND_DAYS` (7). A failure is never cached. A `found` row with a blank
+  name, which no version writes, is a miss. The cached name stays in the language of the lookup even if the device's
+  language changes later: accepted, the name is editable.
 - **The cache's table is created by the first migration** (`0000001_create_db`). A change to it follows the
   migrations' rule (the `add-service` skill, "Migrations").
 - **Tracing headers are turned off by the client itself** (`HttpClient.TracerPropagationEnabled` provided around
@@ -81,7 +82,11 @@ Endpoint: `GET https://world.openfoodfacts.org/api/v2/product/<code>` with query
 - **A non-numeric code** (`/product/abc`) answers HTTP 200 with `"code":""` and no product: the client never sends
   one.
 - **`fields`** selects the keys of `product`. Without it a product is about 135 KB. With
-  `fields=product_name,product_name_it,brands,quantity` it is under 300 bytes. The client always sends `fields`.
+  `fields=product_name,product_name_it,brands,quantity,food_groups_tags,categories_tags` it was 350 to 650 bytes on
+  five products read on 2026-12-05; a product with twenty categories or more is near a kilobyte. The client always
+  sends `fields`.
+- **`food_groups_tags` and `categories_tags`** are arrays of texts, on every product read on 2026-12-05. What they
+  hold is [`product-category.md`](product-category.md)'s, "The Open Food Facts API, as verified".
 - **`lc` does not localize `product_name`**: with `lc=it`, `product_name` stays in the product's main language
   (`"lang":"en"`, `"product_name":"Spaghetti Nº5"`), and the Italian name is the separate key `product_name_it`.
   The client requests both `product_name_<lang>` and `product_name`, and prefers the first.
@@ -141,13 +146,13 @@ the page through the `links` service, as About's links do.
 - **The camera** offers the digits of an EAN-8 or an EAN-13 only. A UPC-A and a UPC-E arrive as the EAN-13 they
   stand for (see "Barcodes"). The program and the service never see anything else. The lookup's adapter still
   answers `None` to a barcode that is not digits, without a request, defensively.
-- **The service** `ProductLookup` is a one-off read, an `Effect`, not a `Source`. It answers `Some(found)` with
-  the name in the device's language when Open Food Facts has it, else in the main one, the first brand and
-  the product's page. It answers `None` when the product is unknown or has no name, and fails with
-  `ProductLookupError` when the answer cannot be had. The device's language is the first subtag of
-  `navigator.language` (`it-IT` → `it`), or of `Intl`'s locale where `navigator` has no `language`. React Native's
-  `navigator` has none (it holds only `product`), so on the phone the language is `Intl`'s. The client sends
-  English for anything that is not 2 or 3 lowercase letters.
+- **The service** `ProductLookup` is a one-off read, an `Effect`, not a `Source`. It answers `Some(found)` with the name
+  in the device's language when Open Food Facts has it, else in the main one, the first brand, the category its tags
+  give, if any, and the product's page. It answers `None` when the product is unknown or has no name, and fails with
+  `ProductLookupError` when the answer cannot be had. The device's language is the first subtag of `navigator.language`
+  (`it-IT` → `it`), or of `Intl`'s locale where `navigator` has no `language`. React Native's `navigator` has none (it
+  holds only `product`), so on the phone the language is `Intl`'s. The client sends English for anything that is not 2
+  or 3 lowercase letters.
 - **The adapter** (`product-lookup.open-food-facts.ts`) reads the cache under the normalized code first. A read
   failure is logged and treated as a miss. It asks the client only on a miss or a stale `not_found` row. It writes
   the answer back: a write failure is logged, and the answer returned anyway. It fails without writing when the
@@ -158,10 +163,13 @@ the page through the `links` service, as About's links do.
   or a 404. Any other status, a body that is not JSON (such as an HTML error page from a proxy), or one that is not
   the API's, is an `OpenFoodFactsError`. It builds `productUrl` on the configured base URL. It logs the request's
   code at `debug`, and a product found or not at `info`, never the whole body. Its `Product` carries every
-  non-blank brand in the server's order; the adapter takes the first.
-- **The cache** (`BarcodeCache`, the table `barcode_lookup`, one row per normalized code) stores the status, the
-  raw name, brands and quantity, the language the name was asked in, and when it was looked up. Nothing reacts to
-  the table.
+  non-blank brand in the server's order, of which the adapter takes the first, and the two lists of tags as they
+  came. A tag key missing, or one that is not a list of texts, is an empty list: the tags never fail the name. The
+  function from the tags to a category, `categoryOf`, is beside the client (`category.ts`), and the adapter calls it
+  on an answer as on a cached row.
+- **The cache** (`BarcodeCache`, the table `barcode_lookup`, one row per normalized code) stores the status, the raw
+  name, brands and quantity, the language the name was asked in, the two lists of tags as JSON arrays, and when it was
+  looked up. Nothing reacts to the table.
 
 ## Barcodes: what the scanner reports
 
@@ -197,10 +205,10 @@ The codes come as zxing-cpp gives them, which is what Open Food Facts reads:
 
 ## Attribution and privacy
 
-- The About page says `Product names from Open Food Facts, under the Open Database License.`, with "Open Food
-  Facts" linking to <https://openfoodfacts.org> and "Open Database License" to
-  <https://opendatacommons.org/licenses/odbl/1-0/>. The licenses list is generated from the packages and cannot
-  carry it.
+- The About page says `Product names and categories from Open Food Facts, under the Open Database License.`, with "Open
+  Food Facts" linking to <https://openfoodfacts.org> and "Open Database License" to
+  <https://opendatacommons.org/licenses/odbl/1-0/>. The licenses list is generated from the packages and cannot carry
+  it.
 - The supporting text `From Open Food Facts`, with the product's link, is the per-product attribution.
 - `README.md` and `PRIVACY.md` say that scanning sends the barcode, the phone's language and its IP address to Open
   Food Facts, and that nothing else leaves the phone.
@@ -209,8 +217,8 @@ The codes come as zxing-cpp gives them, which is what Open Food Facts reads:
 
 ## Verified, and not
 
-The client against the recorded answers, the adapter's cache rules under `TestClock`, the page and the root's
-scenarios are tested (`bun test`).
+The client against the recorded answers, the mapping of the tags to a category, the adapter's cache rules under
+`TestClock`, the page and the root's scenarios are tested (`bun test`).
 
 In the emulator on 2026-10-30 (API 37, the release build, the host's webcam as the back camera): the camera's
 permission is asked on the first opening of the scanner. A refusal shows `Camera not available. Type the name`.

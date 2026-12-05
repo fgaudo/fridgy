@@ -3,6 +3,7 @@ import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
+import { categoryOf } from '#infrastructure/open-food-facts/category.ts'
 import { languageOf, normalizeCode, OpenFoodFacts } from '#infrastructure/open-food-facts/open-food-facts.ts'
 import { BarcodeCache, type Row } from '#infrastructure/storage/barcodes.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
@@ -38,6 +39,10 @@ const cachedOf = (row: Row, now: DateTime.Utc): Cached => {
         maybeBrand: Opt.flatMap(
           row.maybeBrands,
           (brands) => Arr.head(Arr.getSomes(brands.split(',').map(NormalizedString.fromString))),
+        ),
+        maybeCategory: categoryOf(
+          Opt.getOrElse(row.maybeFoodGroups, () => []),
+          Opt.getOrElse(row.maybeCategories, () => []),
         ),
       }),
   )
@@ -77,6 +82,8 @@ export const layerOnClient = Layer.effect(
             maybeBrands: Opt.none(),
             maybeQuantity: Opt.none(),
             maybeLanguage: Opt.none(),
+            maybeFoodGroups: Opt.none(),
+            maybeCategories: Opt.none(),
             lookedUpAt: now,
           }),
           onSome: (product) => ({
@@ -86,13 +93,20 @@ export const layerOnClient = Layer.effect(
             maybeBrands: Arr.isReadonlyArrayNonEmpty(product.brands) ? Opt.some(product.brands.join(', ')) : Opt.none(),
             maybeQuantity: product.maybeQuantity,
             maybeLanguage: Opt.some(languageOf(lang)),
+            maybeFoodGroups: Opt.some(product.foodGroups),
+            maybeCategories: Opt.some(product.categories),
             lookedUpAt: now,
           }),
         })
         yield* cache.write(row).pipe(
           Effect.catch((error) => Effect.logWarning('Could not cache the product', error)),
         )
-        return Opt.map(maybeProduct, (product) => found({ name: product.name, maybeBrand: Arr.head(product.brands) }))
+        return Opt.map(maybeProduct, (product) =>
+          found({
+            name: product.name,
+            maybeBrand: Arr.head(product.brands),
+            maybeCategory: categoryOf(product.foodGroups, product.categories),
+          }))
       },
       Effect.withLogSpan('ProductLookup'),
     )

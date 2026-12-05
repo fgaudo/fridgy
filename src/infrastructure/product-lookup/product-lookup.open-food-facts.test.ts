@@ -10,6 +10,7 @@ import * as References from 'effect/References'
 import type * as Sql from 'effect/sql'
 import * as TestClock from 'effect/testing/TestClock'
 import * as fc from 'fast-check'
+import { categoryOf } from '#infrastructure/open-food-facts/category.ts'
 import {
   normalizeCode,
   OpenFoodFacts,
@@ -25,7 +26,14 @@ import { ProductLookup } from './product-lookup.ts'
 
 /** What the server answers for a code. */
 type Answer =
-  | Readonly<{ _tag: 'Known'; name: string; brands: ReadonlyArray<string>; maybeQuantity: Opt.Option<string> }>
+  | Readonly<{
+    _tag: 'Known'
+    name: string
+    brands: ReadonlyArray<string>
+    maybeQuantity: Opt.Option<string>
+    foodGroups: ReadonlyArray<string>
+    categories: ReadonlyArray<string>
+  }>
   | Readonly<{ _tag: 'Unknown' }>
   | Readonly<{ _tag: 'Unreachable' }>
 
@@ -48,11 +56,22 @@ const text = fc.array(fc.stringMatching(/^[A-Za-z0-9]{1,6}$/), { minLength: 1, m
   words.join(' ')
 )
 
+/** Tags as the server gives them: some that give a category, some that do not. */
+const tags = fc.array(
+  fc.oneof(
+    fc.constantFrom('en:milk-and-dairy-products', 'en:meat', 'en:beverages', 'en:dairies', 'en:snacks'),
+    fc.constantFrom('en:fish-meat-eggs', 'en:fats-and-sauces', 'en:fats', 'fr:pates-a-tartiner'),
+  ),
+  { maxLength: 4 },
+)
+
 const known = fc.record({
   _tag: fc.constant('Known' as const),
   name: text,
   brands: fc.array(text, { maxLength: 3 }),
   maybeQuantity: fc.option(text).map(Opt.fromNullishOr),
+  foodGroups: tags,
+  categories: tags,
 })
 
 const productUrl = (code: string) => `https://example.org/product/${code}`
@@ -85,6 +104,8 @@ const client = (server: Server) =>
                 name: normalized(answer.name),
                 brands: answer.brands.map(normalized),
                 maybeQuantity: Opt.map(answer.maybeQuantity, normalized),
+                foodGroups: answer.foodGroups,
+                categories: answer.categories,
               }),
           )),
     productUrl: server.productUrl,
@@ -117,6 +138,8 @@ const cacheBlankName = Effect.fnUntraced(function*(barcode: string) {
     maybeBrands: Opt.none(),
     maybeQuantity: Opt.none(),
     maybeLanguage: Opt.some('en'),
+    maybeFoodGroups: Opt.none(),
+    maybeCategories: Opt.none(),
     lookedUpAt: yield* DateTime.now,
   })
 })
@@ -154,7 +177,7 @@ describe('ProductLookup on Open Food Facts', () => {
 
   const lookup = (barcode: string) => ProductLookup.use(({ lookup }) => lookup(barcode))
 
-  test('a found product answers its name, its first brand and its page', () =>
+  test('a found product answers its name, its first brand, the category of its tags and its page', () =>
     check(fc.tuple(barcode, known), (code, server) =>
       Effect.gen(function*() {
         const answer = yield* Ref.get(server.script)
@@ -163,6 +186,7 @@ describe('ProductLookup on Open Food Facts', () => {
         return Opt.isSome(found)
           && found.value.name === answer.name
           && Equal.equals(found.value.maybeBrand, Opt.fromNullishOr(answer.brands[0]))
+          && Equal.equals(found.value.maybeCategory, categoryOf(answer.foodGroups, answer.categories))
           && found.value.url.startsWith(productUrl(''))
       })))
 
@@ -176,8 +200,8 @@ describe('ProductLookup on Open Food Facts', () => {
           const again = yield* Effect.orDie(lookup(code))
           const padded = yield* Effect.orDie(lookup(`0${code}`))
           return Opt.isSome(first)
-            && Opt.isSome(again) && again.value.name === first.value.name
-            && Opt.isSome(padded) && padded.value.name === first.value.name
+            && Equal.equals(again, first)
+            && Equal.equals(padded, first)
             && (yield* server.requests) === 1
         }),
     ))
@@ -237,6 +261,26 @@ describe('ProductLookup on Open Food Facts', () => {
           return Opt.isNone(answer) && (yield* server.requests) === 0 && !(yield* isCached(code))
         }),
     ))
+
+  test('a cached product answers the category of its cached tags, without a request', () =>
+    check(fc.tuple(barcode, known), (code, server) =>
+      Effect.gen(function*() {
+        yield* writeRow({
+          barcode: Opt.getOrThrow(normalizeCode(code)),
+          status: 'found',
+          maybeName: Opt.some('Le Beurre Tendre'),
+          maybeBrands: Opt.some('Elle & Vire'),
+          maybeQuantity: Opt.some('250 g'),
+          maybeLanguage: Opt.some('it'),
+          // Butter's tags: a fat to the food groups, a dairy to the categories.
+          maybeFoodGroups: Opt.some(['en:fats-and-sauces', 'en:fats']),
+          maybeCategories: Opt.some(['en:dairies', 'en:spreads', 'en:fats']),
+          lookedUpAt: yield* DateTime.now,
+        })
+        const found = yield* Effect.orDie(lookup(code))
+        return Opt.isSome(found) && Opt.contains(found.value.maybeCategory, 'dairy')
+          && (yield* server.requests) === 0
+      })))
 
   test('a cached product with a blank name is asked for again', () =>
     check(fc.tuple(barcode, known), (code, server) =>

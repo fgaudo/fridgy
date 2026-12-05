@@ -9,8 +9,9 @@ export const migrations = {
   // Both order as text. The trigger, not a cascade, deletes a product's expiration with it: SQLite enforces foreign
   // keys, and their actions, only on a connection that asked for them with a pragma, which the clients give no way
   // to do; the key is a declaration. A product's category is its text (`docs/product-category.md`), NULL for none.
-  // The lookup's cache keeps Open Food Facts' answer as it came (`name`, `brands` and `quantity` NULL unless
-  // `status` is 'found'), not the name the page composes from it, which may change without refetching.
+  // The lookup's cache keeps Open Food Facts' answer as it came (`name`, `brands`, `quantity`, `food_groups` and
+  // `categories` NULL unless `status` is 'found'), not the name the page composes from it nor the category the tags
+  // map to, which may change without refetching. The tags are JSON arrays of texts.
   '0000001_create_db': Effect.gen(function*() {
     const sql = yield* Sql.SqlClient.SqlClient
     yield* sql.withTransaction(
@@ -49,6 +50,8 @@ export const migrations = {
             ${sql(lookup.columns.brands)} TEXT,
             ${sql(lookup.columns.quantity)} TEXT,
             ${sql(lookup.columns.language)} TEXT,
+            ${sql(lookup.columns.foodGroups)} TEXT,
+            ${sql(lookup.columns.categories)} TEXT,
             ${sql(lookup.columns.lookedUpAt)} TEXT NOT NULL
           );
         `

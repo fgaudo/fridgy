@@ -36,6 +36,8 @@ export const BarcodeLookupSchema = {
     brands: 'brands',
     quantity: 'quantity',
     language: 'language',
+    foodGroups: 'food_groups',
+    categories: 'categories',
     lookedUpAt: 'looked_up_at',
   },
   table: 'barcode_lookup',

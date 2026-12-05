@@ -28,6 +28,10 @@ export type Product = Readonly<{
   brands: ReadonlyArray<NormalizedString.NormalizedString>
   /** As written on the package (`400 g e`, `355g`). */
   maybeQuantity: Opt.Option<NormalizedString.NormalizedString>
+  /** `food_groups_tags` as it came, the broad group first; empty when the server gave no list of texts. */
+  foodGroups: ReadonlyArray<string>
+  /** `categories_tags` as it came; empty when the server gave no list of texts. */
+  categories: ReadonlyArray<string>
 }>
 
 /**
@@ -62,18 +66,26 @@ const Fields = Schema.Struct({
 
 const decodeFields = Schema.decodeUnknownEffect(Fields)
 
+// The tags only give a category, which a product may lack. Whatever they are, they never fail the name.
+const decodeTags = (tags: unknown): ReadonlyArray<string> =>
+  Opt.getOrElse(Schema.decodeUnknownOption(Schema.Array(Schema.String))(tags), () => [])
+
 /** The first subtag of a language tag of 2 or 3 letters: it goes into the URL, so anything else is English. */
 export const languageOf = (language: string) => /^[a-z]{2,3}$/.test(language) ? language : 'en'
 
 const nonBlank = (maybe: string | undefined) => Opt.flatMap(Opt.fromNullishOr(maybe), NormalizedString.fromString)
 
-const productOf = (fields: typeof Fields.Type): Opt.Option<Product> =>
+const productOf = (
+  fields: typeof Fields.Type,
+  tags: Pick<Product, 'foodGroups' | 'categories'>,
+): Opt.Option<Product> =>
   Opt.map(
     Opt.orElse(nonBlank(fields.localName), () => nonBlank(fields.name)),
     (name) => ({
       name,
       brands: Arr.getSomes((fields.brands ?? '').split(',').map(NormalizedString.fromString)),
       maybeQuantity: nonBlank(fields.quantity),
+      ...tags,
     }),
   )
 
@@ -103,9 +115,9 @@ export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
             // How the API asks every app to identify itself: its name, its version and a contact, in the
             // `User-Agent` and in the query.
             HttpClientRequest.setHeader('User-Agent', USER_AGENT),
-            // `fields` keeps the answer under a kilobyte.
+            // `fields` keeps the answer near a kilobyte, where a whole product is 135.
             HttpClientRequest.setUrlParams({
-              fields: `product_name,product_name_${lang},brands,quantity`,
+              fields: `product_name,product_name_${lang},brands,quantity,food_groups_tags,categories_tags`,
               app_name: 'fridgy',
               app_version: version,
             }),
@@ -117,9 +129,19 @@ export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
             Effect.timeout(TIMEOUT),
           )
           const { status, product = {} } = answer
-          const { [`product_name_${lang}`]: localName, product_name: name, brands, quantity } = product
+          const {
+            [`product_name_${lang}`]: localName,
+            product_name: name,
+            brands,
+            quantity,
+            food_groups_tags: foodGroups,
+            categories_tags: categories,
+          } = product
           const maybeProduct = status === 1 && answer.product !== undefined
-            ? productOf(yield* decodeFields({ localName, name, brands, quantity }))
+            ? productOf(yield* decodeFields({ localName, name, brands, quantity }), {
+              foodGroups: decodeTags(foodGroups),
+              categories: decodeTags(categories),
+            })
             : Opt.none()
           yield* Effect.logInfo(Opt.isSome(maybeProduct) ? 'Found a product' : 'Found no product', code)
           return maybeProduct

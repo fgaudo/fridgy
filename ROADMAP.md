@@ -9,44 +9,17 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The four steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
+The three steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
 2026: read it first. It holds the decisions, the tables and the facts checked. A step says here only what to build
 of it and how to tell that it is done. Where a step finds the design wrong, it corrects the document, and says so in
 its commit.
-
-### The category from Open Food Facts
-
-**Model and effort.** Opus 5.5, `high`: a decoding that must never fail the name, and the cache's migration.
-
-**Depends on** no other step. A product already has `maybeCategory` (`src/domain/category.ts`), stored in the
-column `category` of the first migration.
-
-**Why.** The design's decisions 5 and 6, "From Open Food Facts' tags to a category" and "The data".
-
-**How.**
-
-- Check the facts of the design's "The Open Food Facts API, as verified" again with `curl` before relying on them,
-  and bring their date up.
-- The client asks for `food_groups_tags` and `categories_tags`. Its product carries both lists. A key missing, or
-  one that is not a list of texts, is an empty list: the name's decoding does not change.
-- The function from the two lists to a category, with the design's two tables, beside the client.
-- The cache: two columns for the lists, as JSON arrays, in the first migration, which no release holds yet (the
-  `add-service` skill, "Migrations"). A debug build that ran it before is cleared.
-- The lookup: `FoundProduct` gains `maybeCategory`, from a cached row as from an answer. The page that adds products
-  ignores it until its own step.
-- The About page's attribution says `Product names and categories from Open Food Facts`.
-- `docs/open-food-facts-lookup.md` tells the request, the cache and the answer as they now are.
-
-**Done when** the mapping's test has each row of the design's table of products: butter and eggs are `dairy`,
-crisps and ice cream `snacks`, ketchup and olive oil nothing. A property holds that whatever the two keys contain,
-the product's name comes as before. The client's test has an answer recorded from the live server with the two keys.
-The lookup's test reads a category from the cache without a request. `bun run storage-check` passes on the emulator.
 
 ### The daily check of Open Food Facts
 
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** "The category from Open Food Facts": the check runs the app's client and its mapping.
+**Depends on** no other step. The check runs the app's client, `OpenFoodFacts.fetchProduct`, whose `Product`
+carries the two lists of tags, and its mapping, `categoryOf` in `src/infrastructure/open-food-facts/category.ts`.
 
 **Why.** The design's decision 10 and "The daily check". The lookup of a name has run the same risk since it was
 written.
@@ -72,7 +45,8 @@ it is still to do if the step ends before.
 
 **Model and effort.** Opus 5.5, `high`: the page's state and its invariant, by the runtime's guide.
 
-**Depends on** "The category from Open Food Facts".
+**Depends on** no other step. The lookup answers the category already: `FoundProduct.maybeCategory`, which the
+page that adds products ignores until this step.
 
 **Why.** The design's decisions 3, 4 and 7, "The pages that add and edit a product" and "The icons".
 

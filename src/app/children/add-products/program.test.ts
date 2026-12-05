@@ -770,6 +770,7 @@ describe('the lookup', () => {
   const found = (name: string, maybeBrand: Opt.Option<string>): FoundProduct => ({
     name,
     maybeBrand,
+    maybeCategory: Opt.none(),
     url: `https://world.openfoodfacts.org/product/${code}`,
   })
 

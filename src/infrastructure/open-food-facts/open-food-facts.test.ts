@@ -15,15 +15,30 @@ import * as fc from 'fast-check'
 import { version } from '#package.json'
 import { normalizeCode, OpenFoodFacts, type OpenFoodFactsError, TIMEOUT } from './open-food-facts.ts'
 
-// The bodies the server answered on 2026-10-27, cut to the fields asked: an unknown product's with a 404.
+// The bodies the server answered to the fields asked: a product's on 2026-12-05, an unknown one's, with a 404, on
+// 2026-10-27.
 const found = {
   code: '8076800195057',
   product: {
-    brands: 'Barilla, Barilla Group',
+    brands: 'Barilla, BARILLA NORGE ASbarilla',
+    categories_tags: [
+      'en:plant-based-foods-and-beverages',
+      'en:plant-based-foods',
+      'en:cereals-and-potatoes',
+      'en:cereals-and-their-products',
+      'en:pastas-and-dumplings',
+      'en:pastas',
+      'en:cereal-pastas',
+      'en:durum-wheat-pasta',
+      'en:dry-pastas',
+      'en:spaghetti',
+      'en:durum-wheat-spaghetti',
+      'en:dry-durum-wheat-pasta',
+    ],
+    food_groups_tags: ['en:cereals-and-potatoes', 'en:cereals'],
     product_name: 'Spaghetti Nº5',
     product_name_it: 'Spaghetti n.5',
     quantity: '500 g',
-    lang: 'en',
   },
   status: 1,
   status_verbose: 'product found',
@@ -92,13 +107,39 @@ describe('normalizeCode', () => {
 })
 
 describe('OpenFoodFacts.fetchProduct', () => {
-  test('answers a found product in the language asked, with its brands and its quantity', async () => {
+  test('answers a found product in the language asked, with its brands, its quantity and its tags', async () => {
     const { exit } = await fetchWith(Effect.succeed(json(found)))
     expect(exit).toEqual(Exit.succeed(Opt.some({
       name: 'Spaghetti n.5',
-      brands: ['Barilla', 'Barilla Group'],
+      brands: ['Barilla', 'BARILLA NORGE ASbarilla'],
       maybeQuantity: Opt.some('500 g'),
+      foodGroups: found.product.food_groups_tags,
+      categories: found.product.categories_tags,
     })))
+  })
+
+  test('answers the name as without the tags, whatever the tags are, and lists of texts only as tags', async () => {
+    const tags = fc.option(fc.oneof(fc.array(fc.string()), fc.jsonValue()), { nil: undefined })
+    const { food_groups_tags: _, categories_tags: __, ...untagged } = found.product
+    const { exit: expected } = await fetchWith(Effect.succeed(json({ ...found, product: untagged })))
+    const listOf = (value: unknown) =>
+      Array.isArray(value) && value.every((tag) => typeof tag === 'string') ? value : []
+    await fc.assert(
+      fc.asyncProperty(tags, tags, async (food_groups_tags, categories_tags) => {
+        const { exit } = await fetchWith(
+          Effect.succeed(json({ ...found, product: { ...untagged, food_groups_tags, categories_tags } })),
+        )
+        expect(exit).toEqual(Exit.map(
+          expected,
+          Opt.map((product) => ({
+            ...(product as object),
+            foodGroups: listOf(food_groups_tags),
+            categories: listOf(categories_tags),
+          })),
+        ))
+      }),
+      { numRuns: 50 },
+    )
   })
 
   test('answers the main name when the product has none in the language asked, or a blank one', async () => {
@@ -108,8 +149,10 @@ describe('OpenFoodFacts.fetchProduct', () => {
       const { exit } = await fetchWith(Effect.succeed(json({ ...found, product })))
       expect(exit).toEqual(Exit.succeed(Opt.some({
         name: 'Spaghetti Nº5',
-        brands: ['Barilla', 'Barilla Group'],
+        brands: ['Barilla', 'BARILLA NORGE ASbarilla'],
         maybeQuantity: Opt.some('500 g'),
+        foodGroups: found.product.food_groups_tags,
+        categories: found.product.categories_tags,
       })))
     }
   })
@@ -118,7 +161,9 @@ describe('OpenFoodFacts.fetchProduct', () => {
     const { exit } = await fetchWith(
       Effect.succeed(json({ ...found, product: { product_name: 'Milk', brands: ' , ', quantity: '' } })),
     )
-    expect(exit).toEqual(Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none() })))
+    expect(exit).toEqual(
+      Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none(), foodGroups: [], categories: [] })),
+    )
   })
 
   test('answers None for a product without a name, missing or blank', async () => {
@@ -176,7 +221,7 @@ describe('OpenFoodFacts.fetchProduct', () => {
     expect(request.method).toBe('GET')
     expect(request.url).toBe('https://world.openfoodfacts.org/api/v2/product/8076800195057')
     expect(UrlParams.toRecord(request.urlParams)).toEqual({
-      fields: 'product_name,product_name_it,brands,quantity',
+      fields: 'product_name,product_name_it,brands,quantity,food_groups_tags,categories_tags',
       app_name: 'fridgy',
       app_version: version,
     })
@@ -188,7 +233,7 @@ describe('OpenFoodFacts.fetchProduct', () => {
   test('asks in English for a language that is not one', async () => {
     const { requests } = await fetchWith(Effect.succeed(json(found)), '8076800195057', 'it-IT')
     expect(requests.map(({ urlParams }) => UrlParams.getFirst(urlParams, 'fields'))).toEqual([
-      Opt.some('product_name,product_name_en,brands,quantity'),
+      Opt.some('product_name,product_name_en,brands,quantity,food_groups_tags,categories_tags'),
     ])
   })
 

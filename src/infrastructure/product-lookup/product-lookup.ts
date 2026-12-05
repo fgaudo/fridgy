@@ -2,6 +2,7 @@ import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import type * as Effect from 'effect/Effect'
 import type * as Opt from 'effect/Option'
+import type { Category } from '#domain/category.ts'
 
 /** The answer could not be had: the name stays as it was. */
 export class ProductLookupError extends Data.TaggedError('ProductLookupError')<{
@@ -14,6 +15,8 @@ export type FoundProduct = Readonly<{
   name: string
   /** The first of its brands, never blank. */
   maybeBrand: Opt.Option<string>
+  /** What Open Food Facts' tags say it is: none when they say nothing the app knows. */
+  maybeCategory: Opt.Option<Category>
   /** The product's page, for the attribution the licence asks for. */
   url: string
 }>

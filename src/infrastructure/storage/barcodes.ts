@@ -11,7 +11,9 @@ import { BarcodeLookupSchema } from './schema.ts'
 const nullable = <S extends Schema.Constraint>(schema: S) =>
   Schema.OptionFromNullishOr(schema, { onNoneEncoding: null })
 
-/** A cached answer: `maybeName`, `maybeBrands`, `maybeQuantity` and `maybeLanguage` are none unless found. */
+const tags = nullable(Schema.fromJsonString(Schema.Array(Schema.String)))
+
+/** A cached answer: every field but the barcode, the status and the date is none unless found. */
 export const Row = Schema.Struct({
   barcode: Schema.String,
   status: Schema.Literals(['found', 'not_found']),
@@ -19,6 +21,10 @@ export const Row = Schema.Struct({
   maybeBrands: nullable(Schema.String),
   maybeQuantity: nullable(Schema.String),
   maybeLanguage: nullable(Schema.String),
+  /** Open Food Facts' `food_groups_tags`, as it came. */
+  maybeFoodGroups: tags,
+  /** Open Food Facts' `categories_tags`, as it came. */
+  maybeCategories: tags,
   lookedUpAt: Schema.DateTimeUtcFromString,
 })
 
@@ -45,6 +51,8 @@ export class BarcodeCache extends Context.Service<BarcodeCache>()(
               ${sql(columns.brands)} AS maybeBrands,
               ${sql(columns.quantity)} AS maybeQuantity,
               ${sql(columns.language)} AS maybeLanguage,
+              ${sql(columns.foodGroups)} AS maybeFoodGroups,
+              ${sql(columns.categories)} AS maybeCategories,
               ${sql(columns.lookedUpAt)} AS lookedUpAt
             FROM ${sql(table)}
             WHERE ${sql(columns.barcode)} = ${barcode}
@@ -56,10 +64,12 @@ export class BarcodeCache extends Context.Service<BarcodeCache>()(
         yield* sql`
           INSERT INTO ${sql(table)} (
             ${sql(columns.barcode)}, ${sql(columns.status)}, ${sql(columns.name)}, ${sql(columns.brands)},
-            ${sql(columns.quantity)}, ${sql(columns.language)}, ${sql(columns.lookedUpAt)}
+            ${sql(columns.quantity)}, ${sql(columns.language)}, ${sql(columns.foodGroups)},
+            ${sql(columns.categories)}, ${sql(columns.lookedUpAt)}
           ) VALUES (
             ${encoded.barcode}, ${encoded.status}, ${encoded.maybeName}, ${encoded.maybeBrands},
-            ${encoded.maybeQuantity}, ${encoded.maybeLanguage}, ${encoded.lookedUpAt}
+            ${encoded.maybeQuantity}, ${encoded.maybeLanguage}, ${encoded.maybeFoodGroups},
+            ${encoded.maybeCategories}, ${encoded.lookedUpAt}
           )
           ON CONFLICT (${sql(columns.barcode)}) DO UPDATE SET
             ${sql(columns.status)} = excluded.${sql(columns.status)},
@@ -67,6 +77,8 @@ export class BarcodeCache extends Context.Service<BarcodeCache>()(
             ${sql(columns.brands)} = excluded.${sql(columns.brands)},
             ${sql(columns.quantity)} = excluded.${sql(columns.quantity)},
             ${sql(columns.language)} = excluded.${sql(columns.language)},
+            ${sql(columns.foodGroups)} = excluded.${sql(columns.foodGroups)},
+            ${sql(columns.categories)} = excluded.${sql(columns.categories)},
             ${sql(columns.lookedUpAt)} = excluded.${sql(columns.lookedUpAt)}
         `
       })
