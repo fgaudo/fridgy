@@ -13,7 +13,6 @@ type FlashListProps = Readonly<{
 mock.module('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   BackHandler: { addEventListener: () => ({ remove: () => {} }) },
-  codegenNativeCommands: () => ({}),
   codegenNativeComponent: (name: string) => name,
   PlatformColor: (resource: string) => resource,
   Pressable: 'Pressable',

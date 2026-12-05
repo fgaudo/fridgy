@@ -1,30 +1,7 @@
 import type * as Data from 'effect/Data'
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import {
-  View as Box,
-  type ColorValue,
-  codegenNativeCommands,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInputChangeEvent,
-  type TextInputInstance,
-  type TextInputProps,
-} from 'react-native'
+import { type ReactNode, useState } from 'react'
+import { View as Box, type ColorValue, StyleSheet, Text, TextInput, type TextInputProps } from 'react-native'
 import { color, shape, type } from '#styles'
-
-// The command React Native's own controlled field sends. A start and an end of -1 leave the selection as it is.
-const commands = codegenNativeCommands<
-  Readonly<{
-    setTextAndSelection: (
-      input: TextInputInstance,
-      mostRecentEventCount: number,
-      text: string,
-      start: number,
-      end: number,
-    ) => void
-  }>
->({ supportedCommands: ['setTextAndSelection'] })
 
 // The outline is drawn over the field, not as its border: its width grows when focused, and the text stays put.
 // Offsets count from the field's outer edge.
@@ -72,21 +49,10 @@ type Props = Readonly<{
 }>
 
 // It keeps its focus as the platform's field does: the focus is no state of the app (the `views` skill, "What is
-// drawn once"). It keeps its text too, and is told `value` only when it differs from what was typed (the `views`
-// skill, "Screen readers").
+// drawn once"). Its text is the model's: React Native writes it again at each key, which TalkBack hears as a
+// replacement (the `views` skill, "Screen readers").
 const OutlinedTextField = ({ label, value, state, enterKeyHint, leading, trailing }: Props) => {
   const [hasFocus, setHasFocus] = useState(false)
-  // Never changed: a new `defaultValue` replaces the whole text, as a new `value` does.
-  const [initialText] = useState(value)
-  const input = useRef<TextInputInstance>(null)
-  const typed = useRef(value)
-  // The platform's count of the changes typed: a text sent with an older count arrives late, and is dropped.
-  const eventCount = useRef(0)
-  useLayoutEffect(() => {
-    if (value === typed.current || input.current === null) return
-    commands.setTextAndSelection(input.current, eventCount.current, value, -1, -1)
-    typed.current = value
-  }, [value])
   const looksEnabled = state._tag !== 'Disabled'
   const focused = hasFocus && state._tag === 'Editable'
   return (
@@ -119,8 +85,7 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, leading, trailin
         accessibilityHint={label}
         placeholder={label}
         placeholderTextColor='transparent'
-        ref={input}
-        defaultValue={initialText}
+        value={value}
         editable={state._tag === 'Editable'}
         enterKeyHint={enterKeyHint}
         cursorColor={color.primary}
@@ -130,10 +95,6 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, leading, trailin
           trailing === undefined ? null : styles.besideTrailing,
           { color: looksEnabled ? color.onSurface : color.disabledContent },
         ]}
-        onChange={(event: TextInputChangeEvent) => {
-          typed.current = event.nativeEvent.text
-          eventCount.current = event.nativeEvent.eventCount
-        }}
         onChangeText={state._tag === 'Editable' ? state.onChangeText : undefined}
         onFocus={() => setHasFocus(true)}
         onBlur={() => setHasFocus(false)}

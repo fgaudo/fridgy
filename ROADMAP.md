@@ -9,30 +9,6 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### The name a scan writes is shown in the field
-
-**Model and effort.** Opus 5.5, `high`: a fix whose cause is not known yet.
-
-**Depends on** no other step.
-
-**Why.** After a scan of a product Open Food Facts knows, the name field stays empty. The page holds the name: "Clear
-name" is offered, "From Open Food Facts" stands under the field, and "Add" adds it. The native field never shows it,
-and TalkBack hears "Name. Edit box". Seen on the emulator, API 37, a debug build, on 5 December 2026, with the field's
-leading icon and without it. The field is told a text other than the one typed by `setTextAndSelection`
-(`src/material/text-field.tsx`, since commit e26fc0b6). A clearing and a product added were seen to empty it; a name
-written was never seen (the `views` skill, "Screen readers"). A guess, not checked: the answer turns the field from
-`Disabled` to `Editable` in the same commit that changes its text, and Fabric runs a view's commands before that
-commit's mount items, whose state then sets the field's old text back.
-
-**How.** The host has no webcam: a scratch `BarcodeCamera` in `src/entrypoints/native.tsx`, never committed, that
-answers a barcode 1.5 s after the scanner opens, reproduces it (`Channel.concat` of a delayed `Channel.fromEffect`
-and `Channel.never`; `8000430133035` is found, as a mozzarella). Find the cause before changing anything. The fix
-keeps what the `views` skill says of the field: TalkBack hears each letter once, and the focus stays the field's.
-
-**Done when** on the emulator a scan shows the product's name in the field, and TalkBack hears it; a name typed, a
-clearing and a product added still behave as the `views` skill says; the skill's "Screen readers" and the item of
-`AGENTS.md`'s "Known gaps" say so.
-
 ### Home's row: the category in the disc
 
 The last step of [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December 2026:

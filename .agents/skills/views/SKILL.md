@@ -208,9 +208,12 @@ Every control is reached and heard with TalkBack, and asked for with its gesture
   `accessibilityHint` for a field with text ("Butter. Edit box. Name"), and the platform's hint, a `placeholder`
   that is not drawn, for an empty one ("Name. Edit box"). The label drawn above is hidden from TalkBack
   (`#material/text-field.tsx`);
-- a text field keeps what is typed, and is told its text only when the model's differs (a clear, a scan, a product
-  added), by the command React Native's own field sends. A `TextInput` given `value` at each keystroke has its whole
-  text replaced with the same text, which TalkBack hears after each letter as "Butter replaced Butter";
+- a text field is controlled ("Messages"). React Native writes a `TextInput`'s whole text again whenever its
+  `value` changes, the text just typed included. TalkBack 17.0.0 hears that after each letter as the whole text
+  "replaced" by itself ("Butter replaced Butter"), as a field of any React Native app; TalkBack 17.0.1 is said to
+  hear the letter alone (`AGENTS.md`, "Known gaps"). A field that kept what is typed and was told only a text of the
+  model's own, by the command React Native's field sends, never showed the name a scan wrote: it was dropped on
+  5 December 2026, the owner keeping the field simple rather than working around a screen reader's fault;
 - a link in a sentence is a nested `Text` with `accessibilityRole='link'` and its `onPress`: TalkBack reaches it as
   an item of its own ("Open Food Facts. Link"). Its touch target is the line, as WCAG 2.5.8 allows a link in a
   sentence. A link alone on its line is 48dp tall to the touch, its margins giving back what its padding takes
@@ -219,9 +222,7 @@ Every control is reached and heard with TalkBack, and asked for with its gesture
   after it, or the heading (About). A live region the page fills is heard too: the date's hint, on AddProducts.
 
 Seen with TalkBack 17, on API 37's image, on a debug build, on 4 December 2026 (the `android-release` skill, "The
-emulator"). The field's letters heard once each, and its text cleared and emptied by a product added, on 5 December
-2026; a name written by a scan, which takes the same command, is not shown (`AGENTS.md`, "Known gaps"). A field's
-leading icon, a category's, heard as "Dairy. Image" by touch and before the field, on 5 December 2026: the input
+emulator"). A field's leading icon, a category's, heard as "Dairy. Image" by touch and before the field, on 5 December 2026: the input
 starts after the icon, since Android orders siblings for TalkBack by where they stand, and a field drawn over the
 icon took its touch and came first.
 
@@ -248,8 +249,7 @@ under `src/libs/`, which knows nothing of the app.
   given their initial values, and what it keeps changes no message it sends.
 
 The outlined text field is one: it keeps its focus, as the platform's field does, and draws it as Material's spec
-has it, its outline 2dp and it and the label in `primary`. The program never hears of the focus. It keeps what is
-typed too, and the model's text still decides what it shows ("Screen readers"). A selection's
+has it, its outline 2dp and it and the label in `primary`. The program never hears of the focus. A selection's
 handles and highlight are the platform's, drawn in `primary` by the theme (`colorAccent` and
 `colorControlActivated` in `AppTheme`), in both schemes. The text stops 16dp before the trailing icon, which stands
 12dp from the edge. Seen on a debug build, on a Galaxy S21, on 4 December 2026: the focus, and a selection in

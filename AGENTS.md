@@ -203,9 +203,10 @@ A known gap is something these documents say that is not so yet, or that nothing
 not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
-- After a scan of a product Open Food Facts knows, the name field stays empty: the page holds the name, offers to
-  clear it and adds it, but the field never shows it (seen on the emulator on 5 December 2026). `ROADMAP.md`, "The
-  name a scan writes is shown in the field".
+- TalkBack 17.0.0, the emulator image's, hears each letter typed in a name field, then the whole text "replaced"
+  by itself: React Native writes a controlled `TextInput`'s whole text again at each key, and that TalkBack reads it
+  as a replacement (the `views` skill, "Screen readers"). TalkBack 17.0.1 is said to have fixed it
+  (react/react-native#48233, 27 July 2026; Google's issue 445102895): not checked here.
 - `docs/product-category.md` tells a product's category, its icon in Home's row and a daily check of Open Food
   Facts: not all of it is built. The steps still open are in `ROADMAP.md`, "Next, in order"; the last one removes
   this item.

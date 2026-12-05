@@ -270,7 +270,7 @@ The pass, on both screens of "Supported screen sizes":
   available" once refused (`docs/open-food-facts-lookup.md`). Without a webcam, the emulator's virtual scene shows
   the preview, but no code to read;
 - with TalkBack, each page: every control heard with its role and name, the fields with their text and their name,
-  each letter typed in a field heard once, never as "replaced", a product's row and the date's backspace with their held action ("Double-tap and hold to Select", "to Clear"),
+  each letter typed in a field heard (then as "replaced": "Known gaps" in `AGENTS.md`), a product's row and the date's backspace with their held action ("Double-tap and hold to Select", "to Clear"),
   the digits as they are typed, the product added, the snackbar's text and "Undo" as it appears, nothing under
   Home's open menu and its item reached, each link of About and the 48dp of a card's repository (the `views` skill,
   "Screen readers");

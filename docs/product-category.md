@@ -306,8 +306,8 @@ The name field's icon was seen on the emulator on 2026-12-05, API 37, a debug bu
 live server. After a scan of the mozzarella, the field showed the cheese, 12dp from its edge, and kept it as a name
 was typed; the page that edits the product added showed it too. At 200% the icon stays 24dp, centered on the field
 as the clear button is, which puts both a little above the text's line. TalkBack 17 heard "Dairy. Image" by touch,
-and before the field when swiping. The name the scan wrote was not shown in the field, with the icon or without:
-`AGENTS.md`, "Known gaps".
+and before the field when swiping. The name the scan wrote was shown beside the icon once the field took its
+text from `value` again; a scan over a name typed replaced both, and a product added emptied the field.
 
 Not measured: how many products have `food_groups_tags`. Every one of the 52 read had it, and they were found by
 their category, so they say little of a product entered with a name alone.
