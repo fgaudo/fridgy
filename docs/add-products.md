@@ -52,6 +52,12 @@ stay when the column scrolls the keypad away.
 ### The name
 
 - Material's outlined field, as today, with its clearing button.
+- **The category a scan gave is the field's leading icon**, Material's: Tabler's icon of the category, 24dp, 12dp
+  from the field's edge, the text 16dp after it. A screen reader reaches it before the field, as an image named by
+  the category ("Dairy"). With no category there is no leading icon. It lasts while the name is edited, and goes
+  when the name is emptied, by the keys or the clearing button, when another barcode is scanned, and when the
+  product is added (`product-category.md`, "The pages that add and edit a product"). A name retyped whole, without
+  emptying the field, keeps it: the icon says so.
 - **Never focused by the page.** The keyboard opens when the user taps the field, and only then. It would cover
   the keypad, and the flow the page is built for never types a name.
 - The keyboard's key says "Done" and closes the keyboard. So does a tap on the date, which the scroll gives for
@@ -165,7 +171,8 @@ scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
   (`'Locked'`, the page that edits a product, while it saves), it is drawn disabled. A locked keypad under the
   fridge would have lit up as the layer faded.
 - **No digits are "No expiration"** for a product to be, in the date's model.
-- **The product** is the name with what the date concludes: `Never`, `On` a day, or `Undecided`, which adds nothing.
+- **The product** is the name and its category with what the date concludes: `Never`, `On` a day, or `Undecided`,
+  which adds nothing.
 - **The clock ticks every 30 seconds**, as on the page that edits a product, and the product is created at the last
   tick. The date is told only the day and the zone. The creation date is read for the freshness, where 30 seconds
   are lost in days, and for the creation's day; the list orders by id. A tick every second would draw the whole
@@ -178,6 +185,11 @@ scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
   frame before under the scanner and while a product is added, as `edit-product.md` says ("A key typed in the frame
   before a write is kept"). Read-only under the scanner and while the page waits, it keeps its look; during the
   lookup it is drawn disabled.
+- **The category** is the name's concern (`name.ts`), as the lookup gives both: `maybeCategory`, beside the name. A
+  product found gives its category, or none; a scan drops it, as it empties the name; a key typed keeps it, unless it
+  leaves the name empty; the clearing button drops it; a product added drops it, with the name, and one that could
+  not be added keeps both. So `update` keeps one invariant, which a property of the page's tests checks over any
+  messages: a category is held only while the name has not been empty since the lookup that gave it.
 - **The back button**: closes the scanner; is held while a product is added; otherwise leaves the page.
 - **The close button** is under the layer during the acknowledgement, and takes nothing then.
 - **The snackbar** stands 16dp above the dock's buttons, over every layer: the page draws it in a frame of its own over the

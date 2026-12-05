@@ -44,12 +44,12 @@ tests, the scripts, the packages) runs on Bun.
 bun install
 ```
 
-It also writes the icon font into the Android project's assets (`bun run update-icons`): Android reads TrueType,
-and the font's package ships WOFF2.
+It also writes the icon fonts into the Android project's assets (`bun run update-icons`): Android reads TrueType.
+Material Symbols' package ships WOFF2, which the command decompresses; Tabler's ships TrueType, which it copies.
 
 The About page lists what the app ships, with its licenses, from two files in
-`src/infrastructure/licenses/`: `bun run update-licenses` writes the packages of the JavaScript bundle
-(from Metro's source map), and `bun run update-android-licenses` the Android libraries (with Gradle) and, from a
+`src/infrastructure/licenses/`: `bun run update-licenses` writes the npm packages, those of the JavaScript bundle
+(from Metro's source map) and those of the icon fonts, and `bun run update-android-licenses` the Android libraries (with Gradle) and, from a
 list kept by hand in `scripts/licenses.ts`, what the native libraries compile in. Both fail on a license outside
 the ones the app may ship with, being AGPL (`ALLOWED`, there). Commit the files when they change.
 
@@ -109,10 +109,10 @@ is tested, and why a release is checked where it is, in [`docs/testing.md`](docs
 | `bun run open-food-facts-check`   | Check that Open Food Facts' live server still answers as the app reads it (`docs/testing.md`)              |
 | `bun audit`                       | Check the dependencies for known vulnerabilities, from the lockfile                                        |
 | `bunx dprint fmt <files>`         | Format the files you changed; CI checks the whole tree with `bunx dprint check`                            |
-| `bun run update-licenses`         | Regenerate the About page's list of the JavaScript's packages, from Metro's bundle                         |
+| `bun run update-licenses`         | Regenerate the About page's list of the npm packages, from Metro's bundle and the icon fonts               |
 | `bun run update-android-licenses` | Regenerate its list of the Android libraries, with Gradle                                                  |
 | `bun run update-palette`          | Regenerate the colors of both themes, Android's resources and their names, from `scripts/palette.ts`       |
-| `bun run update-icons`            | Write the Material Symbols font into the Android project's assets, as TrueType                             |
+| `bun run update-icons`            | Write the icon fonts, Material Symbols and Tabler, into the Android project's assets, as TrueType          |
 | `bun run update-assets`           | Regenerate the Android launcher icons and the splash's color from `assets/logo.svg` and `logo-dark.svg`    |
 
 A file named `*.generated.*` is written by a command and never edited by hand: change what it is made from and

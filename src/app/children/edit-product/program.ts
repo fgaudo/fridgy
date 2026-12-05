@@ -10,6 +10,7 @@ import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Expiration from '#app/programs/expiration/program.ts'
 import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
+import type { Category } from '#domain/category.ts'
 import * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
 import { insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
@@ -127,6 +128,8 @@ export type FieldsShown = Readonly<{
   /** The top app bar takes the scrolled container's color away from the top. */
   isAtTop: boolean
   name: string
+  /** The stored category, which the name field shows: the page keeps it as it is. */
+  maybeCategory: Opt.Option<Category>
   /** The date's toggles, digits and keypad. */
   expiration: Expiration.Model
   /** Over the fields. */
@@ -390,6 +393,7 @@ export const program = withChildren(children).make({
       scrolled: { _tag: 'Scrolled' } as const,
       isAtTop: state.isAtTop,
       name: fields.name,
+      maybeCategory: state.original.maybeCategory,
       expiration,
       snackbar: children.Snackbar(),
     }

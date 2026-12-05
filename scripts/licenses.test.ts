@@ -124,6 +124,13 @@ describe('npmEntry', () => {
     const entry = npmEntry(decodePackage({ name: 'd', version: '1.0.0', licenses: [] }), Opt.none())
     expect(disallowed([entry])).toEqual(['d@1.0.0: no license'])
   })
+
+  // Tabler's webfont declares no license; its LICENSE file is MIT's.
+  test('takes the license read by hand of a package that declares none, at the version it was read at only', () => {
+    const at = (version: string) => npmEntry(decodePackage({ name: '@tabler/icons-webfont', version }), Opt.none())
+    expect(at('3.55.0')[1].licenses).toBe('MIT')
+    expect(disallowed([at('3.56.0')])).toEqual(['@tabler/icons-webfont@3.56.0: no license'])
+  })
 })
 
 describe('androidEntries', () => {

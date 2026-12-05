@@ -1,6 +1,6 @@
 ---
 name: android-release
-description: How to build Fridgy for Android with React Native, which Android versions it supports and why, how to regenerate the launcher icons and the icon font, how a release is checked in the emulator, and how to version, tag and release. Use when building the Android app, upgrading React Native or a native module, changing minSdkVersion, or making a release.
+description: How to build Fridgy for Android with React Native, which Android versions it supports and why, how to regenerate the launcher icons and the icon fonts, how a release is checked in the emulator, and how to version, tag and release. Use when building the Android app, upgrading React Native or a native module, changing minSdkVersion, or making a release.
 ---
 
 # Android and releases
@@ -261,7 +261,9 @@ The pass, on both screens of "Supported screen sizes":
   restarted), on Home's rows and on the date's backspace, and a change of the setting applies while the app runs;
 - the scanner: its permission is asked on the first opening, a refusal says "Camera not available. Type the name",
   and a code held to the camera (the emulator's back camera is the host's webcam with
-  `emulator -avd <avd> -camera-back webcam0`; a code shown on a phone's screen reads) closes it and names the
+  `emulator -avd <avd> -camera-back webcam0`; a code shown on a phone's screen reads; without a webcam, a scratch
+  `BarcodeCamera` in `native.tsx`, never committed, that answers a barcode a moment after the scanner opens, checks
+  all that follows the camera) closes it and names the
   product, and with TalkBack its attribution, "From Open Food Facts", is a link of its own (not yet tried: it is
   drawn as About's links are, which TalkBack reaches); a change of the theme or of the font size with the scanner on
   leaves its preview drawn, and one with its permission's dialog up opens it once allowed, or says "Camera not
@@ -314,7 +316,7 @@ log is `adb logcat -s ReactNativeJS` (the entrypoint logs from `Info` up). A vib
 `bmgr backupnow net.gaudo.fridgy`, then uninstall and reinstall: `restoreAtInstall` is to bring `databases/`, with
 the products, back (not tried yet: "Known gaps" in `AGENTS.md`).
 
-## Icons, splash and the icon font
+## Icons, splash and the icon fonts
 
 The launcher icons in `android/app/src/main/res` are generated from `assets/logo.svg` by `@capacitor/assets` (a
 generator of plain Android resources, run with `bunx`), on the app's surface color (`surface` in
@@ -336,18 +338,23 @@ Android 12 on `windowSplashScreenBackground` (`values-v31/styles.xml`), before i
 `values-night/splash.generated.xml`. After a change of a logo or of a surface color, run the command and commit the
 files it changed.
 
-The icon font, `android/app/src/main/assets/fonts/MaterialSymbolsRounded.ttf`, is not committed: `bun install`
-writes it (`bun run update-icons`), decompressing the package's WOFF2, which Android cannot read. It is 15 MB,
-every icon: a view may name any.
+The icon fonts, in `android/app/src/main/assets/fonts/`, are not committed: `bun install` writes them
+(`bun run update-icons`). `MaterialSymbolsRounded.ttf` is decompressed from its package's WOFF2, which Android cannot
+read. It is 15 MB, every icon: a view may name any. `TablerIcons.ttf` is copied as its package ships it, 2 MB: the
+whole set, of which the app draws ten (`docs/product-category.md`, "The icons"). Its glyphs are drawn by codepoint,
+which a test compares with the package's CSS (`src/material/category-icon.test.ts`): an upgrade that moves one
+fails it.
 
 ## Licenses
 
-The About page lists what the release ships: the packages of Metro's bundle (`bun run update-licenses`, which CI
-checks), and the Android libraries, as AboutLibraries' Gradle plugin exports them from their POMs, with what no POM
+The About page lists what the release ships: the packages of Metro's bundle and of the icon fonts, which no bundle
+and no library holds (`bun run update-licenses`, which CI checks; `FONT_PACKAGES` in `scripts/licenses.ts`), and the Android libraries, as AboutLibraries' Gradle plugin exports them from their POMs, with what no POM
 describes, listed by hand in `nativeEntries` (`scripts/licenses.ts`): the C and C++ compiled into the native libraries
 (React Native's, Hermes', Fresco's, op-sqlite's SQLite, the NDK's libc++) and the modules built from sources
 (`bun run update-android-licenses`, which needs Gradle). Both fail on a license outside `ALLOWED`, the ones an AGPL
-app may ship with: a new one is the author's decision, never a line added to pass. After an upgrade of React Native,
+app may ship with: a new one is the author's decision, never a line added to pass. A package whose package.json
+declares no license, as Tabler's font, takes the one read by hand from its license file, in `LICENSES_READ`, at its
+version: an upgrade stops the generation until the file is read again. After an upgrade of React Native,
 of Fresco, of op-sqlite or of the NDK, `nativeEntries` is read again, as its comment says.
 
 Fresco depends on Bolts' tasks 1.4.0, under BSD with Facebook's PATENTS, which Meta relicensed under MIT in 2018

@@ -9,6 +9,7 @@ import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Expiration from '#app/programs/expiration/program.ts'
 import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
+import type { Category } from '#domain/category.ts'
 import type * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
 import { insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
@@ -48,6 +49,11 @@ export type State = Readonly<{
   name: string
   camera: Scanner.Camera
   lookup: Name.Lookup
+  /**
+   * The category the lookup gave, which the product added takes. Held only while the name has not been empty since
+   * that lookup: a name edited keeps it (`docs/product-category.md`, decision 4).
+   */
+  maybeCategory: Opt.Option<Category>
   /** The current time, in the device's zone, once the clock has ticked: the product is created then. */
   maybeNow: Opt.Option<DateTime.Zoned>
   /** How far the keyboard covers the page's bottom, in dp, navigation bar included: the window is never resized. */
@@ -111,6 +117,8 @@ export type PageShown = Readonly<{
   isAtTop: boolean
   /** The name field's text. */
   name: string
+  /** The category the product added would take, which the name field shows. */
+  maybeCategory: Opt.Option<Category>
   supporting: Name.Supporting
   /** The date's two pieces, which the child draws. */
   date: Expiration.Model
@@ -242,6 +250,7 @@ export const program = withChildren(children).make({
       name: '',
       camera: 'Checking',
       lookup: { _tag: 'Idle' },
+      maybeCategory: Opt.none(),
       maybeNow: Opt.none(),
       keyboardInset: 0,
       isAtTop: true,
@@ -320,6 +329,7 @@ export const program = withChildren(children).make({
       scrolled: { _tag: 'Scrolled' },
       isAtTop: state.isAtTop,
       name: state.name,
+      maybeCategory: state.maybeCategory,
       supporting: Name.supportingOf(state),
       date: children.Expiration(),
       fridge: children.Fridge(),

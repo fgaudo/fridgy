@@ -33,8 +33,8 @@ const telling = (failure: Failure): Tell => ({
 })
 
 /**
- * The product the page describes: the name, never expiring with no digits, or expiring on the day the date
- * concludes. Digits that name no day add nothing. `update` and `makeModel` both ask this.
+ * The product the page describes: the name with its category, never expiring with no digits, or expiring on the day
+ * the date concludes. Digits that name no day add nothing. `update` and `makeModel` both ask this.
  */
 const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Product.Product> =>
   Opt.flatMap(
@@ -47,7 +47,7 @@ const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<P
       Opt.flatMap(
         state.maybeNow,
         (creationDate) =>
-          Product.make({ name: state.name, creationDate, maybeExpirationDate, maybeCategory: Opt.none() }),
+          Product.make({ name: state.name, creationDate, maybeExpirationDate, maybeCategory: state.maybeCategory }),
       ),
   )
 
@@ -82,8 +82,8 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
 
   // A failure gives the page back with its digits, and its name as the field shows it, a key typed during the write
   // included. A success sends the product into the fridge, due by the day of the clock, and starts the next product
-  // under it as the page opened: no name, no digits. A name kept for a second package would leave "Add" lit on a
-  // product with no date.
+  // under it as the page opened: no name, no category, no digits. A name kept for a second package would leave "Add"
+  // lit on a product with no date.
   Completed: ({ succeeded }) => (state) => {
     if (state.phase._tag !== 'Adding') {
       return Tea.defect('Completed while no product is being added: only a completion leaves Adding')
@@ -99,7 +99,13 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
     return Opt.match(state.maybeNow, {
       onNone: () => Tea.defect('Completed before the clock has ticked: a product is made only once it has'),
       onSome: (now): Transition => ({
-        state: { ...state, phase: { _tag: 'Acknowledging' }, name: '', lookup: { _tag: 'Idle' } },
+        state: {
+          ...state,
+          phase: { _tag: 'Acknowledging' },
+          name: '',
+          lookup: { _tag: 'Idle' },
+          maybeCategory: Opt.none(),
+        },
         commands: [Command.Vibrate({ feedback: 'Confirm' })],
         tell: [
           { _tag: 'Fridge', message: { _tag: 'Admitted', product, today: Day.fromDateTime(now) } },

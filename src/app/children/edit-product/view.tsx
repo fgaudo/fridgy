@@ -6,6 +6,7 @@ import { View as Box, ScrollView, StyleSheet } from 'react-native'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { button, dock, dockedButtonsTop } from '#material/button.tsx'
+import { categoryLeading } from '#material/category-icon.tsx'
 import { iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
 import { held, takes, takesOrOff } from '#material/press.ts'
@@ -96,8 +97,9 @@ const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) =>
   })
 
 /**
- * Material's outlined text field of the name, which shows the model's name and sends what is typed. Not focused when
- * the page opens: the keyboard would cover the keypad, and the user may have come for the date.
+ * Material's outlined text field of the name, which shows the model's name and sends what is typed, and the stored
+ * category as its leading icon. Not focused when the page opens: the keyboard would cover the keypad, and the user may
+ * have come for the date.
  */
 const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) =>
   outlinedTextField({
@@ -110,6 +112,10 @@ const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatc
       }
       : { _tag: 'Disabled' },
     enterKeyHint: 'done',
+    ...Opt.match(shown.maybeCategory, {
+      onNone: () => ({}),
+      onSome: (category) => ({ leading: categoryLeading(category) }),
+    }),
     ...Opt.match(activity._tag === 'Editing' ? activity.controls.maybeClearName : Opt.none(), {
       onNone: () => ({}),
       onSome: (clear) => ({

@@ -170,7 +170,10 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   font, as Android's own: decoration, so the element that holds an icon carries the label
   (`accessibilityLabel='More options'`), and an icon beside a label adds nothing. A control pointed at from a line of
   text is drawn there in miniature, scaled whole from its own sizes, never redrawn at the text's (the scan button in
-  Add's supporting line);
+  Add's supporting line). A product's category is the one icon that is not: Tabler's, by its codepoint, from
+  `categoryIcon` (`#material/category-icon.tsx`), whose cases are the categories and the generic icon, beside what a
+  screen reader calls each (`categoryLeading` gives both to a text field). Where it stands for something the user is to hear of (the name field's leading
+  icon), the element that holds it is an image named by the category;
 - what can be pressed is Gesture Handler's `Touchable`, with its role (`accessibilityRole='button'`), its state
   (`accessibilityState={{ disabled, selected }}`), `disabled` while it takes nothing, and a ripple in the state layer
   of its content (`androidRipple={{ color: pressed.onPrimary }}`; an icon button's is Material's 40dp circle, in
@@ -217,7 +220,10 @@ Every control is reached and heard with TalkBack, and asked for with its gesture
 
 Seen with TalkBack 17, on API 37's image, on a debug build, on 4 December 2026 (the `android-release` skill, "The
 emulator"). The field's letters heard once each, and its text cleared and emptied by a product added, on 5 December
-2026; a name written by a scan, which takes the same command, was not seen.
+2026; a name written by a scan, which takes the same command, is not shown (`AGENTS.md`, "Known gaps"). A field's
+leading icon, a category's, heard as "Dairy. Image" by touch and before the field, on 5 December 2026: the input
+starts after the icon, since Android orders siblings for TalkBack by where they stand, and a field drawn over the
+icon took its touch and came first.
 
 ## What is drawn once
 

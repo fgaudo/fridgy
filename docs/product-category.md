@@ -298,7 +298,16 @@ Beyond what [`open-food-facts-lookup.md`](open-food-facts-lookup.md) has. Verifi
 
 ## Verified, and not
 
-The mockups were drawn in a browser, with the app's colors and sizes: nothing was seen on the emulator.
+The mockups of Home's row were drawn in a browser, with the app's colors and sizes: the row was not seen on the
+emulator.
+
+The name field's icon was seen on the emulator on 2026-12-05, API 37, a debug build, on the reference at 100% and at
+200%. The barcodes came from a scratch adapter of the camera, the host having no webcam, and were looked up on the
+live server. After a scan of the mozzarella, the field showed the cheese, 12dp from its edge, and kept it as a name
+was typed; the page that edits the product added showed it too. At 200% the icon stays 24dp, centered on the field
+as the clear button is, which puts both a little above the text's line. TalkBack 17 heard "Dairy. Image" by touch,
+and before the field when swiping. The name the scan wrote was not shown in the field, with the icon or without:
+`AGENTS.md`, "Known gaps".
 
 Not measured: how many products have `food_groups_tags`. Every one of the 52 read had it, and they were found by
 their category, so they say little of a product entered with a name alone.
@@ -306,8 +315,10 @@ their category, so they say little of a product entered with a name alone.
 Not known: whether a fresh vegetable or a fresh fruit sold with a barcode comes as `en:fruits-and-vegetables`. The
 ones read were a compote and canned beans.
 
-Not checked: Tabler's font file itself. Its CSS and its README draw by codepoint, and the ten codepoints are the
-same from version 3.0.0 to 3.55.0. Its `package.json` has no `license` field; its `LICENSE` file is MIT's.
+Tabler's font file itself was read with fontTools on 2026-12-05, version 3.55.0: `dist/fonts/tabler-icons.ttf` maps
+the ten codepoints to the glyphs named as the icons, each 1000 units wide on an em of 1000, ascent 900, descent 100.
+Its CSS and its README draw by codepoint, and the ten codepoints are the same from version 3.0.0 to 3.55.0. Its
+`package.json` has no `license` field; its `LICENSE` file is MIT's.
 
 ## Later, not in this change
 

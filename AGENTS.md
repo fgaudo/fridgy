@@ -174,8 +174,8 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   by `bun run update-licenses`
   and `bun run update-android-licenses`), and a new one is too; dprint and Biome skip them.
   The files whose name their tool fixes are the exception: the launcher icons (by `bun run update-assets`), and
-  the icon font, `MaterialSymbolsRounded.ttf` in the Android project's assets (by `bun run update-icons`, and
-  not committed).
+  the icon fonts, `MaterialSymbolsRounded.ttf` and `TablerIcons.ttf` in the Android project's assets (by
+  `bun run update-icons`, and not committed).
 - Format only the files you changed (`bunx dprint fmt <files>`); CI checks the whole tree (`bunx dprint check`),
   which leaves out the Android resources and `assets/`.
 - Comments only for what the code cannot say: a reason, an invariant the types do not show, a platform
@@ -203,6 +203,9 @@ A known gap is something these documents say that is not so yet, or that nothing
 not keep, a fact relied upon and never tried, a fault that stays. An item says what does not hold, and names the
 step of `ROADMAP.md` that closes it when there is one; it is removed when it holds.
 
+- After a scan of a product Open Food Facts knows, the name field stays empty: the page holds the name, offers to
+  clear it and adds it, but the field never shows it (seen on the emulator on 5 December 2026). `ROADMAP.md`, "The
+  name a scan writes is shown in the field".
 - `docs/product-category.md` tells a product's category, its icon in Home's row and a daily check of Open Food
   Facts: not all of it is built. The steps still open are in `ROADMAP.md`, "Next, in order"; the last one removes
   this item.

@@ -8,7 +8,9 @@ import * as ExpirationArbitrary from '#app/programs/expiration/program.test_arbi
 import type * as Expiration from '#app/programs/expiration/program.ts'
 import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrary.ts'
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
+import { arbitrary as category } from '#domain/category.test_arbitrary.ts'
 import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
+import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as FridgeArbitrary from './children/fridge/program.test_arbitrary.ts'
 import type * as Fridge from './children/fridge/program.ts'
@@ -32,10 +34,13 @@ const lookup: fc.Arbitrary<Lookup> = fc.oneof(
   fc.constant<Lookup>({ _tag: 'Failed' }),
 )
 
-const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
-  fc.tuple(fc.string({ minLength: 1 }), fc.webUrl()).map(([name, url]): LookupOutcome => ({
+export const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
+  fc.tuple(fc.string({ minLength: 1 }), maybe(category), fc.webUrl()).map((
+    [name, maybeCategory, url],
+  ): LookupOutcome => ({
     _tag: 'Found',
     name,
+    maybeCategory,
     url,
   })),
   fc.constant<LookupOutcome>({ _tag: 'NotFound' }),
@@ -72,23 +77,24 @@ const world: fc.Arbitrary<World> = fc.tuple(
     name: fc.oneof(fc.string(), fc.stringMatching(/^\d{8,13}$/)),
     camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
     lookup,
+    maybeCategory: maybe(category),
     keyboardInset,
     isAtTop: fc.boolean(),
   }),
   dated,
   SnackbarArbitrary.state(fc.constantFrom<Failure>('AddFailed', 'OrderNotKept')),
   FridgeArbitrary.away,
-).map(([facts, [maybeNow, date], snackbar, fridge]) => ({
-  // When the lookup did not name the product, there is none.
-  facts: {
-    ...facts,
-    maybeNow,
-    name: facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed' ? '' : facts.name,
-  },
-  snackbar,
-  fridge,
-  date,
-}))
+).map(([facts, [maybeNow, date], snackbar, fridge]) => {
+  // When the lookup did not name the product, there is none. A category is held only with a name: emptying the name
+  // dropped it.
+  const name = facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed' ? '' : facts.name
+  return {
+    facts: { ...facts, maybeNow, name, maybeCategory: name === '' ? Opt.none() : facts.maybeCategory },
+    snackbar,
+    fridge,
+    date,
+  }
+})
 
 const whole = ({ facts, snackbar, fridge, date }: World, phase: Phase): Whole =>
   stateOf(program, { ...facts, phase }, { Snackbar: snackbar, Fridge: fridge, Expiration: date })
@@ -103,7 +109,7 @@ export const editing = world.map((w) => whole(w, { _tag: 'Editing' }))
 export const lookingUp = fc.tuple(world, barcode).map(([w, barcode]) =>
   whole({
     ...w,
-    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' }, camera: 'Available' },
+    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' }, maybeCategory: Opt.none(), camera: 'Available' },
   }, { _tag: 'LookingUp', barcode })
 )
 
@@ -118,7 +124,7 @@ export const adding = fc.tuple(ticked, product).map(([w, product]) => whole(w, {
 export const acknowledging = fc.tuple(ticked, FridgeArbitrary.there).map(([w, fridge]) =>
   whole({
     ...w,
-    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' } },
+    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' }, maybeCategory: Opt.none() },
     fridge,
     date: { ...w.date, date: { _tag: 'Kept' } },
   }, { _tag: 'Acknowledging' })

@@ -33,7 +33,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 
 
-# Android: Gradle's outputs, and the icon font that `bun run update-icons` writes
+# Android: Gradle's outputs, and the icon fonts that `bun run update-icons` writes
 android/.gradle/
 android/.kotlin/
 android/build/
@@ -41,3 +41,4 @@ android/*/build/
 android/app/.cxx/
 android/local.properties
 android/app/src/main/assets/fonts/MaterialSymbolsRounded.ttf
+android/app/src/main/assets/fonts/TablerIcons.ttf

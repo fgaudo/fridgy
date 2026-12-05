@@ -23,7 +23,7 @@ import { Keyboard } from '#infrastructure/keyboard/keyboard.ts'
 import { Links } from '#infrastructure/links/links.ts'
 import { LongPress } from '#infrastructure/long-press/long-press.ts'
 import { ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
-import type { StoredProduct } from '#infrastructure/storage/products.ts'
+import { ProductStore, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
 import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
@@ -145,6 +145,17 @@ export const stored = (
   maybeCreationDate: Opt.some(creationDate),
   maybeExpirationDate: Opt.some(maybeExpirationDate),
   maybeCategory,
+})
+
+/** What the storage holds now, as its list: a subscription never runs, so a test reads the store itself. */
+export const storedNow = Effect.gen(function*() {
+  const { changes } = yield* ProductStore
+  // `changes` never ends: it is stopped once the first list has arrived.
+  const result = yield* Effect.flatMap(Channel.runHead(changes), Effect.fromOption).pipe(Effect.orDie)
+  return yield* Result.match(result, {
+    onFailure: () => Effect.die(new Error('the storage could not be read')),
+    onSuccess: Effect.succeed,
+  })
 })
 
 /** `products`, in this order, as the storage sends them to Home's list. */

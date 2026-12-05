@@ -1,6 +1,8 @@
-// What the About page lists: the packages whose code the app ships, and the license of each. Two sources, each
-// written to a file of its own: the JavaScript in Metro's bundle (`npmEntries`), and the Android libraries that
-// Gradle packages (`androidEntries`, from AboutLibraries' export, with `nativeEntries`).
+// What the About page lists: the packages whose code or files the app ships, and the license of each. Two files,
+// each written by a command of its own. The npm packages (`npmEntry`): those of the JavaScript in Metro's bundle, and
+// those whose icon fonts `bun run update-icons` copies into the Android project's assets (`FONT_PACKAGES`), which no
+// bundle and no library holds. The Android libraries that Gradle packages (`androidEntries`, from AboutLibraries'
+// export, with `nativeEntries`).
 import * as Arr from 'effect/Array'
 import * as Opt from 'effect/Option'
 import * as Schema from 'effect/Schema'
@@ -37,6 +39,17 @@ export const isAllowed = (expression: string): boolean => {
   if (flat.includes(' OR ')) return flat.split(' OR ').some(isAllowed)
   if (flat.includes(' AND ')) return flat.split(' AND ').every(isAllowed)
   return ALLOWED.has(flat)
+}
+
+/** The packages whose fonts `bun run update-icons` copies into the assets: listed with those of the bundle. */
+export const FONT_PACKAGES: ReadonlyArray<string> = ['material-symbols', '@tabler/icons-webfont']
+
+/**
+ * The license of a package whose package.json declares none, read by hand from its license file, by `name@version`:
+ * an upgrade stops the generation until the file is read again. Tabler's `LICENSE` is MIT's, read on 2026-12-05.
+ */
+const LICENSES_READ: Readonly<Record<string, string>> = {
+  '@tabler/icons-webfont@3.55.0': 'MIT',
 }
 
 /** The folder of each package a source of Metro's source map belongs to, from the last `node_modules`. */
@@ -102,7 +115,10 @@ const authorOf = (
   return { name: name.trim() === '' ? undefined : name.trim(), email }
 }
 
-/** A package's entry, keyed `name@version`, from its package.json and the text of its license file. */
+/**
+ * A package's entry, keyed `name@version`, from its package.json and the text of its license file, or the license
+ * read by hand when the package.json declares none.
+ */
 export const npmEntry = (
   pkg: typeof PackageJson.Type,
   licenseText: Opt.Option<string>,
@@ -113,8 +129,9 @@ export const npmEntry = (
   const listed = pkg.licenses === undefined || pkg.licenses.length === 0
     ? undefined
     : pkg.licenses.map(({ type }) => type).join(' OR ')
-  return [`${pkg.name}@${pkg.version}`, {
-    licenses: typeof pkg.license === 'string' ? pkg.license : pkg.license?.type ?? listed,
+  const key = `${pkg.name}@${pkg.version}`
+  return [key, {
+    licenses: (typeof pkg.license === 'string' ? pkg.license : pkg.license?.type ?? listed) ?? LICENSES_READ[key],
     repository: repository === undefined ? undefined : repositoryPage(repository),
     publisher: author.name,
     email: author.email,

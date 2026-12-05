@@ -71,8 +71,8 @@ const writeEntries = Effect.fn('writeEntries')(
   },
 )
 
-// The packages of the JavaScript the app ships: those Metro bundles from the entrypoint, read from its source map.
-// React Native declares its build's tools as dependencies of its own, which the bundle leaves out.
+// The npm packages the app ships: those Metro bundles from the entrypoint, read from its source map, and those of
+// the icon fonts. React Native declares its build's tools as dependencies of its own, which the bundle leaves out.
 const licensesCommand = Cli.Command.make(
   'licenses',
   {},
@@ -99,7 +99,10 @@ const licensesCommand = Cli.Command.make(
       yield* fs.readFileString(resolve('out/licenses.android.bundle.map')),
     ).pipe(Effect.mapError((cause) => new LicensesFailed({ cause })))
     const entries = yield* Effect.forEach(
-      Licenses.bundledPackages(map.sections.flatMap(({ map }) => map.sources)),
+      new Set([
+        ...Licenses.bundledPackages(map.sections.flatMap(({ map }) => map.sources)),
+        ...Licenses.FONT_PACKAGES.map((name) => `node_modules/${name}`),
+      ]),
       Effect.fn('readPackage')(function*(source) {
         const folder = path.resolve(resolve(), source)
         const pkg = yield* Schema.decodeEffect(Licenses.PackageJson)(
@@ -163,8 +166,8 @@ const paletteCommand = Cli.Command.make(
 
 class IconsFailed extends Data.TaggedError('IconsFailed')<{ readonly cause: unknown }> {}
 
-// Android reads TrueType, not WOFF2: the icon font is decompressed into the app's assets, where React Native finds
-// a family by its file's name.
+// The icon fonts go into the app's assets, where React Native finds a family by its file's name. Android reads
+// TrueType, not WOFF2: Material Symbols is decompressed. Tabler's package has a TrueType file of its own.
 const iconsCommand = Cli.Command.make(
   'icons',
   {},
@@ -179,6 +182,10 @@ const iconsCommand = Cli.Command.make(
     const fonts = resolve('android/app/src/main/assets/fonts')
     yield* fs.makeDirectory(fonts, { recursive: true })
     yield* fs.writeFile(`${fonts}/MaterialSymbolsRounded.ttf`, ttf)
+    yield* fs.copyFile(
+      resolve('node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons.ttf'),
+      `${fonts}/TablerIcons.ttf`,
+    )
   }),
 )
 

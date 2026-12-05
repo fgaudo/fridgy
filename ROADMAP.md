@@ -9,50 +9,43 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The two steps build [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December
-2026: read it first. It holds the decisions, the tables and the facts checked. A step says here only what to build
-of it and how to tell that it is done. Where a step finds the design wrong, it corrects the document, and says so in
-its commit.
+### The name a scan writes is shown in the field
 
-### The category on the pages that add and edit a product
+**Model and effort.** Opus 5.5, `high`: a fix whose cause is not known yet.
 
-**Model and effort.** Opus 5.5, `high`: the page's state and its invariant, by the runtime's guide.
+**Depends on** no other step.
 
-**Depends on** no other step. The lookup answers the category already: `FoundProduct.maybeCategory`, which the
-page that adds products ignores until this step.
+**Why.** After a scan of a product Open Food Facts knows, the name field stays empty. The page holds the name: "Clear
+name" is offered, "From Open Food Facts" stands under the field, and "Add" adds it. The native field never shows it,
+and TalkBack hears "Name. Edit box". Seen on the emulator, API 37, a debug build, on 5 December 2026, with the field's
+leading icon and without it. The field is told a text other than the one typed by `setTextAndSelection`
+(`src/material/text-field.tsx`, since commit e26fc0b6). A clearing and a product added were seen to empty it; a name
+written was never seen (the `views` skill, "Screen readers"). A guess, not checked: the answer turns the field from
+`Disabled` to `Editable` in the same commit that changes its text, and Fabric runs a view's commands before that
+commit's mount items, whose state then sets the field's old text back.
 
-**Why.** The design's decisions 3, 4 and 7, "The pages that add and edit a product" and "The icons".
+**How.** The host has no webcam: a scratch `BarcodeCamera` in `src/entrypoints/native.tsx`, never committed, that
+answers a barcode 1.5 s after the scanner opens, reproduces it (`Channel.concat` of a delayed `Channel.fromEffect`
+and `Channel.never`; `8000430133035` is found, as a mozzarella). Find the cause before changing anything. The fix
+keeps what the `views` skill says of the field: TalkBack hears each letter once, and the focus stays the field's.
 
-**How.**
-
-- The font: `@tabler/icons-webfont` as a dependency. `bun run update-icons` copies its
-  `dist/fonts/tabler-icons.ttf` into the Android project's assets, not committed, as Material Symbols is. Android
-  reads TrueType: nothing is decompressed.
-- A component of `src/material/` that draws a category's icon by its codepoint, with cases of its own, the generic
-  one included. A test compares the ten codepoints with `dist/tabler-icons.css` of the installed package.
-- `outlinedTextField` gains Material's leading icon.
-- The page that adds products holds the category in the name's concern, by the five rules of the design, and the
-  product it makes takes it. Its model shows the category held, and its view draws it in the field.
-- The page that edits a product shows the stored category in the field.
-- The About page lists both fonts with their licenses. Its lists are generated from the bundle's packages and from
-  Gradle's libraries, and a font copied into the assets is in neither: decide how a font enters, and say it in
-  `scripts/licenses.ts`. Tabler's `package.json` has no `license` field, which the generation refuses for a package
-  of the bundle; its `LICENSE` file is MIT's.
-- The documents that say the app ships one icon font: `src/README.md`, `README.md`, the `views` and
-  `android-release` skills. `docs/add-products.md`, `docs/edit-product.md` and `docs/open-food-facts-lookup.md` for
-  the field and the invariant.
-
-**Done when** the page's tests have one test for each of the five rules, and a property: after any messages, a
-category is held only while the name has not been empty since the lookup that gave it. A test of the root, as a
-user, scans a product, edits its name, adds it, and finds its category stored. On the emulator, on the reference
-screen at 100% and at 200%, a barcode scanned shows its icon in the field, and TalkBack names it.
+**Done when** on the emulator a scan shows the product's name in the field, and TalkBack hears it; a name typed, a
+clearing and a product added still behave as the `views` skill says; the skill's "Screen readers" and the item of
+`AGENTS.md`'s "Known gaps" say so.
 
 ### Home's row: the category in the disc
 
+The last step of [`docs/product-category.md`](docs/product-category.md), decided with the owner on 5 December 2026:
+read it first. It holds the decisions, the tables and the facts checked. The step says here only what to build of
+it and how to tell that it is done. Where it finds the design wrong, it corrects the document, and says so in its
+commit.
+
 **Model and effort.** Opus 5.5, `medium`.
 
-**Depends on** "The category on the pages that add and edit a product", for the font and the icon's component.
-`bun run fill-storage` already gives each product the category of its food, every category and none among them.
+**Depends on** no other step. The font and the icon's component are there: `categoryIcon` in
+`src/material/category-icon.tsx`, its case `generic` for a product with none, and beside it the names a screen reader
+hears (`categoryNames`, exported once the row's label reads them). `bun run fill-storage` already gives
+each product the category of its food, every category and none among them.
 
 **Why.** The design's decisions 8 and 9, and "Home's row".
 

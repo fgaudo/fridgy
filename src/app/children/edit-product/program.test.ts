@@ -213,7 +213,7 @@ describe('EditProduct update', () => {
     })
   })
 
-  test('SaveStarted saves the product made from the name and what the date concludes, once it differs from the stored one, and is rejected otherwise', () => {
+  test('SaveStarted saves the product made from the name and what the date concludes, its category kept, once it differs from the stored one, and is rejected otherwise', () => {
     assertProperty([state], (before) => {
       const form = before.own.form
       if (form._tag !== 'Editing') return rejects(Msg.SaveStarted(), before)
@@ -228,6 +228,7 @@ describe('EditProduct update', () => {
             && Equal.equals(commands, [Cmd.Save({ id: before.own.id, product })])
             && events.length === 0
             && DateTime.Equivalence(product.creationDate, before.own.original.creationDate)
+            && Equal.equals(product.maybeCategory, before.own.original.maybeCategory)
         },
       })
     })
@@ -465,11 +466,12 @@ describe('the model', () => {
     })
   })
 
-  test('shows the name, the date\'s model and the snackbar\'s', () => {
+  test('shows the name, the stored category, the date\'s model and the snackbar\'s', () => {
     assertProperty([shown], (s) => {
       const model = makeModel(s)
       const edited = Opt.getOrThrow(editedOf(s))
       return model._tag !== 'Loading' && model.name === edited.fields.name
+        && Equal.equals(model.maybeCategory, s.own.original.maybeCategory)
         && Equal.equals(model.expiration, Expiration.program.makeModel(dateOf(s)))
         && Equal.equals(
           model.snackbar,

@@ -58,6 +58,7 @@ import {
   scan,
   selectFirstProduct,
   stored,
+  storedNow,
   tapFirstProduct,
   typeDay,
   typeDigit,
@@ -378,12 +379,52 @@ describe('Navigation', () => {
         message: {
           _tag: 'LookedUp',
           barcode: '4006381333931',
-          outcome: { _tag: 'Found', name: 'Milk', url: 'https://world.openfoodfacts.org/product/4006381333931' },
+          outcome: {
+            _tag: 'Found',
+            name: 'Milk',
+            maybeCategory: Opt.none(),
+            url: 'https://world.openfoodfacts.org/product/4006381333931',
+          },
         },
       })
       yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(addProduct)
       expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
+    })))
+
+  // Open Food Facts' names are often edited: the icon lasts until the name is emptied (`docs/product-category.md`).
+  test('a product scanned, its name edited, is added with the category its lookup gave, which the storage keeps', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      const categoryShown = Effect.map(
+        user.model,
+        ({ page }) => page._tag === 'AddProducts' ? page.model.maybeCategory : Opt.none(),
+      )
+      yield* user.send(openAddProducts)
+      yield* checkCamera(user)
+      yield* scan(user, '8000430133035')
+      yield* hear(user, 'AddProducts › Lookup', {
+        _tag: 'AddProducts',
+        instance: yield* instanceShown(user),
+        message: {
+          _tag: 'LookedUp',
+          barcode: '8000430133035',
+          outcome: {
+            _tag: 'Found',
+            name: 'Mozzarella',
+            maybeCategory: Opt.some('dairy'),
+            url: 'https://world.openfoodfacts.org/product/8000430133035',
+          },
+        },
+      })
+      yield* user.send(typeName('Mozzarella di bufala'))
+      expect(yield* categoryShown).toEqual(Opt.some('dairy'))
+      yield* hearTime(user, 'AddProducts › clock')
+      yield* user.send(addProduct)
+      yield* user.run(isAdd)
+      expect(yield* categoryShown).toEqual(Opt.none())
+      expect(Arr.map(yield* storedNow, ({ maybeName, maybeCategory }) => ({ maybeName, maybeCategory }))).toEqual([
+        { maybeName: Opt.some('Mozzarella di bufala'), maybeCategory: Opt.some('dairy') },
+      ])
     })))
 
   // The name typed before the scan is gone: nothing is added before the user has seen the answer.

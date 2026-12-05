@@ -2,6 +2,7 @@ import type * as Data from 'effect/Data'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import {
   View as Box,
+  type ColorValue,
   codegenNativeCommands,
   StyleSheet,
   Text,
@@ -42,8 +43,12 @@ const styles = StyleSheet.create({
   },
   // The outline's padding is the input's: a tap anywhere under the label focuses it.
   input: { ...type.bodyLarge, paddingTop: 9, paddingBottom: 16, paddingHorizontal: 16 },
-  // The icon 12dp from the edge, the text 16dp from the icon, as Material's spec has them.
+  // Each icon 12dp from its edge, the text 16dp from the icon, as Material's spec has them. The trailing icon is
+  // the center of a button 48dp wide. The input starts after the leading icon, not under it: Android orders siblings
+  // for a screen reader by where they stand, and a finger exploring finds the topmost.
+  besideLeading: { marginLeft: 52, paddingLeft: 0 },
   besideTrailing: { paddingRight: 52 },
+  leading: { position: 'absolute', left: 12 },
   trailing: { position: 'absolute', right: 0 },
 })
 
@@ -54,18 +59,22 @@ export type FieldState = Data.TaggedEnum<{
   Disabled: object
 }>
 
+/** An icon before the text, drawn in the tint the field gives it, and the name a screen reader reaches it by. */
+export type Leading = Readonly<{ icon: (tint: ColorValue) => ReactNode; label: string }>
+
 type Props = Readonly<{
   label: string
   value: string
   state: FieldState
   enterKeyHint: TextInputProps['enterKeyHint']
+  leading?: Leading
   trailing?: ReactNode
 }>
 
 // It keeps its focus as the platform's field does: the focus is no state of the app (the `views` skill, "What is
 // drawn once"). It keeps its text too, and is told `value` only when it differs from what was typed (the `views`
 // skill, "Screen readers").
-const OutlinedTextField = ({ label, value, state, enterKeyHint, trailing }: Props) => {
+const OutlinedTextField = ({ label, value, state, enterKeyHint, leading, trailing }: Props) => {
   const [hasFocus, setHasFocus] = useState(false)
   // Never changed: a new `defaultValue` replaces the whole text, as a new `value` does.
   const [initialText] = useState(value)
@@ -98,6 +107,12 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, trailing }: Prop
       >
         {label}
       </Text>
+      {leading === undefined ? null : (
+        // Heard before the field, as an image.
+        <Box accessible accessibilityRole='image' accessibilityLabel={leading.label} style={styles.leading}>
+          {leading.icon(looksEnabled ? color.onSurfaceVariant : color.disabledContent)}
+        </Box>
+      )}
       <TextInput
         // The label as a screen reader's hint, which it reads after the text, and as the platform's, which it reads in
         // an empty field. The label drawn above shows it: the platform's hint is not drawn.
@@ -111,6 +126,7 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, trailing }: Prop
         cursorColor={color.primary}
         style={[
           styles.input,
+          leading === undefined ? null : styles.besideLeading,
           trailing === undefined ? null : styles.besideTrailing,
           { color: looksEnabled ? color.onSurface : color.disabledContent },
         ]}
@@ -128,7 +144,8 @@ const OutlinedTextField = ({ label, value, state, enterKeyHint, trailing }: Prop
 }
 
 /**
- * Material's outlined text field, on the surface: its label, the text it is given, and an optional trailing icon
- * button. Focused, its outline is 2dp and it and the label are in primary. Read-only, it keeps its look.
+ * Material's outlined text field, on the surface: its label, the text it is given, an optional leading icon and an
+ * optional trailing icon button. Focused, its outline is 2dp and it and the label are in primary. Read-only, it keeps
+ * its look.
  */
 export const outlinedTextField = (props: Props) => <OutlinedTextField {...props} />

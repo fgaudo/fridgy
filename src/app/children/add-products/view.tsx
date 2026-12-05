@@ -8,6 +8,7 @@ import * as Expiration from '#app/programs/expiration/view.tsx'
 import CameraPreview from '#infrastructure/barcode-camera/BarcodeCameraPreviewNativeComponent.ts'
 import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { button, buttonMiniature, dock, dockedButtonsTop } from '#material/button.tsx'
+import { categoryLeading } from '#material/category-icon.tsx'
 import { busyIconButton, iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
 import { held, off, type Press, takes } from '#material/press.ts'
@@ -206,9 +207,9 @@ const trailing = (field: Field, dispatch: Tea.Dispatch<Message>) =>
     }
 
 /**
- * Material's outlined text field of the name, which shows the model's name and sends what is typed. Never focused by
- * the page: the keyboard would cover the keypad. Read-only, it keeps its look but during the lookup, whose name it
- * waits for, and closes the keyboard.
+ * Material's outlined text field of the name, which shows the model's name and sends what is typed, and the category
+ * the product would take as its leading icon. Never focused by the page: the keyboard would cover the keypad.
+ * Read-only, it keeps its look but during the lookup, whose name it waits for, and closes the keyboard.
  */
 const nameField = (shown: PageShown, field: Field, dispatch: Tea.Dispatch<Message>) => (
   <Box>
@@ -224,6 +225,10 @@ const nameField = (shown: PageShown, field: Field, dispatch: Tea.Dispatch<Messag
         ReadOnly: (): FieldState => ({ _tag: 'ReadOnly' }),
       }),
       enterKeyHint: 'done',
+      ...Opt.match(shown.maybeCategory, {
+        onNone: () => ({}),
+        onSome: (category) => ({ leading: categoryLeading(category) }),
+      }),
       ...trailing(field, dispatch),
     })}
     {supportingText(shown.supporting, dispatch)}

@@ -79,9 +79,11 @@ The runtime of the Elm architecture is a library, an npm dependency:
 [`@fgaudo/effect-tea`](https://github.com/fgaudo/effect-tea).
 
 The text is drawn in the system's fonts: Android has a family for every script, and scales it with the user's font
-size. The only font the app ships is its icons, Material Symbols, whole (every icon: a view may name any), which
-`bun run update-icons` decompresses into the Android project's assets, where React Native finds a family by its
-file's name. A view draws an icon by its name (`icon` in `styles.ts`), which the font turns into its glyph.
+size. The only fonts the app ships are two of icons, which `bun run update-icons` writes into the Android project's
+assets, where React Native finds a family by its file's name. Material Symbols, whole (every icon: a view may name
+any), is the app's: a view draws an icon by its name (`icon` in `styles.ts`), which the font turns into its glyph
+through a ligature. Tabler's outline icons draw a product's category (`docs/product-category.md`), by codepoint, in
+`material/category-icon.tsx`: Material Symbols has no cheese, milk, carrot or meat.
 
 ## Reading order
 

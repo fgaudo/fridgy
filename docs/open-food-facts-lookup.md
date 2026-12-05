@@ -123,9 +123,11 @@ On the page that adds products, after a scan:
    icon inside it, "Cancel lookup". "Add" and "Scan" are off. The keypad takes digits. The app bar's close button
    and the back button leave the page as always. The cancel stops the lookup: the name stays empty, and the page
    works again. The lookup gives up after 5 seconds (step 4).
-2. **Known product**: the field shows the product's name. The supporting text says `From Open Food Facts`, where
-   "Open Food Facts" links to the product's page (`https://world.openfoodfacts.org/product/<normalized code>`).
-   The text stays until the name is edited, cleared or replaced by another scan.
+2. **Known product**: the field shows the product's name, and its category, when its tags give one, as the
+   field's leading icon. The supporting text says `From Open Food Facts`, where "Open Food Facts" links to the
+   product's page (`https://world.openfoodfacts.org/product/<normalized code>`). The text stays until the name is
+   edited, cleared or replaced by another scan. The icon stays while the name is edited, until it is emptied
+   (`add-products.md`, "The name").
 3. **Unknown product**: the name stays empty. The supporting text says
    `<barcode> isn't on Open Food Facts. Type the name`.
 4. **Lookup failed** (offline, timeout, server error, bad answer): the name stays empty. The supporting text says

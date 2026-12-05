@@ -1,11 +1,13 @@
 // The name of `AddProducts`: typed, or the lookup's while a scanned barcode is looked up on Open Food Facts (the phase
-// `LookingUp`) and once its answer has come. The name and the lookup replace each other, so they are one concern.
+// `LookingUp`) and once its answer has come, with the category the lookup gives. The name and the lookup replace each
+// other, so they are one concern.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
+import type { Category } from '#domain/category.ts'
 import { type FoundProduct, ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
 import type { Command, Event, State, Tell, Transition } from './program.ts'
 
@@ -23,9 +25,9 @@ export type Lookup = Data.TaggedEnum<{
   Failed: object
 }>
 
-/** What the lookup answered: the product's name as the page proposes it, never empty, and its page. */
+/** What the lookup answered: the product's name as the page proposes it, never empty, its category and its page. */
 export type LookupOutcome = Data.TaggedEnum<{
-  Found: Readonly<{ name: string; url: string }>
+  Found: Readonly<{ name: string; maybeCategory: Opt.Option<Category>; url: string }>
   NotFound: object
   Failed: object
 }>
@@ -93,7 +95,10 @@ export const lookup = (barcode: string): Tea.Subscription<Message, ProductLookup
         Effect.map(Opt.match({
           onNone: () => Message.LookedUp({ barcode, outcome: { _tag: 'NotFound' } }),
           onSome: (found) =>
-            Message.LookedUp({ barcode, outcome: { _tag: 'Found', name: composeName(found), url: found.url } }),
+            Message.LookedUp({
+              barcode,
+              outcome: { _tag: 'Found', name: composeName(found), maybeCategory: found.maybeCategory, url: found.url },
+            }),
         })),
         Effect.catchTag('ProductLookupError', (error) =>
           Effect.logWarning('Could not look the product up', error.cause).pipe(
@@ -107,8 +112,8 @@ export const subscriptions = (state: State): ReadonlyArray<Key> =>
   state.phase._tag === 'LookingUp' ? [LookupKey.Lookup({ barcode: state.phase.barcode })] : []
 
 /**
- * A barcode read: the name is emptied, and the lookup's until it answers. Nothing is added under it
- * before the user has seen the answer.
+ * A barcode read: the name is emptied, and the lookup's until it answers, and the category goes with it. Nothing is
+ * added under it before the user has seen the answer.
  */
 export const lookingUp = (state: State, barcode: string): Tea.Step<State, Command, Event, Tell> => ({
   state: {
@@ -116,6 +121,7 @@ export const lookingUp = (state: State, barcode: string): Tea.Step<State, Comman
     phase: { _tag: 'LookingUp', barcode },
     name: '',
     lookup: { _tag: 'Idle' },
+    maybeCategory: Opt.none(),
   },
 })
 
@@ -123,19 +129,25 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
   // Under the scanner and while adding, the field still takes a key typed in the frame before, as the page that edits
   // a product does (`docs/edit-product.md`). Not during a lookup, whose name is the scan's, nor during the
   // acknowledgement, the page under it already the next product's. A name that changes is no longer the lookup's,
-  // whose answer is dropped.
+  // whose answer is dropped. Its category stays, the name edited, until the name is emptied.
   NameTyped: ({ value }) => (state) =>
     state.phase._tag !== 'Editing' && state.phase._tag !== 'Scanning' && state.phase._tag !== 'Adding'
       ? Tea.reject
       : value === state.name
       ? { state }
-      : { state: { ...state, name: value, lookup: { _tag: 'Idle' } } },
+      : {
+        state: {
+          ...state,
+          name: value,
+          lookup: { _tag: 'Idle' },
+          maybeCategory: value === '' ? Opt.none() : state.maybeCategory,
+        },
+      },
 
+  // The category goes with the name: the button is how a category that is wrong is dropped.
   NameCleared: () => (state) =>
     state.phase._tag === 'Editing' && hasName(state)
-      ? {
-        state: { ...state, name: '', lookup: { _tag: 'Idle' } },
-      }
+      ? { state: { ...state, name: '', lookup: { _tag: 'Idle' }, maybeCategory: Opt.none() } }
       : Tea.reject,
 
   LinkPressed: ({ url }) => (state) => ({ state, commands: [Command.OpenLink({ url })] }),
@@ -150,10 +162,11 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
     const editing: State = { ...state, phase: { _tag: 'Editing' } }
     return {
       state: Match.valueTags(outcome, {
-        Found: ({ name, url }): State => ({
+        Found: ({ name, maybeCategory, url }): State => ({
           ...editing,
           name,
           lookup: { _tag: 'Found', url },
+          maybeCategory,
         }),
         NotFound: (): State => ({ ...editing, lookup: { _tag: 'NotFound', barcode } }),
         Failed: (): State => ({ ...editing, lookup: { _tag: 'Failed' } }),

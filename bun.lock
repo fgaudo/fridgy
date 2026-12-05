@@ -9,6 +9,7 @@
         "@fgaudo/effect-tea": "^0.12.0",
         "@op-engineering/op-sqlite": "18.2.5",
         "@shopify/flash-list": "2.3.3",
+        "@tabler/icons-webfont": "^3.55.0",
         "effect": "^4.1.6",
         "material-symbols": "^0.48.2",
         "react": "19.3.0",
@@ -492,6 +493,10 @@
     "@sideway/pinpoint": ["@sideway/pinpoint@2.0.0", "", {}, "sha512-RNiOoTPkptFtSVzQevY/yWtZwf/RxyVnPy/OcA9HBM3MlGDnBEYL5B41H0MTn0Uec8Hi+2qUtTfG2WWZBmMejQ=="],
 
     "@sinclair/typebox": ["@sinclair/typebox@0.27.12", "", {}, "sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g=="],
+
+    "@tabler/icons": ["@tabler/icons@3.55.0", "", {}, "sha512-ngGMQcduaI9os/6YY7tcWaJamGBNSwZXdpPtfuqw+zV42//tb1JFMZNqJoFeXnLQU9EwHqX9UfR9vxUodNKZkg=="],
+
+    "@tabler/icons-webfont": ["@tabler/icons-webfont@3.55.0", "", { "dependencies": { "@tabler/icons": "3.55.0" } }, "sha512-NeEfNiKxkoAk3u+IylOO8W5iznTPImCWHTdvgxJXkQb6WFydKm7m9AlC1htkPZOaDKta1lZuZ3pEphCnxgggDw=="],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 

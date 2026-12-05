@@ -13,7 +13,9 @@ marked **verified** were checked against the tree on 4 December 2026; re-check t
 
 A tap on a product in Home opens a page that shows its name and its expiration date, lets the user change either
 or remove the expiration, and saves the product under its id; Home's list then shows it changed, in its new
-place. Out of scope: the scanner and the lookup on Open Food Facts on this page, deleting from this page, changing
+place. The name field shows the stored category as its leading icon, as the page that adds products does
+(`add-products.md`, "The name"); the page cannot change it, and `Product.edit` keeps it
+(`product-category.md`). Out of scope: the scanner and the lookup on Open Food Facts on this page, deleting from this page, changing
 the creation date, repairing stored data that is not a product (`Invalid` rows), a confirmation before discarding
 changes, animating a row that moves in Home's list after an edit (see "Later").
 
