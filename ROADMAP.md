@@ -17,11 +17,6 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-- **The launcher's themed icon.** Opus 5.5, `medium`. `mipmap-anydpi-v26/ic_launcher.xml` has no `<monochrome>`
-  layer, so Android 13's themed icons leave Fridgy's as it is. To check first: whether the generator of
-  `bun run update-assets` writes one. Done when the icon follows the theme on the emulator, and the
-  `android-release` skill says how it is made.
-
 - **"Undo" lasts as long as the user needs.** Opus 5.5, `medium`. A snackbar's time is fixed
   (`snackbarDuration` in `src/libs/material/durations.ts`), whatever Android's "Time to take action" asks
   (`AccessibilityManager.getRecommendedTimeoutMillis`). It is a fact of the platform, with an adapter, as the

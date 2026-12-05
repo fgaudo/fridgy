@@ -201,6 +201,23 @@ const splashColor = (color: string) =>
 </resources>
 `
 
+// The generator writes no `<monochrome>` layer, which Android 13's themed icons need. The foreground serves as one:
+// it is the logo on a transparent ground, and Android draws a monochrome layer by its alpha alone.
+const adaptiveIcon = `<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by \`bun run update-assets\`. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <inset android:drawable="@mipmap/ic_launcher_background" android:inset="16.7%" />
+    </background>
+    <foreground>
+        <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
+    </foreground>
+    <monochrome>
+        <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
+    </monochrome>
+</adaptive-icon>
+`
+
 const assetsCommand = Cli.Command.make(
   'assets',
   {},
@@ -217,6 +234,10 @@ const assetsCommand = Cli.Command.make(
     const splashFolders = (yield* fs.readDirectory(res)).filter((name) => /^drawable-(port|land|night)/.test(name))
     yield* Effect.forEach(splashFolders, (name) => fs.remove(`${res}/${name}`, { recursive: true }))
     yield* fs.remove(`${res}/drawable/splash.png`, { force: true })
+    yield* Effect.forEach(
+      ['ic_launcher.xml', 'ic_launcher_round.xml'],
+      (name) => fs.writeFileString(`${res}/mipmap-anydpi-v26/${name}`, adaptiveIcon),
+    )
     yield* fs.makeDirectory(resolve('android/app/src/main/res/values-night'), { recursive: true })
     yield* fs.writeFileString(
       resolve('android/app/src/main/res/values/splash.generated.xml'),

@@ -326,7 +326,11 @@ bun run update-assets
 
 The command puts `AndroidManifest.xml` back as it was, since the generator reformats it, and removes the splash
 images it also writes, which the app does not draw. These files are the exception to `*.generated.*` naming: their
-tool fixes their names. Android draws the splash itself, with the launcher icon, on the surface's color: from
+tool fixes their names. The generator writes no `<monochrome>` layer, which Android 13's themed icons draw: the
+command writes `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml` again, with the foreground as that
+layer. It serves as one because the logo is drawn on a transparent ground, and Android draws the layer by its alpha
+alone. Seen on the API 37 emulator on 5 December 2026: with "Wallpaper & style", "Icons", "Minimal", the Pixel
+launcher themes the icon on the home screen, not in the list of apps. Android draws the splash itself, with the launcher icon, on the surface's color: from
 Android 12 on `windowSplashScreenBackground` (`values-v31/styles.xml`), before it on the window's background
 (`values/styles.xml`). The same command writes that color, both surfaces, into `values/splash.generated.xml` and
 `values-night/splash.generated.xml`. After a change of a logo or of a surface color, run the command and commit the
