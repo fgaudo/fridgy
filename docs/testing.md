@@ -199,9 +199,10 @@ module, and after the first release of each of those. Its result is written in t
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
 - Verified on 2026-12-05, in the emulator on API 37, with `bun run storage-check`: the check passes with the
   column `category` in the first migration, its product written and read back with a category.
-- Verified on 2026-12-05, with `bun run open-food-facts-check` from this machine: it passes against the live server;
-  with Nutella expected as `drinks` it fails as changed and names it; with `--base-url http://127.0.0.1:9` it fails
-  as unreachable after two minutes. Not seen: a run of the workflow on GitHub.
+- Verified on 2026-12-05, with `bun run open-food-facts-check` from a development machine: it passes against the
+  live server; with Nutella expected as `drinks` it fails as changed and names it; with
+  `--base-url http://127.0.0.1:9` it fails as unreachable after two minutes. The same day, the workflow run from
+  GitHub's Actions tab passed on a runner, with no request limited.
 - Verified on 2026-12-04, in the emulator on API 37, with the release build: the scanner across a recreated
   activity, a change of the theme or of the font size with its camera on and with its permission's dialog up
   (`open-food-facts-lookup.md`, "Verified, and not"). The pass found two bugs, fixed the same day: the camera

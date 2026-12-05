@@ -79,19 +79,7 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-### Run the daily check of Open Food Facts once on GitHub
-
-**Model and effort.** None: the owner's, from GitHub's page.
-
-**Depends on** the push of the commit that adds `.github/workflows/open-food-facts.yml`.
-
-**Why.** The check passed from a development machine on 5 December 2026 (`docs/testing.md`, "Verified, and not"),
-never on a runner, whose address Open Food Facts may limit.
-
-**How.** The Actions tab, "Open Food Facts", "Run workflow" on `main`.
-
-**Done when** the run passed, and `docs/testing.md`'s entry of 5 December 2026 no longer says it was not seen. If it
-fails as unreachable, the retries are the first thing to look at.
+None now.
 
 ## Parked
 
