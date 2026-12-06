@@ -212,6 +212,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
   (API 37 and API 29) and on a Galaxy S21.
 - A backup's restore of op-sqlite's database has not been tried (the `android-release` skill, "The emulator").
+- A drag of Home's list that Android cancels, as the back gesture does, is read in React Native's code to leave the
+  rows taking no press until the next drag: not tried (`ROADMAP.md`, "Home's rows after a drag that Android
+  cancels").
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

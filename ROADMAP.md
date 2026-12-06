@@ -17,7 +17,27 @@ None of these holds the steps above up. One that waits for a step says so. Most 
 app: each names the fact it rests on, as the code had it on 4 December 2026. Check it again before working, and
 where a step says "to check", the review did not.
 
-None now.
+### Home's rows after a drag that Android cancels
+
+**Model and effort.** Opus 5.5, `high`: a fix whose cause is read in the code but not yet seen.
+
+**Depends on** no other step.
+
+**Why.** Home's rows take no press while its list moves (`docs/motion.md`, "Home's rows in a list", decision 5).
+Home learns that a drag is over from `onScrollEndDrag`, which `ReactScrollView.kt` (React Native 0.88.1) sends on
+`ACTION_UP` only. A drag that ends in `ACTION_CANCEL` sends nothing: Home stays `Dragging`, and the rows take
+nothing until the next drag ends. Android cancels a touch when it takes the finger for itself, as the back gesture
+does at the screen's edge. To check: whether that happens on the phone, with gesture navigation.
+
+**How.** First see it: drag the list near an edge, then swipe sideways into the back gesture, and tap a row. Two
+fingers and exact timings need injected events: the session of 6 December 2026 injected them from a small Java
+program run by `app_process`, calling `InputManagerGlobal.injectInputEvent`, as scrcpy does, and did not commit it.
+The first finger of a gesture must have the pointer id 0 and the touchscreen's device id, or the list does not
+scroll. Then end the drag on the cancel. A timer during the drag cannot: a finger held still on the list is a drag.
+React Native's JavaScript `touchcancel` comes at every drag's start too, when the scroll takes the touch.
+
+**Done when** a cancelled drag leaves the rows taking presses, seen on the phone, with a test of the program, and
+the known gap in `AGENTS.md` is removed.
 
 ## Parked
 
