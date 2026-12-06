@@ -211,7 +211,6 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
   (API 37 and API 29) and on a Galaxy S21.
-- A backup's restore of op-sqlite's database has not been tried (the `android-release` skill, "The emulator").
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

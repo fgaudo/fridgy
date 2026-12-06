@@ -313,8 +313,8 @@ key, but an install over an older schema fails on the first read, so start from 
 log is `adb logcat -s ReactNativeJS` (the entrypoint logs from `Info` up). A vibration's delivery:
 `adb shell dumpsys vibrator_manager` lists each one with its usage and whether the system ignored it. The backup:
 `adb shell bmgr enable true`, `bmgr transport com.android.localtransport/.LocalTransport`,
-`bmgr backupnow net.gaudo.fridgy`, then uninstall and reinstall: `restoreAtInstall` is to bring `databases/`, with
-the products, back (not tried yet: "Known gaps" in `AGENTS.md`).
+`bmgr backupnow net.gaudo.fridgy`, then uninstall and reinstall: `restoreAtInstall` brings `databases/`, with
+the products, back (seen on 6 December 2026, API 37, on the release signed with the debug key).
 
 ## Icons, splash and the icon fonts
 
