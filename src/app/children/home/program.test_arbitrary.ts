@@ -64,6 +64,7 @@ export const reported: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.ScrollStarted()),
   fc.constant(Msg.ScrollReleased()),
   fc.constant(Msg.ScrollEnded()),
+  fc.boolean().map((canceled) => Msg.TouchEnded({ canceled })),
 )
 
 /** Any message of the page, its child's included. */

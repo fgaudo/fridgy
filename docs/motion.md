@@ -168,7 +168,8 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    A drag cancels only a press under one of its own fingers: Gesture Handler cancels a handler only for another
    that shares a pointer with it (`GestureHandlerOrchestrator.kt`, 3.5.1). A second finger's tap on a row while
    another drags the list would open it, where Android's scroll view gives that finger to the scroll. So a row takes
-   no press while the list moves, from the drag to the end of its momentum: Home tells Products (`ScrollChanged`),
+   no press while the list moves, from the drag to the end of its momentum, or to the drag's cancel ("Home's top
+   app bar and its FAB", decision 7): Home tells Products (`ScrollChanged`),
    whose rows then offer neither their tap nor their long press, and whose `update` rejects one sent just before.
    Seen on the S21 on 6 December 2026, with two fingers injected: a tap while another finger dragged opened the row
    six times in six, and none once the rows took nothing. A finger held on a row while another flings leaves the
@@ -304,6 +305,20 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    ignored. The label fades. The FAB's width follows by a layout transition, which moves only the FAB. The list
    drawn anew (decision 3) is at rest: the old list's end of momentum never comes, and the rows, which take no press
    while the list moves ("Home's rows in a list", decision 5), would wait for it.
+   A drag that Android cancels ends there, with no release and no momentum. Android cancels a touch whose window
+   leaves under the finger: seen on 6 December 2026 with Home pressed while a finger dragged, on the emulator (API
+   37) and on the S21, and with the screen turned off, on the emulator. `ReactScrollView.kt` (React Native 0.88.1)
+   sends `onScrollEndDrag` on `ACTION_UP` alone. On `ACTION_CANCEL` it sends nothing, and keeps the drag until the
+   next touch is lifted, which then sends a release and a momentum's end. Until then the FAB stayed an icon and the
+   rows took no press: the first tap after the cancel was lost, on both. Gesture Handler's scroll view ends its
+   gesture on the cancel and says so. Its `onFinalize`, which FlashList hands to its scroll view through
+   `overrideProps`, sends `TouchEnded` with `canceled`, and a cancelled touch rests a drag. The late release and end
+   are then ignored. The list stays where the drag left it, between the snap's offsets: the snap is the release's.
+   The back gesture never cancels a drag. A touch that starts at the edge is the system's as soon as it moves more
+   sideways than down, before the list takes it: seen on the emulator with gesture navigation, a finger jumping from
+   the edge by 30 to 200 px, more sideways than up. React Native 0.89 ends a cancelled drag as a release
+   ([react/react-native#59286](https://github.com/react/react-native/pull/59286), in `v0.89.0-rc.0` and not in
+   0.88.1, checked on 6 December 2026).
 8. **One headline for a screen reader.** The headline in the list is the header. The small title repeats it, and is
    hidden from accessibility.
 

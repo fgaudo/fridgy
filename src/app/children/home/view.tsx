@@ -1,7 +1,7 @@
 import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
 import { View as Box, StyleSheet, Text } from 'react-native'
-import { ScrollView, Touchable } from 'react-native-gesture-handler'
+import { type NativeGestureFinalizeEvent, ScrollView, Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
@@ -235,6 +235,12 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
             onScrollBeginDrag={on(model.scrollStarted)}
             onScrollEndDrag={on(model.scrollReleased)}
             onMomentumScrollEnd={on(model.scrollEnded)}
+            // Gesture Handler's, which hears a drag that Android cancels: React Native's scroll view tells nothing of
+            // it (`docs/motion.md`, "Home's top app bar and its FAB"). FlashList hands these to its scroll view.
+            overrideProps={{
+              onFinalize: (event: NativeGestureFinalizeEvent) =>
+                dispatch({ ...model.touchEnded, canceled: event.canceled }),
+            }}
             ListHeaderComponent={
               <Box
                 style={styles.headline}

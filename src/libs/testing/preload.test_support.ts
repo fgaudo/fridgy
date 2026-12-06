@@ -8,6 +8,7 @@ type FlashListProps = Readonly<{
   keyExtractor: (item: unknown) => string
   renderItem: (info: { item: unknown }) => ReactNode
   ListHeaderComponent?: ReactNode
+  overrideProps?: Readonly<Record<string, unknown>>
 }>
 
 mock.module('react-native', () => ({
@@ -56,11 +57,12 @@ mock.module('react-native-reanimated', () => ({
 }))
 
 mock.module('@shopify/flash-list', () => ({
-  // A scroll view of every item: the tests see all that the list could draw.
-  FlashList: ({ data, keyExtractor, renderItem, ListHeaderComponent, ...props }: FlashListProps) =>
+  // A scroll view of every item: the tests see all that the list could draw. `overrideProps` go to the scroll view,
+  // as FlashList hands them.
+  FlashList: ({ data, keyExtractor, renderItem, ListHeaderComponent, overrideProps, ...props }: FlashListProps) =>
     createElement(
       'ScrollView',
-      props,
+      { ...props, ...overrideProps },
       ListHeaderComponent,
       data.map((item) => createElement('View', { key: keyExtractor(item) }, renderItem({ item }))),
     ),

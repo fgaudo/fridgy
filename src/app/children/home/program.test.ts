@@ -63,7 +63,7 @@ const showsSelection = (state: Whole) => {
 const isReport = (msg: Message) =>
   msg._tag === 'HeadlineLaidOut' || msg._tag === 'ListLaidOut' || msg._tag === 'ContentSized'
   || msg._tag === 'Scrolled' || msg._tag === 'ScrollStarted' || msg._tag === 'ScrollReleased'
-  || msg._tag === 'ScrollEnded'
+  || msg._tag === 'ScrollEnded' || msg._tag === 'TouchEnded'
 
 describe('Home update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -127,6 +127,7 @@ describe('Home update', () => {
           Msg.Scrolled({ offset: 0 }),
           Msg.ScrollReleased(),
           Msg.ScrollEnded(),
+          Msg.TouchEnded({ canceled: true }),
           ...[
             ProductsMsg.SelectionCleared(),
             ProductsMsg.DeleteStarted(),
@@ -408,6 +409,28 @@ describe('scrolling', () => {
         ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Resting' } })
         : after === before)
         && commands.length === 0
+    })
+  })
+
+  test('a touch that Android cancels rests a drag, keeping the very same state otherwise', () => {
+    assertProperty([state, fc.boolean()], (before, canceled) => {
+      const { after, commands } = step(Msg.TouchEnded({ canceled }), before)
+      return (canceled && before.own.scroll._tag === 'Dragging'
+        ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Resting' } })
+        : after === before)
+        && commands.length === 0
+    })
+  })
+
+  // Seen on the emulator and on a phone: a drag that Android cancels sends no release and no momentum. The scroll view
+  // still holds the drag, and sends its release and its momentum's end when the next touch, a tap, is lifted.
+  test('a drag that Android cancels leaves the rows taking presses and the add button extended', () => {
+    assertProperty([state], (from) => {
+      const after = (messages: ReadonlyArray<Message>) => applyAll(program.update, messages, from).state
+      const cancelled = [Msg.ScrollStarted(), Msg.TouchEnded({ canceled: true })]
+      const rests = (s: Whole) => !productsOf(s).isScrolling && makeModel(s).fab._tag === 'Extended'
+      return rests(after(cancelled))
+        && rests(after([...cancelled, Msg.ScrollReleased(), Msg.TouchEnded({ canceled: false }), Msg.ScrollEnded()]))
     })
   })
 

@@ -16,7 +16,7 @@ export type Layout = Readonly<{ headline: number; list: number; content: number 
 
 /**
  * The user's scroll: at rest, under the finger, or carried by its momentum. The messages `ScrollStarted`,
- * `ScrollReleased` and `ScrollEnded`.
+ * `ScrollReleased`, `ScrollEnded` and `TouchEnded`.
  */
 export type Scroll = Data.TaggedEnum<{ Resting: object; Dragging: object; Coasting: object }>
 
@@ -54,6 +54,8 @@ type Own = Data.TaggedEnum<{
   Scrolled: { offset: number }
   /** The end of a momentum, which follows every release, even one without a fling. */
   ScrollEnded: object
+  /** A touch on the list is over: lifted, or taken away by Android (`canceled`), as when the app leaves under it. */
+  TouchEnded: { canceled: boolean }
   HeadlineLaidOut: { height: number }
   ListLaidOut: { height: number }
   ContentSized: { height: number }
@@ -97,6 +99,7 @@ export type Model = Readonly<{
   scrollEnded: Own
   // Filled by the view with what the list reports.
   scrolled: Readonly<{ _tag: 'Scrolled' }>
+  touchEnded: Readonly<{ _tag: 'TouchEnded' }>
   headlineLaidOut: Readonly<{ _tag: 'HeadlineLaidOut' }>
   listLaidOut: Readonly<{ _tag: 'ListLaidOut' }>
   contentSized: Readonly<{ _tag: 'ContentSized' }>
@@ -195,6 +198,11 @@ export const program = withChildren({
       ScrollEnded: () => ({
         state: state.scroll._tag === 'Coasting' ? { ...state, scroll: resting } : state,
       }),
+      // A drag that Android cancels has neither a release nor a momentum: React Native's scroll view sends neither
+      // (`docs/motion.md`, "Home's top app bar and its FAB"). A lifted touch is the release's to tell.
+      TouchEnded: ({ canceled }) => ({
+        state: canceled && state.scroll._tag === 'Dragging' ? { ...state, scroll: resting } : state,
+      }),
       HeadlineLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, headline: height }) }),
       ListLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, list: height }) }),
       ContentSized: ({ height }) => ({ state: laidOut(state, { ...state.layout, content: height }) }),
@@ -212,6 +220,7 @@ export const program = withChildren({
     scrollReleased: Own.ScrollReleased(),
     scrollEnded: Own.ScrollEnded(),
     scrolled: { _tag: 'Scrolled' },
+    touchEnded: { _tag: 'TouchEnded' },
     headlineLaidOut: { _tag: 'HeadlineLaidOut' },
     listLaidOut: { _tag: 'ListLaidOut' },
     contentSized: { _tag: 'ContentSized' },
