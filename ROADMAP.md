@@ -56,6 +56,42 @@ closed at a fling's end. The snap waited for a fling's end, which React Native g
 **Done when** `docs/motion.md` holds the design and the facts it relies on, checked; the steps that draw it are
 written here; the owner has read it.
 
+### Design: Home's rows opening and closing their place, recycled
+
+**Model and effort.** Fable 5.2, `high`: a design whose constraints pull apart, whose steps are then written here,
+each with its own model.
+
+**Depends on** no other step. It comes after the medium bar's design, which may put the headline in the list's
+header: both change what Home's list holds, and one design at a time does.
+
+**Why.** Until 6 December 2026 a deleted row closed its place and the rows under it moved up; a row put back by
+"Undo", or added from AddProducts, opened its place; a group's header did as its rows; the last rows faded over the
+empty state; and the selection's color faded in and out. The owner asked on 6 December 2026 to bring them back.
+They were taken out by `dade32ee` ("Recycle Home's rows, arriving and leaving at once"): each row was keyed by its
+product, so that its entering animation and its layout transition followed it, and FlashList's recycling then
+mounted it anew in each cell given to it. A fast fling on the S21 left the list without rows for about half a
+second (`docs/motion.md`, "Home's rows", decision 3). Their design, with its choreographies and what was seen of
+it, is in `docs/motion.md` at the parent of that commit.
+
+**How.** The rows stay recycled: no key by product, and no view mounted in a fling once the cells are made. The
+design decides:
+
+- what moves a row while it opens or closes its place, when its cell may be given to another row at any time: a
+  motion kept by a cell must never be played by the row that enters it, and a row must never fly to another's
+  place. What FlashList 2.3.3 offers for this (a cell's state reset when its item changes, a layout change it is
+  told of) is read in its source and tried, not taken from its documentation;
+- who drives it, by the `views` skill's "Who drives it": whether the program keeps a row that leaves as a phase
+  (the old design held `settling` and a timer of 500 ms), or the platform alone plays it;
+- the rows under a row that opens or closes, which FlashList lays out itself, and whether they move with it;
+- a group's header, which comes with its group's first row and goes with its last;
+- the empty state under the last rows that leave, and under rows put back;
+- the selection's color, which a cell given to another row must not carry;
+- what a screen reader hears of a row that leaves or comes back.
+
+**Done when** `docs/motion.md` holds the design and the facts it relies on, checked on the S21 in a release signed
+with the debug key, with 200 products: fast flings recorded as "A fast fling, recycled" says leave no band of the
+list empty; the steps that draw it are written here; the owner has read it.
+
 ## Any time
 
 None of these holds the steps above up. One that waits for a step says so.
