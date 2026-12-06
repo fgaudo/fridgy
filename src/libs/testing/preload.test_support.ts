@@ -66,6 +66,9 @@ mock.module('@shopify/flash-list', () => ({
     ),
 }))
 
-mock.module('react-native-gesture-handler', () => ({ Touchable: 'GestureHandler.Touchable' }))
+mock.module('react-native-gesture-handler', () => ({
+  ScrollView: 'GestureHandler.ScrollView',
+  Touchable: 'GestureHandler.Touchable',
+}))
 
 mock.module('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }))

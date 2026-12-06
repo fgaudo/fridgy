@@ -1,7 +1,7 @@
 import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
 import { View as Box, StyleSheet, Text } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
+import { ScrollView, Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
@@ -219,6 +219,8 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
           <FlashList
             key={model.listKey}
             {...Products.rows(model.products, toProducts)}
+            // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows in a list").
+            renderScrollComponent={ScrollView}
             contentContainerStyle={styles.listContent}
             // It would move the scroll when a row above the screen changes, with no word to the program.
             maintainVisibleContentPosition={{ disabled: true }}

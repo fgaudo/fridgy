@@ -161,6 +161,10 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    that draws one. They are the same object while Products' model is the same one (`memoizedValue`, in
    `#libs/tea-react/tea-react.ts`). FlashList draws a cell again only for a new item or a new function, so a draw of
    Home that changes nothing of Products draws no row.
+   Its scroll view is Gesture Handler's (`renderScrollComponent`), so that a drag it takes cancels the row's tap.
+   Android's own scroll view takes a touch that lands while its edge still stretches, and tells no parent: React
+   Native's, under a row's `Touchable`, let a fling started at the list's end press the row it began on. Seen on a
+   Galaxy S21 on 6 December 2026, and gone with Gesture Handler's (`ScrollView.java` of Android 15, read that day).
 6. **A row keeps its key, and no row is ever drawn with another's views.** FlashList recycles: a cell that leaves
    its window is given to the row that enters it, under the cell's own React key, a counter. What the cell holds is
    the row's element, keyed by the product's id: for another id React draws it anew. So a row is mounted as it

@@ -181,7 +181,9 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   `#material/icon-button.tsx`). The ripple keeps its color when the press changes the look (a row selected, a day
   chosen): a new color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
-  `exclusive` (`docs/date-entry.md`).
+  `exclusive` (`docs/date-entry.md`). A scroll view that holds one is Gesture Handler's (`ScrollView`, or a
+  FlashList's `renderScrollComponent`): React Native's can take a drag and leave the tap to fire
+  (`docs/motion.md`, "Home's rows in a list"). No tool checks it: a review does.
 
 ## Screen readers
 

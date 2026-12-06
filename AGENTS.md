@@ -212,6 +212,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
   (API 37 and API 29) and on a Galaxy S21.
 - A backup's restore of op-sqlite's database has not been tried (the `android-release` skill, "The emulator").
+- The pages Add products and Edit product scroll in React Native's `ScrollView`, which can leave a key of the date
+  pressed by a drag that starts on it while the scroll's edge still stretches (the `views` skill, "Material 3"). They
+  scroll only under a large font. Gesture Handler's changes how a tap closes the keyboard: not tried.
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.
