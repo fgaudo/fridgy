@@ -8,7 +8,7 @@ import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/te
 import { iconButton } from '#material/icon-button.tsx'
 import { held, takes } from '#material/press.ts'
 import { topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
-import { color, duration, easing, elevation, icon, motion, pressed, shape, type } from '#styles'
+import { color, duration, easing, elevation, icon, pressed, shape, type } from '#styles'
 import * as Products from './children/products/view.tsx'
 import type { Message, Model } from './program.ts'
 
@@ -31,7 +31,6 @@ const styles = StyleSheet.create({
   emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
   // Clear of the FAB, below the last row.
   listContent: { paddingBottom: 96 },
-  selected: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   scrim: { ...StyleSheet.absoluteFill, zIndex: 1 },
   // Its top 8dp above the bar's lower edge: under the icon button that opens it, in a bar 64dp tall.
   menu: {
@@ -155,15 +154,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                   press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
                 })
                 : selection.trailing,
-              containerColor: color.surface,
-              layers: (
-                <Animated.View
-                  style={[
-                    styles.selected,
-                    motion.selectedContainer[selection === undefined ? 'Unselected' : 'Selected'],
-                  ]}
-                />
-              ),
+              containerColor: selection === undefined ? color.surface : color.secondaryContainer,
             })}
           </Box>
           {menu(model.menu, events)}

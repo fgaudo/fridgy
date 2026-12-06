@@ -1,6 +1,5 @@
 // The clock of `Products`: the current time, which the statuses of the products that expire derive from. It runs
-// only while a product shown, listed or leaving, expires: `None` until it has ticked, and again once no product
-// needs it.
+// only while a product listed expires: `None` until it has ticked, and again once no product needs it.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
@@ -21,10 +20,8 @@ export type Key = 'clock'
 
 const expires = (item: Item) => item._tag === 'Valid' && Opt.isSome(item.product.maybeExpirationDate)
 
-/** Whether the time is needed: while a product shown expires, listed or leaving. */
-const needsClock = ({ list }: State) =>
-  list._tag === 'Loaded'
-  && (Arr.some(list.items, expires) || Arr.some(list.departures, (departure) => expires(departure.item)))
+/** Whether the time is needed: while a product listed expires. */
+const needsClock = ({ list }: State) => list._tag === 'Loaded' && Arr.some(list.items, expires)
 
 // Expiration statuses derive from the current time: it is refreshed often
 // enough for days-long expirations.

@@ -4,7 +4,6 @@ import { createElement, type ReactNode } from 'react'
 import { type ColorValue, PlatformColor, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native'
 import {
   type CSSTransitionProperties,
-  cubicBezier,
   Easing,
   type EntryAnimationsValues,
   type ExitAnimationsValues,
@@ -85,9 +84,6 @@ export const curve = curves
 /** Material's easing curves, for Reanimated's animations: what enters decelerates, what leaves accelerates. */
 export const easing = eachCurve((curve) => Easing.bezier(...curve))
 
-/** Material's easing curves, for Reanimated's CSS transitions. */
-const transitionEasing = eachCurve((curve) => cubicBezier(...curve))
-
 // The app's motion scheme: Material 3 Expressive's, as the palette's spec (`docs/motion.md`, "Material's tokens").
 const scheme = motionScheme.expressive
 
@@ -127,23 +123,6 @@ const fullScreenDialog = {
   },
 }
 
-// The opacity of a selected element's layer of `secondaryContainer`: `PlatformColor` cannot be mixed
-// ("The selection's color" in `docs/motion.md`).
-const selectedContainer = {
-  Selected: {
-    opacity: 1,
-    transitionProperty: 'opacity',
-    transitionDuration: duration.short4,
-    transitionTimingFunction: transitionEasing.standardDecelerate,
-  },
-  Unselected: {
-    opacity: 0,
-    transitionProperty: 'opacity',
-    transitionDuration: duration.short3,
-    transitionTimingFunction: transitionEasing.standardAccelerate,
-  },
-} as const
-
 // A toggle's corners as it is chosen in a connected button group, and as it is left: Material's fast spatial spring,
 // as Compose's toggle buttons ("The date entry" in `docs/motion.md`).
 const toggleShape: CSSTransitionProperties<ViewStyle> = {
@@ -157,7 +136,7 @@ const toggleShape: CSSTransitionProperties<ViewStyle> = {
 }
 
 /** The motions of Material's components that more than one page draws (`docs/motion.md`). */
-export const motion = { fullScreenDialog, selectedContainer, toggleShape } as const
+export const motion = { fullScreenDialog, toggleShape } as const
 
 const iconStyle = StyleSheet.create({
   // The font's family is its file's name, in the app's assets (`bun run update-icons`).

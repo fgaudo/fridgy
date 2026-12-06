@@ -13,20 +13,18 @@ const styles = StyleSheet.create({
 })
 
 /**
- * Material's small top app bar, 64dp, taller when its text grows with the font: an optional leading icon button, the title, and an optional trailing one. What is
- * drawn under them (`layers`) fills the bar, over its `containerColor`.
+ * Material's small top app bar, 64dp, taller when its text grows with the font: an optional leading icon button, the
+ * title, and an optional trailing one.
  */
 export const topAppBar = (
-  { leading, title, trailing, containerColor, layers }: Readonly<{
+  { leading, title, trailing, containerColor }: Readonly<{
     leading?: ReactNode
     title: ReactNode
     trailing?: ReactNode
     containerColor?: ColorValue
-    layers?: ReactNode
   }>,
 ) => (
   <Box style={[styles.bar, { backgroundColor: containerColor }]}>
-    {layers}
     {leading}
     <Box style={leading === undefined ? styles.titleFirst : styles.title}>{title}</Box>
     {trailing}

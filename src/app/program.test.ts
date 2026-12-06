@@ -110,7 +110,7 @@ const rowsOf = (model: Model) =>
       ? list.rows.flatMap((
         row,
       ): ReadonlyArray<Readonly<{ id: Product.ProductId; name: string; expires: boolean }>> =>
-        row._tag === 'Valid' && row.presence !== 'Leaving'
+        row._tag === 'Valid'
           ? [{ id: row.id, name: row.name, expires: row.status._tag !== 'Everlasting' }]
           : []
       )

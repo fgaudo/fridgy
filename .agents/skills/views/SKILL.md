@@ -103,7 +103,7 @@ takes two choices, in this order:
     the element (Reanimated's layout animations take one as a prop, which a pure view can give), on `transform` and
     `opacity`, or a widget of `src/material/` that keeps its motion as a field keeps its focus (the preview of
     Android's back gesture, `#material/back-preview.tsx`, native views that follow the finger). The state keeps the
-    phase the program decides by ("open", "closing": AddProducts' `Fridge`, Products' `presence`), never a
+    phase the program decides by ("open", "closing": AddProducts' `Fridge`), never a
     position.
   - Where the platform can keep it and the program could too, either is right, and in the state a test sees it.
 

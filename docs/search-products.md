@@ -64,9 +64,9 @@ was decided".
    as it replaces Home's own bar: "2 selected", clear and delete, over the list still filtered, with the subtitle
    "2 of 7 items". The query cannot be touched until the selection ends. Clearing the selection brings the search
    bar back, with the query as it was; the field takes the focus again, and the keyboard comes back (see "Open
-   points"). Deleting plays as it does without a search: the rows close their place where they are among the rows
-   shown, and the contextual bar says "Deleting…" until the storage answers. Then the search bar is back, and the
-   snackbar offers to undo. An undo puts the products back. Those that match arrive in their place; those that no
+   points"). Deleting plays as it does without a search: the rows leave the rows shown at once, and the contextual
+   bar says "Deleting…" until the storage answers. Then the search bar is back, and the
+   snackbar offers to undo. An undo puts the products back. Those that match are back in their place; those that no
    longer match (the query changed meanwhile) are back, but hidden.
 5. **Opening a product.** A tap on a row shown opens the page that edits it. On return, a product renamed so that
    it no longer matches is no longer in the list, and one whose expiration changed is in its new place. Neither
@@ -114,16 +114,11 @@ type Search = Data.TaggedEnum<{
     exist" (**checked**: `listChanged` in `selection.ts` keeps the ids still listed, and leaves a deletion in
     progress alone). Nothing writes a name while Home is shown, so no change can hide a selected row. The rule makes
     the invariant hold whatever a future writer does.
-  - Nothing else changes: the selection, the deletion, the undo, the arrivals and departures are computed on the
-    whole stored list.
-- **`makeModel`:** the rows are `rowsOf(list)`, the whole list in order with the rows leaving where they were,
-  **then** filtered by the query on each row's name (`Valid`: `product.name`; `Invalid`: `maybeName`). Filtering
-  after placing keeps a leaving row right after the last row shown that preceded it, even when the row it followed
-  is hidden. `maybeAfter` names a row of the whole list, and an anchor not found puts the row first, which would be
-  wrong among the rows shown (**checked** in `rowsOf`, `list.ts`).
-  The list's model gains a case: `NoMatches` when a filter is on and no **item** matches. Rows only leaving go with
-  the list's fade, as the last rows do when the storage empties (**checked**: `List.model` gives `Empty` as soon as
-  no item is stored). `Empty` stays the storage's, and wins. `Available` gains `maybeMatching: Option<PositiveInteger>`,
+  - Nothing else changes: the selection, the deletion and the undo are computed on the whole stored list.
+- **`makeModel`:** the rows are the whole list in its groups (`sectionsOf`, `list.ts`), filtered by the query on
+  each row's name (`Valid`: `product.name`; `Invalid`: `maybeName`).
+  The list's model gains a case: `NoMatches` when a filter is on and no **item** matches. `Empty` stays the
+  storage's, and wins (**checked**: `List.model` gives `Empty` as soon as no item is stored). `Available` gains `maybeMatching: Option<PositiveInteger>`,
   the count of items matching while a filter is on, for the subtitle "2 of 7 items"; `total` stays the stored
   count. The model gains:
 
@@ -175,15 +170,10 @@ The view is designed as the `views` skill says before it is drawn: its look in t
   the `views` skill says: it observes `Keyboard` (`src/infrastructure/keyboard`) and holds `keyboardInset`, so that
   the FAB and the snackbar stay above the keyboard. The window is never resized (**checked**: the manifest asks
   for `adjustResize`, and the window is drawn edge to edge). A change of Home's state and subscriptions.
-- **The rows on a keystroke** appear and vanish with no motion (decision 4). A `Listed` row has no entering or
-  exiting animation (**checked**: `item` in `products/view.tsx`). While rows settle, though, the rows that stay
-  move by a layout transition (`rowMotion.staying`), for `long2` after a change of the storage (`list.ts`): a
-  keystroke within that time would move them. A row `Arriving` or `Leaving` that the filter hides, then shows,
-  is a case to decide too.
-- **The list and the no-matches state** replace each other with the list's fade (**checked**: `fadingOut`, on the
-  list's layer and the empty states, in `products/view.tsx`). Typing past the last match and back within the fade
-  stacks a fading list under a new one. Whether they swap at once while the search is open, keeping the fades for
-  the storage's changes, is to decide on the device, with fast typing.
+- **The rows on a keystroke** appear and vanish with no motion (decision 4), as every change of Home's rows
+  does (**checked**: `frame` in `products/view.tsx`, 6 December 2026).
+- **The list and the no-matches state** replace each other at once: the empty states have no motion (**checked**:
+  `missing` in `products/view.tsx`, 6 December 2026).
 - **The bar's change of shape**, opening and closing the search: a motion that decides nothing, the platform's
   (the `views` skill, "Motion"), designed in `motion.md` with Material's tokens.
 - **What to check**, on a release, on the reference screen and at 200%, and with TalkBack: that Android's back
@@ -234,9 +224,7 @@ selection):
   lock disagree, bounded to a frame.
 - **The storage changing while filtering.** `ListChanged` replaces the items, and the filter applies to the new
   ones in `makeModel`. A product added on another page shows on return if it matches; one deleted leaves; the
-  selection is pruned as said. A change can reach the page in more messages than one before a frame (**checked**:
-  the comment in `ListChanged`, `list.ts`). The arrivals and departures are untouched, and the filter adds no state
-  to them.
+  selection is pruned as said. The filter adds no state to the list.
 - **An undo after the query changed.** `Deleted` ends the lock, and the user may type before tapping "Undo", so the
   restored products may not match. They are back in the storage, hidden by the filter. The snackbar is honest (the
   deletion was undone: the products are back), the storage is the truth, and closing the search shows it. Locking
@@ -255,8 +243,7 @@ selection):
   Home the pieces, as it does for the selection, and already takes the back button for its selection through its
   output.
 - **Live filtering against a search request.** A list in the store that took the query (`WHERE name LIKE`) would
-  restart its subscription on every keystroke (the key would hold the query), reload the list each time, lose the
-  arrivals and departures across keystrokes, match case-insensitively for ASCII only and know nothing of accents.
+  restart its subscription on every keystroke (the key would hold the query), reload the list each time, match case-insensitively for ASCII only and know nothing of accents.
   In memory, the filter is pure and instant, and the whole concurrency of a request (an answer older than the
   query, a delete between a request and its answer) does not exist. **Decided: in memory**, as decision 1.
 - **What the selection does to the search.** (a) Let the query change while selecting, and deselect what the
@@ -298,7 +285,7 @@ selection):
   and idle. The back button closes the search while no selection is shown, and is a defect when neither is.
   `ItemSelected` and `EditRequested` are rejected on an id hidden by the filter. `ListChanged` keeps exactly the
   selected ids still shown. The model: the rows shown are exactly the rows of the whole order whose name matches,
-  in order, the leaving ones included; `NoMatches` exactly when a filter is on and no item matches;
+  in order; `NoMatches` exactly when a filter is on and no item matches;
   `maybeMatching` counts the items shown while a filter is on; `search` is `Covered` exactly while a selection
   exists and the search is open, and has `maybeOpen` exactly when the list has items and nothing is selected. The
   output's test gains the open search. The invariant "every selected id is shown" is a property over `applyAll` of

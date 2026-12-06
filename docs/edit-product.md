@@ -172,7 +172,7 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
 no parent reads the child's state; `Home` forwards it, and the root shows the page (it honours Home's requests only
 while Home is shown, so a double tap opens it once). The model decides what a tap does (`maybeTap`, made by
 `itemSelectionOf` in `selection.ts`): opening a `Valid` row while nothing is selected, the row's toggle while
-selecting, nothing while deleting and on a leaving row. The view gives it to the row's `onPress`, and the long
+selecting, nothing while deleting. The view gives it to the row's `onPress`, and the long
 press's toggle to its `onLongPress`, on Gesture Handler's `Touchable`.
 
 ## The write: `ProductStore.update` (`src/infrastructure/storage/products.ts`)
@@ -246,8 +246,8 @@ text is read (the order's `Schema`, the fall-back to the device's locale), on `S
   database read under the page's entrance. Drawing the fields with a keypad that takes nothing and a wrong line for
   a frame was judged worse than an honest state.
 - **The row's move in the list.** After an edit, Home's list comes back with the product in its new place (ordered
-  by expiration, the store's `changes`). A row moves with a layout transition only while another arrives or leaves
-  (`motion.md`, "Home's rows"), so an edited row jumps. Acceptable for now (see "Later").
+  by expiration, the store's `changes`). Home's rows have no motion (`motion.md`, "Home's rows"), so an edited row
+  jumps there.
 
 ## Verified, and not
 

@@ -137,6 +137,11 @@ to 200 days ago, so that Home's groups are all seen. It goes through `run-as`, a
 the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,
 as `docs/motion.md` says.
 
+Home's rows, recycled, are checked by fast flings recorded on the phone (`docs/motion.md`, "A fast fling,
+recycled"): `adb shell screenrecord` writes each frame, and no frame read back has a band of the list empty a row
+tall where the list has rows. A fling of the owner's hand is the last word, since the fault it checks was seen
+under a finger.
+
 Home's row with the category's disc and the time left in its trailing text, measured on 5 December 2026 with 200
 products, in releases signed with the debug key, by the flings of `docs/motion.md` ("A fling"), three runs each: on
 the Galaxy S21 at 120 Hz, 0.31 to 0.77% of the frames late, the 99th percentile 17 to 20 ms, one vsync missed in

@@ -103,7 +103,6 @@ export const program = withChildren(children).make({
   update: (message, children) => (state) => {
     switch (message._tag) {
       case 'ListChanged':
-      case 'RowsSettled':
         return List.update(message)(state)
       case 'ItemSelected':
       case 'ItemDeselected':
@@ -141,14 +140,13 @@ export const program = withChildren(children).make({
   }),
 
   subscriptions: (state): ReadonlyArray<Key> => [
-    ...List.subscriptions(state),
+    ...List.subscriptions,
     ...Clock.subscriptions(state),
     'long-press',
   ],
 
   listen: Match.type<Key>().pipe(
     Match.when('changes', () => List.changes),
-    Match.tag('Settling', () => List.settlingTimer),
     Match.when('clock', () => Clock.clock),
     Match.when('long-press', () => longPress),
     Match.exhaustive,

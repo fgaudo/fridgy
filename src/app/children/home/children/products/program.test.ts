@@ -61,19 +61,8 @@ const listedIds = (state: State) =>
     state.list._tag === 'Loaded' ? state.list.items.map((item) => item.id) : [],
   )
 
-/** The ids of the rows arriving: none unless the list is loaded. */
-const arrivalsOf = (state: State) =>
-  state.list._tag === 'Loaded' ? state.list.arrivals : HashSet.empty<Domain.ProductId>()
-
-/** The ids of the rows leaving: none unless the list is loaded. */
-const departuresOf = (state: State) =>
-  HashSet.fromIterable(state.list._tag === 'Loaded' ? state.list.departures.map(({ item }) => item.id) : [])
-
 /** Whether the list shows a selection: what the back button closes. */
 const showsSelection = (state: State) => state.list._tag === 'Loaded' && state.selection._tag !== 'Idle'
-
-/** Whether a row arrives or leaves. */
-const isSettling = (state: State) => HashSet.size(arrivalsOf(state)) > 0 || HashSet.size(departuresOf(state)) > 0
 
 /** What the storage sends for products with those ids: not valid ones, which need no time to be shown. */
 const storedWith = (ids: ReadonlyArray<Domain.ProductId>): ReadonlyArray<StoredProduct> =>
@@ -112,12 +101,11 @@ const toldIn = (after: Whole, commands: Commands) => {
 }
 
 /**
- * A message that cannot arrive in that state: a completion while no deletion is in progress, the end of the rows'
- * motion while none moves, a tick while no product expires.
+ * A message that cannot arrive in that state: a completion while no deletion is in progress, a tick while no product
+ * expires.
  */
 const cannotArrive = (msg: Message, { own }: Whole) =>
   ((msg._tag === 'Deleted' || msg._tag === 'DeleteFailed') && own.selection._tag !== 'Deleting')
-  || (msg._tag === 'RowsSettled' && !isSettling(own))
   || (msg._tag === 'TimeChanged' && !hasExpiringProduct(own))
 
 describe('Products update', () => {
@@ -208,41 +196,13 @@ describe('Products update', () => {
       })
     })
 
-    // A list shown for the first time appears whole, rather than opening every row.
-    test('the rows arriving are those new to a loaded list and those still arriving that are kept, and none in a list loaded anew', () => {
-      assertProperty([state, storedProducts], (before, stored) => {
-        const { after } = step(changed(stored), before)
-        const expected = before.own.list._tag === 'Loaded'
-          ? HashSet.union(
-            HashSet.difference(listedIds(after.own), listedIds(before.own)),
-            HashSet.intersection(arrivalsOf(before.own), listedIds(after.own)),
-          )
-          : HashSet.empty<Domain.ProductId>()
-        return Equal.equals(arrivalsOf(after.own), expected)
-      })
-    })
-
-    // A list waits for the clock's first tick to be shown: until then, no row is seen leaving.
-    test('the rows leaving are the rows shown that the change took out, and none from a list not shown or loaded anew', () => {
-      assertProperty([state, storedProducts], (before, stored) => {
-        const { after } = step(changed(stored), before)
-        const wasShown = !hasExpiringProduct(before.own) || Opt.isSome(before.own.maybeNow)
-        const expected = before.own.list._tag === 'Loaded' && wasShown
-          ? HashSet.difference(HashSet.union(listedIds(before.own), departuresOf(before.own)), listedIds(after.own))
-          : HashSet.empty<Domain.ProductId>()
-        return Equal.equals(departuresOf(after.own), expected)
-      })
-    })
-
-    // Sent again as Home is shown again: a new state would draw every row anew. A row leaving is placed again by each
-    // change, after the row now before it.
-    test('a change that lists what is already listed, while no row leaves, or fails again, keeps the very same state', () => {
+    // Sent again as Home is shown again: a new state would draw every row anew.
+    test('a change that lists what is already listed, or fails again, keeps the very same state', () => {
       assertProperty([state, storedProducts, fc.boolean()], (before, stored, fails) => {
         const message = fails
           ? Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause: 'again' })) })
           : changed(stored)
         const { after: told } = step(message, before)
-        fc.pre(HashSet.size(departuresOf(told.own)) === 0)
         const { after, commands } = step(message, told)
         return after.own === told.own && commands.length === 0
       })
@@ -267,7 +227,7 @@ describe('Products update', () => {
     const changeable = wholeOf(
       fc.tuple(own, products(), fc.oneof(idle, selecting)).map(([base, items, selection]): State => ({
         ...base,
-        list: { _tag: 'Loaded', items, arrivals: HashSet.empty(), departures: [] },
+        list: { _tag: 'Loaded', items },
         selection,
       })),
     )
@@ -512,28 +472,6 @@ describe('Products update', () => {
     })
   })
 
-  describe('RowsSettled', () => {
-    test('makes the arriving rows rows like the others, drops the leaving ones, forgets the time unless a product still expires, and touches nothing else', () => {
-      assertProperty([state.filter((s) => isSettling(s.own))], (before) => {
-        const { after, commands } = step(Msg.RowsSettled(), before)
-        return before.own.list._tag === 'Loaded'
-          && Equal.equals(after.own.list, { ...before.own.list, arrivals: HashSet.empty(), departures: [] })
-          && Equal.equals(after.own.maybeNow, hasExpiringProduct(after.own) ? before.own.maybeNow : Opt.none())
-          && onlyChanged(before.own, after.own, 'list', 'maybeNow')
-          && Equal.equals(after.children, before.children)
-          && commands.length === 0
-      })
-    })
-
-    // The timer runs only while a row arrives or leaves, so its end heard otherwise is a bug.
-    test('is a defect while no row arrives or leaves', () => {
-      assertProperty([state.filter((s) => !isSettling(s.own))], (before) => {
-        expect(() => program.update(Msg.RowsSettled())(before)).toThrow(Tea.InvariantDefect)
-        return true
-      })
-    })
-  })
-
   // The storage is as it was: there is nothing to give back but the news.
   test('RestoreFailed tells the snackbar of the failure, for a short while, vibrates, and changes nothing else', () => {
     assertProperty([state], (before) => {
@@ -549,14 +487,11 @@ describe('Products update', () => {
 const listens = (state: Whole, key: unknown) => program.subscriptions(state).some((other) => Equal.equals(other, key))
 
 // The storage and the delay of a long press are observed in every state; the clock ticks only for a product that
-// expires; the rows' motion is timed by the rows arriving and leaving.
-test('listens to the storage and the delay of a long press always, to the clock while a product shown expires, and times the rows moving', () => {
+// expires.
+test('listens to the storage and the delay of a long press always, and to the clock while a product listed expires', () => {
   assertProperty(
     [state],
-    (s) =>
-      listens(s, 'changes') && listens(s, 'long-press') && listens(s, 'clock') === hasExpiringProduct(s.own)
-      && isSettling(s.own)
-        === listens(s, { _tag: 'Settling', arrivals: arrivalsOf(s.own), departures: departuresOf(s.own) }),
+    (s) => listens(s, 'changes') && listens(s, 'long-press') && listens(s, 'clock') === hasExpiringProduct(s.own),
   )
 })
 
@@ -575,11 +510,6 @@ describe('Products model', () => {
 
   /** The rows of the products of a loaded list at a known time. */
   const rows = (state: Whole) => allRows(state).filter((row): row is ProductModel => row._tag !== 'Header')
-
-  const isLeaving = (row: ProductModel) => row.presence === 'Leaving'
-
-  /** The rows of the products listed, without the ones leaving. */
-  const listedRows = (state: Whole) => rows(state).filter((row) => !isLeaving(row))
 
   /** A loaded list of products, with a time when one of them expires. */
   const loaded = wholeOf(
@@ -615,9 +545,8 @@ describe('Products model', () => {
     })
   }
 
-  /** The items of a loaded list, listed and leaving. */
-  const itemsOf = (s: Whole): ReadonlyArray<Item> =>
-    s.own.list._tag === 'Loaded' ? [...s.own.list.items, ...s.own.list.departures.map(({ item }) => item)] : []
+  /** The items of a loaded list. */
+  const itemsOf = (s: Whole): ReadonlyArray<Item> => s.own.list._tag === 'Loaded' ? s.own.list.items : []
 
   /** The group of a product's row. */
   const groupOfRow = (s: Whole) => (row: ProductModel): Group => {
@@ -635,20 +564,13 @@ describe('Products model', () => {
     )
   })
 
-  test('every stored product is a row, with its kind, in its group, each group in the storage\'s order, and every row leaving is one taken out', () => {
+  test('every stored product is a row, with its kind, in its group, each group in the storage\'s order', () => {
     assertProperty([shown], (s) => {
-      const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
-      const departures = s.own.list._tag === 'Loaded' ? s.own.list.departures : []
       // Sorting is stable: within a group, the storage's order stays.
-      const expected = [...items].sort((one, other) => RANKS[groupOf(s)(one)] - RANKS[groupOf(s)(other)])
-      const listed = listedRows(s)
-      const leaving = rows(s).filter(isLeaving)
+      const expected = [...itemsOf(s)].sort((one, other) => RANKS[groupOf(s)(one)] - RANKS[groupOf(s)(other)])
+      const listed = rows(s)
       return listed.length === expected.length
         && listed.every((row, index) => row._tag === expected[index]?._tag && row.id === expected[index]?.id)
-        && Equal.equals(
-          HashSet.fromIterable(leaving.map((row) => row.id)),
-          HashSet.fromIterable(departures.map(({ item }) => item.id)),
-        )
     })
   })
 
@@ -670,31 +592,15 @@ describe('Products model', () => {
     })
   })
 
-  test('a header arrives while every row of its group arrives, leaves while every one leaves, and is listed otherwise', () => {
-    assertProperty([shown], (s) =>
-      allRows(s).every((row) => {
-        if (row._tag !== 'Header') return true
-        const presences = rows(s).filter((product) => groupOfRow(s)(product) === row.group).map(({ presence }) =>
-          presence
-        )
-        const expected = presences.every((presence) => presence === 'Arriving')
-          ? 'Arriving'
-          : presences.every((presence) => presence === 'Leaving')
-          ? 'Leaving'
-          : 'Listed'
-        return row.presence === expected
-      }))
-  })
-
-  // A header that leaves with its group's last rows still says how many it had.
-  test('a header counts the products its group lists, or those leaving with it', () => {
-    assertProperty([shown], (s) =>
-      allRows(s).every((row) => {
-        if (row._tag !== 'Header') return true
-        const products = rows(s).filter((product) => groupOfRow(s)(product) === row.group)
-        const listed = products.filter((product) => !isLeaving(product)).length
-        return row.count === (listed > 0 ? listed : products.length)
-      }))
+  test('a header counts the products its group lists', () => {
+    assertProperty(
+      [shown],
+      (s) =>
+        allRows(s).every((row) =>
+          row._tag !== 'Header'
+          || row.count === rows(s).filter((product) => groupOfRow(s)(product) === row.group).length
+        ),
+    )
   })
 
   test('the top app bar counts the products listed', () => {
@@ -704,22 +610,20 @@ describe('Products model', () => {
     })
   })
 
-  // Deleting rows apart: the rows between them stay where they are while the others close their place.
-  test('rows taken out stay where they were while they leave, and rows put back arrive there', () => {
+  test('rows taken out leave the list at once, and rows put back are in it at once', () => {
     const changed = (ns: ReadonlyArray<number>) =>
       Msg.ListChanged({ result: Result.succeed(storedWith(ns.map(ProductArbitrary.nthId))) })
-    const presences = (s: Whole) => rows(s).map((row) => `${row.id}:${row.presence}`)
+    const ids = (s: Whole) => rows(s).map((row) => `${row.id}`)
     const loaded = step(changed([1, 2, 3, 4, 5]), program.init.state).after
     const deleted = step(changed([1, 3, 5]), loaded).after
     const restored = step(changed([1, 2, 3, 5]), deleted).after
-    expect(presences(loaded)).toEqual(['1:Listed', '2:Listed', '3:Listed', '4:Listed', '5:Listed'])
-    expect(presences(deleted)).toEqual(['1:Listed', '2:Leaving', '3:Listed', '4:Leaving', '5:Listed'])
-    expect(presences(restored)).toEqual(['1:Listed', '2:Arriving', '3:Listed', '4:Leaving', '5:Listed'])
-    expect(presences(step(Msg.RowsSettled(), restored).after)).toEqual(['1:Listed', '2:Listed', '3:Listed', '5:Listed'])
+    expect(ids(loaded)).toEqual(['1', '2', '3', '4', '5'])
+    expect(ids(deleted)).toEqual(['1', '3', '5'])
+    expect(ids(restored)).toEqual(['1', '2', '3', '5'])
   })
 
   // A yogurt due in two days, dried beans getting old, a fresh cheese and salt, at noon in Rome.
-  test('a group\'s header arrives with its first row and leaves with its last, and a row leaving stays in its group', () => {
+  test('a group\'s header comes with its first row and goes with its last', () => {
     const now = DateTime.makeZonedUnsafe({ year: 2026, month: 10, day: 30, hour: 12 }, {
       timeZone: 'Europe/Rome',
       adjustForTimeZone: true,
@@ -736,57 +640,24 @@ describe('Products model', () => {
     const cheese = stored(3, 1, Opt.some(60))
     const salt = stored(4, 400, Opt.none())
     const changed = (products: ReadonlyArray<StoredProduct>) => Msg.ListChanged({ result: Result.succeed(products) })
-    const presences = (s: Whole) =>
-      allRows(s).map((row) => `${row._tag === 'Header' ? `${row.count} ${row.group}` : row.id}:${row.presence}`)
+    const shownRows = (s: Whole) =>
+      allRows(s).map((row) => row._tag === 'Header' ? `${row.count} ${row.group}` : `${row.id}`)
     const loaded =
       step(Msg.TimeChanged({ now }), step(changed([yogurt, beans, cheese, salt]), program.init.state).after)
         .after
     const deleted = step(changed([yogurt, cheese, salt]), loaded).after
     const restored = step(changed([yogurt, beans, cheese, salt]), deleted).after
     const freshDeleted = step(changed([yogurt, beans, salt]), loaded).after
-    expect(presences(loaded)).toEqual([
-      '1 Due:Listed',
-      '1:Listed',
-      '1 GettingOld:Listed',
-      '2:Listed',
-      '2 Fresh:Listed',
-      '3:Listed',
-      '4:Listed',
-    ])
-    expect(presences(deleted)).toEqual([
-      '1 Due:Listed',
-      '1:Listed',
-      '1 GettingOld:Leaving',
-      '2:Leaving',
-      '2 Fresh:Listed',
-      '3:Listed',
-      '4:Listed',
-    ])
-    expect(presences(restored)).toEqual([
-      '1 Due:Listed',
-      '1:Listed',
-      '1 GettingOld:Arriving',
-      '2:Arriving',
-      '2 Fresh:Listed',
-      '3:Listed',
-      '4:Listed',
-    ])
-    expect(presences(freshDeleted)).toEqual([
-      '1 Due:Listed',
-      '1:Listed',
-      '1 GettingOld:Listed',
-      '2:Listed',
-      '1 Fresh:Listed',
-      '3:Leaving',
-      '4:Listed',
-    ])
+    expect(shownRows(loaded)).toEqual(['1 Due', '1', '1 GettingOld', '2', '2 Fresh', '3', '4'])
+    expect(shownRows(deleted)).toEqual(['1 Due', '1', '2 Fresh', '3', '4'])
+    expect(shownRows(restored)).toEqual(shownRows(loaded))
+    expect(shownRows(freshDeleted)).toEqual(['1 Due', '1', '1 GettingOld', '2', '1 Fresh', '4'])
   })
 
-  test('a row is selected exactly when its id is, and a long press toggles its selection unless a deletion is in progress or it leaves', () => {
+  test('a row is selected exactly when its id is, and a long press toggles its selection unless a deletion is in progress', () => {
     assertProperty([shown], (s) => {
       const selected = selectedIds(s.own.selection)
       return rows(s).every((row) => {
-        if (row.presence === 'Leaving') return !row.selection.isSelected && Opt.isNone(row.selection.maybeToggle)
         const isSelected = HashSet.has(selected, row.id)
         const expectedToggle = s.own.selection._tag === 'Deleting'
           ? Opt.none()
@@ -812,30 +683,11 @@ describe('Products model', () => {
                 ? Msg.ItemDeselected({ id: row.id, by: 'Tap' })
                 : Msg.ItemSelected({ id: row.id, by: 'Tap' }),
           )
-          : s.own.selection._tag === 'Idle' && row._tag === 'Valid' && row.presence !== 'Leaving'
+          : s.own.selection._tag === 'Idle' && row._tag === 'Valid'
           ? Opt.some(Msg.EditRequested({ id: row.id }))
           : Opt.none()
         return Equal.equals(row.selection.maybeTap, expected)
       }))
-  })
-
-  test('a listed row arrives exactly when its id does', () => {
-    assertProperty(
-      [shown],
-      (s) => listedRows(s).every((row) => (row.presence === 'Arriving') === HashSet.has(arrivalsOf(s.own), row.id)),
-    )
-  })
-
-  test('the rows that stay close up while a row leaves, open while one arrives and none leaves, and are still otherwise', () => {
-    assertProperty([shown], (s) => {
-      const { list } = program.makeModel(s)
-      const expected = HashSet.size(departuresOf(s.own)) > 0
-        ? 'Closing'
-        : HashSet.size(arrivalsOf(s.own)) > 0
-        ? 'Opening'
-        : 'Still'
-      return list._tag !== 'Available' || list.settling === expected
-    })
   })
 
   test('a row is held as long as the system says before it is selected, once it has said', () => {
@@ -865,10 +717,10 @@ describe('Products model', () => {
     }),
   )
 
-  /** Whether each listed row of a valid product has the status the domain gives it at the state's time. */
+  /** Whether each row of a valid product has the status the domain gives it at the state's time. */
   const hasDomainStatus = (s: Whole) => {
     const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
-    return listedRows(s).every((row) => {
+    return rows(s).every((row) => {
       const item = items.find(({ id }) => id === row.id)
       if (row._tag !== 'Valid' || item?._tag !== 'Valid') return row._tag === item?._tag
       return Opt.match(Domain.maybeExpiration(item.product), {
@@ -928,7 +780,7 @@ describe('Products model', () => {
   test('a valid product\'s row has its category, or none', () => {
     assertProperty([shown], (s) => {
       const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
-      return listedRows(s).every((row) => {
+      return rows(s).every((row) => {
         const item = items.find(({ id }) => id === row.id)
         return row._tag !== 'Valid' || item?._tag !== 'Valid'
           || Equal.equals(row.maybeCategory, item.product.maybeCategory)
@@ -1054,20 +906,13 @@ test('arbitraries cover every variant of the state', () => {
               notice._tag === 'Deleted' ? Opt.some(`restorable:${notice.maybeProducts._tag}`) : Opt.none(),
           ),
         ),
-        ...(s.own.list._tag === 'Loaded'
-          ? [
-            `arrivals:${HashSet.size(s.own.list.arrivals) > 0 ? 'Some' : 'None'}`,
-            `departures:${s.own.list.departures.length > 0 ? 'Some' : 'None'}`,
-          ]
-          : []),
+        ...(s.own.list._tag === 'Loaded' ? [`items:${s.own.list.items.length > 0 ? 'Some' : 'None'}`] : []),
       ]
     }),
   )
   expect([...tags].sort()).toEqual([
-    'arrivals:None',
-    'arrivals:Some',
-    'departures:None',
-    'departures:Some',
+    'items:None',
+    'items:Some',
     'list:Failed',
     'list:Loaded',
     'list:Loading',

@@ -107,8 +107,7 @@ reorders under the eye as the app opens.
 Each group has its header, Material's list subheader (`src/material/list-subheader.tsx`), with how many products
 the group lists before its name: "2 Expired", "3 Due", "5 Getting old", "30 Fresh". It is `titleSmall` in `primary`, 16dp from
 the edge, 48dp tall at least, heard by TalkBack as a heading, and not selectable. It is shown only while its group has
-a row, and arrives and leaves with it as a row does (`docs/motion.md`, "Home's rows"); leaving, it still counts the
-rows that leave with it. The top app bar's subtitle counts every product, "38 items", and the headers what each
+a row: it comes with the group's first row and goes with its last (`docs/motion.md`, "Home's rows"). The top app bar's subtitle counts every product, "38 items", and the headers what each
 group holds.
 
 Seen on the emulator (API 37, the reference screen) on 6 December 2026, with `bun run fill-storage`, before the

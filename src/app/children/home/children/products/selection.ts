@@ -13,7 +13,7 @@ import * as Domain from '#domain/product.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
-import type { Item, Presence } from './list.ts'
+import type { Item } from './list.ts'
 import type { Command, Event, Outputs, State, Step, Tell, Transition } from './program.ts'
 
 /**
@@ -75,7 +75,7 @@ export type ItemSelection = Readonly<{
   maybeToggle: Opt.Option<Message>
   /**
    * Opens the product while nothing is selected, as Material's lists do; toggles the row once something is.
-   * Nothing on stored data that is not a product, while deleting, and on a row leaving.
+   * Nothing on stored data that is not a product, and while deleting.
    */
   maybeTap: Opt.Option<Message>
 }>
@@ -303,19 +303,11 @@ export const listChanged = (state: State): Step => {
     : { state }
 }
 
-/**
- * How a row looks, and what it takes. A row leaving is no longer a product of the list: it is neither selected nor
- * opened.
- */
-export const itemSelectionOf = (
-  selection: Selection,
-  id: Domain.ProductId,
-  presence: Presence,
-  isProduct: boolean,
-): ItemSelection => {
-  const isSelected = presence !== 'Leaving' && HashSet.has(selectedIds(selection), id)
+/** How a row looks, and what it takes. */
+export const itemSelectionOf = (selection: Selection, id: Domain.ProductId, isProduct: boolean): ItemSelection => {
+  const isSelected = HashSet.has(selectedIds(selection), id)
   const toggle = (by: Gesture) =>
-    selection._tag === 'Deleting' || presence === 'Leaving'
+    selection._tag === 'Deleting'
       ? Opt.none()
       : Opt.some(isSelected ? Message.ItemDeselected({ id, by }) : Message.ItemSelected({ id, by }))
   return {
@@ -323,7 +315,7 @@ export const itemSelectionOf = (
     maybeToggle: toggle('LongPress'),
     maybeTap: selection._tag === 'Selecting'
       ? toggle('Tap')
-      : selection._tag === 'Idle' && isProduct && presence !== 'Leaving'
+      : selection._tag === 'Idle' && isProduct
       ? Opt.some(Message.EditRequested({ id }))
       : Opt.none(),
   }

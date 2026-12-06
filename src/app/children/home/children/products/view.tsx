@@ -3,17 +3,9 @@ import type { ListRenderItem } from '@shopify/flash-list'
 import type * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
-import type { Key, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
-import Animated, {
-  type EntryAnimationsValues,
-  FadeOut,
-  type LayoutAnimation,
-  type LayoutAnimationsValues,
-  LinearTransition,
-  withTiming,
-} from 'react-native-reanimated'
 import * as Day from '#libs/dates/day.ts'
 import { type Handlers, handlers, memoized, memoizedValue, type View } from '#libs/tea-react/tea-react.ts'
 import { type CategoryIcon, categoryNames } from '#material/category-icon.tsx'
@@ -23,8 +15,8 @@ import { listSubheader } from '#material/list-subheader.tsx'
 import { takesOrOff } from '#material/press.ts'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
-import { color, duration, easing, motion, pressed, shape, type } from '#styles'
-import type { Group, HeaderModel, ListModel, Presence, ProductModel, RowModel, Settling } from './list.ts'
+import { color, pressed, shape, type } from '#styles'
+import type { Group, HeaderModel, ListModel, ProductModel, RowModel } from './list.ts'
 import type { Message, Model } from './program.ts'
 import type { ItemSelection, NoticeModel } from './selection.ts'
 import type { DateShown, ProductStatus, Span } from './status.ts'
@@ -43,9 +35,8 @@ type Sign = Readonly<{ text: string; pill: Pill }>
 
 const styles = StyleSheet.create({
   // At most 480dp wide, centered: the list is as wide as the screen, which a drag scrolls from either edge.
-  row: { width: '100%', maxWidth: 480, alignSelf: 'center', overflow: 'hidden', backgroundColor: color.surface },
-  selectedLayer: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
-  rowClosed: { height: 0, opacity: 0 },
+  row: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: color.surface },
+  rowSelected: { backgroundColor: color.secondaryContainer },
   item: {
     minHeight: 72,
     flexDirection: 'row',
@@ -212,66 +203,12 @@ const timeLeftWords = (status: ProductStatus) => {
 const avatar = (selection: ItemSelection, badge: ReactNode) =>
   selection.isSelected ? productAvatar({ _tag: 'Selected' }) : badge
 
-const opening = { duration: duration.medium4, easing: easing.emphasizedDecelerate }
-
-const closing = { duration: duration.short4, easing: easing.emphasizedAccelerate }
-
-// The choreography of Home's rows, in `docs/motion.md`. A row's frame clips its item, so its height uncovers it.
-const rowMotion = {
-  arriving: (values: EntryAnimationsValues): LayoutAnimation => {
-    'worklet'
-    return {
-      initialValues: { height: 0, opacity: 0 },
-      animations: { height: withTiming(values.targetHeight, opening), opacity: withTiming(1, opening) },
-    }
-  },
-  leaving: (values: LayoutAnimationsValues): LayoutAnimation => {
-    'worklet'
-    return {
-      initialValues: {
-        originX: values.currentOriginX,
-        originY: values.currentOriginY,
-        width: values.currentWidth,
-        height: values.currentHeight,
-        opacity: 1,
-      },
-      animations: {
-        originX: withTiming(values.targetOriginX, closing),
-        originY: withTiming(values.targetOriginY, closing),
-        width: withTiming(values.targetWidth, closing),
-        height: withTiming(values.targetHeight, closing),
-        opacity: withTiming(0, closing),
-      },
-    }
-  },
-  // A layout animation moves its own view only: the rows that stay follow the one that opens or closes.
-  staying: {
-    Still: {},
-    Opening: { layout: LinearTransition.duration(opening.duration).easing(opening.easing) },
-    Closing: { layout: LinearTransition.duration(closing.duration).easing(closing.easing) },
-  },
-} as const
-
-/** What fades out of the list's place: the list over the empty state, the empty state under the rows put back. */
-const fadingOut = FadeOut.duration(duration.short4).easing(easing.emphasizedAccelerate)
-
 /**
- * A row of the list, which clips what it holds. A row leaving is drawn closed, its frame and opacity at 0, and its
- * layout transition plays the change.
+ * A row of the list, in the selection's container while selected. It has no key: FlashList gives a cell's views to the
+ * row that enters it.
  */
-const frame = (key: Key, presence: Presence, settling: Settling, content: ReactNode) => (
-  <Animated.View
-    key={key}
-    {...(presence === 'Leaving' ? { layout: rowMotion.leaving } : rowMotion.staying[settling])}
-    {...(presence === 'Arriving' ? { entering: rowMotion.arriving } : {})}
-    {
-      // The list's fade, row by row. A row leaving is closed already.
-      ...(presence === 'Leaving' ? {} : { exiting: fadingOut })
-    }
-    style={[styles.row, presence === 'Leaving' ? styles.rowClosed : undefined]}
-  >
-    {content}
-  </Animated.View>
+const frame = (isSelected: boolean, content: ReactNode) => (
+  <Box style={[styles.row, isSelected ? styles.rowSelected : undefined]}>{content}</Box>
 )
 
 /**
@@ -279,10 +216,7 @@ const frame = (key: Key, presence: Presence, settling: Settling, content: ReactN
  * taller when a large font wraps the supporting text. A long press selects it; a tap does what the model says.
  */
 const item = (
-  key: Key,
   selection: ItemSelection,
-  presence: Presence,
-  settling: Settling,
   maybeLongPressDelay: Opt.Option<Duration.Duration>,
   badge: ReactNode,
   headline: string,
@@ -292,57 +226,43 @@ const item = (
   { on }: Handlers<Message>,
 ) =>
   frame(
-    key,
-    presence,
-    settling,
-    [
-      // Under the item: Android draws the ripple as the item's background.
-      <Animated.View
-        key='selected'
-        pointerEvents='none'
-        style={[
-          styles.selectedLayer,
-          motion.selectedContainer[selection.isSelected ? 'Selected' : 'Unselected'],
-        ]}
-      />,
-      <Touchable
-        key='item'
-        accessibilityRole='button'
-        accessibilityLabel={label}
-        accessibilityState={{ selected: selection.isSelected }}
-        // A screen reader asks for the long press as this action, its double tap held.
-        accessibilityActions={Opt.match(selection.maybeToggle, {
-          onNone: () => [],
-          onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
-        })}
-        onAccessibilityAction={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
-        // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
-        androidRipple={{ color: pressed.onSurface }}
-        disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
-        style={styles.item}
-        // Until the system has told its delay, a press waits Gesture Handler's own.
-        delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
-        onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
-        onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
-      >
-        {avatar(selection, badge)}
-        <Box style={styles.itemText}>
-          <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
-            {headline}
-          </Text>
-          {Opt.match(maybeSupporting, {
-            onNone: () => null,
-            onSome: ({ text, tone }) => (
-              <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
-            ),
-          })}
-        </Box>
-        {Opt.match(maybeSign, {
+    selection.isSelected,
+    <Touchable
+      accessibilityRole='button'
+      accessibilityLabel={label}
+      accessibilityState={{ selected: selection.isSelected }}
+      // A screen reader asks for the long press as this action, its double tap held.
+      accessibilityActions={Opt.match(selection.maybeToggle, {
+        onNone: () => [],
+        onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
+      })}
+      onAccessibilityAction={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
+      // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
+      androidRipple={{ color: pressed.onSurface }}
+      disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
+      style={styles.item}
+      // Until the system has told its delay, a press waits Gesture Handler's own.
+      delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
+      onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
+      onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
+    >
+      {avatar(selection, badge)}
+      <Box style={styles.itemText}>
+        <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
+          {headline}
+        </Text>
+        {Opt.match(maybeSupporting, {
           onNone: () => null,
-          onSome: ({ text, pill }) => <Text style={[styles.sign, signStyle(pill)]}>{text}</Text>,
+          onSome: ({ text, tone }) => (
+            <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
+          ),
         })}
-      </Touchable>,
-    ],
+      </Box>
+      {Opt.match(maybeSign, {
+        onNone: () => null,
+        onSome: ({ text, pill }) => <Text style={[styles.sign, signStyle(pill)]}>{text}</Text>,
+      })}
+    </Touchable>,
   )
 
 const headings: Readonly<Record<Group, string>> = {
@@ -352,9 +272,8 @@ const headings: Readonly<Record<Group, string>> = {
   Fresh: 'Fresh',
 }
 
-/** A group's header, Material's list subheader with its count, arriving and leaving as a row does. */
-const header = ({ group, count, presence }: HeaderModel, settling: Settling) =>
-  frame(`header-${group}`, presence, settling, listSubheader(`${count} ${headings[group]}`))
+/** A group's header, Material's list subheader with its count. */
+const header = ({ group, count }: HeaderModel) => frame(false, listSubheader(`${count} ${headings[group]}`))
 
 const headlineOf = (maybeName: Opt.Option<string>) => Opt.getOrElse(maybeName, () => 'Unnamed product')
 
@@ -363,15 +282,11 @@ const invalidText = 'Not a valid product'
 /** Stored data that is not a product: it can still be selected and deleted, so that the list can be cleaned. */
 const invalidItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Invalid'>,
-  settling: Settling,
   maybeLongPressDelay: Opt.Option<Duration.Duration>,
   events: Handlers<Message>,
 ) =>
   item(
-    product.id,
     product.selection,
-    product.presence,
-    settling,
     maybeLongPressDelay,
     productAvatar({ _tag: 'Invalid' }),
     headlineOf(product.maybeName),
@@ -393,15 +308,11 @@ const labelOf = ({ name, maybeCategory, status }: Data.TaggedEnum.Value<ProductM
 
 const validItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Valid'>,
-  settling: Settling,
   maybeLongPressDelay: Opt.Option<Duration.Duration>,
   events: Handlers<Message>,
 ) =>
   item(
-    product.id,
     product.selection,
-    product.presence,
-    settling,
     maybeLongPressDelay,
     freshnessBadge(product.status, Opt.getOrElse(product.maybeCategory, (): CategoryIcon => 'generic')),
     product.name,
@@ -475,11 +386,9 @@ export const snackbar: View<Model, Message> = memoized((model, dispatch) =>
   })
 )
 
-/** Material's empty state, fading out of the list's place. */
-const fadingEmptyState = (key: string, kind: Kind, icon: string, title: string, text: string) => (
-  <Animated.View key={key} exiting={fadingOut} style={styles.emptyState}>
-    {drawEmptyState({ kind, icon, title, text })}
-  </Animated.View>
+/** Material's empty state, in the list's place. */
+const emptyStateOf = (kind: Kind, icon: string, title: string, text: string) => (
+  <Box style={styles.emptyState}>{drawEmptyState({ kind, icon, title, text })}</Box>
 )
 
 const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
@@ -495,10 +404,9 @@ const missing = (list: ListModel) => {
     case 'Available':
       return null
     case 'Error':
-      return fadingEmptyState('error', 'Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
+      return emptyStateOf('Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
     case 'Empty':
-      return fadingEmptyState(
-        'empty',
+      return emptyStateOf(
         'Missing',
         'kitchen',
         'Nothing in the fridge',
@@ -507,7 +415,7 @@ const missing = (list: ListModel) => {
   }
 }
 
-/** Why there is no list, in a layer under it: what fades out of the list's place stays under the rows put back. */
+/** Why there is no list, in a layer under it. */
 export const emptyState: View<Model, Message> = memoized((model) => missing(model.list))
 
 /** What Home's list is given of the rows: the products and the headers, the key and the kind of each, and what draws one. */
@@ -527,7 +435,7 @@ const noRows: ReadonlyArray<RowModel> = []
 
 /**
  * The rows, the very same object while the model is the same one: the list draws a row again only for a new item or
- * a new function. A row keeps its product's key, so that it is drawn anew in a cell given to another product.
+ * a new function.
  */
 export const rows = memoizedValue<Model, Message, Rows>((model, dispatch): Rows => {
   const { list } = model
@@ -542,11 +450,11 @@ export const rows = memoizedValue<Model, Message, Rows>((model, dispatch): Rows 
     renderItem: ({ item: row }) => {
       switch (row._tag) {
         case 'Valid':
-          return validItem(row, list.settling, list.maybeLongPressDelay, events)
+          return validItem(row, list.maybeLongPressDelay, events)
         case 'Invalid':
-          return invalidItem(row, list.settling, list.maybeLongPressDelay, events)
+          return invalidItem(row, list.maybeLongPressDelay, events)
         case 'Header':
-          return header(row, list.settling)
+          return header(row)
       }
     },
   }

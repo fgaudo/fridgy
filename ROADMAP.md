@@ -9,60 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The owner decided on 6 December 2026, before a release: Home's list scrolls as Android scrolls it, and the program
-knows nothing of the scroll. What is given up is said on the step, and is not to be brought back by it.
-
-### Home's rows recycled, arriving and leaving at once
-
-**Model and effort.** Opus 5.5, `high`: the list's state loses its arrivals and departures, which the selection
-and the clock read.
-
-**Depends on** no other step. Home's program knows nothing of the scroll since 6 December 2026, so a fling is
-judged with nothing of Home drawn at a touch's end.
-
-**Why.** On the phone, a fast fling of Home leaves the list without rows for about half a second, and they come
-back: the owner's report of 6 December 2026. It was not reproduced, and its cause is inferred, not seen. A row
-keeps its product's key, so a cell given to another row mounts it anew, eight native views, in the frames of the
-fling; FlashList mounts 250dp ahead, 40 ms of a fling at 6 dp a millisecond; and the draw of every mounted row at
-a touch's end, which is no longer made, came in the fling's first frames. Once behind, the list mounts rows
-the scroll has already passed. Recycled rows are what FlashList is made for, and lost no more frames than a
-`ScrollView` (`docs/motion.md`, "A fling").
-
-**How.** The view first, seen on the phone, and only then the state: if the fling still loses its rows, the owner
-is asked before anything else is removed.
-
-- **The view.** A row's frame is a plain view with no key, so FlashList gives a cell's views to the row that
-  enters it. No entering animation, no exiting one, no layout transition: Reanimated leaves the rows. The
-  selection's color is drawn at once, on the row and on the bar together: a recycled row would fade its color as
-  it scrolls in. `motion.selectedContainer` goes from `src/styles.ts`, which only these two use. The empty state
-  stays a layer under the list, and no longer fades.
-- **Seen on the phone**, in a release signed with the debug key, with 200 products (`bun run fill-storage`):
-  flings faster than those of "A fling" (`adb shell input swipe` over 40 ms), recorded with
-  `adb shell screenrecord`, and no frame without rows where the list has them; then the owner flings it by hand,
-  since the fault was seen under a finger. `drawDistance` stays FlashList's own unless a recording shows rows
-  missing: it is then raised once, and the measure written.
-- **If rows are still missing**, stop and ask the owner. The other way is every row mounted in Gesture Handler's
-  `ScrollView`, where nothing is mounted by a scroll: measured on 4 December 2026 with 200 products, the app's
-  opening took 510 to 530 ms of JavaScript and a frame of 345 to 415 ms, and a change of the list drew every row
-  in 150 to 195 ms. The rows' motions were designed for it, and could stay.
-- **The state.** A product deleted leaves the list's data at once, and one added is in it at once. `Loaded` holds
-  its items alone: `arrivals`, `departures`, `RowsSettled` and its timer, `Presence` and `Settling` go, from the
-  list, from what the selection asks of a row, and from the clock where it runs for a row leaving. The snackbar
-  and its "Undo" do not change.
-- `maintainVisibleContentPosition` stays disabled: nothing but a finger moves the scroll.
-- **The first fling stops short.** Seen on the emulator on 6 December 2026, with 200 products (`docs/motion.md`,
-  "One fling from the top"): the first fling after the app opens stops about 50 rows down, every time, where a
-  fling from the top of a list already scrolled through reaches its end. FlashList's estimate of the content
-  counts every row, so the cause is not the content's height; it was not found. A fling of this step is judged
-  both ways, and the recordings say whether rows mounted during the first fling stop it.
-- The documents: "Home's rows" and "The selection's color" in `docs/motion.md`, written again as what is drawn;
-  `docs/freshness.md`, `docs/edit-product.md` and the plan of `docs/search-products.md`, which tell of rows
-  arriving and leaving; the `android-release` skill's table and `docs/testing.md` ("Many products"), for what a
-  fling is checked by; `README.md`, whose table gives FlashList to About's licenses alone.
-
-**Done when** the recordings and the owner's hand show no fling without its rows, the rows are deleted, put back
-by "Undo" and added with no motion and no jump of the rows on screen, and `uiautomator dump` after a fling lists
-the rows from the top of the screen down, each with its name, its click and its long click.
+Nothing yet.
 
 ## Any time
 

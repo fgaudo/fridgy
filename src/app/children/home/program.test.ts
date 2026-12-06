@@ -3,7 +3,6 @@ import * as Tea from '@fgaudo/effect-tea'
 import { applyAll, dispatchViolations } from '@fgaudo/effect-tea/testing'
 import * as Data from 'effect/Data'
 import * as Equal from 'effect/Equal'
-import * as HashSet from 'effect/HashSet'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
 import type { ProductId } from '#domain/product.ts'
@@ -37,8 +36,7 @@ const changed = (change: (own: State) => State) => wholeOf(own.map(change))
 const productsOf = (state: Whole) => Opt.getOrThrow(state.children.Products).state.own
 
 /**
- * A message that cannot arrive in that state: a completion outside its deletion, the end of the rows' motion while
- * none moves, a tick while no product expires.
+ * A message that cannot arrive in that state: a completion outside its deletion, a tick while no product expires.
  */
 const cannotArrive = (msg: Message, before: Whole) => {
   if (msg._tag !== 'Products') {
@@ -47,9 +45,6 @@ const cannotArrive = (msg: Message, before: Whole) => {
   const products = productsOf(before)
   const inner = msg.message
   return ((inner._tag === 'Deleted' || inner._tag === 'DeleteFailed') && products.selection._tag !== 'Deleting')
-    || (inner._tag === 'RowsSettled'
-      && (products.list._tag !== 'Loaded'
-        || (HashSet.size(products.list.arrivals) === 0 && products.list.departures.length === 0)))
     || (inner._tag === 'TimeChanged' && !hasExpiringProduct(products))
 }
 
@@ -80,7 +75,7 @@ describe('Home update', () => {
       const isShown = (state: Whole, id: ProductId) => {
         const list = listOf(state)
         return list._tag === 'Available'
-          && list.rows.some((row) => row._tag !== 'Header' && row.id === id && row.presence !== 'Leaving')
+          && list.rows.some((row) => row._tag !== 'Header' && row.id === id)
       }
       const isSelecting = (state: Whole) => {
         const list = listOf(state)

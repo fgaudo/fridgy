@@ -18,20 +18,20 @@ nothing else leaves the phone. The whole of it is in [`PRIVACY.md`](PRIVACY.md),
 
 ## Stack
 
-|                            |                                                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Language                   | TypeScript, with the Effect language service (`@effect/tsgo`)                                                    |
-| Effects, services, streams | [Effect](https://effect.website) v4                                                                              |
-| View                       | [React Native](https://reactnative.dev) (written in TSX), on Hermes                                              |
-| Storage                    | SQLite, through [op-sqlite](https://github.com/OP-Engineering/op-sqlite)                                         |
-| Barcodes                   | [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) on CameraX, in a native module of the app                    |
-| Motion                     | [Reanimated](https://docs.swmansion.com/react-native-reanimated/)'s layout animations                            |
-| Keyboard                   | [Keyboard Controller](https://kirillzyusko.github.io/react-native-keyboard-controller/), to read and dismiss it  |
-| Touch                      | [Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/)'s buttons, with Android's own ripple |
-| Long lists                 | [FlashList](https://shopify.github.io/flash-list/), which recycles its cells, for About's licenses               |
-| Bundler                    | Metro, with Babel                                                                                                |
-| Runtime, tests             | [Bun](https://bun.com), with [fast-check](https://fast-check.dev) for property tests                             |
-| Lint                       | [Biome](https://biomejs.dev), and [Oxlint](https://oxc.rs) for uses of deprecated APIs                           |
+|                            |                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Language                   | TypeScript, with the Effect language service (`@effect/tsgo`)                                                          |
+| Effects, services, streams | [Effect](https://effect.website) v4                                                                                    |
+| View                       | [React Native](https://reactnative.dev) (written in TSX), on Hermes                                                    |
+| Storage                    | SQLite, through [op-sqlite](https://github.com/OP-Engineering/op-sqlite)                                               |
+| Barcodes                   | [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) on CameraX, in a native module of the app                          |
+| Motion                     | [Reanimated](https://docs.swmansion.com/react-native-reanimated/)'s layout animations                                  |
+| Keyboard                   | [Keyboard Controller](https://kirillzyusko.github.io/react-native-keyboard-controller/), to read and dismiss it        |
+| Touch                      | [Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/)'s buttons, with Android's own ripple       |
+| Long lists                 | [FlashList](https://shopify.github.io/flash-list/), which recycles its cells, for Home's products and About's licenses |
+| Bundler                    | Metro, with Babel                                                                                                      |
+| Runtime, tests             | [Bun](https://bun.com), with [fast-check](https://fast-check.dev) for property tests                                   |
+| Lint                       | [Biome](https://biomejs.dev), and [Oxlint](https://oxc.rs) for uses of deprecated APIs                                 |
 
 ## Getting started
 
