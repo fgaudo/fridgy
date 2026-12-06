@@ -15,16 +15,14 @@ import * as Products from './children/products/program.ts'
 export type Layout = Readonly<{ headline: number; list: number; content: number }>
 
 /**
- * The user's scroll: at rest, under the finger, or carried by its momentum. The messages `ScrollStarted`,
- * `ScrollReleased`, `ScrollEnded` and `TouchEnded`.
+ * Whether the list holds a touch: free, or held from the touch it takes to the touch's end. The messages `ListHeld`
+ * and `ListLetGo`.
  */
-export type Scroll = Data.TaggedEnum<{ Resting: object; Dragging: object; Coasting: object }>
+export type Touch = Data.TaggedEnum<{ Free: object; Held: object }>
 
-const resting: Scroll = { _tag: 'Resting' }
+const free: Touch = { _tag: 'Free' }
 
-const dragging: Scroll = { _tag: 'Dragging' }
-
-const coasting: Scroll = { _tag: 'Coasting' }
+const held: Touch = { _tag: 'Held' }
 
 /** The way the list last moved below its top: up at first. The message `Scrolled`. */
 export type Way = Data.TaggedEnum<{ Up: object; Down: object }>
@@ -43,7 +41,7 @@ export type State = Readonly<{
   collapse: number
   /** Counts the times the list was drawn anew, at its top. */
   generation: number
-  scroll: Scroll
+  touch: Touch
   moved: Way
 }>
 
@@ -54,20 +52,19 @@ type Own = Data.TaggedEnum<{
   MenuClosed: object
   InfoRequested: object
   AddRequested: object
-  /** The finger starts to drag the list. */
-  ScrollStarted: object
-  /** The finger leaves the list. */
-  ScrollReleased: object
+  /** The list takes a touch: a drag starts, or a finger lands on the list while it coasts. */
+  ListHeld: object
+  /**
+   * A touch on the list is over: lifted, or taken away by Android, as when the app leaves under it. A tap on a row
+   * ends one that the list never took.
+   */
+  ListLetGo: object
   /**
    * How far the list has scrolled, in dp from its top, and its speed in dp a millisecond, positive down the list.
    * The first event of a scroll view may give the wrong sign: React Native's difference overflows (`docs/motion.md`,
    * "Home's top app bar and its FAB").
    */
   Scrolled: { offset: number; velocity: number }
-  /** The end of a momentum, which follows every release, even one without a fling. */
-  ScrollEnded: object
-  /** A touch on the list is over: lifted, or taken away by Android (`canceled`), as when the app leaves under it. */
-  TouchEnded: { canceled: boolean }
   HeadlineLaidOut: { height: number }
   ListLaidOut: { height: number }
   ContentSized: { height: number }
@@ -109,12 +106,10 @@ export type Model = Readonly<{
   fab: Data.TaggedEnum<{ Extended: object; Icon: object }>
   // What the list reports, whatever the state: a report the model withheld would be lost by a view not yet drawn
   // again.
-  scrollStarted: Own
-  scrollReleased: Own
-  scrollEnded: Own
+  listHeld: Own
+  listLetGo: Own
   // Filled by the view with what the list reports.
   scrolled: Readonly<{ _tag: 'Scrolled' }>
-  touchEnded: Readonly<{ _tag: 'TouchEnded' }>
   headlineLaidOut: Readonly<{ _tag: 'HeadlineLaidOut' }>
   listLaidOut: Readonly<{ _tag: 'ListLaidOut' }>
   contentSized: Readonly<{ _tag: 'ContentSized' }>
@@ -153,9 +148,9 @@ const laidOut = (state: State, layout: Layout): State => {
     return state
   }
   const isResized = layout.headline !== state.layout.headline || layout.list !== state.layout.list
-  // The list drawn anew is at rest: the old one's end of momentum never comes.
+  // The list drawn anew is free: the old one's end of a touch never comes.
   if (isResized && state.collapse > 0) {
-    return { ...state, layout, collapse: 0, generation: state.generation + 1, scroll: resting }
+    return { ...state, layout, collapse: 0, generation: state.generation + 1, touch: free }
   }
   return { ...state, layout, collapse: Math.min(state.collapse, collapseAt(layout.content - layout.list, layout)) }
 }
@@ -171,9 +166,9 @@ const { withChildren } = Tea.program<{
 
 export const program = withChildren({
   // Always there: only its subscriptions are turned off, by Home's parent. Its rows take no press while the list
-  // moves.
+  // is held.
   Products: Tea.child(Products.program, {
-    tell: (state: State) => ({ _tag: 'ScrollChanged', isScrolling: state.scroll._tag !== 'Resting' }),
+    tell: (state: State) => ({ _tag: 'HoldChanged', isHeld: state.touch._tag === 'Held' }),
   }),
 }).make({
   init: {
@@ -182,7 +177,7 @@ export const program = withChildren({
       layout: { headline: 0, list: 0, content: 0 },
       collapse: 0,
       generation: 0,
-      scroll: resting,
+      touch: free,
       moved: up,
     },
   },
@@ -210,13 +205,11 @@ export const program = withChildren({
           : Tea.reject,
       // Each tap asks: the parent opens the page once.
       AddRequested: () => ({ state, events: [Event.AddRequested()] }),
-      // A drag can catch a momentum.
-      ScrollStarted: () => ({
-        state: state.scroll._tag === 'Dragging' ? state : { ...state, scroll: dragging },
-      }),
-      ScrollReleased: () => ({
-        state: state.scroll._tag === 'Dragging' ? { ...state, scroll: coasting } : state,
-      }),
+      // Both are one gesture's, which ends however it ends: a hold never outlives its touch (`docs/motion.md`, "Home's
+      // rows", decision 5).
+      ListHeld: () => ({ state: state.touch._tag === 'Held' ? state : { ...state, touch: held } }),
+      // A tap's end, which the list never held, keeps the very same state.
+      ListLetGo: () => ({ state: state.touch._tag === 'Free' ? state : { ...state, touch: free } }),
       // As far as the bar's collapse and the way tell it apart. A slow scroll tells no way, and nor does one at the
       // list's top, where the button is extended whatever the way: the bounce back from past the top draws nothing.
       Scrolled: ({ offset, velocity }) => {
@@ -226,16 +219,6 @@ export const program = withChildren({
           state: collapse === state.collapse && moved._tag === state.moved._tag ? state : { ...state, collapse, moved },
         }
       },
-      // Only a momentum ends. An end during a drag is the previous release's, which React Native may send once the
-      // next drag has begun (`docs/motion.md`, "Home's top app bar and its FAB").
-      ScrollEnded: () => ({
-        state: state.scroll._tag === 'Coasting' ? { ...state, scroll: resting } : state,
-      }),
-      // A drag that Android cancels has neither a release nor a momentum: React Native's scroll view sends neither
-      // (`docs/motion.md`, "Home's top app bar and its FAB"). A lifted touch is the release's to tell.
-      TouchEnded: ({ canceled }) => ({
-        state: canceled && state.scroll._tag === 'Dragging' ? { ...state, scroll: resting } : state,
-      }),
       HeadlineLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, headline: height }) }),
       ListLaidOut: ({ height }) => ({ state: laidOut(state, { ...state.layout, list: height }) }),
       ContentSized: ({ height }) => ({ state: laidOut(state, { ...state.layout, content: height }) }),
@@ -249,11 +232,9 @@ export const program = withChildren({
     listKey: state.generation,
     snap: state.layout.headline > 0 ? { _tag: 'Snapping', offsets: snapOffsets(state.layout) } : { _tag: 'Free' },
     fab: state.collapse > 0 && state.moved._tag === 'Down' ? { _tag: 'Icon' } : { _tag: 'Extended' },
-    scrollStarted: Own.ScrollStarted(),
-    scrollReleased: Own.ScrollReleased(),
-    scrollEnded: Own.ScrollEnded(),
+    listHeld: Own.ListHeld(),
+    listLetGo: Own.ListLetGo(),
     scrolled: { _tag: 'Scrolled' },
-    touchEnded: { _tag: 'TouchEnded' },
     headlineLaidOut: { _tag: 'HeadlineLaidOut' },
     listLaidOut: { _tag: 'ListLaidOut' },
     contentSized: { _tag: 'ContentSized' },

@@ -269,7 +269,7 @@ describe('Products update', () => {
         ...base,
         list: { _tag: 'Loaded', items, arrivals: HashSet.empty(), departures: [] },
         selection,
-        isScrolling: false,
+        isHeld: false,
       })),
     )
 
@@ -323,7 +323,7 @@ describe('Products update', () => {
     test('are rejected unless the list is loaded, at rest, and nothing is being deleted', () => {
       assertProperty([state, id, gesture], (before, itemId, by) => {
         fc.pre(
-          before.own.list._tag !== 'Loaded' || before.own.selection._tag === 'Deleting' || before.own.isScrolling,
+          before.own.list._tag !== 'Loaded' || before.own.selection._tag === 'Deleting' || before.own.isHeld,
         )
         return rejects(Msg.ItemSelected({ id: itemId, by }), before)
           && rejects(Msg.ItemDeselected({ id: itemId, by }), before)
@@ -341,7 +341,7 @@ describe('Products update', () => {
     test('asks to edit the listed product, as the row shows it, while nothing is selected and the list rests, and changes nothing', () => {
       assertProperty([state, id], (before, itemId) => {
         const maybeItem = productUnder(before.own, itemId)
-        fc.pre(before.own.selection._tag === 'Idle' && Opt.isSome(maybeItem) && !before.own.isScrolling)
+        fc.pre(before.own.selection._tag === 'Idle' && Opt.isSome(maybeItem) && !before.own.isHeld)
         const item = Opt.getOrThrow(maybeItem)
         return item._tag === 'Valid'
           && Equal.equals(step(Msg.EditRequested({ id: itemId }), before), {
@@ -356,7 +356,7 @@ describe('Products update', () => {
     test('is rejected while products are selected or deleted, while the list moves, and on an id that names no valid product', () => {
       assertProperty([state, id], (before, itemId) => {
         fc.pre(
-          before.own.selection._tag !== 'Idle' || before.own.isScrolling
+          before.own.selection._tag !== 'Idle' || before.own.isHeld
             || Opt.isNone(productUnder(before.own, itemId)),
         )
         return rejects(Msg.EditRequested({ id: itemId }), before)
@@ -391,13 +391,13 @@ describe('Products update', () => {
 
   // Home tells it at each start and end of a move of its list: a row takes no press meanwhile.
   test('keeps whether the list moves, as Home tells it, changing nothing else, in any state', () => {
-    assertProperty([state, fc.boolean()], (before, isScrolling) => {
+    assertProperty([state, fc.boolean()], (before, isHeld) => {
       const { state: after, commands, events } = applyAll(
         program.external,
-        [{ _tag: 'ScrollChanged', isScrolling }],
+        [{ _tag: 'HoldChanged', isHeld }],
         before,
       )
-      return Equal.equals(after, { ...before, own: { ...before.own, isScrolling } })
+      return Equal.equals(after, { ...before, own: { ...before.own, isHeld } })
         && commands.length === 0 && events.length === 0
     })
   })
@@ -807,7 +807,7 @@ describe('Products model', () => {
       return rows(s).every((row) => {
         if (row.presence === 'Leaving') return !row.selection.isSelected && Opt.isNone(row.selection.maybeToggle)
         const isSelected = HashSet.has(selected, row.id)
-        const expectedToggle = s.own.selection._tag === 'Deleting' || s.own.isScrolling
+        const expectedToggle = s.own.selection._tag === 'Deleting' || s.own.isHeld
           ? Opt.none()
           : Opt.some(
             isSelected
@@ -831,7 +831,7 @@ describe('Products model', () => {
                 ? Msg.ItemDeselected({ id: row.id, by: 'Tap' })
                 : Msg.ItemSelected({ id: row.id, by: 'Tap' }),
           )
-          : s.own.selection._tag === 'Idle' && row._tag === 'Valid' && row.presence !== 'Leaving' && !s.own.isScrolling
+          : s.own.selection._tag === 'Idle' && row._tag === 'Valid' && row.presence !== 'Leaving' && !s.own.isHeld
           ? Opt.some(Msg.EditRequested({ id: row.id }))
           : Opt.none()
         return Equal.equals(row.selection.maybeTap, expected)

@@ -9,60 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### Home's rows take no press only while a finger holds the list
-
-**Model and effort.** Opus 5.5, `high`: the rows' presses rest on facts of Gesture Handler not yet seen alone.
-
-**Depends on** no other step. The add button no longer reads the scroll's three states: only the rows do.
-
-**Why.** A row takes no press from a drag's start to the end of its momentum (`docs/motion.md`, "Home's rows",
-decision 5), so that a second finger's tap opens no row while another drags the list. The end is React Native's
-guess, 75 to 130 ms after the last scroll (decision 7 of "Home's top app bar and its FAB" tells how), and Home then draws its rows again to offer
-their taps. A tap on a row in that time is lost: the owner's report of 6 December 2026. The same guess gave two
-bugs before: an end that came after the next drag's start, and a cancelled drag with no end (decision 7).
-
-A second finger can tap only while the first is on the screen. After the release, a finger on a coasting list is
-the scroll view's at once: Android's `ScrollView` takes a touch while its scroller runs, Gesture Handler's scroll
-gesture activates, and cancels the row's press under that finger (decision 5; `tryIntercept` in
-`NativeViewGestureHandler.kt`, 3.5.1). So the momentum needs no word to the program.
-
-The rule this leaves, for whoever adds to Home's scroll: the state follows what each event tells whole, as the
-offset and the way. A phase rebuilt from the events of a start and an end is wrong after one event lost, late or
-out of order. One phase is left, the hold, and both its ends are one gesture's.
-
-**How.** First see three facts, in a scratch build whose rows take presses while the list coasts, with gestures
-injected through `uinput` (the `android-release` skill):
-
-1. A tap on a coasting list stops it and opens no row.
-2. A tap on a list that has just stopped opens the row. Measure the time from a fling's last scroll event to the
-   earliest tap that opens a row, on Home and on About's list, which has no snap. Android's scroll view takes a
-   touch until its scroller has finished, which is later than the last pixel moved. The difference between the two
-   lists is what the snap costs: with `snapToOffsets` a dp apart, every fling of Home is React Native's
-   `flingAndSnap` (`ReactScrollView.kt`). Write both times in `docs/motion.md`: the decision under "Any time" needs
-   them.
-3. The scroll gesture's `onActivate`, handed through `overrideProps` as `onFinalize` is, comes at a drag's start and
-   at a touch on a coasting list. `onFinalize` follows each, lifted or cancelled (Home pressed during a drag). A tap
-   on a row finalizes with no activation.
-
-If 1 or 3 does not hold, stop, and write what was seen on this step. Then:
-
-- Home's state holds whether the list holds a touch, free or held, where it held the scroll's three states.
-  The activation sends that the list took a touch, and the finalization that it let go, whatever its `canceled`.
-  The model holds both in every state. A release while free, a tap's, keeps the very same state. A list drawn anew
-  is free.
-- `ScrollStarted`, `ScrollReleased`, `ScrollEnded` and `TouchEnded` go, with the view's `onScrollBeginDrag`,
-  `onScrollEndDrag` and `onMomentumScrollEnd`.
-- Home tells Products whether the list is held, where it told whether it scrolled. The rows offer neither their tap
-  nor their long press while it is held, and `update` rejects one sent just before, as now.
-- The preload and the view's test support know `onFinalize` (`libs/testing/preload.test_support.ts`,
-  `libs/tea-react/view.test_support.ts`): they learn `onActivate`.
-- `docs/motion.md`, decisions 5 and 7, and the `views`, `add-program` and `android-release` skills where they
-  speak of the momentum. Decision 7 keeps the FAB's rule, which reads only the way and the collapse.
-
-**Done when**, on the emulator and on the S21, with injected gestures: a tap on a list that has just stopped opens
-the row, with the measured times written; a tap on a coasting list opens none; a second finger's tap during a drag
-opens none, six times in six; the first tap after a drag cancelled by Home opens a row. Nothing in `src/` hears
-`onMomentumScrollEnd`. The tests of both programs say the hold.
+Nothing yet.
 
 ## Any time
 
@@ -72,8 +19,8 @@ None of these holds the steps above up. One that waits for a step says so.
 
 **Model and effort.** Fable 5.2, `high`: a design, weighed with the owner.
 
-**Depends on** the step "Home's rows take no press only while a finger holds the list", for its measure of a tap
-after a fling. The owner is asked first: the small bar gives up the headline.
+**Depends on** no other step. The owner is asked first: the small bar gives up the headline. What the snap costs a
+tap after a fling is measured in `docs/motion.md` ("Home's rows", decision 5): no more than about 15 ms.
 
 **Why.** Home's bar is Material's medium one: its headline is the top of the list, and the list snaps
 (`docs/motion.md`, "Home's top app bar and its FAB"). What it costs:

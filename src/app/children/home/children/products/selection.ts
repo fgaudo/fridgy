@@ -183,9 +183,9 @@ export const restoreProducts = Effect.fn('RestoreProducts')(
 
 export const update = Match.typeTags<Message, (state: State, children: Outputs) => Transition>()({
   // Only a product of the list can be selected: a tap on a row the storage has meanwhile removed does nothing. A
-  // row takes no press while the list moves: one sent just before it started may still come.
+  // row takes no press while the list is held: one sent just before may still come.
   ItemSelected: ({ id, by }) => (state) =>
-    !state.isScrolling && isSelectable(state, id) && !HashSet.has(selectedIds(state.selection), id)
+    !state.isHeld && isSelectable(state, id) && !HashSet.has(selectedIds(state.selection), id)
       ? {
         state: { ...state, selection: selectionOf(HashSet.add(selectedIds(state.selection), id)) },
         commands: feedbackOf(by),
@@ -193,7 +193,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.reject,
 
   ItemDeselected: ({ id, by }) => (state) =>
-    !state.isScrolling && state.list._tag === 'Loaded' && state.selection._tag === 'Selecting'
+    !state.isHeld && state.list._tag === 'Loaded' && state.selection._tag === 'Selecting'
       && HashSet.has(state.selection.ids, id)
       ? {
         state: { ...state, selection: selectionOf(HashSet.remove(state.selection.ids, id)) },
@@ -204,7 +204,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
   // Only a product of the list, while nothing is selected or deleted. The product goes with the event, as the
   // row shows it, so that no parent reads the list.
   EditRequested: ({ id }) => (state) =>
-    !state.isScrolling && state.list._tag === 'Loaded' && state.selection._tag === 'Idle'
+    !state.isHeld && state.list._tag === 'Loaded' && state.selection._tag === 'Idle'
       ? Opt.match(
         Arr.findFirst(
           state.list.items,
@@ -310,17 +310,17 @@ export const listChanged = (state: State): Step => {
 
 /**
  * How a row looks, and what it takes. A row leaving is no longer a product of the list: it is neither selected nor
- * opened. No row takes a press while the list moves.
+ * opened. No row takes a press while the list is held.
  */
 export const itemSelectionOf = (
-  { selection, isScrolling }: State,
+  { selection, isHeld }: State,
   id: Domain.ProductId,
   presence: Presence,
   isProduct: boolean,
 ): ItemSelection => {
   const isSelected = presence !== 'Leaving' && HashSet.has(selectedIds(selection), id)
   const toggle = (by: Gesture) =>
-    isScrolling || selection._tag === 'Deleting' || presence === 'Leaving'
+    isHeld || selection._tag === 'Deleting' || presence === 'Leaving'
       ? Opt.none()
       : Opt.some(isSelected ? Message.ItemDeselected({ id, by }) : Message.ItemSelected({ id, by }))
   return {
@@ -328,7 +328,7 @@ export const itemSelectionOf = (
     maybeToggle: toggle('LongPress'),
     maybeTap: selection._tag === 'Selecting'
       ? toggle('Tap')
-      : !isScrolling && selection._tag === 'Idle' && isProduct && presence !== 'Leaving'
+      : !isHeld && selection._tag === 'Idle' && isProduct && presence !== 'Leaving'
       ? Opt.some(Message.EditRequested({ id }))
       : Opt.none(),
   }

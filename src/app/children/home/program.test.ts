@@ -63,8 +63,7 @@ const showsSelection = (state: Whole) => {
 /** What the list reports of its layout and its scroll: the view fills each with what the list gives. */
 const isReport = (msg: Message) =>
   msg._tag === 'HeadlineLaidOut' || msg._tag === 'ListLaidOut' || msg._tag === 'ContentSized'
-  || msg._tag === 'Scrolled' || msg._tag === 'ScrollStarted' || msg._tag === 'ScrollReleased'
-  || msg._tag === 'ScrollEnded' || msg._tag === 'TouchEnded'
+  || msg._tag === 'Scrolled' || msg._tag === 'ListHeld' || msg._tag === 'ListLetGo'
 
 describe('Home update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -120,15 +119,13 @@ describe('Home update', () => {
           Msg.MenuClosed(),
           Msg.InfoRequested(),
           Msg.AddRequested(),
-          Msg.ScrollStarted(),
+          Msg.ListHeld(),
+          Msg.ListLetGo(),
           // As the test's events give them: a layout of nothing, a scroll to the top, at rest.
           Msg.HeadlineLaidOut({ height: 0 }),
           Msg.ListLaidOut({ height: 0 }),
           Msg.ContentSized({ height: 0 }),
           Msg.Scrolled({ offset: 0, velocity: 0 }),
-          Msg.ScrollReleased(),
-          Msg.ScrollEnded(),
-          Msg.TouchEnded({ canceled: true }),
           ...[
             ProductsMsg.SelectionCleared(),
             ProductsMsg.DeleteStarted(),
@@ -233,11 +230,11 @@ describe('Home update', () => {
     })
   })
 
-  // A press under another finger than the scroll's is not cancelled by it: the list's rows take none while it moves.
-  test('tells its list whether it moves, from a drag to the end of its momentum, after any report of the list', () => {
+  // A press under another finger than the scroll's is not cancelled by it: the list's rows take none while it is held.
+  test('tells its list whether a touch holds it, after any report of the list', () => {
     assertProperty([state, reported], (before, report) => {
       const { after } = step(report, before)
-      return productsOf(after).isScrolling === (after.own.scroll._tag !== 'Resting')
+      return productsOf(after).isHeld === (after.own.touch._tag === 'Held')
     })
   })
 
@@ -246,7 +243,7 @@ describe('Home update', () => {
     assertProperty([state], (before) => {
       const products = productsOf(before)
       fc.pre(
-        products.list._tag === 'Loaded' && products.selection._tag === 'Idle' && before.own.scroll._tag === 'Resting',
+        products.list._tag === 'Loaded' && products.selection._tag === 'Idle' && before.own.touch._tag === 'Free',
       )
       const items = products.list._tag === 'Loaded' ? products.list.items : []
       return items.every((item) => {
@@ -322,7 +319,7 @@ describe('scrolling', () => {
     { make: (height: number) => Msg.ContentSized({ height }), key: 'content' },
   ] as const
 
-  test('a new height of the list or the headline draws the list anew at its top, at rest, under a collapsed bar', () => {
+  test('a new height of the list or the headline draws the list anew at its top, free, under a collapsed bar', () => {
     assertProperty(
       [state, height],
       (before, height) =>
@@ -335,7 +332,7 @@ describe('scrolling', () => {
             layout,
             collapse: 0,
             generation: before.own.generation + 1,
-            scroll: { _tag: 'Resting' },
+            touch: { _tag: 'Free' },
           })
             && commands.length === 0
         }),
@@ -391,71 +388,39 @@ describe('scrolling', () => {
     )
   })
 
-  test('a drag starts from any phase, a momentum too, keeping the very same state during a drag', () => {
+  test('a touch the list takes holds it, keeping the very same state while it is held', () => {
     assertProperty([state], (before) => {
-      const { after, commands } = step(Msg.ScrollStarted(), before)
-      return Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Dragging' } })
-        && (before.own.scroll._tag !== 'Dragging' || after === before)
+      const { after, commands } = step(Msg.ListHeld(), before)
+      return Equal.equals(after.own, { ...before.own, touch: { _tag: 'Held' } })
+        && (before.own.touch._tag !== 'Held' || after === before)
         && commands.length === 0
     })
   })
 
-  test('a release turns a drag into its momentum, keeping the very same state otherwise', () => {
+  // Gesture Handler ends the list's gesture however its touch ends: lifted, or cancelled by Android, as when Home is
+  // pressed during a drag. A tap on a row ends a gesture the list never took.
+  test('the end of a touch frees the list, keeping the very same state while it is free', () => {
     assertProperty([state], (before) => {
-      const { after, commands } = step(Msg.ScrollReleased(), before)
-      return (before.own.scroll._tag === 'Dragging'
-        ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Coasting' } })
-        : after === before)
+      const { after, commands } = step(Msg.ListLetGo(), before)
+      return Equal.equals(after.own, { ...before.own, touch: { _tag: 'Free' } })
+        && (before.own.touch._tag !== 'Free' || after === before)
         && commands.length === 0
     })
   })
 
-  test('the end of a momentum rests the scroll, keeping the very same state otherwise, during a drag too', () => {
-    assertProperty([state], (before) => {
-      const { after, commands } = step(Msg.ScrollEnded(), before)
-      return (before.own.scroll._tag === 'Coasting'
-        ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Resting' } })
-        : after === before)
-        && commands.length === 0
+  // A finger on a coasting list is the scroll view's at once, and cancels the row's press under it: the momentum
+  // needs no word to the program (`docs/motion.md`, "Home's rows", decision 5).
+  test('the rows take presses from the end of the touch, while the list still scrolls by its momentum', () => {
+    assertProperty([state, fc.array(fc.tuple(top, velocity), { maxLength: 5 })], (from, scrolls) => {
+      const isHeldAfter = (messages: ReadonlyArray<Message>) =>
+        productsOf(applyAll(program.update, messages, from).state).isHeld
+      const coasting = scrolls.map(([offset, velocity]) => Msg.Scrolled({ offset, velocity }))
+      return isHeldAfter([Msg.ListHeld(), ...coasting])
+        && !isHeldAfter([Msg.ListHeld(), Msg.ListLetGo(), ...coasting])
     })
   })
 
-  test('a touch that Android cancels rests a drag, keeping the very same state otherwise', () => {
-    assertProperty([state, fc.boolean()], (before, canceled) => {
-      const { after, commands } = step(Msg.TouchEnded({ canceled }), before)
-      return (canceled && before.own.scroll._tag === 'Dragging'
-        ? Equal.equals(after.own, { ...before.own, scroll: { _tag: 'Resting' } })
-        : after === before)
-        && commands.length === 0
-    })
-  })
-
-  // Seen on the emulator and on a phone: a drag that Android cancels sends no release and no momentum. The scroll view
-  // still holds the drag, and sends its release and its momentum's end when the next touch, a tap, is lifted.
-  test('a drag that Android cancels leaves the rows taking presses', () => {
-    assertProperty([state], (from) => {
-      const after = (messages: ReadonlyArray<Message>) => applyAll(program.update, messages, from).state
-      const cancelled = [Msg.ScrollStarted(), Msg.TouchEnded({ canceled: true })]
-      const rests = (s: Whole) => !productsOf(s).isScrolling
-      return rests(after(cancelled))
-        && rests(after([...cancelled, Msg.ScrollReleased(), Msg.TouchEnded({ canceled: false }), Msg.ScrollEnded()]))
-    })
-  })
-
-  // Seen on a phone: a drag that begins as a fling stops gets the fling's end after its own start.
-  test('a drag that begins before the previous momentum has ended keeps the rows from presses until its own momentum ends', () => {
-    assertProperty([changed((own) => ({ ...own, scroll: { _tag: 'Coasting' } }))], (from) => {
-      const isScrollingAfter = (messages: ReadonlyArray<Message>) =>
-        productsOf(applyAll(program.update, messages, from).state).isScrolling
-      const drag = [Msg.ScrollStarted(), Msg.ScrollEnded()]
-      return isScrollingAfter(drag)
-        && isScrollingAfter([...drag, Msg.ScrollReleased()])
-        && !isScrollingAfter([...drag, Msg.ScrollReleased(), Msg.ScrollEnded()])
-    })
-  })
-
-  // Material's extended FAB: an icon when scrolling down, extended again when scrolling up. The list's end of
-  // momentum is React Native's late guess, and the button does not wait for it.
+  // Material's extended FAB: an icon when scrolling down, extended again when scrolling up.
   test('the add button is an icon after a scroll down, and extended by a scroll up while the list still moves', () => {
     const laidOut = fc.integer({ min: 20, max: 400 }).chain((headline) =>
       changed((own) => ({ ...own, layout: { ...own.layout, headline } }))
@@ -465,9 +430,8 @@ describe('scrolling', () => {
       const offset = from.own.layout.headline / 20 + past
       const fabAfter = (messages: ReadonlyArray<Message>) =>
         makeModel(applyAll(program.update, messages, from).state).fab._tag
-      const down = [Msg.ScrollStarted(), Msg.Scrolled({ offset, velocity: 2 }), Msg.ScrollReleased()]
+      const down = [Msg.ListHeld(), Msg.Scrolled({ offset, velocity: 2 }), Msg.ListLetGo()]
       return fabAfter(down) === 'Icon'
-        && fabAfter([...down, Msg.ScrollEnded()]) === 'Icon'
         && fabAfter([...down, Msg.Scrolled({ offset, velocity: -2 })]) === 'Extended'
         && fabAfter([...down, Msg.Scrolled({ offset: 0, velocity: 2 })]) === 'Extended'
     })
@@ -548,7 +512,7 @@ test('starts its child as the child starts, with its commands', () => {
     layout: { headline: 0, list: 0, content: 0 },
     collapse: 0,
     generation: 0,
-    scroll: { _tag: 'Resting' },
+    touch: { _tag: 'Free' },
     moved: { _tag: 'Up' },
   })
   expect(Opt.map(program.init.state.children.Products, ({ state }) => state)).toEqual(

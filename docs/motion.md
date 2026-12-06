@@ -168,12 +168,34 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    A drag cancels only a press under one of its own fingers: Gesture Handler cancels a handler only for another
    that shares a pointer with it (`GestureHandlerOrchestrator.kt`, 3.5.1). A second finger's tap on a row while
    another drags the list would open it, where Android's scroll view gives that finger to the scroll. So a row takes
-   no press while the list moves, from the drag to the end of its momentum, or to the drag's cancel ("Home's top
-   app bar and its FAB", decision 7): Home tells Products (`ScrollChanged`),
-   whose rows then offer neither their tap nor their long press, and whose `update` rejects one sent just before.
-   Seen on the S21 on 6 December 2026, with two fingers injected: a tap while another finger dragged opened the row
-   six times in six, and none once the rows took nothing. A finger held on a row while another flings leaves the
-   list still, as on Android, since the scroll follows its first finger: that tap opens the row.
+   no press while a finger holds the list: Home tells Products (`HoldChanged`), whose rows then offer neither their
+   tap nor their long press, and whose `update` rejects one sent just before. Seen on the S21 on 6 December 2026,
+   with two fingers injected: a tap while another finger dragged opened the row six times in six with the rows
+   always free, and none in six with the hold, on the S21 and on the emulator (API 37). A finger held on a row while
+   another flings leaves the list still, as on Android, since the scroll follows its first finger: that tap opens
+   the row.
+   The hold is the scroll view's gesture, Gesture Handler's, whose `onActivate` sends `ListHeld` and whose
+   `onFinalize` sends `ListLetGo`. FlashList hands both to its scroll view through `overrideProps`. Seen on the
+   emulator and on the S21 on 6 December 2026, with gestures injected by `uinput`: the gesture activates at a drag's
+   start and at a touch on a coasting list, and finalizes after each, lifted or cancelled. Android cancels a touch
+   whose window leaves under the finger, as when Home is pressed during a drag, and the first tap after it opened a
+   row. A tap on a row finalizes the gesture with no activation, and keeps the very same state. Both ends are one
+   gesture's, so a hold never outlives its touch. A list drawn anew ("Home's top app bar and its FAB", decision 3)
+   is free: the old list's end never comes.
+   The momentum needs no word to the program. A second finger can tap only while the first is on the screen. After
+   the release, a finger on a coasting list is the scroll view's at once: Android's `ScrollView` takes a touch while
+   its scroller runs, and Gesture Handler's scroll gesture activates and cancels the row's press under that finger
+   (`tryIntercept` in `NativeViewGestureHandler.kt`, 3.5.1). Seen on both, 6 December 2026: a tap on a coasting
+   list stopped it and opened no row, every time (Home's snap then moves it by its last dp). The rows do not wait
+   for the momentum's end, React Native's guess ("Home's top app bar and its FAB", decision 7): a tap in the 75 to
+   130 ms before it would be lost.
+   The scroll view takes a touch until its scroller has finished, a little after the last scroll event. Measured on
+   the S21 on 6 December 2026, from the list's last scroll event (its `timeStamp`) to a tap injected after a fling,
+   at steps of 25 to 50 ms. On Home the scroll view took the tap up to 43 ms after that event, and a tap opened the
+   row from 27 ms. On About's list, which has no snap, it took the tap up to 29 ms after, and none from 37 ms. The
+   two overlap by about two frames at 120 Hz: the snap, by which every fling of Home is React Native's
+   `flingAndSnap` ("Home's top app bar and its FAB", decision 4), costs a tap no more than about 15 ms, within the
+   spread. The emulator agreed, within its jitter: its injected taps land up to 15 ms late.
 6. **A row keeps its key, and no row is ever drawn with another's views.** FlashList recycles: a cell that leaves
    its window is given to the row that enters it, under the cell's own React key, a counter. What the cell holds is
    the row's element, keyed by the product's id: for another id React draws it anew. So a row is mounted as it
@@ -298,7 +320,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
 6. **The selection's bar has the same shape.** Its title, "2 selected", is the headline in the list, and the small
    title once the headline is gone. The headline and the bar take the selection's `secondaryContainer`, at rest and
    scrolled. Its color fades in and out with the rows' ("The selection's color", below).
-7. **The FAB follows the way the list moves, and the rows its phases.** The FAB is the icon alone after a move down
+7. **The FAB follows the way the list moves.** The FAB is the icon alone after a move down
    the list, and extended after a move up, or at the list's top (a collapse of 0). Material asks for no more: its
    guidelines ("Extended FAB", "Behavior", read on m3.material.io on 6 December 2026) let the extended FAB become a
    FAB when scrolling down and extend again when scrolling up, and say nothing of a list at rest. A list drawn anew
@@ -315,7 +337,7 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    tell the way: every event would then be a new state, and a draw of Home ("A draw of Home", below).
    Counted on the S21 on 6 December 2026, in a scratch build that logged each draw: a fling down from the top drew
    Home once for the bar's collapse and the FAB together, and a fling back up once for the FAB and at each step of
-   the bar. The rows' phase drew it once more at the drag's start and at the momentum's end.
+   the bar. The rows' hold draws it once more as a touch starts, and once more as it ends ("Home's rows", decision 5).
    A scroll slower than 0.05 dp a millisecond tells no way, as slow as Android's least fling, 50 dp a second
    (`ViewConfiguration`), though Android measures a fling over the gesture and this is a frame's. Measured on the S21 on 6 December 2026, with the owner's finger. A finger held still on the
    list sent almost no event, and none of the other sign. A finger lifted from the list rolled it back by a dp or
@@ -330,32 +352,8 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    (`handlePostTouchScrolling`, `ReactScrollView.kt`, 0.88.1), 75 to 130 ms after the last scroll by the screen's
    rate, read in the source and not measured. With the label's delay of `short2` the FAB stayed an icon about
    200 ms after the list had stopped: the owner's report of 6 December 2026, when the FAB waited for that end.
-   The rows still do, by the scroll's phases. The scroll is at rest, under the finger, or
-   carried by its momentum. `onScrollBeginDrag` sends `ScrollStarted`, `onScrollEndDrag` sends `ScrollReleased`,
-   and `onMomentumScrollEnd` sends `ScrollEnded`. Android sends that end after every release, even without a fling.
-   The model holds the three in every state, and only a momentum ends. React Native may send the end of a momentum
-   after the next drag has begun, since it waits for its three looks. Only a touch
-   that the scroll view takes at once cancels the wait, as one on a fling still running. A finger on a row, once the
-   fling has stopped, leaves it waiting (`handlePostTouchScrolling` in `ReactScrollView.kt`, React
-   Native 0.88). Seen on a phone on 4 December 2026, once in about 140 pairs of flings timed by `uinput`: the end
-   came 2 ms after the drag's start, and the scroll rested through the second fling. That end is
-   ignored. The FAB's label fades. Its width follows by a layout transition, which moves only the FAB. The list
-   drawn anew (decision 3) is at rest: the old list's end of momentum never comes, and the rows, which take no press
-   while the list moves ("Home's rows in a list", decision 5), would wait for it.
-   A drag that Android cancels ends there, with no release and no momentum. Android cancels a touch whose window
-   leaves under the finger: seen on 6 December 2026 with Home pressed while a finger dragged, on the emulator (API
-   37) and on the S21, and with the screen turned off, on the emulator. `ReactScrollView.kt` (React Native 0.88.1)
-   sends `onScrollEndDrag` on `ACTION_UP` alone. On `ACTION_CANCEL` it sends nothing, and keeps the drag until the
-   next touch is lifted, which then sends a release and a momentum's end. Until then the rows took no press: the
-   first tap after the cancel was lost, on both. Gesture Handler's scroll view ends its
-   gesture on the cancel and says so. Its `onFinalize`, which FlashList hands to its scroll view through
-   `overrideProps`, sends `TouchEnded` with `canceled`, and a cancelled touch rests a drag. The late release and end
-   are then ignored. The list stays where the drag left it, between the snap's offsets: the snap is the release's.
-   The back gesture never cancels a drag. A touch that starts at the edge is the system's as soon as it moves more
-   sideways than down, before the list takes it: seen on the emulator with gesture navigation, a finger jumping from
-   the edge by 30 to 200 px, more sideways than up. React Native 0.89 ends a cancelled drag as a release
-   ([react/react-native#59286](https://github.com/react/react-native/pull/59286), in `v0.89.0-rc.0` and not in
-   0.88.1, checked on 6 December 2026).
+   Nothing of Home hears it. The FAB's label fades. Its width follows by a layout transition, which moves only the
+   FAB.
 8. **One headline for a screen reader.** The headline in the list is the header. The small title repeats it, and is
    hidden from accessibility.
 

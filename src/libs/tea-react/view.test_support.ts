@@ -35,7 +35,7 @@ const callComponent = (component: Component, props: unknown): ReactNode => {
 /**
  * Draws `view` for `model` and calls every `on…` callback in the tree: a text input's `onChangeText` with
  * `inputValue`, `onContentSizeChange` with a size of nothing, the others with a fake event of a scroll to the top,
- * which is also a layout of nothing and a gesture that Android cancels. Returns the messages the callbacks sent, the
+ * which is also a layout of nothing. Returns the messages the callbacks sent, the
  * writes into inputs included.
  * Function components are called as React would, a memoized view's too. The views use no hooks; a widget of
  * `src/material/` that keeps something is drawn as it is at first.
@@ -47,7 +47,6 @@ export const messagesSentBy = <Model, Message>(
 ): ReadonlyArray<Message> => {
   const sent: Array<Message> = []
   const event = {
-    canceled: true,
     nativeEvent: {
       contentOffset: { x: 0, y: 0 },
       layout: { x: 0, y: 0, width: 0, height: 0 },

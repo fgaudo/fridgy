@@ -27,10 +27,10 @@ export type State = Readonly<{
   /** How long a row is held before it is selected: the system's setting, once told. */
   maybeLongPressDelay: Opt.Option<Duration.Duration>
   /**
-   * Whether Home's list moves, under a finger or by its momentum, as Home tells. A row then takes no press: a press
-   * under another finger than the scroll's is not cancelled by it (`docs/motion.md`, "Home's rows in a list").
+   * Whether a finger holds Home's list, as Home tells. A row then takes no press: a press under another finger than
+   * the scroll's is not cancelled by it (`docs/motion.md`, "Home's rows", decision 5).
    */
-  isScrolling: boolean
+  isHeld: boolean
 }>
 
 type LongPressMessage = Data.TaggedEnum<{
@@ -66,11 +66,11 @@ export type Model = Readonly<{
 
 /**
  * What Home tells: the platform's back button, while the output says that a press is the list's; and whether its
- * list moves.
+ * list is held.
  */
 export type External = Data.TaggedEnum<{
   BackPressed: object
-  ScrollChanged: { isScrolling: boolean }
+  HoldChanged: { isHeld: boolean }
 }>
 
 /** Whether a press of the back button is the list's: while it shows a selection, to clear or to hold the press for. */
@@ -108,7 +108,7 @@ export const program = withChildren(children).make({
       list: { _tag: 'Loading' },
       selection: { _tag: 'Idle' },
       maybeLongPressDelay: Opt.none(),
-      isScrolling: false,
+      isHeld: false,
     },
   },
 
@@ -142,7 +142,7 @@ export const program = withChildren(children).make({
   external: Match.typeTags<External, (state: State) => Step>()({
     BackPressed: () => Selection.backPressed,
     // Told only what is new: the library tells again where Home's state gives another value.
-    ScrollChanged: ({ isScrolling }) => (state) => ({ state: { ...state, isScrolling } }),
+    HoldChanged: ({ isHeld }) => (state) => ({ state: { ...state, isHeld } }),
   }),
 
   output: (state) => ({ takesBack: Selection.showsSelection(state) }),

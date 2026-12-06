@@ -4,7 +4,7 @@ import * as Data from 'effect/Data'
 import * as fc from 'fast-check'
 import * as Products from './children/products/program.test_arbitrary.ts'
 import type * as ProductsProgram from './children/products/program.ts'
-import { type Message, program, type Scroll, type State, type Way } from './program.ts'
+import { type Message, program, type State, type Touch, type Way } from './program.ts'
 
 type ProductsMessage = ProductsProgram.Message
 
@@ -25,12 +25,8 @@ const layout = fc.record({ headline: height, list: height, content: fc.integer({
 /** A collapse of the bar, in twentieths. */
 const collapse = fc.integer({ min: 0, max: 20 }).map((step) => step / 20)
 
-/** Any phase of the user's scroll. */
-const scroll: fc.Arbitrary<Scroll> = fc.constantFrom<Scroll>(
-  { _tag: 'Resting' },
-  { _tag: 'Dragging' },
-  { _tag: 'Coasting' },
-)
+/** Whether a touch holds the list. */
+const touch: fc.Arbitrary<Touch> = fc.constantFrom<Touch>({ _tag: 'Free' }, { _tag: 'Held' })
 
 /** Any way the list last moved. */
 const moved: fc.Arbitrary<Way> = fc.constantFrom<Way>({ _tag: 'Up' }, { _tag: 'Down' })
@@ -48,18 +44,18 @@ export const own: fc.Arbitrary<State> = fc.record({
   layout,
   collapse,
   generation: fc.nat({ max: 5 }),
-  scroll,
+  touch,
   moved,
 }).map((state) => state.layout.headline > 0 ? state : { ...state, collapse: 0 })
 
 /** The page's whole state: its own, and its child's. */
 export type Whole = Tea.StateOf<typeof program>
 
-/** The whole states of those own states, with any state of the products, told whether the list moves. */
+/** The whole states of those own states, with any state of the products, told whether the list is held. */
 export const wholeOf = (owns: fc.Arbitrary<State>): fc.Arbitrary<Whole> =>
   fc.tuple(owns, Products.state).map(([own, products]) =>
     stateOf(program, own, {
-      Products: { ...products, own: { ...products.own, isScrolling: own.scroll._tag !== 'Resting' } },
+      Products: { ...products, own: { ...products.own, isHeld: own.touch._tag === 'Held' } },
     })
   )
 
@@ -72,10 +68,8 @@ export const reported: fc.Arbitrary<Message> = fc.oneof(
   height.map((height) => Msg.ListLaidOut({ height })),
   height.map((height) => Msg.ContentSized({ height })),
   fc.tuple(top, velocity).map(([offset, velocity]) => Msg.Scrolled({ offset, velocity })),
-  fc.constant(Msg.ScrollStarted()),
-  fc.constant(Msg.ScrollReleased()),
-  fc.constant(Msg.ScrollEnded()),
-  fc.boolean().map((canceled) => Msg.TouchEnded({ canceled })),
+  fc.constant(Msg.ListHeld()),
+  fc.constant(Msg.ListLetGo()),
 )
 
 /** Any message of the page, its child's included. */

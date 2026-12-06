@@ -88,9 +88,7 @@ in `AGENTS.md` until it is. On the target's image an upgrade also checks `MainAc
 Native's back callback by reflection (`docs/motion.md`, "Android's predictive back", decision 3): the app stops as
 it starts if `ReactActivity` declares other than one field of the type `OnBackPressedCallback`, and a swipe on Home
 that leaves the app without shrinking it over the launcher says that React Native registers another callback. A
-release of React Native that lets the callback be disabled ends the reflection. From 0.89, React Native ends a drag
-that Android cancels as a release: an upgrade to it checks, on a phone, what Home's list then hears, and whether
-`TouchEnded` is still needed (`docs/motion.md`, "Home's top app bar and its FAB", decision 7). React Native, its CLI, its Babel
+release of React Native that lets the callback be disabled ends the reflection. React Native, its CLI, its Babel
 preset, its Metro config and the template move
 together, at one version.
 

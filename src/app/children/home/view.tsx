@@ -1,7 +1,7 @@
 import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
 import { View as Box, StyleSheet, Text } from 'react-native'
-import { type NativeGestureFinalizeEvent, ScrollView, Touchable } from 'react-native-gesture-handler'
+import { ScrollView, Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
@@ -215,11 +215,11 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
           >
             {Products.emptyState(model.products, toProducts)}
           </Box>
-          {/* The scroll is Home's: the list hands these props to its scroll view (`docs/motion.md`, "Home's rows in a list"). */}
+          {/* The scroll is Home's: the list hands these props to its scroll view (`docs/motion.md`, "Home's rows", decision 5). */}
           <FlashList
             key={model.listKey}
             {...Products.rows(model.products, toProducts)}
-            // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows in a list").
+            // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows", decision 5).
             renderScrollComponent={ScrollView}
             contentContainerStyle={styles.listContent}
             // It would move the scroll when a row above the screen changes, with no word to the program.
@@ -237,15 +237,9 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                 offset: event.nativeEvent.contentOffset.y,
                 velocity: event.nativeEvent.velocity?.y ?? 0,
               })}
-            onScrollBeginDrag={on(model.scrollStarted)}
-            onScrollEndDrag={on(model.scrollReleased)}
-            onMomentumScrollEnd={on(model.scrollEnded)}
-            // Gesture Handler's, which hears a drag that Android cancels: React Native's scroll view tells nothing of
-            // it (`docs/motion.md`, "Home's top app bar and its FAB"). FlashList hands these to its scroll view.
-            overrideProps={{
-              onFinalize: (event: NativeGestureFinalizeEvent) =>
-                dispatch({ ...model.touchEnded, canceled: event.canceled }),
-            }}
+            // Gesture Handler's: the list's gesture, from the touch it takes to that touch's end, lifted or cancelled
+            // (`docs/motion.md`, "Home's rows", decision 5). FlashList hands these to its scroll view.
+            overrideProps={{ onActivate: on(model.listHeld), onFinalize: on(model.listLetGo) }}
             ListHeaderComponent={
               <Box
                 style={styles.headline}
