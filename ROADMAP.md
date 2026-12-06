@@ -9,13 +9,14 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The owner asked on 6 December 2026 for two of the scroll's features taken from Home that day to come back, with
-what the scroll tells kept beside the scroll view, never in a program: Home's program still knows nothing of the
-scroll. `scrolledUnder` (`src/material/top-app-bar.tsx`) is the pattern: a widget of `src/material/` that keeps a
-fact of the scroll view, mounted and dropped with it, so that an activity recreated, which mounts the scroll view
-anew at its top with no scroll event, starts both at the top (`docs/motion.md`, "A top app bar over what scrolls").
-It rights a copy that outlives its scroll view, and nothing else: an event the scroll view sends late or never is
-as wrong in a widget as in a program. Facts of the scroll view, seen on a Galaxy S21:
+The owner asked on 6 December 2026 for Home's medium top app bar, taken from Home that day, to come back, with what
+the scroll tells kept beside the scroll view, never in a program: Home's program still knows nothing of the scroll.
+`scrolledUnder` (`src/material/top-app-bar.tsx`) and `fabOverScroll` (`src/material/fab.tsx`) are the pattern: a
+widget of `src/material/` that keeps a fact of the scroll view, mounted and dropped with it, so that an activity
+recreated, which mounts the scroll view anew at its top with no scroll event, starts the fact at the top
+(`docs/motion.md`, "A top app bar over what scrolls"). It rights a copy that outlives its scroll view, and nothing
+else: an event the scroll view sends late or never is as wrong in a widget as in a program. Facts of the scroll
+view, seen on a Galaxy S21:
 
 - a list that gets shorter than the screen sends a scroll event at offset 0 (6 December 2026);
 - React Native guesses the end of a fling (`onMomentumScrollEnd`) 75 to 200 ms after the list has stopped;
@@ -23,46 +24,17 @@ as wrong in a widget as in a program. Facts of the scroll view, seen on a Galaxy
   finger); 0.89 fixes it (react/react-native#59286);
 - React Native's `snapToOffsets` stopped a fling from Home's top at the last offset, the headline's end.
 
-The code taken out is in the parent of `1ad1123e` ("Take Home's scroll out of its program"): the FAB in
-`src/app/children/home/view.tsx` and `program.ts`, the medium bar there too, and their design in `docs/motion.md`.
-
-### Home's FAB, shrunk while the list moves down
-
-**Model and effort.** Opus 5.5, `high`: a widget that keeps a fact of the scroll, which must hold across a recreated
-activity and a list that changes under it.
-
-**Depends on** no other step.
-
-**Why.** Material's extended FAB may shrink to its icon while the list scrolls down, and extend again when it
-scrolls up ("Extended FAB", "Behavior", m3.material.io), to leave the rows the room it covers. Home drew it so
-until 6 December 2026, from its program's state.
-
-**How.**
-
-- The FAB's shape is a fact of the scroll, kept by a widget beside the list, as `scrolledUnder` keeps the bar's
-  color: one widget may keep both, if the bar and the FAB are drawn from one place. Home's program and its tests
-  hear nothing of it.
-- The rule is Material's, read from each scroll event alone: a move down shrinks it, a move up extends it, and it is
-  extended at the list's top. It waits for no end of a fling and for no end of a drag. Until a move up, it stays as
-  it is: a drag cancelled leaves it so, as Material's does. The way is the sign of each event's speed, past a
-  least speed: 0.05 dp/ms was measured on the S21 on 6 December 2026 (a finger rolling back as it lifts moves
-  at most 0.037). Whether the speed or the offset's change between events is read is the step's to decide, and
-  why is written in `docs/motion.md`.
-- The motion was a layout transition of the FAB's width, `medium4` decelerating as it grows and `short4`
-  accelerating as it shrinks. The label leaves the accessibility tree with it: the FAB keeps its
-  `accessibilityLabel`.
-
-**Done when** on the S21, in a release signed with the debug key, with 200 products: the FAB shrinks as the list
-moves down and extends as it moves up, in drags and in flings; it is extended at the top after a change of the
-theme with the list scrolled, and after deletions that leave a list shorter than the screen; its label is heard by
-TalkBack shrunk or not.
+The code taken out is in the parent of `1ad1123e` ("Take Home's scroll out of its program"): the medium bar in
+`src/app/children/home/view.tsx` and `program.ts`, and its design in `docs/motion.md`.
 
 ### Design: Home's medium top app bar, collapsing with no snap
 
 **Model and effort.** Fable 5.2, `high`: a design whose constraints pull apart, whose steps are then written here,
 each with its own model.
 
-**Depends on** the step above: the FAB's widget is the one the bar may share.
+**Depends on** no other step. The FAB's widget (`fabOverScroll`, `src/material/fab.tsx`) is apart from the bar's
+(`scrolledUnder`): Home's list calls both handlers from its `onScroll`, and nests the FAB's widget in the bar's
+content. A collapse kept by a widget joins them there, or takes `scrolledUnder`'s place on Home.
 
 **Why.** Material's medium top app bar, 112dp, holds the title on a row of its own under the icons, and collapses
 to the small bar as the list scrolls under it. Home drew it until 6 December 2026: the headline was the list's

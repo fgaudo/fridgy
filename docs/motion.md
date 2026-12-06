@@ -213,11 +213,10 @@ open.
    Its color changes with the rows', at once ("The selection's color", below).
 4. **One title for a screen reader.** The bar's title is the page's header: `topAppBarTitles` gives it the
    header's role. The count follows it.
-5. **The FAB is always extended**, its icon and its label, with no motion. Material lets an extended FAB shrink to
-   its icon when the list scrolls down, and extend again when it scrolls up ("Extended FAB", "Behavior", read on
-   m3.material.io on 6 December 2026). That needs the way the list moves, which only the scroll's events tell.
+5. **The FAB is its icon alone while the list moves down**, and extended when it moves up or is at its top
+   ("An extended FAB over what scrolls", below). The program hears nothing of it.
 
-Nothing of the bar or of the FAB moves but the menu (the table at the top).
+Nothing of the bar moves but the menu (the table at the top).
 
 ## A top app bar over what scrolls
 
@@ -239,6 +238,47 @@ scrolling column or list: Home, About, AddProducts and EditProduct.
    height (seen on 6 December 2026, "The bar over what scrolls", below).
 5. **A page that changes case keeps the widget in place.** EditProduct's column is the same element while editing,
    saving and gone: the column keeps its scroll, and the bar its color.
+
+## An extended FAB over what scrolls
+
+Drawn on 6 December 2026, in `src/material/fab.tsx` (`fabOverScroll`, `extendedFab`), for Home's FAB.
+
+1. **The FAB is its icon alone while the content moves down**, and extended when it moves up, or at its top.
+   Material lets an extended FAB shrink to its icon when the content scrolls down, and extend again when it scrolls
+   up ("Extended FAB", "Behavior", read on m3.material.io on 6 December 2026), to leave the content the room it
+   covers. It says nothing of a content at rest: until a move up, the FAB stays as it is.
+2. **A widget beside the scroll view keeps it**, as `scrolledUnder` keeps the bar's color ("A top app bar over
+   what scrolls"), and for the same reasons. It is mounted and dropped with the scroll view: an activity recreated
+   starts it extended, at the top. A list that gets shorter than the screen sends a scroll event at offset 0, which
+   extends it. They are two widgets, since every page's bar takes its color from the scroll and only Home has a
+   FAB: Home's list calls both handlers from its `onScroll`.
+3. **Each scroll event decides alone.** The widget waits for no end of a fling, which React Native guesses 75 to
+   200 ms after the list has stopped, and for no end of a drag, which React Native 0.88 does not send when Android
+   cancels one. A drag cancelled leaves the FAB as it is, as Material's.
+4. **The way is the sign of the event's speed**, `velocity.y`, past a least speed of 0.05 dp a millisecond. React
+   Native makes it at each change of the scroll: the change of the offset over the time since the last change, in
+   dp a millisecond, positive down the list (`OnScrollDispatchHelper.kt` and `ScrollEvent.kt`, React Native 0.88.1,
+   read on 6 December 2026). FlashList hands the event on as it is. The change of the offset between two events is
+   not read: it is a distance by event, which the screen's rate and the events' throttle change, where the least
+   speed is a speed, and measured as one; and the widget would keep the last offset beside its fact. The speed has
+   one fault: a scroll view's first change is taken from `Int.MIN_VALUE`, and overflows to a move up. A scroll
+   view's first move is down from its top, where the FAB is extended already, and the next event mends it.
+   The least speed is Android's least fling, 50 dp a second (`ViewConfiguration`). It was measured on the S21 on
+   6 December 2026, with the owner's finger: a finger lifted from the list rolled it back by a dp or less, in one to
+   three events of the other sign, at most 0.037 dp a millisecond. With no least speed, a slow drag down would
+   extend the FAB as the finger leaves. A fling goes at 1 to 6. A drag slower than the least speed all along (one,
+   at about 0.02) leaves the FAB as it is.
+5. **The FAB's width follows by a layout transition of its own.** The label leaves with a fade, and the FAB's
+   width follows it. Reanimated moves a view's frame within its parent, so the FAB's slot is as wide as the page,
+   the FAB at its end: the slot keeps its size, the FAB's left edge moves, and its right edge stays. The label
+   leaves the accessibility tree with it, and the FAB keeps its `accessibilityLabel`.
+6. **A move that changes the way draws again what the widget holds**, the list with it, once. Any other scroll
+   event sets the same value, and React draws nothing.
+
+| What            | Enters                                                        | Leaves                                      |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------- |
+| The FAB's label | opacity from 0, `short4`, standard decelerate, after `short2` | opacity to 0, `short2`, standard accelerate |
+| The FAB's width | grows, `medium4`, emphasized decelerate                       | shrinks, `short4`, emphasized accelerate    |
 
 ## The selection's color
 
@@ -568,7 +608,7 @@ Seen on 6 December 2026, on the emulator (API 37, the reference screen, three-bu
 signed with the debug key, with 200 products, for Home's top app bar and its FAB:
 
 - **The bar and the FAB (seen).** At the list's top and scrolled, at a font of 100% and of 200%: "Fridgy" and
-  "200 items" in the small bar, and the FAB extended. A row long pressed turned the same bar into
+  "200 items" in the small bar. A row long pressed turned the same bar into
   "1 selected" on `secondaryContainer`. A change of the theme with the list scrolled brought it back at its top.
 - **The empty state (seen).** 128dp under the bar, at 100% and at 200%, its text ending above the FAB.
 - **A screen reader (seen).** `uiautomator dump` gives the bar's title the class of a group's header,
@@ -578,6 +618,22 @@ signed with the debug key, with 200 products, for Home's top app bar and its FAB
   first fling after the app opened stopped about 50 rows down, on the products of 17 to 20 December, every time.
   Once the list had been scrolled to its end and back, one fling reached its end, every time. FlashList's estimate
   of the content counts every row (`LayoutManager.ts`, 2.3.3); the cause was not found.
+
+Seen on 6 December 2026, on the Galaxy S21 at 120 Hz, in a release signed with the debug key, for the extended FAB
+over what scrolls:
+
+- **The way (seen).** With 200 products, by `adb shell input swipe`: a slow drag down left the FAB its icon, 56dp,
+  and a slow drag up extended it; a fling down shrank it, and a fling up extended it while the list still moved.
+  The FAB's node held "Add products" both ways (`uiautomator dump`).
+- **Its motion (seen).** `screenrecord`, the FAB's edges read from each frame: its right edge stayed 16dp from the
+  screen's in every frame, and its left edge moved with no jump, over about 200 ms as it shrank and 350 ms as it grew.
+- **An activity recreated (seen).** With the list scrolled and the FAB its icon, a change of the theme
+  (`cmd uimode night`, each way) showed the list at its top and the FAB extended.
+- **A list that gets shorter than the screen (seen).** With 12 products, scrolled to the end and the FAB its icon,
+  six deleted at once left the list at its top and the FAB extended. Twelve, since 190 rows are not selected by hand.
+- **TalkBack (seen in part).** On the emulator (API 37, TalkBack 17), with the FAB its icon, TalkBack's log holds the
+  FAB's event with its description, "Add products". What it spoke was not logged: the injected tap passed TalkBack
+  and pressed the FAB.
 
 Seen and measured on 6 December 2026, on a Galaxy S21 (Android 15, 120 Hz, 450 dpi), in a release signed with the
 debug key, with 200 products, the rows recycled as "Home's rows" tells. The recordings are

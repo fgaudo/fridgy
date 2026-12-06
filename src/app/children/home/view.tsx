@@ -5,6 +5,7 @@ import { ScrollView, Touchable } from 'react-native-gesture-handler'
 import Animated, { Keyframe } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
+import { extendedFab, fabOverScroll } from '#material/fab.tsx'
 import { iconButton } from '#material/icon-button.tsx'
 import { held, takes } from '#material/press.ts'
 import { scrolledUnder, topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
@@ -58,33 +59,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
   },
-  fabSlot: { position: 'absolute', right: 0, bottom: 16 },
-  fab: {
-    marginRight: 16,
-    overflow: 'hidden',
-    borderRadius: shape.large,
-    backgroundColor: color.primaryContainer,
-    elevation: elevation.level3,
-  },
-  fabContent: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-  fabLabel: { ...type.labelLarge, marginLeft: 12, color: color.onPrimaryContainer },
+  // As wide as the page, so that the FAB's width changes and not its parent's: its right edge stays as it moves.
+  fabSlot: { position: 'absolute', right: 0, bottom: 16, left: 0, alignItems: 'flex-end', paddingRight: 16 },
 })
-
-/** Material's extended FAB: an icon and its action. */
-const addButton = (model: Model, { on }: Handlers<Message>) => (
-  <Box style={styles.fab}>
-    <Touchable
-      accessibilityRole='button'
-      accessibilityLabel='Add products'
-      androidRipple={{ color: pressed.onPrimaryContainer }}
-      style={styles.fabContent}
-      onPress={on(model.add)}
-    >
-      {icon('add', color.onPrimaryContainer)}
-      <Text numberOfLines={1} style={styles.fabLabel}>Add products</Text>
-    </Touchable>
-  </Box>
-)
 
 const menuEntering = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.8 }] },
@@ -123,8 +100,8 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
 
 /**
  * The page: Material's small top app bar, its title and the count, over the products' list, and the FAB with the
- * snackbar above it. The list scrolls under the bar, which takes a container's color from it. The contextual bar of the selected
- * products is the same bar, in its own colors.
+ * snackbar above it. The list scrolls under the bar, which takes a container's color from it, and the FAB is its icon
+ * alone while the list moves down. The contextual bar of the selected products is the same bar, in its own colors.
  */
 export const view: View<Model, Message> = memoized((model, dispatch) => {
   const events = handlers(dispatch)
@@ -163,42 +140,54 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
               {menu(model.menu, events)}
             </Box>
           ),
-          content: (onScroll) => (
-            <Box style={styles.list}>
-              <Box
-                collapsable={false}
-                importantForAccessibility={under}
-                pointerEvents='box-none'
-                style={styles.emptyLayer}
-              >
-                {Products.emptyState(model.products, toProducts)}
-              </Box>
-              <FlashList
-                {...Products.rows(model.products, toProducts)}
-                // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows",
-                // decision 2).
-                renderScrollComponent={ScrollView}
-                contentContainerStyle={styles.listContent}
-                // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
-                maintainVisibleContentPosition={{ disabled: true }}
-                importantForAccessibility={under}
-                scrollEnabled={model.menu._tag === 'Closed'}
-                scrollEventThrottle={16}
-                onScroll={onScroll}
-              />
-            </Box>
-          ),
+          content: (onBarScroll) =>
+            fabOverScroll({
+              content: (onFabScroll) => (
+                <>
+                  <Box style={styles.list}>
+                    <Box
+                      collapsable={false}
+                      importantForAccessibility={under}
+                      pointerEvents='box-none'
+                      style={styles.emptyLayer}
+                    >
+                      {Products.emptyState(model.products, toProducts)}
+                    </Box>
+                    <FlashList
+                      {...Products.rows(model.products, toProducts)}
+                      // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's
+                      // rows", decision 2).
+                      renderScrollComponent={ScrollView}
+                      contentContainerStyle={styles.listContent}
+                      // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
+                      maintainVisibleContentPosition={{ disabled: true }}
+                      importantForAccessibility={under}
+                      scrollEnabled={model.menu._tag === 'Closed'}
+                      scrollEventThrottle={16}
+                      onScroll={(event) => {
+                        onBarScroll(event)
+                        onFabScroll(event)
+                      }}
+                    />
+                  </Box>
+                  <Box
+                    collapsable={false}
+                    accessibilityLiveRegion='polite'
+                    importantForAccessibility={under}
+                    pointerEvents='box-none'
+                    style={styles.snackbarLayer}
+                  >
+                    {snackbar}
+                  </Box>
+                </>
+              ),
+              fab: (isExtended) => (
+                <Box importantForAccessibility={under} pointerEvents='box-none' style={styles.fabSlot}>
+                  {extendedFab({ icon: 'add', label: 'Add products', isExtended, onPress: on(model.add) })}
+                </Box>
+              ),
+            }),
         })}
-        <Box
-          collapsable={false}
-          accessibilityLiveRegion='polite'
-          importantForAccessibility={under}
-          pointerEvents='box-none'
-          style={styles.snackbarLayer}
-        >
-          {snackbar}
-        </Box>
-        <Box importantForAccessibility={under} style={styles.fabSlot}>{addButton(model, events)}</Box>
         {scrim(model.menu, events)}
       </Box>
     </SafeAreaView>

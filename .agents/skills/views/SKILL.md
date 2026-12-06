@@ -25,8 +25,9 @@ app, and it forbids neither:
   one (Products' `rows`), is made through `memoizedValue`: the same value while the model and the dispatch are. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
   in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
   `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
-- **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus, and a top app bar
-  whether its content is scrolled under it (`scrolledUnder`). It is a component of
+- **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus, a top app bar
+  whether its content is scrolled under it (`scrolledUnder`), and an extended FAB whether it is extended
+  (`fabOverScroll`). It is a component of
   `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
   the program is to know of it reaches the handlers the view gives it.
 
@@ -132,7 +133,9 @@ colors (`primaryContainer` for what is merely missing, `errorContainer` for what
 its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`; a bar holds text, so
 64dp is its minimum height. It is the surface's color at rest and `surfaceContainer` once the page scrolls under
 it, by `scrolledUnder` (`#material/top-app-bar.tsx`), which keeps that fact beside the scroll view: no program
-hears the scroll (`docs/motion.md`, "A top app bar over what scrolls"). A menu opened from a bar's icon button is drawn in the bar's flow,
+hears the scroll (`docs/motion.md`, "A top app bar over what scrolls"). Home's extended FAB is its icon alone
+while the list moves down, by `fabOverScroll` (`#material/fab.tsx`), kept so too (`docs/motion.md`, "An extended
+FAB over what scrolls"). A menu opened from a bar's icon button is drawn in the bar's flow,
 its top 8dp above the bar's lower edge: under the button in a bar 64dp tall, and within the bar's bounds, which
 TalkBack needs ("Screen readers").
 A page is laid out for the reference screen, 320dp wide and 640dp between the system bars (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
