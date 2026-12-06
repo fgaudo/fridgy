@@ -347,6 +347,24 @@ describe('EditProduct update', () => {
     })
   })
 
+  // The keyboard covers the keypad.
+  test('a press the date takes puts the keyboard down while it is up, and leaves it down otherwise', () => {
+    assertProperty([state, anyDay], (before, date) =>
+      [
+        ...digits.map((digit) => toDate(DateMsg.DigitTyped({ digit }))),
+        toDate(DateMsg.DigitErased()),
+        toDate(DateMsg.DateCleared()),
+        toDate(DateMsg.DateChosen({ date })),
+      ].every((msg) => {
+        const result = outcomeOf(msg, before)
+        return result.rejected
+          || Equal.equals(
+            result.commands.filter((command) => command._tag === 'DismissKeyboard'),
+            before.own.keyboardInset > 0 ? [Cmd.DismissKeyboard()] : [],
+          )
+      }))
+  })
+
   describe('an order not kept', () => {
     const notKept = toDate(DateMsg.OrderKept({ succeeded: false }))
 

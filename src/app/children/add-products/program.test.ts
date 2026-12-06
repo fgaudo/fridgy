@@ -596,6 +596,24 @@ describe('AddProducts update', () => {
     })
   })
 
+  // The keyboard covers the keypad.
+  test('a press the date takes puts the keyboard down while it is up, and leaves it down otherwise', () => {
+    assertProperty([state, anyDay], (before, date) =>
+      [
+        ...digits.map((digit) => ({ _tag: 'DigitTyped', digit } as const)),
+        { _tag: 'DigitErased' } as const,
+        { _tag: 'DateCleared' } as const,
+        { _tag: 'DateChosen', date } as const,
+      ].map(toDate).every((msg) => {
+        const result = outcome(msg, before)
+        return result.rejected
+          || Equal.equals(
+            result.commands.filter((command) => command._tag === 'DismissKeyboard'),
+            before.own.keyboardInset > 0 ? [Cmd.DismissKeyboard()] : [],
+          )
+      }))
+  })
+
   // The date's setting answers its own command: a failure to keep the order is the page's to tell.
   describe('the date\'s OrderNotKept', () => {
     const keptAnswer = (succeeded: boolean) => toDate({ _tag: 'OrderKept', succeeded })

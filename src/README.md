@@ -44,7 +44,7 @@ src/
 │                        client of Open Food Facts' API, open-food-facts/: how a code is normalized, asked for,
 │                        decoded, and what category its tags give); the licenses the About page shows, and the two
 │                        files they are generated in (licenses/); and the platform's facts: how far the keyboard
-│                        covers the window (keyboard/),
+│                        covers the window, and putting it down (keyboard/),
 │                        the opening of a link (links/), the vibrations (haptics/, `docs/haptics.md`), how long
 │                        the user asks a control that leaves by itself to stay, a snackbar with an action
 │                        (time-to-act/, Android's "Time to take action"), and the app's

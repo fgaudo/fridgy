@@ -13,7 +13,7 @@ import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import type { Category } from '#domain/category.ts'
 import * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
-import { insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
+import { dismiss, insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import type * as Day from '#libs/dates/day.ts'
 import { every } from '#libs/timers/timers.ts'
@@ -98,6 +98,7 @@ export type Command = Data.TaggedEnum<{
   /** Writes a product that `update` has already validated, under its id. */
   Save: { id: Product.ProductId; product: Product.Product }
   Vibrate: { feedback: Feedback }
+  DismissKeyboard: object
 }>
 
 const Command = Data.taggedEnum<Command>()
@@ -359,9 +360,14 @@ export const program = withChildren(children).make({
   output: (state) => ({ backLeaves: backLeaves(state) }),
 
   onEvent: {
-    // The order picked stays in use for this date either way: only the failure to keep it is told, unless the
-    // product is gone, whose snackbar stands until the page goes.
-    Expiration: () => (state) => state.form._tag === 'Gone' ? { state } : telling('OrderNotKept')(state),
+    Expiration: (event) => (state) =>
+      Match.valueTags(event, {
+        // The keyboard covers the keypad. A press on the date puts it down.
+        Pressed: (): Step => state.keyboardInset > 0 ? { state, commands: [Command.DismissKeyboard()] } : { state },
+        // The order picked stays in use for this date either way: only the failure to keep it is told, unless the
+        // product is gone, whose snackbar stands until the page goes.
+        OrderNotKept: (): Step => state.form._tag === 'Gone' ? { state } : telling('OrderNotKept')(state),
+      }),
     // A product that is gone has been told: the page asks to be left. Any other snackbar just leaves.
     Snackbar: () => (state) => state.form._tag === 'Gone' ? { state, events: [Event.LeaveRequested()] } : { state },
   },
@@ -369,6 +375,7 @@ export const program = withChildren(children).make({
   runCommand: Match.typeTags<Command>()({
     Save: save,
     Vibrate: vibrate,
+    DismissKeyboard: dismiss,
   }),
 
   subscriptions: () => keys,

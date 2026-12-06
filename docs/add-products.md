@@ -60,8 +60,11 @@ stay when the column scrolls the keypad away.
   emptying the field, keeps it: the icon says so.
 - **Never focused by the page.** The keyboard opens when the user taps the field, and only then. It would cover
   the keypad, and the flow the page is built for never types a name.
-- The keyboard's key says "Done" and closes the keyboard. So does a tap on the date, which the scroll gives for
-  free (`keyboardShouldPersistTaps='handled'`).
+- The keyboard's key says "Done" and closes the keyboard. So does a tap on the date. On a spot that takes no tap,
+  the scroll closes it (`keyboardShouldPersistTaps='handled'`). A key, a day or the order the date takes leaves it
+  up in Gesture Handler's scroll, so the page closes it, on the date's `Pressed`: the keyboard covers the keypad.
+  The name's clear button keeps it up: the name is emptied to be typed again. Seen on a Galaxy S21 on 6 December
+  2026.
 - **The supporting line says how a name comes**, while there is none and the device can scan: "Type it, or scan
   its barcode with [Scan]." It ties the scan button, at the bottom, to the field it fills. The other texts stand:
   the lookup's ("Looking up …", the attribution, not found, failed) and "Camera not available. Type the name".

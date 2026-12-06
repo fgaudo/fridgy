@@ -96,6 +96,8 @@ export type Command = Data.TaggedEnum<{
 const Command = Data.taggedEnum<Command>()
 
 export type Event = Data.TaggedEnum<{
+  /** A key, a day or the order was pressed, and taken. */
+  Pressed: object
   /** The order picked could not be kept: it stays in use for this date, and the page says so. */
   OrderNotKept: object
 }>
@@ -253,7 +255,7 @@ const keyed = (
   takesInput(state)
     ? Opt.match(key(state), {
       onNone: () => Tea.reject,
-      onSome: (entry) => ({ state: { ...state, date: { _tag: 'Typed', entry } } }),
+      onSome: (entry) => ({ state: { ...state, date: { _tag: 'Typed', entry } }, events: [Event.Pressed()] }),
     })
     : Tea.reject
 
@@ -394,6 +396,7 @@ export const program = make({
             date: state.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : state.date,
           },
           commands: [Command.KeepOrder({ order })],
+          events: [Event.Pressed()],
         }
         : Tea.reject,
 

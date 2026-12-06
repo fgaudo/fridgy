@@ -36,4 +36,5 @@ export const layer = Layer.succeed(Keyboard, {
       )
     ).pipe(Stream.changes),
   ),
+  dismiss: Effect.promise(() => KeyboardController.dismiss()),
 })

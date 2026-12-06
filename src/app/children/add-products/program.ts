@@ -12,7 +12,7 @@ import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import type { Category } from '#domain/category.ts'
 import type * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
-import { insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
+import { dismiss, insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
 import { openLink } from '#infrastructure/links/links.ts'
 import { every } from '#libs/timers/timers.ts'
 import * as Fridge from './children/fridge/program.ts'
@@ -86,6 +86,7 @@ export type Command = Data.TaggedEnum<{
   Add: { product: Product.Product }
   Vibrate: { feedback: Feedback }
   OpenLink: { url: string }
+  DismissKeyboard: object
 }>
 
 const Command = Data.taggedEnum<Command>()
@@ -295,7 +296,13 @@ export const program = withChildren(children).make({
   output: (state) => ({ backLeaves: leaves(state) }),
 
   onEvent: {
-    Expiration: () => Submission.orderNotKept,
+    Expiration: (event) =>
+      Match.valueTags(event, {
+        // The keyboard covers the keypad. A press on the date puts it down.
+        Pressed: () => (state: State) =>
+          state.keyboardInset > 0 ? { state, commands: [Command.DismissKeyboard()] } : { state },
+        OrderNotKept: () => Submission.orderNotKept,
+      }),
     Fridge: () => Submission.fridgeGone,
     Snackbar: () => (state) => ({ state }),
   },
@@ -305,6 +312,7 @@ export const program = withChildren(children).make({
     Add: Submission.add,
     Vibrate: vibrate,
     OpenLink: openLink,
+    DismissKeyboard: dismiss,
   }),
 
   subscriptions: (state): ReadonlyArray<Key> => [

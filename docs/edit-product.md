@@ -58,7 +58,8 @@ Taken with the owner; the reasons are in "Why it is so".
    the untouched stored date stays, spelled out. The days offered are those on or after the day the product was
    created, or on or after its stored date (`Product.canBeEditedToExpireOn`, `docs/dates.md`): a past date can be
    entered with its year, since the user may be correcting a typo or recording a product bought past its date. The
-   days are the device's.
+   days are the device's. The keyboard goes down at a tap on the date, and stays up at the name's clear button, as
+   on the page that adds products (`add-products.md`, "The name").
 4. **Saving.** The button reads "Save", whatever the change: the date says "No expiration" when it is removed. It
    is enabled only while the fields describe a valid product (`Product.edit` accepts it) that differs from the
    stored one. A tap disables every control, puts Material's circular indicator in the button in place of its

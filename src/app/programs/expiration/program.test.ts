@@ -198,7 +198,7 @@ describe('Expiration update', () => {
             rejected: false,
             after: withEntry(before, { digits: shown + typed, maybeChosenDate: Opt.none() }),
             commands: [],
-            events: [],
+            events: [Ev.Pressed()],
           })
           : rejects(Msg.DigitTyped({ digit: typed }), before)
       })
@@ -285,9 +285,24 @@ describe('Expiration update', () => {
             date: before.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : before.date,
           },
           commands: [Cmd.KeepOrder({ order: picked })],
-          events: [],
+          events: [Ev.Pressed()],
         })
         : rejects(Msg.OrderPicked({ order: picked }), before))
+  })
+
+  // The page puts the keyboard down when the date is pressed: it covers the keypad.
+  test('tells the page of every key, day and order it takes, and of none it rejects', () => {
+    assertProperty([state, digit, anyDay, order], (before, typed, other, picked) =>
+      [
+        Msg.DigitTyped({ digit: typed }),
+        Msg.DigitErased(),
+        Msg.DateCleared(),
+        ...[other, ...offeredDates(before)].map((date) => Msg.DateChosen({ date })),
+        Msg.OrderPicked({ order: picked }),
+      ].every((msg) => {
+        const result = outcome(msg, before)
+        return result.rejected || Equal.equals(result.events, [Ev.Pressed()])
+      }))
   })
 
   test('OrderChanged keeps the order, in any state, and leaves the very same state on the order in use', () => {

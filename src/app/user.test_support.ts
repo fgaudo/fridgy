@@ -332,7 +332,7 @@ export const back = (user: User) => hear(user, 'back-button', { _tag: 'BackPress
 const backButton = Layer.succeed(BackButton, { presses: Channel.never })
 
 // A keyboard that never comes up: the pages are drawn whole.
-const keyboard = Layer.succeed(Keyboard, { insets: Channel.never })
+const keyboard = Layer.succeed(Keyboard, { insets: Channel.never, dismiss: Effect.void })
 
 // A device that never tells its delay of a long press: a press waits Gesture Handler's own.
 const longPress = Layer.succeed(LongPress, { delays: Channel.never })
