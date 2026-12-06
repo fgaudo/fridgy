@@ -35,11 +35,11 @@ type Tone = 'Plain' | 'Variant' | 'Error'
 /** A supporting text of the row, and its tone. */
 type Shown = Readonly<{ text: string; tone: Tone }>
 
-/** How soon a product is due: the color of the pill around the time left, `Later` the generic one. */
-type Due = 'Expired' | 'Now' | 'Soon' | 'Later'
+/** The pill around the time left: red once the product has expired, the generic one otherwise. */
+type Pill = 'Expired' | 'Neutral'
 
-/** The time left, and how soon that is. */
-type Sign = Readonly<{ text: string; due: Due }>
+/** The time left, and its pill. */
+type Sign = Readonly<{ text: string; pill: Pill }>
 
 const styles = StyleSheet.create({
   // At most 480dp wide, centered: the list is as wide as the screen, for the headline's color.
@@ -73,18 +73,16 @@ const tones: Readonly<Record<Tone, ColorValue>> = {
 // On the selected row's container, neither `error` nor `onSurfaceVariant` reaches 4.5:1 in the dark scheme.
 const tintOf = (selection: ItemSelection, tone: Tone) => selection.isSelected ? color.onSecondaryContainer : tones[tone]
 
-// `Later` is the disc's own color, which says nothing of the urgency.
-const pills: Readonly<Record<Due, Readonly<{ fill: ColorValue; text: ColorValue }>>> = {
+// `Neutral` is the disc's own color: the ring and the group tell how soon a product is due.
+const pills: Readonly<Record<Pill, Readonly<{ fill: ColorValue; text: ColorValue }>>> = {
   Expired: { fill: color.expired, text: color.onExpired },
-  Now: { fill: color.expiringNowContainer, text: color.onExpiringNowContainer },
-  Soon: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
-  Later: { fill: color.surfaceContainerHighest, text: color.onSurfaceVariant },
+  Neutral: { fill: color.surfaceContainerHighest, text: color.onSurfaceVariant },
 }
 
 /** The time left, in its pill, the same selected or not. */
-const signStyle = (due: Due) => ({ color: pills[due].text, backgroundColor: pills[due].fill })
+const signStyle = (pill: Pill) => ({ color: pills[pill].text, backgroundColor: pills[pill].fill })
 
-/** The product's category on its disc, ringed by its time left, or in red once it has expired. */
+/** The product's category on its disc, ringed by its time left, in red while it is due, whole once it has expired. */
 const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode => {
   switch (status._tag) {
     case 'Everlasting':
@@ -95,6 +93,7 @@ const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode =>
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
     case 'ExpiringSoon':
+      return ringedProductAvatar({ icon, ring: { _tag: 'Due', freshness: status.freshness } })
     case 'GettingOld':
     case 'Fresh':
       return ringedProductAvatar({ icon, ring: { _tag: 'TimeLeft', freshness: status.freshness } })
@@ -157,19 +156,17 @@ const signOf = (status: ProductStatus): Opt.Option<Sign> => {
     case 'Everlasting':
       return Opt.none()
     case 'Stale':
-      return Opt.some({ text: `${spanSign(status.ago)} ago`, due: 'Expired' })
+      return Opt.some({ text: `${spanSign(status.ago)} ago`, pill: 'Expired' })
     case 'ExpiredYesterday':
-      return Opt.some({ text: '1d ago', due: 'Expired' })
+      return Opt.some({ text: '1d ago', pill: 'Expired' })
     case 'ExpiringToday':
-      return Opt.some({ text: 'today', due: 'Now' })
+      return Opt.some({ text: 'today', pill: 'Neutral' })
     case 'ExpiringTomorrow':
-      return Opt.some({ text: '1d', due: 'Now' })
+      return Opt.some({ text: '1d', pill: 'Neutral' })
     case 'ExpiringSoon':
-      return Opt.some({ text: spanSign(status.left), due: 'Soon' })
-    // Its group's header says why it is high: its pill asks nothing more (`docs/freshness.md`, "The order").
     case 'GettingOld':
     case 'Fresh':
-      return Opt.some({ text: spanSign(status.left), due: 'Later' })
+      return Opt.some({ text: spanSign(status.left), pill: 'Neutral' })
   }
 }
 
@@ -338,7 +335,7 @@ const item = (
         </Box>
         {Opt.match(maybeSign, {
           onNone: () => null,
-          onSome: ({ text, due }) => <Text style={[styles.sign, signStyle(due)]}>{text}</Text>,
+          onSome: ({ text, pill }) => <Text style={[styles.sign, signStyle(pill)]}>{text}</Text>,
         })}
       </Touchable>,
     ],

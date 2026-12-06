@@ -46,28 +46,41 @@ export const productDisc = (disc: Disc) => {
   return <Box style={[styles.disc, { backgroundColor: fill }]}>{face(disc, text)}</Box>
 }
 
-/** What a product's ring shows. */
+/** What a product's ring shows: the share of its time in the fridge still ahead, 0 to 1, or that it is over. */
 export type Ring = Data.TaggedEnum<{
-  /** The share of its time in the fridge still ahead, 0 to 1. */
+  /** In the theme's roles: the product asks nothing yet. */
   TimeLeft: Readonly<{ freshness: number }>
-  /** Its time is over: a whole ring, in the red of an expired product. */
+  /** In red: the product is to be eaten within days. */
+  Due: Readonly<{ freshness: number }>
+  /** A whole ring, in the red of an expired product. */
   Expired: object
 }>
 
+type RingColors = Readonly<{ progress: number; indicator: ColorValue; track: ColorValue }>
+
+// The track is `outlineVariant`, not Material's `secondaryContainer`, which the disc's fill nearly matches.
+const ringColorsOf = Match.typeTags<Ring, RingColors>()({
+  TimeLeft: ({ freshness }) => ({ progress: freshness, indicator: color.primary, track: color.outlineVariant }),
+  Due: ({ freshness }) => ({ progress: freshness, indicator: color.dueRing, track: color.dueRingTrack }),
+  Expired: () => ({ progress: 1, indicator: color.expired, track: color.expired }),
+})
+
 /**
- * Material's determinate circular progress indicator around the disc, in its own roles: the share of the product's time
- * in the fridge still ahead, from twelve o'clock, clockwise, or whole once it has expired (`docs/freshness.md`). The
- * track is `outlineVariant`, not Material's `secondaryContainer`, which the disc's fill nearly matches.
+ * Material's determinate circular progress indicator around the disc: the share of the product's time in the fridge
+ * still ahead, from twelve o'clock, clockwise, or whole once it has expired (`docs/freshness.md`).
  */
-const ring = (shown: Ring) => (
-  <CircularProgress
-    style={StyleSheet.absoluteFill}
-    progress={shown._tag === 'TimeLeft' ? shown.freshness : 1}
-    indicatorColor={shown._tag === 'TimeLeft' ? color.primary : color.expired}
-    trackColor={color.outlineVariant}
-    thickness={RING_WIDTH}
-  />
-)
+const ring = (shown: Ring) => {
+  const { progress, indicator, track } = ringColorsOf(shown)
+  return (
+    <CircularProgress
+      style={StyleSheet.absoluteFill}
+      progress={progress}
+      indicatorColor={indicator}
+      trackColor={track}
+      thickness={RING_WIDTH}
+    />
+  )
+}
 
 /** The list item's avatar: the disc, in a slot that leaves room for a ring, so that every row's text aligns. */
 export const productAvatar = (disc: Disc) => <Box style={styles.slot}>{productDisc(disc)}</Box>

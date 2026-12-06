@@ -251,14 +251,13 @@ describe('Product expiration', () => {
   const lifeDaysOf = (now: DateTime.Zoned, expiration: Product.Expiration) =>
     Day.daysBetween(Day.fromDateTime(DateTime.setZone(expiration.creationDate, now.zone)), expiration.expirationDate)
 
-  test('the status counts the days from today to the expiration day: expiring now up to one day ahead, soon up to SOON_DAYS, getting old up to GETTING_OLD_DAYS and GETTING_OLD_SHARE of its life in days, fresh otherwise', () => {
+  test('the status counts the days from today to the expiration day: expiring now up to one day ahead, soon up to SOON_DAYS, getting old up to GETTING_OLD_SHARE of its life in days, fresh otherwise', () => {
     fc.assert(fc.property(nearItsDay, (maybeCase) =>
       Opt.match(maybeCase, {
         onNone: () => true,
         onSome: ({ expiration, days, now }) => {
           const status = Product.expirationStatus(now)(expiration)
-          const isOld = days <= Product.GETTING_OLD_DAYS
-            && days <= lifeDaysOf(now, expiration) * Product.GETTING_OLD_SHARE
+          const isOld = days <= lifeDaysOf(now, expiration) * Product.GETTING_OLD_SHARE
           switch (status._tag) {
             case 'Expired':
               return days < 0 && status.daysAgo === -days
@@ -304,9 +303,9 @@ describe('Product expiration', () => {
     }))
   })
 
-  // Dried beans kept for a year are getting old from four weeks before their day; a yogurt kept for two weeks never
-  // is, and a can kept for two years only from four weeks before its day.
-  test('a product kept long is getting old within a quarter of its life, and four weeks at most, before its day', () => {
+  // Dried beans kept for a year are getting old three months before their day, a can kept for two years six months
+  // before it; a yogurt kept for two weeks never is, the calendar marks it.
+  test('a product is getting old within a quarter of its life, in days, before its day', () => {
     const now = onOctober30('Europe/Rome', 12, 0)
     const statusOf = (createdDaysAgo: number, daysLeft: number) =>
       Product.expirationStatus(now)(
@@ -315,11 +314,11 @@ describe('Product expiration', () => {
           Day.addDays(Day.fromDateTime(now), daysLeft),
         ),
       )._tag
-    expect(statusOf(337, 28)).toBe('GettingOld')
-    expect(statusOf(337, 29)).toBe('Fresh')
+    expect(statusOf(274, 91)).toBe('GettingOld')
+    expect(statusOf(273, 92)).toBe('Fresh')
+    expect(statusOf(548, 182)).toBe('GettingOld')
     expect(statusOf(10, 4)).toBe('Fresh')
     expect(statusOf(12, 4)).toBe('GettingOld')
-    expect(statusOf(700, 29)).toBe('Fresh')
     expect(statusOf(345, 3)).toBe('ExpiringSoon')
     expect(statusOf(345, 1)).toBe('ExpiringNow')
   })

@@ -56,6 +56,8 @@
     <color name="md_on_expiring_now_container">#ff3f0400</color>
     <color name="md_expired">#ffc33820</color>
     <color name="md_on_expired">#ffffffff</color>
+    <color name="md_due_ring">#ffff8a73</color>
+    <color name="md_due_ring_track">#ff8f1200</color>
     <color name="md_disabled_content">#61ffe0bf</color>
     <color name="md_disabled_container">#1fffe0bf</color>
     <color name="md_pressed_background">#1a180b00</color>
@@ -113,4 +115,6 @@
     <color name="md_pressed_on_expiring_now_container">#1a3f0400</color>
     <color name="md_pressed_expired">#1ac33820</color>
     <color name="md_pressed_on_expired">#1affffff</color>
+    <color name="md_pressed_due_ring">#1aff8a73</color>
+    <color name="md_pressed_due_ring_track">#1a8f1200</color>
 </resources>

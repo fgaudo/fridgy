@@ -56,6 +56,8 @@ export const roles = {
   onExpiringNowContainer: 'md_on_expiring_now_container',
   expired: 'md_expired',
   onExpired: 'md_on_expired',
+  dueRing: 'md_due_ring',
+  dueRingTrack: 'md_due_ring_track',
   disabledContent: 'md_disabled_content',
   disabledContainer: 'md_disabled_container',
 } as const
@@ -117,4 +119,6 @@ export const pressedRoles = {
   onExpiringNowContainer: 'md_pressed_on_expiring_now_container',
   expired: 'md_pressed_expired',
   onExpired: 'md_pressed_on_expired',
+  dueRing: 'md_pressed_due_ring',
+  dueRingTrack: 'md_pressed_due_ring_track',
 } as const

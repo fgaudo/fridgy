@@ -83,6 +83,19 @@ const expiredRoles = (isDark: boolean) => {
   ] as const
 }
 
+/**
+ * The ring of a product due, `due_ring` on `due_ring_track`: the error's red, the time left the lighter part in the dark
+ * scheme and the deeper in the light one, as Material's indicator is drawn. The arc is 3:1 on its track at least, and
+ * the track as visible on the surface as the ring's own (`docs/freshness.md`).
+ */
+const dueRingRoles = (isDark: boolean) => {
+  const palette = TonalPalette.fromInt(argbFromHex(error))
+  return [
+    ['due_ring', palette.tone(isDark ? 70 : 40)],
+    ['due_ring_track', palette.tone(isDark ? 30 : 80)],
+  ] as const
+}
+
 /** The surface role of a scheme, as a hex: what the launcher icons and the splash screens are drawn on. */
 export const surface = (isDark: boolean) => hexFromArgb(scheme(isDark).getArgb(new MaterialDynamicColors().surface()))
 
@@ -97,7 +110,7 @@ const roles = (isDark: boolean) => {
     // The key colors are not roles, and `primary_dim` and the like belong to the 2025 spec only.
     .filter((color) => !/_palette_key_color$|^(primary|secondary|tertiary|error)_dim$/.test(color.name))
     .map((color) => [color.name, dynamicScheme.getArgb(color)] as const)
-    .concat(customRoles(isDark), expiredRoles(isDark))
+    .concat(customRoles(isDark), expiredRoles(isDark), dueRingRoles(isDark))
 }
 
 /** An ARGB color with another alpha, out of 255. */
