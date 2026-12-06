@@ -214,3 +214,6 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.
+- At a font of 200%, on the reference, the date's "No expiration" breaks inside its word ("No expir / ation"): it
+  keeps the first half of its line (`docs/date-entry.md`), too narrow for "expiration". Nothing is cut, and the owner
+  accepted it for the release of 6 December 2026.
