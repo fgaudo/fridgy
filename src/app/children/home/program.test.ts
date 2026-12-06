@@ -363,12 +363,12 @@ describe('scrolling', () => {
     )
   })
 
-  // A finger held on the list trembles: under 0.2 dp a millisecond a scroll tells no way.
+  // A finger lifted from the list rolls back: under 0.05 dp a millisecond a scroll tells no way.
   test('a scroll collapses the bar as far as the headline is out of view, and keeps the way it moved below the top, which a slow scroll leaves, keeping the very same state within a step and a way', () => {
     assertProperty([state, top, velocity], (before, offset, velocity) => {
       const { after, commands } = step(Msg.Scrolled({ offset, velocity }), before)
       const collapse = collapseAt(offset, before.own.layout.headline)
-      const moved = collapse === 0 || Math.abs(velocity) < 0.2
+      const moved = collapse === 0 || Math.abs(velocity) < 0.05
         ? before.own.moved._tag
         : velocity > 0
         ? 'Down'

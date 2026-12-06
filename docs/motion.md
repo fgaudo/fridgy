@@ -316,11 +316,13 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    Counted on the S21 on 6 December 2026, in a scratch build that logged each draw: a fling down from the top drew
    Home once for the bar's collapse and the FAB together, and a fling back up once for the FAB and at each step of
    the bar. The rows' phase drew it once more at the drag's start and at the momentum's end.
-   A scroll slower than 0.2 dp a millisecond tells no way. Seen on the S21 on 6 December 2026, with gestures
-   injected through `uinput`: a finger held on the list, trembling a pixel each way every 16 ms, gave speeds of
-   0.04 to 0.09 dp a millisecond, of both signs, and turned the FAB at nearly every event. A slow drag, two pixels
-   every 8 ms, gave 0.09; a fling, 1 to 6. With the least speed, neither the trembling finger nor the slow drag
-   changed the FAB, and a fling either way did. A trembling real finger has not been tried. A scroll at the list's
+   A scroll slower than 0.05 dp a millisecond tells no way, as slow as Android's least fling, 50 dp a second
+   (`ViewConfiguration`), though Android measures a fling over the gesture and this is a frame's. Measured on the S21 on 6 December 2026, with the owner's finger. A finger held still on the
+   list sent almost no event, and none of the other sign. A finger lifted from the list rolled it back by a dp or
+   less, in one to three events of the other sign, at most 0.037 dp a millisecond: with no least speed, a slow drag
+   down would extend the FAB as the finger leaves. Five slow drags went at 0.004 to 0.18 dp a millisecond. Four
+   passed 0.05 many times, from their first events but in one. The slowest, about 0.02, never did, and leaves the
+   FAB as it was: its speed is the lift's. A fling goes at 1 to 6. A scroll at the list's
    top tells no way either: the bounce back from past the top moves down the list, and drew Home for a FAB that
    does not change.
    The end of a momentum is no word to wait for. Android's `ScrollView` tells none, so React Native guesses it:

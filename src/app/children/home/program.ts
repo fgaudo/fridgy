@@ -121,10 +121,10 @@ export type Model = Readonly<{
   products: Products.Model
 }>
 
-// In dp a millisecond, as React Native gives a scroll's speed. A finger held on the list trembles a few pixels each way,
-// a frame apart: slower than this, a scroll tells no way, and the add button does not flicker under it
-// (`docs/motion.md`, "Home's top app bar and its FAB", decision 7).
-const leastSpeed = 0.2
+// In dp a millisecond, as React Native gives a scroll's speed: as slow as Android's least fling. A finger lifted from
+// the list rolls back a little, slower than this, and turns no add button (`docs/motion.md`, "Home's top app bar and
+// its FAB", decision 7).
+const leastSpeed = 0.05
 
 // Each step draws a frame: twenty are a fade, and leave the frames between them to the scroll.
 const steps = 20
