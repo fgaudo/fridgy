@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
 import { applyAll, dispatchViolations } from '@fgaudo/effect-tea/testing'
+import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
 import * as Equal from 'effect/Equal'
 import * as HashSet from 'effect/HashSet'
@@ -454,14 +455,25 @@ describe('scrolling', () => {
       )
     })
 
-    test('snaps the list to its top and to the end of the headline, once it is laid out', () => {
-      assertProperty([state], (s) =>
-        Equal.equals(
-          makeModel(s).snap,
-          s.own.layout.headline > 0
-            ? { _tag: 'Snapping', offsets: [0, s.own.layout.headline] }
-            : { _tag: 'Free' },
-        ))
+    test('lets the list scroll freely until the headline is laid out', () => {
+      assertProperty([state], (s) => s.own.layout.headline > 0 || makeModel(s).snap._tag === 'Free')
+    })
+
+    // Android stops a fling at the last offset: the list's end, or the headline's if the list ends before it.
+    test('snaps the list to its top, to the end of the headline, and past it a dp apart to its end', () => {
+      assertProperty([state], (s) => {
+        const snap = makeModel(s).snap
+        if (snap._tag === 'Free') {
+          return s.own.layout.headline === 0
+        }
+        const { headline, list, content } = s.own.layout
+        const end = Math.max(content - list, headline)
+        const past = snap.offsets.slice(1)
+        return snap.offsets[0] === 0
+          && past[0] === headline
+          && past.at(-1) === end
+          && Arr.zip(past, past.slice(1)).every(([before, after]) => after > before && after - before <= 1)
+      })
     })
 
     test('draws the add button as its icon alone from the drag to the end of its momentum', () => {

@@ -88,7 +88,10 @@ export type Model = Readonly<{
   collapse: number
   /** A new key draws the list anew, at its top. */
   listKey: number
-  /** Where the list rests: at its top, or with the headline just out of view. Free until the headline is laid out. */
+  /**
+   * Where the list rests: at its top, with the headline just out of view, or past it a dp apart to the list's end.
+   * Free until the headline is laid out.
+   */
   snap: Data.TaggedEnum<{ Free: object; Snapping: { offsets: ReadonlyArray<number> } }>
   /** The add button is the icon alone while the user scrolls. */
   fab: Data.TaggedEnum<{ Extended: object; Icon: object }>
@@ -112,6 +115,14 @@ const steps = 20
 // Rounded, so that a snap that lands a device pixel short of the headline's end collapses it whole.
 const collapseAt = (top: number, { headline }: Layout) =>
   headline > 0 ? Math.round(Math.min(Math.max(top / headline, 0), 1) * steps) / steps : 0
+
+// Android stops a fling at the last offset, so the offsets go on past the headline to the list's end
+// (`docs/motion.md`, "Home's top app bar and its FAB", decision 4).
+const snapOffsets = ({ headline, list, content }: Layout): ReadonlyArray<number> => {
+  const end = content - list
+  const past = end > headline ? Math.ceil(end - headline) : 0
+  return [0, headline, ...Array.from({ length: past }, (_, i) => Math.min(headline + i + 1, end))]
+}
 
 /**
  * A new layout, which Android follows with no scroll event. A new size of the screen or of the font moves the scroll
@@ -214,7 +225,7 @@ export const program = withChildren({
     add: Own.AddRequested(),
     collapse: state.collapse,
     listKey: state.generation,
-    snap: state.layout.headline > 0 ? { _tag: 'Snapping', offsets: [0, state.layout.headline] } : { _tag: 'Free' },
+    snap: state.layout.headline > 0 ? { _tag: 'Snapping', offsets: snapOffsets(state.layout) } : { _tag: 'Free' },
     fab: state.scroll._tag === 'Resting' ? { _tag: 'Extended' } : { _tag: 'Icon' },
     scrollStarted: Own.ScrollStarted(),
     scrollReleased: Own.ScrollReleased(),

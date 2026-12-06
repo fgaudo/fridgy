@@ -281,10 +281,15 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    A recreated activity (a change of the theme) mounts Home anew. The safe area gives the system bars' insets a
    moment after the first layout, so the list is laid out 76dp taller, then back: a new height, and Home draws the
    list at its top under an expanded bar (seen on a phone, three times, 4 December 2026).
-4. **Android snaps.** The list snaps to `[0, height of the headline]` (`snapToOffsets`, with `snapToEnd` off), so
-   that a scroll never ends with the headline cut, nor the fades halfway. No command scrolls. The price: a fling released before the
-   headline is gone stops where the headline is gone, as React Native's snap clamps it there (`flingAndSnap`).
-   A second fling scrolls on. A short list that cannot scroll as far as the headline rests where it ends.
+4. **Android snaps.** The list snaps to its top and to the end of the headline (`snapToOffsets`, with `snapToEnd`
+   off), so that a scroll never ends with the headline cut, nor the fades halfway. No command scrolls. React
+   Native's snap (`flingAndSnap` in `ReactScrollView.kt`, React Native 0.88.1) picks by the fling's direction: any
+   fling down from the top collapses the bar, however short. A release with no fling goes to the nearer offset. A
+   fling released before the last offset stops at it. With the headline's end as the last offset, a fling from the
+   top stopped there, and a second fling was needed to scroll on. So the offsets go on past the headline, a dp apart,
+   to the list's end: a fling ends within a dp of where Android's own would. React sends them to Android only when
+   they change, since it compares an array prop element by element (`defaultDiffer` in
+   `ReactNativeAttributePayload.js`). A short list that cannot scroll as far as the headline rests where it ends.
    Felt on a phone on 2026-10-30 and kept: released past half the headline the bar collapses, though the small
    title, which fades in late, has barely begun to show.
 5. **The color is a layer's opacity.** `PlatformColor` is not a value that can be mixed, so a layer of
