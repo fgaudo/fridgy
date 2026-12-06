@@ -104,7 +104,7 @@ which AddProducts, EditProduct and Home (drawn by `Products`) place, each from t
 5. **What a page draws is not played again by the page's own entrance or exit.** The root wraps Home and each page
    in Reanimated's `LayoutAnimationConfig`, with `skipEntering` and `skipExiting`. By default, a subtree mounted
    plays the entering animations of the elements in it, and one removed their exiting animations: a page's snackbar
-   would fade out on its own as the page sinks, and Home's FAB would fade its label in as the app opens. Home is
+   would fade out on its own as the page sinks. Home is
    mounted once, and its snackbar stands still under a page that opens and leaves.
 
 ### The choreographies
@@ -154,8 +154,8 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    root's `LayoutAnimationConfig` skips only what mounts with it, as the app opens: only a row the model says is
    arriving has an entering animation.
 5. **The list is a FlashList, which Home's view draws.** It mounts the rows within 250dp of the screen: 17 of 200
-   on the phone. So the app's opening and a draw of Home cost the same at any count. The scroll is Home's: the
-   list has every prop of the scroll, and FlashList hands them to its scroll view (read in its source, 2.3.3).
+   on the phone. So the app's opening and a draw of Home cost the same at any count. The scroll is Android's, and
+   Home's program knows nothing of it: the list sends no scroll or layout event to the program.
    Products gives its rows as the list's data (`rows`): the products and the groups' headers, the key and the kind
    of each (FlashList recycles a cell for a row of its kind, and estimates their heights apart), and the function
    that draws one. They are the same object while Products' model is the same one (`memoizedValue`, in
@@ -166,36 +166,17 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    Native's, under a row's `Touchable`, let a fling started at the list's end press the row it began on. Seen on a
    Galaxy S21 on 6 December 2026, and gone with Gesture Handler's (`ScrollView.java` of Android 15, read that day).
    A drag cancels only a press under one of its own fingers: Gesture Handler cancels a handler only for another
-   that shares a pointer with it (`GestureHandlerOrchestrator.kt`, 3.5.1). A second finger's tap on a row while
-   another drags the list would open it, where Android's scroll view gives that finger to the scroll. So a row takes
-   no press while a finger holds the list: Home tells Products (`HoldChanged`), whose rows then offer neither their
-   tap nor their long press, and whose `update` rejects one sent just before. Seen on the S21 on 6 December 2026,
-   with two fingers injected: a tap while another finger dragged opened the row six times in six with the rows
-   always free, and none in six with the hold, on the S21 and on the emulator (API 37). A finger held on a row while
-   another flings leaves the list still, as on Android, since the scroll follows its first finger: that tap opens
-   the row.
-   The hold is the scroll view's gesture, Gesture Handler's, whose `onActivate` sends `ListHeld` and whose
-   `onFinalize` sends `ListLetGo`. FlashList hands both to its scroll view through `overrideProps`. Seen on the
-   emulator and on the S21 on 6 December 2026, with gestures injected by `uinput`: the gesture activates at a drag's
-   start and at a touch on a coasting list, and finalizes after each, lifted or cancelled. Android cancels a touch
-   whose window leaves under the finger, as when Home is pressed during a drag, and the first tap after it opened a
-   row. A tap on a row finalizes the gesture with no activation, and keeps the very same state. Both ends are one
-   gesture's, so a hold never outlives its touch. A list drawn anew ("Home's top app bar and its FAB", decision 3)
-   is free: the old list's end never comes.
-   The momentum needs no word to the program. A second finger can tap only while the first is on the screen. After
-   the release, a finger on a coasting list is the scroll view's at once: Android's `ScrollView` takes a touch while
-   its scroller runs, and Gesture Handler's scroll gesture activates and cancels the row's press under that finger
-   (`tryIntercept` in `NativeViewGestureHandler.kt`, 3.5.1). Seen on both, 6 December 2026: a tap on a coasting
-   list stopped it and opened no row, every time (Home's snap then moves it by its last dp). The rows do not wait
-   for the momentum's end, React Native's guess ("Home's top app bar and its FAB", decision 7): a tap in the 75 to
-   130 ms before it would be lost.
-   The scroll view takes a touch until its scroller has finished, a little after the last scroll event. Measured on
-   the S21 on 6 December 2026, from the list's last scroll event (its `timeStamp`) to a tap injected after a fling,
-   at steps of 25 to 50 ms. On Home the scroll view took the tap up to 43 ms after that event, and a tap opened the
-   row from 27 ms. On About's list, which has no snap, it took the tap up to 29 ms after, and none from 37 ms. The
-   two overlap by about two frames at 120 Hz: the snap, by which every fling of Home is React Native's
-   `flingAndSnap` ("Home's top app bar and its FAB", decision 4), costs a tap no more than about 15 ms, within the
-   spread. The emulator agreed, within its jitter: its injected taps land up to 15 ms late.
+   that shares a pointer with it (`GestureHandlerOrchestrator.kt`, 3.5.1). So a second finger's tap on a row, while
+   another drags the list, opens the row, where Android's scroll view gives that finger to the scroll. Seen on a
+   Galaxy S21 on 6 December 2026, with two fingers injected, six times in six. The owner gave it up that day: a row
+   kept from its presses while a finger held the list needed the program to hear the scroll view's gesture.
+   A finger on a coasting list is the scroll view's at once: Android's `ScrollView` takes a touch while its
+   scroller runs, and Gesture Handler's scroll gesture activates and cancels the row's press under that finger
+   (`tryIntercept` in `NativeViewGestureHandler.kt`, 3.5.1). Seen on the S21 and on the emulator (API 37),
+   6 December 2026: a tap on a coasting list stopped it and opened no row, every time. The scroll view takes a touch
+   until its scroller has finished, a little after the last scroll event: on About's list, measured on the S21
+   that day from the list's last scroll event to a tap injected after a fling, up to 29 ms after it, and none from
+   37 ms.
 6. **A row keeps its key, and no row is ever drawn with another's views.** FlashList recycles: a cell that leaves
    its window is given to the row that enters it, under the cell's own React key, a counter. What the cell holds is
    the row's element, keyed by the product's id: for another id React draws it anew. So a row is mounted as it
@@ -221,24 +202,19 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    the emulator's pass looks at it ("What to check in the emulator").
 8. **FlashList does not move the scroll.** Its `maintainVisibleContentPosition` is on by default: it shifts the
    scroll when a row above the screen changes, with no word to the program. With it, a row deleted above the screen
-   made the rows on screen jump down by a row and slide back. It is `disabled`: they rise from where they are, and
-   the scroll stays known to the program ("Home's top app bar and its FAB", decision 3).
+   made the rows on screen jump down by a row and slide back. It is `disabled`: they rise from where they are.
+   Nothing but a finger moves the scroll.
 9. **The list and the empty state are layers, and the list's fade is its rows'.** The empty state is a layer under
    the list, at the top of the list's frame, `collapsable={false}` as the root's pages are: FlashList's content is
-   its own to lay out. The list is mounted in every state, with no rows when there is none: its header, the
-   headline, is then always the same element. No element is "the list" to fade, so each row that is not leaving
+   its own to lay out. The list is mounted in every state, with no rows when there is none. No element is "the list" to fade, so each row that is not leaving
    takes the fade as its exiting animation: rows removed together fade together, over the empty state. A row
    leaving takes none: it is closed already, and Reanimated warns of an exiting animation on an opacity the row is
    drawn with. The empty state leaving fades under the rows put back, which cover it as they open. A row unmounted
    as its cell is given away fades too, off the screen: its cost in a fling was not told apart from none.
-10. **The list is as wide as the screen, and a row at most 480dp, centered.** The headline's color, the
-    selection's, reaches both edges.
-11. **The headline is the list's header.** FlashList draws its header in the scroll's content, before the rows,
-    and never unmounts it (read in its source). The snap, `snapToEnd` and the scroll's events are the scroll
-    view's. The content's height is FlashList's estimate: the rows measured, and for the others the average of the
-    last five measured, 200dp before any. The program reads it only where the list cannot scroll as far as the
-    headline: every row is then mounted and measured, and the height is exact.
-12. **A recreated activity draws the list at its top, under an expanded bar**: Home is mounted anew.
+10. **The list is as wide as the screen, and a row at most 480dp, centered.** A drag scrolls it from either
+    edge.
+11. **The list has no header.** The page's title is the bar's, above the list ("Home's top app bar and its FAB").
+12. **A recreated activity draws the list at its top**: Home is mounted anew.
 13. **A screen reader reads the rows in order.** FlashList keeps its cells in the order it made them, not the
     rows'. The accessibility tree lists them from the top of the screen down, each with its name and its long
     click, and TalkBack goes through them one by one, scrolling the list past the rows mounted.
@@ -265,106 +241,27 @@ opens again with the transition of the rows that stay, and is drawn opaque at on
 
 ## Home's top app bar and its FAB
 
-Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/view.tsx` and `program.ts`.
+Drawn on 6 December 2026, in `src/app/children/home/view.tsx`. The owner decided that day that Home's list scrolls
+as Android scrolls it, and that Home's program knows nothing of the scroll: its own state is whether its menu is
+open.
 
 ### Decisions
 
-1. **The headline is the top of the list, and the platform scrolls it.** The title is not morphed, which would
-   lay it out again on every frame. It is drawn in the scroll's content, above the rows, in
-   `headlineMediumEmphasized` with its subtitle. Android scrolls it out from under the bar's icons, on the UI
-   thread. This is what Compose's medium bar does (`TwoRowsTopAppBar`): its lower row, with the large title, goes up
-   and out. The bar above the list is the small one, 64dp, or as tall as its title at a larger font: its icons, and its title.
-2. **The fades follow the finger, and the program draws them.** What the program decides by is whether the bar
-   is collapsed: a new size of the list under a collapsed bar draws it anew (decision 3). The fades between the two shapes decide nothing: by "Who drives it" in
-   the `views` skill they could be the platform's, on the UI thread. They are kept in the program because they
-   were measured and seen on a phone ("The bar's frames" and "The lag", below), not because the rule asks for it.
-   Their frames hold up to 200 products. Their steps do not: each is a draw of Home, which costs by the row, and
-   with 200 products four of the twenty are drawn ("A draw of Home", below).
-   The state holds how far the bar has collapsed (`collapse`, from 0 to 1): how much of the headline is out of
-   view. The headline fades out by half the collapse, quickly at first (standard decelerate). The list's edge cuts its top
-   from the first pixel, and a fade over the whole collapse showed it cut and opaque (seen on the emulator, 30 October 2026). The
-   fades also follow the scroll a frame or two late, since the program draws them: the quicker fade hides that too.
-   The small title fades in
-   late, and the bar's color early, by the curves of Compose's bar (`easing.topAppBarTitle`, its `TopTitleAlphaEasing`, and
-   `easing.legacyAccelerate`, its `FastOutLinearInEasing`). The collapse is held in twentieths. Each step draws Home again, so a whole collapse is at most
-   twenty frames, and a scroll outside the headline draws none.
-3. **The scroll reaches the program as About's does.** The view sends the offset on every scroll event, filling
-   the model's `Scrolled`, and `update` keeps only the collapse: the state changes only when the collapse reaches
-   another step. The headline's height is sent by its layout (`HeadlineLaidOut`), since it grows with the user's
-   font size. Until it is measured, the bar is expanded and does not snap. The scroll is the view's, and no service
-   observes it.
-   The list's own height (`ListLaidOut`) and its content's (`ContentSized`) are measured too. Android moves the
-   scroll with no scroll event in two cases. A list that gets shorter (products deleted) is pulled back within its
-   end: the bar then collapses no further than the list can scroll. A new size of the screen or of the font (a new
-   height of the list or the headline) put the list back at its top on the emulator (30 October 2026), under a bar still collapsed: a
-   headline row without its title, and the small title above it. The scroll is not known after that, so the program
-   makes it known. Under a collapsed bar, such a change gives the list a new `key`: React draws it anew at its top,
-   and the bar expands. An expanded bar needs nothing.
-   A recreated activity (a change of the theme) mounts Home anew. The safe area gives the system bars' insets a
-   moment after the first layout, so the list is laid out 76dp taller, then back: a new height, and Home draws the
-   list at its top under an expanded bar (seen on a phone, three times, 4 December 2026).
-4. **Android snaps.** The list snaps to its top and to the end of the headline (`snapToOffsets`, with `snapToEnd`
-   off), so that a scroll never ends with the headline cut, nor the fades halfway. No command scrolls. React
-   Native's snap (`flingAndSnap` in `ReactScrollView.kt`, React Native 0.88.1) picks by the fling's direction: any
-   fling down from the top collapses the bar, however short. A release with no fling goes to the nearer offset. A
-   fling released before the last offset stops at it. With the headline's end as the last offset, a fling from the
-   top stopped there, and a second fling was needed to scroll on. So the offsets go on past the headline, a dp apart,
-   to the list's end: a fling ends within a dp of where Android's own would. React sends them to Android only when
-   they change, since it compares an array prop element by element (`defaultDiffer` in
-   `ReactNativeAttributePayload.js`). A short list that cannot scroll as far as the headline rests where it ends.
-   Felt on a phone on 2026-10-30 and kept: released past half the headline the bar collapses, though the small
-   title, which fades in late, has barely begun to show.
-5. **The color is a layer's opacity.** `PlatformColor` is not a value that can be mixed, so a layer of
-   `surfaceContainer` lies under the content of both rows, the small bar and the headline, which are one surface.
-   Its opacity follows the collapse.
-6. **The selection's bar has the same shape.** Its title, "2 selected", is the headline in the list, and the small
-   title once the headline is gone. The headline and the bar take the selection's `secondaryContainer`, at rest and
-   scrolled. Its color fades in and out with the rows' ("The selection's color", below).
-7. **The FAB follows the way the list moves.** The FAB is the icon alone after a move down
-   the list, and extended after a move up, or at the list's top (a collapse of 0). Material asks for no more: its
-   guidelines ("Extended FAB", "Behavior", read on m3.material.io on 6 December 2026) let the extended FAB become a
-   FAB when scrolling down and extend again when scrolling up, and say nothing of a list at rest. A list drawn anew
-   at its top (decision 3), or pulled back to it with no scroll event, shows it extended.
-   The way comes with each scroll event, with no wait, and an event lost is mended by the next. `Scrolled` carries
-   the event's `velocity.y` with the offset. React Native makes it at each change of the scroll, the change of the
-   offset over the time since the last one, in dp a millisecond, positive down the list (`OnScrollDispatchHelper.kt`
-   and `ScrollEvent.kt`, React Native 0.88.1). FlashList hands the event on as it is (`RecyclerView.js`, 2.3.3).
-   Seen on the S21 on 6 December 2026: positive through a fling down, negative through one up. A scroll view's first
-   difference is taken from `Int.MIN_VALUE`, and overflows to the wrong sign. Not seen on the S21: from a list just
-   mounted, the first event to reach the program, at 230 to 250 dp, had the right sign. The next event would mend it.
-   The state holds the way the list last moved below its top, up at first, and changes only when the way or the
-   collapse does. Any other scroll event keeps the very same state and draws no frame. The offset is not kept to
-   tell the way: every event would then be a new state, and a draw of Home ("A draw of Home", below).
-   Counted on the S21 on 6 December 2026, in a scratch build that logged each draw: a fling down from the top drew
-   Home once for the bar's collapse and the FAB together, and a fling back up once for the FAB and at each step of
-   the bar. The rows' hold draws it once more as a touch starts, and once more as it ends ("Home's rows", decision 5).
-   A scroll slower than 0.05 dp a millisecond tells no way, as slow as Android's least fling, 50 dp a second
-   (`ViewConfiguration`), though Android measures a fling over the gesture and this is a frame's. Measured on the S21 on 6 December 2026, with the owner's finger. A finger held still on the
-   list sent almost no event, and none of the other sign. A finger lifted from the list rolled it back by a dp or
-   less, in one to three events of the other sign, at most 0.037 dp a millisecond: with no least speed, a slow drag
-   down would extend the FAB as the finger leaves. Five slow drags went at 0.004 to 0.18 dp a millisecond. Four
-   passed 0.05 many times, from their first events but in one. The slowest, about 0.02, never did, and leaves the
-   FAB as it was: its speed is the lift's. A fling goes at 1 to 6. A scroll at the list's
-   top tells no way either: the bounce back from past the top moves down the list, and drew Home for a FAB that
-   does not change.
-   The end of a momentum is no word to wait for. Android's `ScrollView` tells none, so React Native guesses it:
-   after the release it looks every 20 ms, and sends `onMomentumScrollEnd` after three looks with no scroll
-   (`handlePostTouchScrolling`, `ReactScrollView.kt`, 0.88.1), 75 to 130 ms after the last scroll by the screen's
-   rate, read in the source and not measured. With the label's delay of `short2` the FAB stayed an icon about
-   200 ms after the list had stopped: the owner's report of 6 December 2026, when the FAB waited for that end.
-   Nothing of Home hears it. The FAB's label fades. Its width follows by a layout transition, which moves only the
-   FAB.
-8. **One headline for a screen reader.** The headline in the list is the header. The small title repeats it, and is
-   hidden from accessibility.
+1. **The bar is Material's small one, pinned.** `topAppBar`, with `topAppBarTitles`: "Fridgy" and the count under
+   it, always drawn, 64dp, or as tall as its text at a larger font. The list scrolls under it.
+2. **It takes no color from the scroll.** It is on `color.surface`, at rest and scrolled. About's bar takes
+   `surfaceContainer` from one fact of its scroll, whether the list is at its top, and Home's does not copy it.
+   Home's list gets shorter as products are deleted. Android then pulls the scroll back within the list's end with
+   no scroll event, and the fact would stay wrong on a list that can no longer scroll.
+3. **The selection's bar is the same bar**, on `secondaryContainer`, its title "2 selected". Its color fades in and
+   out with the rows' ("The selection's color", below).
+4. **One title for a screen reader.** The bar's title is the page's header: `topAppBarTitles` gives it the
+   header's role. The count follows it.
+5. **The FAB is always extended**, its icon and its label, with no motion. Material lets an extended FAB shrink to
+   its icon when the list scrolls down, and extend again when it scrolls up ("Extended FAB", "Behavior", read on
+   m3.material.io on 6 December 2026). That needs the way the list moves, which only the scroll's events tell.
 
-### The choreographies
-
-The headline, the small title and the color follow the scroll (decision 2), and have no duration.
-
-| What            | Enters                                                        | Leaves                                      |
-| --------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| The FAB's label | opacity from 0, `short4`, standard decelerate, after `short2` | opacity to 0, `short2`, standard accelerate |
-| The FAB's width | grows, `medium4`, emphasized decelerate                       | shrinks, `short4`, emphasized accelerate    |
+Nothing of the bar or of the FAB moves but the selection's color, and the menu (the table at the top).
 
 ## The selection's color
 
@@ -374,9 +271,9 @@ and Products' view.
 A row selected, and the bar that turns contextual, take `secondaryContainer`, and lose it when deselected. The color
 fades, on the row and on the bar together, instead of changing at once.
 
-1. **The color is a layer's opacity.** `PlatformColor` is not a value that can be mixed, as with the bar's scroll. A
-   layer of `secondaryContainer` lies over the surface of each row, and over the bar's two rows, above the scroll's
-   `surfaceContainer`. Its opacity is 1 while selected and 0 otherwise.
+1. **The color is a layer's opacity.** `PlatformColor` is not a value that can be mixed. A layer of
+   `secondaryContainer` lies over the surface of each row, and over the bar's. Its opacity is 1 while selected and 0
+   otherwise.
 2. **The platform drives it, with Reanimated's CSS transition on the opacity.** The start, the end and the duration
    are known when the selection changes. The state keeps no phase: the view gives the opacity, and the transition
    that the new value names. A transition starts from the opacity drawn, so a row deselected in mid-fade turns back
@@ -717,33 +614,20 @@ timer ×10, then at the real speed):
 - **The frames (measured).** Three deletions and undos, at the real speed: a median of 7 ms, the 90th percentile
   15 ms, 9 frames out of 138 over 16 ms.
 
-Seen on 2026-10-30, on the same image, for Home's top app bar and FAB (a debug build, on the reference screen at a
-font scale of 1.3, with seven, then twelve products, at the real speed):
+Seen on 6 December 2026, on the emulator (API 37, the reference screen, three-button navigation), in a release
+signed with the debug key, with 200 products, for Home's top app bar and its FAB:
 
-- **The two shapes (verified).** At rest, the headline "Fridgy" and "7 items" lie under the small bar's icon, on
-  the surface. Scrolled past it, the small bar holds "Fridgy" and "7 items" on `surfaceContainer`. A fling back to
-  the top expands it again. The selection's bar takes both shapes, in `secondaryContainer`.
-- **The fades (verified).** Halfway through a drag, the headline is half faded as it rises, the small title only
-  begins to show, and both rows have begun to darken, as one surface.
-- **The snap (verified).** Released halfway with no speed, the list went back to its top. Drags of 30dp and 60dp
-  from the top, released with some speed, ended with the headline just out of view.
-- **A fling from the top (verified).** On twelve products, it stopped with the headline just out of view, as
-  decision 4 says.
-- **A new screen and font (verified).** Collapsed on the reference screen at 1.3, then back to the emulator's own
-  screen at 1.0: the list was drawn anew at its top, the bar expanded with one title, and the list scrolled and
-  collapsed the bar again.
-
-Measured on 2026-12-03, on a Galaxy S21 (Android 15, 120 Hz), in a release signed with the debug key, with 26
-products. Each gesture was sent by `adb shell input swipe` three times, with `dumpsys gfxinfo` reset before each:
-
-- **The bar's frames (measured).** A slow drag across the headline, up or down: 0.7 to 1.5% of the frames late, a
-  median of 6 to 8 ms, the 99th percentile 12 to 14 ms. A fling from the top and the fling back: 1 to 3% late, a
-  median of 9 ms, the 99th percentile 11 to 13 ms. No missed vsync in any run.
-- **A late draw lags, and drops no frame (measured).** A drag in the middle of the list, under the collapsed bar,
-  where the program draws nothing, lost as many frames (1.1 to 1.4%). Android's Settings, with the same gestures,
-  lost 0.4 to 2.6%, at a median of 6 ms: Home's frames cost more, from its rows, and still meet the deadline.
-- **The lag (seen).** The owner, on the same phone, saw no reason to change how the bar follows the scroll. So the
-  scroll stays a message, and nothing moves to the UI thread.
+- **The bar and the FAB (seen).** At the list's top and scrolled, at a font of 100% and of 200%: "Fridgy" and
+  "200 items" in the small bar, on the surface, and the FAB extended. A row long pressed turned the same bar into
+  "1 selected" on `secondaryContainer`. A change of the theme with the list scrolled brought it back at its top.
+- **The empty state (seen).** 128dp under the bar, at 100% and at 200%, its text ending above the FAB.
+- **A screen reader (seen).** `uiautomator dump` gives the bar's title the class of a group's header,
+  `android.view.View`, where the count is a `TextView`: React Native draws a header so, and sets `isHeading`, which
+  the dump does not print. With the menu open, the dump holds its item alone, and no row.
+- **One fling from the top (seen).** `adb shell input swipe` at Android's top fling speed, four times each. The
+  first fling after the app opened stopped about 50 rows down, on the products of 17 to 20 December, every time.
+  Once the list had been scrolled to its end and back, one fling reached its end, every time. FlashList's estimate
+  of the content counts every row (`LayoutManager.ts`, 2.3.3); the cause was not found.
 
 Measured on 2026-12-04, on the same phone, in a release signed with the debug key, each run three times, by
 `adb shell input swipe`, with `dumpsys gfxinfo` reset before each. The flings: four fast ones down from About's
@@ -764,17 +648,6 @@ top, then four up. The gentle gestures: slow drags, then light flings, stopping 
   owner felt on the phone were the late frames above. `maintainVisibleContentPosition`, tried on the `FlatList`,
   changed nothing the owner saw.
 
-Measured on 2026-12-04, on the same phone at 120 Hz, in a release signed with the debug key, with 26, 50, 100
-and 200 products written by `bun run fill-storage` (`docs/testing.md`, "Many products"). The bar's gestures are
-those above, three runs each; a page leaving is AddProducts opened by its FAB and closed by Android's back button,
-five times:
-
-- **The bar's frames, up to 200 products (measured).** A slow drag across the headline: 0.7 to 1.9% of the frames
-  late, a median of 5 to 9 ms, the 99th percentile 10 to 20 ms. A fling from the top and back: 0.4 to 2.1% late,
-  the 99th percentile 9 to 15 ms. A drag under the collapsed bar: 0.9 to 2.7% late, the 99th percentile 11 to
-  21 ms. One missed vsync in all 36 runs, at 200. The medians grow from 5 to 9 ms with the rows, and still meet
-  the deadline.
-
 Measured on 2026-12-04, on the same phone, in releases signed with the debug key, with every row in a
 `ScrollView`, with 26, 100 and 200 products, two or three runs each. A frame is taken from `dumpsys gfxinfo`'s `framestats`, from its intended vsync to its completion.
 The frames do not see the JavaScript: a scratch build timed it, from the call of the root's view to a layout
@@ -791,9 +664,8 @@ effect of a component around what it returned, which is React's render and Fabri
   | 200      | 510 to 530 ms | 345 to 415 ms |
 
 - **A draw of Home (measured).** Products' rows were a memoized view: a draw of Home whose list did not change
-  drew no row. Such a draw took 2 to 12 ms of JavaScript with 26 products, and 2 to 11 ms with 200. A drag
-  across the headline in 600 ms drew all twenty steps of the fade with either, and the scroll's start and end, in
-  three runs each way. A draw whose list changed drew every row: 150 to 195 ms with 200 products. The list changes
+  drew no row. Such a draw took 2 to 12 ms of JavaScript with 26 products, and 2 to 11 ms with 200. A draw whose
+  list changed drew every row: 150 to 195 ms with 200 products. The list changes
   at each tick of its clock, every 30 seconds while a product expires (a ring's freshness moves with the time), and
   at the clock's first tick as Home is shown again.
 - **What a row costs (measured).** With 200 products, the JavaScript and the frame of the opening together, and
@@ -826,8 +698,8 @@ of releases signed with the debug key, with 200 products, the JavaScript timed a
 - **The rows in a list (measured).** The app's opening, four runs: 88 to 114 ms of JavaScript to the first
   layout effect, 130 to 148 ms to the end of its task, FlashList filling the screen in passes after it; no frame
   over 34 ms. Every row in a `ScrollView` took 510 to 530 ms, then a frame of 345 to 415 ms. A tick of the clock,
-  which draws the mounted rows: 15 to 17 ms, for 150 to 195 ms with every row mounted. A draw of Home with no row drawn, at a step of the bar's
-  fade: 2 to 8 ms. AddProducts leaving: 1 to 6 ms, then the clock's first tick, 15 to 16 ms.
+  which draws the mounted rows: 15 to 17 ms, for 150 to 195 ms with every row mounted. A draw of Home with no row
+  drawn: 2 to 8 ms. AddProducts leaving: 1 to 6 ms, then the clock's first tick, 15 to 16 ms.
 - **A fling (measured).** Four fast flings down from the top, then four up
   (`adb shell input swipe 540 1900 540 500 100`, and back, 1.2 s apart), three runs of each build, with
   `dumpsys gfxinfo` reset before each. The frames it counts late, and the 99th percentile:
@@ -860,13 +732,6 @@ of releases signed with the debug key, with 200 products, the JavaScript timed a
 - **The last rows (seen).** Three products deleted together faded over the empty state, drawn under them. "Undo"
   brought them back opening, over the empty state fading out. Before each row had its exiting animation, they
   vanished at once.
-- **The headline and the snap (seen).** With 200 products: a drag released short of half the headline went back
-  to the top, and one past half ended with the headline just out of view, under the small title, at a font of 200%
-  too. At 200%, flings down and back up ended at the top under an expanded bar. With 10 products, four deleted under the
-  collapsed bar left a list shorter than the screen: it was pulled to its top, and the bar expanded, with one
-  title.
-- **A recreated activity (seen).** The theme changed twice, with the list scrolled under a collapsed bar: each
-  time the list was at its top under an expanded bar, with one title.
 - **The accessibility tree (seen).** After scrolls both ways and a fling, `uiautomator dump --compressed` listed
   the rows from the top of the screen down, each with its name, what it says of its day and of its time left, its
   click and its long click.
@@ -885,16 +750,14 @@ image at the real speed:
 - **The rows' motion (seen).** A row deleted in the middle of the list closed its place as it faded, its frame
   covering it from the bottom, and the row under it rose in step. Put back by "Undo", it opened from the top as it
   faded in, and the rows under it moved down in step.
-- **A list emptied while it is scrolled (seen).** Ten products, selected with the list scrolled to its end under a
-  collapsed bar, then deleted: in the next frame recorded the list was at its top under an expanded bar, and the
-  rows faded there together, over the empty state. "Undo" brought them back opening, over the empty state fading
+- **A list emptied while it is scrolled (seen).** Ten products, selected with the list scrolled to its end, then
+  deleted: in the next frame recorded the list was at its top, and the rows faded there together, over the empty state. "Undo" brought them back opening, over the empty state fading
   out.
 - **A screen wider than a phone (seen).** On the emulator 640dp wide (`wm density 270`): the rows 480dp wide,
-  centered, under the selection's color of the bar and the headline, from edge to edge.
+  centered, under the selection's color of the bar, from edge to edge.
 - **TalkBack (seen).** With 30 products, from the first row, 26 swipes put its focus on the 27th row, and 31 on
-  the FAB after the last, the list scrolling past the rows mounted. On an empty list the focus went from the
-  headline to the empty state's title.
-- **`minSdkVersion`'s image (seen).** On API 29: the list flung to its end under a collapsed bar, a row deleted
+  the FAB after the last, the list scrolling past the rows mounted.
+- **`minSdkVersion`'s image (seen).** On API 29: the list flung to its end, a row deleted
   there and put back by "Undo", with nothing in logcat.
 
 Measured on 2026-12-04, on the same phone at 120 Hz, for the product's disc: releases signed with the debug key,
@@ -938,7 +801,6 @@ Not yet seen:
 
 - **What TalkBack says over the rows of the list.** Its focus was seen going a row at a time; its speech was not
   logged.
-- **How the FAB's width moves at the real speed**, and its frames.
 - **The selection's color fading on a phone.** On the emulator (API 37, release, Vulkan, 3 December 2026), screen
   captures every 70 ms caught the bar and the row halfway between the surface and `secondaryContainer`, in step,
   both when selected and when deselected, and a row's ripple drawn over its layer. Its feel is the owner's to judge.

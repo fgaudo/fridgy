@@ -2,7 +2,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { ScrollView, Touchable } from 'react-native-gesture-handler'
-import Animated, { FadeIn, FadeOut, Keyframe, LinearTransition } from 'react-native-reanimated'
+import Animated, { Keyframe } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
@@ -31,12 +31,7 @@ const styles = StyleSheet.create({
   emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
   // Clear of the FAB, below the last row.
   listContent: { paddingBottom: 96 },
-  scrolled: { ...StyleSheet.absoluteFill, backgroundColor: color.surfaceContainer },
   selected: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
-  // The medium bar's lower row: as tall as its text, which grows with the user's font size.
-  headline: { minHeight: 48, justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 20 },
-  headlineTitle: { ...type.headlineMediumEmphasized },
-  headlineSubtitle: { ...type.labelLarge },
   scrim: { ...StyleSheet.absoluteFill, zIndex: 1 },
   // Its top 8dp above the bar's lower edge: under the icon button that opens it, in a bar 64dp tall.
   menu: {
@@ -76,31 +71,9 @@ const styles = StyleSheet.create({
   fabLabel: { ...type.labelLarge, marginLeft: 12, color: color.onPrimaryContainer },
 })
 
-// The curves of Compose's medium top app bar: its small title shows late, its color darkens early.
-const titleAlpha = easing.topAppBarTitle.factory()
-
-const containerAlpha = easing.legacyAccelerate.factory()
-
-// The headline's top is cut by the list's edge from the first pixel: it is gone, quickly at first, by half the
-// collapse, so that little of it is seen cut.
-const headlineFade = easing.standardDecelerate.factory()
-
-const headlineAlpha = (collapse: number) => 1 - headlineFade(Math.min(collapse * 2, 1))
-
-const labelEntering = FadeIn.duration(duration.short4).easing(easing.standardDecelerate).delay(duration.short2)
-
-const labelExiting = FadeOut.duration(duration.short2).easing(easing.standardAccelerate)
-
-const fabGrowing = LinearTransition.duration(duration.medium4).easing(easing.emphasizedDecelerate)
-
-const fabShrinking = LinearTransition.duration(duration.short4).easing(easing.emphasizedAccelerate)
-
-/**
- * Material's extended FAB: an icon and its action. After a move down the list it is the icon alone, to leave the
- * products in view.
- */
+/** Material's extended FAB: an icon and its action. */
 const addButton = (model: Model, { on }: Handlers<Message>) => (
-  <Animated.View layout={model.fab._tag === 'Icon' ? fabShrinking : fabGrowing} style={styles.fab}>
+  <Box style={styles.fab}>
     <Touchable
       accessibilityRole='button'
       accessibilityLabel='Add products'
@@ -109,13 +82,9 @@ const addButton = (model: Model, { on }: Handlers<Message>) => (
       onPress={on(model.add)}
     >
       {icon('add', color.onPrimaryContainer)}
-      {model.fab._tag === 'Icon' ? null : (
-        <Animated.View key='label' entering={labelEntering} exiting={labelExiting}>
-          <Text numberOfLines={1} style={styles.fabLabel}>Add products</Text>
-        </Animated.View>
-      )}
+      <Text numberOfLines={1} style={styles.fabLabel}>Add products</Text>
     </Touchable>
-  </Animated.View>
+  </Box>
 )
 
 const menuEntering = new Keyframe({
@@ -154,10 +123,9 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
     : null
 
 /**
- * The page: Material's medium top app bar over the products' list, and the FAB with the snackbar above it. The bar's
- * lower row, the headline, is the top of the list: it fades as it scrolls out from under the small bar, whose title
- * and color fade in (`docs/motion.md`). The contextual bar of the selected products takes the bar's shape, in its
- * own colors.
+ * The page: Material's small top app bar, its title and the count, over the products' list, and the FAB with the
+ * snackbar above it. The list scrolls under the bar, which takes no color from it. The contextual bar of the selected
+ * products is the same bar, in its own colors.
  */
 export const view: View<Model, Message> = memoized((model, dispatch) => {
   const events = handlers(dispatch)
@@ -169,14 +137,6 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
   const title = selection === undefined ? 'Fridgy' : selection.title
   const onBar = selection === undefined ? color.onSurface : color.onSecondaryContainer
   const onBarVariant = selection === undefined ? color.onSurfaceVariant : onBar
-  // Over both rows of the bar, which are one surface. The selection's color covers the scroll's, and does not change.
-  const containerColor = [
-    <Box key='scrolled' style={[styles.scrolled, { opacity: containerAlpha(model.collapse) }]} />,
-    <Animated.View
-      key='selected'
-      style={[styles.selected, motion.selectedContainer[selection === undefined ? 'Unselected' : 'Selected']]}
-    />,
-  ]
   // What lies under the open menu, which a screen reader leaves as Android's own menus do.
   const under = model.menu._tag === 'Open' ? 'no-hide-descendants' : 'auto'
   return (
@@ -186,12 +146,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
           <Box importantForAccessibility={under}>
             {topAppBar({
               leading: selection?.leading,
-              // It repeats the headline, which a screen reader reads.
-              title: (
-                <Box importantForAccessibility='no-hide-descendants' style={{ opacity: titleAlpha(model.collapse) }}>
-                  {topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant })}
-                </Box>
-              ),
+              title: topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant }),
               trailing: selection === undefined
                 ? iconButton({
                   icon: 'more_vert',
@@ -201,7 +156,14 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                 })
                 : selection.trailing,
               containerColor: color.surface,
-              layers: containerColor,
+              layers: (
+                <Animated.View
+                  style={[
+                    styles.selected,
+                    motion.selectedContainer[selection === undefined ? 'Unselected' : 'Selected'],
+                  ]}
+                />
+              ),
             })}
           </Box>
           {menu(model.menu, events)}
@@ -215,51 +177,15 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
           >
             {Products.emptyState(model.products, toProducts)}
           </Box>
-          {/* The scroll is Home's: the list hands these props to its scroll view (`docs/motion.md`, "Home's rows", decision 5). */}
           <FlashList
-            key={model.listKey}
             {...Products.rows(model.products, toProducts)}
             // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows", decision 5).
             renderScrollComponent={ScrollView}
             contentContainerStyle={styles.listContent}
-            // It would move the scroll when a row above the screen changes, with no word to the program.
+            // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
             maintainVisibleContentPosition={{ disabled: true }}
             importantForAccessibility={under}
             scrollEnabled={model.menu._tag === 'Closed'}
-            scrollEventThrottle={16}
-            snapToOffsets={model.snap._tag === 'Snapping' ? model.snap.offsets : undefined}
-            snapToEnd={false}
-            onLayout={(event) => dispatch({ ...model.listLaidOut, height: event.nativeEvent.layout.height })}
-            onContentSizeChange={(_width, height) => dispatch({ ...model.contentSized, height })}
-            onScroll={(event) =>
-              dispatch({
-                ...model.scrolled,
-                offset: event.nativeEvent.contentOffset.y,
-                velocity: event.nativeEvent.velocity?.y ?? 0,
-              })}
-            // Gesture Handler's: the list's gesture, from the touch it takes to that touch's end, lifted or cancelled
-            // (`docs/motion.md`, "Home's rows", decision 5). FlashList hands these to its scroll view.
-            overrideProps={{ onActivate: on(model.listHeld), onFinalize: on(model.listLetGo) }}
-            ListHeaderComponent={
-              <Box
-                style={styles.headline}
-                onLayout={(event) => dispatch({ ...model.headlineLaidOut, height: event.nativeEvent.layout.height })}
-              >
-                {containerColor}
-                <Box style={{ opacity: headlineAlpha(model.collapse) }}>
-                  <Text accessibilityRole='header' numberOfLines={1} style={[styles.headlineTitle, { color: onBar }]}>
-                    {title}
-                  </Text>
-                  {subtitle === undefined
-                    ? null
-                    : (
-                      <Text numberOfLines={1} style={[styles.headlineSubtitle, { color: onBarVariant }]}>
-                        {subtitle}
-                      </Text>
-                    )}
-                </Box>
-              </Box>
-            }
           />
         </Box>
         <Box

@@ -135,8 +135,6 @@ export const own: fc.Arbitrary<State> = fc.record({
   list,
   selection,
   maybeLongPressDelay: maybe(delay),
-  // Mostly at rest: a row takes nothing while the list moves.
-  isHeld: fc.oneof({ arbitrary: fc.constant(false), weight: 3 }, fc.constant(true)),
 }).map((
   state,
 ) => hasExpiringProduct(state) ? state : { ...state, maybeNow: Opt.none() })

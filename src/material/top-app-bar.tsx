@@ -40,7 +40,10 @@ export const topAppBarTitle = (text: string) => (
   </Text>
 )
 
-/** A title and a subtitle under it, on a line each, in the colors of the container they are drawn on. */
+/**
+ * A title and a subtitle under it, on a line each, in the colors of the container they are drawn on. The title is
+ * the page's header.
+ */
 export const topAppBarTitles = (
   { title, subtitle, tint, subtint }: Readonly<{
     title: string
@@ -49,7 +52,9 @@ export const topAppBarTitles = (
     subtint: ColorValue
   }>,
 ) => [
-  <Text key='title' numberOfLines={1} style={[styles.titleText, { color: tint }]}>{title}</Text>,
+  <Text key='title' accessibilityRole='header' numberOfLines={1} style={[styles.titleText, { color: tint }]}>
+    {title}
+  </Text>,
   subtitle === undefined
     ? null
     : <Text key='subtitle' numberOfLines={1} style={[styles.subtitleText, { color: subtint }]}>{subtitle}</Text>,

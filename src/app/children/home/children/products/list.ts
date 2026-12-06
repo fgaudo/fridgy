@@ -345,14 +345,14 @@ export const model = (state: State): ListModel => {
       Invalid: ({ id, maybeName }): ProductModel => ({
         _tag: 'Invalid',
         id,
-        selection: Selection.itemSelectionOf(state, id, presence, false),
+        selection: Selection.itemSelectionOf(state.selection, id, presence, false),
         presence,
         maybeName,
       }),
       Valid: ({ id, product, status }): ProductModel => ({
         _tag: 'Valid',
         id,
-        selection: Selection.itemSelectionOf(state, id, presence, true),
+        selection: Selection.itemSelectionOf(state.selection, id, presence, true),
         presence,
         name: product.name,
         maybeCategory: product.maybeCategory,

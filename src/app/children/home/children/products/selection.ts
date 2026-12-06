@@ -71,14 +71,11 @@ export type Gesture = 'Tap' | 'LongPress'
 /** How a row looks, and what a long press and a tap on it do. */
 export type ItemSelection = Readonly<{
   isSelected: boolean
-  /**
-   * A long press: selects the row, or deselects it; nothing while the selected products are being deleted, nor
-   * while the list moves.
-   */
+  /** A long press: selects the row, or deselects it; nothing while the selected products are being deleted. */
   maybeToggle: Opt.Option<Message>
   /**
    * Opens the product while nothing is selected, as Material's lists do; toggles the row once something is.
-   * Nothing on stored data that is not a product, while deleting, on a row leaving, and while the list moves.
+   * Nothing on stored data that is not a product, while deleting, and on a row leaving.
    */
   maybeTap: Opt.Option<Message>
 }>
@@ -182,10 +179,9 @@ export const restoreProducts = Effect.fn('RestoreProducts')(
 )
 
 export const update = Match.typeTags<Message, (state: State, children: Outputs) => Transition>()({
-  // Only a product of the list can be selected: a tap on a row the storage has meanwhile removed does nothing. A
-  // row takes no press while the list is held: one sent just before may still come.
+  // Only a product of the list can be selected: a tap on a row the storage has meanwhile removed does nothing.
   ItemSelected: ({ id, by }) => (state) =>
-    !state.isHeld && isSelectable(state, id) && !HashSet.has(selectedIds(state.selection), id)
+    isSelectable(state, id) && !HashSet.has(selectedIds(state.selection), id)
       ? {
         state: { ...state, selection: selectionOf(HashSet.add(selectedIds(state.selection), id)) },
         commands: feedbackOf(by),
@@ -193,8 +189,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.reject,
 
   ItemDeselected: ({ id, by }) => (state) =>
-    !state.isHeld && state.list._tag === 'Loaded' && state.selection._tag === 'Selecting'
-      && HashSet.has(state.selection.ids, id)
+    state.list._tag === 'Loaded' && state.selection._tag === 'Selecting' && HashSet.has(state.selection.ids, id)
       ? {
         state: { ...state, selection: selectionOf(HashSet.remove(state.selection.ids, id)) },
         commands: feedbackOf(by),
@@ -204,7 +199,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
   // Only a product of the list, while nothing is selected or deleted. The product goes with the event, as the
   // row shows it, so that no parent reads the list.
   EditRequested: ({ id }) => (state) =>
-    !state.isHeld && state.list._tag === 'Loaded' && state.selection._tag === 'Idle'
+    state.list._tag === 'Loaded' && state.selection._tag === 'Idle'
       ? Opt.match(
         Arr.findFirst(
           state.list.items,
@@ -310,17 +305,17 @@ export const listChanged = (state: State): Step => {
 
 /**
  * How a row looks, and what it takes. A row leaving is no longer a product of the list: it is neither selected nor
- * opened. No row takes a press while the list is held.
+ * opened.
  */
 export const itemSelectionOf = (
-  { selection, isHeld }: State,
+  selection: Selection,
   id: Domain.ProductId,
   presence: Presence,
   isProduct: boolean,
 ): ItemSelection => {
   const isSelected = presence !== 'Leaving' && HashSet.has(selectedIds(selection), id)
   const toggle = (by: Gesture) =>
-    isHeld || selection._tag === 'Deleting' || presence === 'Leaving'
+    selection._tag === 'Deleting' || presence === 'Leaving'
       ? Opt.none()
       : Opt.some(isSelected ? Message.ItemDeselected({ id, by }) : Message.ItemSelected({ id, by }))
   return {
@@ -328,7 +323,7 @@ export const itemSelectionOf = (
     maybeToggle: toggle('LongPress'),
     maybeTap: selection._tag === 'Selecting'
       ? toggle('Tap')
-      : !isHeld && selection._tag === 'Idle' && isProduct && presence !== 'Leaving'
+      : selection._tag === 'Idle' && isProduct && presence !== 'Leaving'
       ? Opt.some(Message.EditRequested({ id }))
       : Opt.none(),
   }

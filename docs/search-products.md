@@ -159,10 +159,9 @@ The view is designed as the `views` skill says before it is drawn: its look in t
 - **The bar's search mode.** `Products` gives Home two more pieces, as it gives `selectionBar` and `subtitle`
   (**checked**: both in `products/view.tsx`, drawn by Home's view): the button that opens the search, or nothing,
   and the search bar's row, or nothing. Home picks the shape in this order: the selection's bar, the search bar,
-  its own. Home's bar is the small bar over a headline that is the top of the list, the list's header; the
-  headline's height drives the collapse and the snap (**checked**: `HeadlineLaidOut` and `collapseAt` in Home's
-  `program.ts`; `motion.md`, "Home's top app bar and its FAB"). Whether the search bar keeps the headline, and
-  what then becomes of the collapse and the snap, is to decide; it may change Home's program.
+  its own. Home's bar is Material's small one, pinned, its title and the count under it, and Home's program knows
+  nothing of the scroll (**checked**: Home's `view.tsx` and `program.ts`; `motion.md`, "Home's top app bar and its
+  FAB"). Where the search bar stands, in the bar's place or under it, is to decide.
 - **The field.** A controlled field, drawn by a component of `src/material/`, which keeps its focus as the
   platform's does. The one there is the outlined field (`outlinedTextField`, `text-field.tsx`), with its label above
   it, on the surface: a search bar's field is Material's search bar, not an outlined field. Its name for TalkBack is

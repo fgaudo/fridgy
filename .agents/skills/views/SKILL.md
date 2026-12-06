@@ -108,9 +108,7 @@ takes two choices, in this order:
   - Where the platform can keep it and the program could too, either is right, and in the state a test sees it.
 
   Whether the destination is known as the motion starts is not the question, nor whether the platform is easily
-  made to do it. The fades of Home's top app bar decide nothing and the program draws them, step by step of the
-  scroll: kept as measured on a phone, not asked for by this rule (`docs/motion.md`, "Home's top app bar and its
-  FAB").
+  made to do it.
 - **What it says.** A motion tells what happened (a product entering the fridge, a row closing its place), and is
   designed once, in `docs/`, with its phases and durations, before it is drawn. Durations, curves and springs are
   Material's tokens, named in `src/styles.ts` from `src/libs/material-motion/` (the durations, which a program's timer that
@@ -131,10 +129,11 @@ button or a row of filter chips, the one taken drawn selected, and the action th
 button where the thumb rests, whose label says what it does ("Add", "Save"), never a chip nor a key of the
 keypad, which types the date's digits and picks the order they are read in, and nothing else. An empty state is an icon on a 96dp disc in a role's container
 colors (`primaryContainer` for what is merely missing, `errorContainer` for what could not be read), a
-`headlineSmall` title and a `bodyLarge` text. Every top app bar is the surface's color at rest and
-`surfaceContainer` once the page scrolls under it, with the emphasized title. A page that is opened over another
-has a small bar, 64dp, its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`;
-a bar holds text, so 64dp is its minimum height. A menu opened from a bar's icon button is drawn in the bar's flow,
+`headlineSmall` title and a `bodyLarge` text. Every top app bar is the small one, with the emphasized title, 64dp,
+its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`; a bar holds text, so
+64dp is its minimum height. It is the surface's color at rest and `surfaceContainer` once the page scrolls under
+it, but Home's, which stays the surface's: its list gets shorter, and Android then pulls the scroll back with no
+event (`docs/motion.md`, "Home's top app bar and its FAB"). A menu opened from a bar's icon button is drawn in the bar's flow,
 its top 8dp above the bar's lower edge: under the button in a bar 64dp tall, and within the bar's bounds, which
 TalkBack needs ("Screen readers").
 A page is laid out for the reference screen, 320dp wide and 640dp between the system bars (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
@@ -184,8 +183,7 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   `exclusive` (`docs/date-entry.md`). A scroll view that holds one is Gesture Handler's (`ScrollView`, or a
   FlashList's `renderScrollComponent`): React Native's can take a drag and leave the tap to fire
   (`docs/motion.md`, "Home's rows", decision 5). No tool checks it: a review does. Its drag cancels only a press
-  under its own finger: what must take no press while a finger holds the scroll takes none in its model (Home's
-  rows, from the gesture's `onActivate` to its `onFinalize`). With
+  under its own finger: a second finger's tap on a row, while another drags Home's list, opens the row. With
   `keyboardShouldPersistTaps='handled'`, a tap a `Touchable` takes leaves the keyboard up: a page that wants it down
   puts it down, by the `Keyboard` service's `dismiss` (`docs/add-products.md`, "The name").
 

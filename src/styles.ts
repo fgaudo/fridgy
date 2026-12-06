@@ -45,7 +45,6 @@ export const type = StyleSheet.create({
   displayLarge: { fontSize: 57, lineHeight: 64, letterSpacing: -0.25 },
   headlineLarge: { fontSize: 32, lineHeight: 40 },
   headlineMedium: { fontSize: 28, lineHeight: 36 },
-  headlineMediumEmphasized: { fontSize: 28, lineHeight: 36, fontWeight: '500' },
   headlineSmall: { fontSize: 24, lineHeight: 32 },
   titleLarge: { fontSize: 22, lineHeight: 28 },
   titleLargeEmphasized: { fontSize: 22, lineHeight: 28, fontWeight: '500' },

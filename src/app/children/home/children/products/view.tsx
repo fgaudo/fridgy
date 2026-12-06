@@ -42,7 +42,7 @@ type Pill = 'Expired' | 'Neutral'
 type Sign = Readonly<{ text: string; pill: Pill }>
 
 const styles = StyleSheet.create({
-  // At most 480dp wide, centered: the list is as wide as the screen, for the headline's color.
+  // At most 480dp wide, centered: the list is as wide as the screen, which a drag scrolls from either edge.
   row: { width: '100%', maxWidth: 480, alignSelf: 'center', overflow: 'hidden', backgroundColor: color.surface },
   selectedLayer: { ...StyleSheet.absoluteFill, backgroundColor: color.secondaryContainer },
   rowClosed: { height: 0, opacity: 0 },

@@ -9,63 +9,22 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The owner decided both on 6 December 2026, before a release: Home's list scrolls as Android scrolls it, and the
-program knows nothing of the scroll. What was given up is said on each step, and is not to be brought back by it.
-
-### Home's scroll out of its program: a small bar, a FAB that stays, rows never held
-
-**Model and effort.** Opus 5.5, `high`: Home's state, its child's external and their tests change together.
-
-**Depends on** no other step.
-
-**Why.** Three things tie Home's program to the scroll: the medium bar (its collapse, its snap, three measures of
-the layout, a list drawn anew under a new key), the FAB that follows the way the list moves, and the rows held
-while a finger holds the list. Each asks the scroll view for a fact it does not tell, and each has had a fault of
-its own.
-
-**How.**
-
-- **The bar** is Material's small one, pinned: `topAppBar` with `topAppBarTitles`, "Fridgy" and the count under
-  it, always drawn, on `color.surface`. It takes no color as the list scrolls under it. About's bar does, from one
-  fact of its scroll, and Home does not copy it: Home's list gets shorter, Android then pulls the scroll back with
-  no scroll event, and the fact would stay wrong on a list that can no longer scroll. The selection's bar is the
-  same bar on `secondaryContainer`, as now.
-- **The headline leaves the list.** No header, no snap, no key, and none of `onScroll`, `onLayout` and
-  `onContentSizeChange`. The bar's title is then the page's only one: it is the header a screen reader reads, where
-  it is hidden from one today, and `topAppBarTitles` gives its title no header role yet.
-- **The FAB is always extended**: its icon and its label, with no motion.
-- **No row is held.** `ListHeld`, `ListLetGo` and `overrideProps` go from Home, `HoldChanged` and `isHeld` from
-  Products. The scroll view stays Gesture Handler's: its drag cancels the press under its own finger, and a finger
-  on a coasting list stops it and opens nothing. What is given up: a second finger's tap on a row, while another
-  finger drags the list, opens the row.
-- Home's own state is then whether its menu is open. The list still does not scroll under the open menu.
-- What nothing uses any more goes with it (`AGENTS.md`: only what is used is exported): the curves of the fades,
-  the headline's type, what the tests' `FlashList` took for the gesture. About's list has a header, and keeps it.
-- The empty state is a layer at the top of the list's frame, which began with the headline: look at where it
-  stands under the bar, on the reference screen and at a font of 200%.
-- The documents: "Home's top app bar and its FAB" and what "Home's rows" says of the hold and of the header, in
-  `docs/motion.md`, are written again as what is drawn, with the measures of what is no longer drawn removed; the
-  `add-program` and `views` skills, which give Home's `Scrolled`, `ListHeld` and the hold as examples; the
-  `android-release` skill's table ("What the app is checked on": the collapsed bar); `docs/search-products.md`,
-  which leaves the bar's shape to decide.
-
-**Done when** on the emulator, on the reference screen and at a font of 200%: Home shows the small bar with its
-title and its count, and the FAB extended at the list's top and scrolled; one fling from the top reaches the end
-of a list of 200 products; a selection shows its bar; `uiautomator dump` gives the title as a heading, and no row
-under the open menu.
+The owner decided on 6 December 2026, before a release: Home's list scrolls as Android scrolls it, and the program
+knows nothing of the scroll. What is given up is said on the step, and is not to be brought back by it.
 
 ### Home's rows recycled, arriving and leaving at once
 
 **Model and effort.** Opus 5.5, `high`: the list's state loses its arrivals and departures, which the selection
 and the clock read.
 
-**Depends on** the step above: the fling is then judged with nothing else drawn at a touch's end.
+**Depends on** no other step. Home's program knows nothing of the scroll since 6 December 2026, so a fling is
+judged with nothing of Home drawn at a touch's end.
 
 **Why.** On the phone, a fast fling of Home leaves the list without rows for about half a second, and they come
 back: the owner's report of 6 December 2026. It was not reproduced, and its cause is inferred, not seen. A row
 keeps its product's key, so a cell given to another row mounts it anew, eight native views, in the frames of the
 fling; FlashList mounts 250dp ahead, 40 ms of a fling at 6 dp a millisecond; and the draw of every mounted row at
-a touch's end, which the step above removes, came in the fling's first frames. Once behind, the list mounts rows
+a touch's end, which is no longer made, came in the fling's first frames. Once behind, the list mounts rows
 the scroll has already passed. Recycled rows are what FlashList is made for, and lost no more frames than a
 `ScrollView` (`docs/motion.md`, "A fling").
 
@@ -91,6 +50,11 @@ is asked before anything else is removed.
   list, from what the selection asks of a row, and from the clock where it runs for a row leaving. The snackbar
   and its "Undo" do not change.
 - `maintainVisibleContentPosition` stays disabled: nothing but a finger moves the scroll.
+- **The first fling stops short.** Seen on the emulator on 6 December 2026, with 200 products (`docs/motion.md`,
+  "One fling from the top"): the first fling after the app opens stops about 50 rows down, every time, where a
+  fling from the top of a list already scrolled through reaches its end. FlashList's estimate of the content
+  counts every row, so the cause is not the content's height; it was not found. A fling of this step is judged
+  both ways, and the recordings say whether rows mounted during the first fling stop it.
 - The documents: "Home's rows" and "The selection's color" in `docs/motion.md`, written again as what is drawn;
   `docs/freshness.md`, `docs/edit-product.md` and the plan of `docs/search-products.md`, which tell of rows
   arriving and leaving; the `android-release` skill's table and `docs/testing.md` ("Many products"), for what a

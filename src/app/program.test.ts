@@ -43,7 +43,6 @@ import {
   listenedIn,
   loadEditPage,
   nextOrder,
-  onHome,
   openAbout,
   openAddProducts,
   openMenu,
@@ -842,7 +841,7 @@ describe('Subscriptions', () => {
     expect(listensTo(program.init.state, 'Home')).toBe(true)
   })
 
-  // Home's scrolling subscriptions would otherwise react to another page's scrolling, e.g. scroll it to the top.
+  // Home hears nothing under a page: a product added there reaches its list as the page leaves.
   test('while a page is shown over Home, the app listens to that page alone, and to Home again once it is left', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const listening = (page: Model['page']['_tag']) => Effect.map(user.state, (state) => listensTo(state, page))
@@ -864,18 +863,14 @@ describe('Subscriptions', () => {
       expect(yield* listening('Home')).toBe(true)
     })))
 
-  // The list's scroll and layout are Home's state: the top app bar has collapsed, and stays so once the page is left.
+  // A product selected on Home is still selected once the page over it is left.
   test('Home keeps its state under a page, and listens to the same again once the page is left', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      yield* perform(user, [
-        onHome(({ headlineLaidOut }) => Opt.some({ ...headlineLaidOut, height: 100 })),
-        onHome(({ listLaidOut }) => Opt.some({ ...listLaidOut, height: 500 })),
-        onHome(({ contentSized }) => Opt.some({ ...contentSized, height: 2000 })),
-        onHome(({ scrolled }) => Opt.some({ ...scrolled, offset: 100, velocity: 2 })),
-      ])
+      yield* addMilk(user)
+      yield* user.send(selectFirstProduct)
       const before = yield* user.model
       const keys = listenedIn(yield* user.state)
-      expect(Opt.map(homeShown(before), ({ collapse }) => collapse)).toEqual(Opt.some(1))
+      expect(deletionShown(before)).toEqual(Opt.some('Possible'))
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
       yield* back(user)

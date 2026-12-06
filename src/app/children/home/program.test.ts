@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
 import { applyAll, dispatchViolations } from '@fgaudo/effect-tea/testing'
-import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
 import * as Equal from 'effect/Equal'
 import * as HashSet from 'effect/HashSet'
@@ -14,7 +13,7 @@ import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.te
 import { hasExpiringProduct } from './children/products/program.test_arbitrary.ts'
 import * as Products from './children/products/program.ts'
 import * as ProductsView from './children/products/view.tsx'
-import { height, message, own, reported, state, top, velocity, type Whole, wholeOf } from './program.test_arbitrary.ts'
+import { message, own, state, type Whole, wholeOf } from './program.test_arbitrary.ts'
 import { type Event, type Message, type Model, program, type State } from './program.ts'
 import { view } from './view.tsx'
 
@@ -60,11 +59,6 @@ const showsSelection = (state: Whole) => {
   return products.list._tag === 'Loaded' && products.selection._tag !== 'Idle'
 }
 
-/** What the list reports of its layout and its scroll: the view fills each with what the list gives. */
-const isReport = (msg: Message) =>
-  msg._tag === 'HeadlineLaidOut' || msg._tag === 'ListLaidOut' || msg._tag === 'ContentSized'
-  || msg._tag === 'Scrolled' || msg._tag === 'ListHeld' || msg._tag === 'ListLetGo'
-
 describe('Home update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
     assertProperty([state, message], (before, msg) => {
@@ -76,8 +70,7 @@ describe('Home update', () => {
   describe('view and update agree', () => {
     // Each message the view sends is accepted in the state it was rendered from, or its control would do nothing.
     // Sent twice from the same frame (a double tap, or a tap on a view that has not caught up yet), it acts once.
-    // The add button is the exception: the parent ignores its second tap once the page that adds is shown. What the
-    // list reports is held in every state, and a layout or a scroll that the state already has does nothing.
+    // The add button is the exception: the parent ignores its second tap once the page that adds is shown.
     // What the user could ask for and `update` accepts is in the view, but for what the model hides on purpose:
     // a list that is not shown, or not yet; the menu while products are selected, as the selection's bar takes
     // the place of the bar that opens it; a tap that selects while nothing is, as it opens the product instead.
@@ -119,13 +112,6 @@ describe('Home update', () => {
           Msg.MenuClosed(),
           Msg.InfoRequested(),
           Msg.AddRequested(),
-          Msg.ListHeld(),
-          Msg.ListLetGo(),
-          // As the test's events give them: a layout of nothing, a scroll to the top, at rest.
-          Msg.HeadlineLaidOut({ height: 0 }),
-          Msg.ListLaidOut({ height: 0 }),
-          Msg.ContentSized({ height: 0 }),
-          Msg.Scrolled({ offset: 0, velocity: 0 }),
           ...[
             ProductsMsg.SelectionCleared(),
             ProductsMsg.DeleteStarted(),
@@ -144,20 +130,9 @@ describe('Home update', () => {
           held: messagesSentBy<Model, Message>(view, makeModel(before)),
           candidates: askable,
           repeatable,
-          inert: isReport,
           withheld,
         })).toEqual([])
       }))
-    })
-
-    // The list reports its layout and its scroll whatever they are: the state decides whether a report applies, and
-    // the value only what it means. A value that changes nothing is a step that does nothing.
-    test('what the list reports is accepted whatever its value, and acts once when sent twice', () => {
-      assertProperty(
-        [state, fc.array(reported, { maxLength: 5 })],
-        (before, reports) =>
-          Equal.equals(dispatchViolations(program.update, { state: before, held: reports, inert: isReport }), []),
-      )
     })
 
     // Guards against the property above passing only because the view sends
@@ -230,21 +205,11 @@ describe('Home update', () => {
     })
   })
 
-  // A press under another finger than the scroll's is not cancelled by it: the list's rows take none while it is held.
-  test('tells its list whether a touch holds it, after any report of the list', () => {
-    assertProperty([state, reported], (before, report) => {
-      const { after } = step(report, before)
-      return productsOf(after).isHeld === (after.own.touch._tag === 'Held')
-    })
-  })
-
   // Products' event goes up as Home's: the root opens the page that edits.
   test('a product to edit is asked for as the list asks', () => {
     assertProperty([state], (before) => {
       const products = productsOf(before)
-      fc.pre(
-        products.list._tag === 'Loaded' && products.selection._tag === 'Idle' && before.own.touch._tag === 'Free',
-      )
+      fc.pre(products.list._tag === 'Loaded' && products.selection._tag === 'Idle')
       const items = products.list._tag === 'Loaded' ? products.list.items : []
       return items.every((item) => {
         if (item._tag !== 'Valid') return true
@@ -286,9 +251,8 @@ describe('Home update', () => {
   })
 })
 
-// The library keeps the child's model while the child keeps its very same state: a state of Home's own, as a step of
-// the bar's fade or the menu, draws neither the empty state nor the snackbar, and gives the list the very same rows,
-// which it then draws none of. A list keyed anew is mounted anew, its rows with it.
+// The library keeps the child's model while the child keeps its very same state: a state of Home's own, as the menu,
+// draws neither the empty state nor the snackbar, and gives the list the very same rows, which it then draws none of.
 test('a step draws the empty state and the snackbar again, and gives the list new rows, only when it changes the state of the products', () => {
   const toProducts = Tea.forwardTo<Message, 'Products'>(() => {}, 'Products')
   assertProperty([state, message], (before, msg) => {
@@ -305,173 +269,6 @@ test('a step draws the empty state and the snackbar again, and gives the list ne
     expect(drawn).toEqual(isChanged ? ['emptyState', 'snackbar'] : [])
     expect(ProductsView.rows(is.products, toProducts) === ProductsView.rows(was.products, toProducts)).toBe(!isChanged)
     return true
-  })
-})
-
-describe('scrolling', () => {
-  // How far the headline is out of view, in twentieths, rounded.
-  const collapseAt = (top: number, headline: number) =>
-    headline > 0 ? Math.round(Math.min(Math.max(top / headline, 0), 1) * 20) / 20 : 0
-
-  const layoutMessages = [
-    { make: (height: number) => Msg.HeadlineLaidOut({ height }), key: 'headline' },
-    { make: (height: number) => Msg.ListLaidOut({ height }), key: 'list' },
-    { make: (height: number) => Msg.ContentSized({ height }), key: 'content' },
-  ] as const
-
-  test('a new height of the list or the headline draws the list anew at its top, free, under a collapsed bar', () => {
-    assertProperty(
-      [state, height],
-      (before, height) =>
-        layoutMessages.filter(({ key }) => key !== 'content').every(({ make, key }) => {
-          fc.pre(before.own.collapse > 0 && before.own.layout[key] !== height)
-          const { after, commands } = step(make(height), before)
-          const layout = { ...before.own.layout, [key]: height }
-          return Equal.equals(after.own, {
-            ...before.own,
-            layout,
-            collapse: 0,
-            generation: before.own.generation + 1,
-            touch: { _tag: 'Free' },
-          })
-            && commands.length === 0
-        }),
-    )
-  })
-
-  test('any other new height is stored, and the bar collapses no further than the list can scroll', () => {
-    assertProperty([state, height], (before, height) =>
-      layoutMessages.every(({ make, key }) => {
-        const layout = { ...before.own.layout, [key]: height }
-        if (before.own.layout[key] === height || (key !== 'content' && before.own.collapse > 0)) {
-          return true
-        }
-        const { after, commands } = step(make(height), before)
-        const collapse = Math.min(before.own.collapse, collapseAt(layout.content - layout.list, layout.headline))
-        return Equal.equals(after.own, { ...before.own, layout, collapse }) && commands.length === 0
-      }))
-  })
-
-  // The layout reports its heights at every pass: one it already has draws no frame.
-  test('a height the layout already has keeps the very same state', () => {
-    assertProperty(
-      [state],
-      (before) => layoutMessages.every(({ make, key }) => step(make(before.own.layout[key]), before).after === before),
-    )
-  })
-
-  // A finger lifted from the list rolls back: under 0.05 dp a millisecond a scroll tells no way.
-  test('a scroll collapses the bar as far as the headline is out of view, and keeps the way it moved below the top, which a slow scroll leaves, keeping the very same state within a step and a way', () => {
-    assertProperty([state, top, velocity], (before, offset, velocity) => {
-      const { after, commands } = step(Msg.Scrolled({ offset, velocity }), before)
-      const collapse = collapseAt(offset, before.own.layout.headline)
-      const moved = collapse === 0 || Math.abs(velocity) < 0.05
-        ? before.own.moved._tag
-        : velocity > 0
-        ? 'Down'
-        : 'Up'
-      return Equal.equals(after.own, { ...before.own, collapse, moved: { _tag: moved } })
-        && (collapse !== before.own.collapse || moved !== before.own.moved._tag || after === before)
-        && commands.length === 0
-    })
-  })
-
-  // The snap lands on a device pixel: up to half a dp short, at a density of 2 or more.
-  test('a scroll up to half a dp short of the headline collapses the bar whole', () => {
-    const laidOut = fc.integer({ min: 20, max: 400 }).chain((headline) =>
-      changed((own) => ({ ...own, layout: { ...own.layout, headline } }))
-    )
-    assertProperty(
-      [laidOut],
-      (from) =>
-        step(Msg.Scrolled({ offset: from.own.layout.headline - 0.5, velocity: 0 }), from).after.own.collapse === 1,
-    )
-  })
-
-  test('a touch the list takes holds it, keeping the very same state while it is held', () => {
-    assertProperty([state], (before) => {
-      const { after, commands } = step(Msg.ListHeld(), before)
-      return Equal.equals(after.own, { ...before.own, touch: { _tag: 'Held' } })
-        && (before.own.touch._tag !== 'Held' || after === before)
-        && commands.length === 0
-    })
-  })
-
-  // Gesture Handler ends the list's gesture however its touch ends: lifted, or cancelled by Android, as when Home is
-  // pressed during a drag. A tap on a row ends a gesture the list never took.
-  test('the end of a touch frees the list, keeping the very same state while it is free', () => {
-    assertProperty([state], (before) => {
-      const { after, commands } = step(Msg.ListLetGo(), before)
-      return Equal.equals(after.own, { ...before.own, touch: { _tag: 'Free' } })
-        && (before.own.touch._tag !== 'Free' || after === before)
-        && commands.length === 0
-    })
-  })
-
-  // A finger on a coasting list is the scroll view's at once, and cancels the row's press under it: the momentum
-  // needs no word to the program (`docs/motion.md`, "Home's rows", decision 5).
-  test('the rows take presses from the end of the touch, while the list still scrolls by its momentum', () => {
-    assertProperty([state, fc.array(fc.tuple(top, velocity), { maxLength: 5 })], (from, scrolls) => {
-      const isHeldAfter = (messages: ReadonlyArray<Message>) =>
-        productsOf(applyAll(program.update, messages, from).state).isHeld
-      const coasting = scrolls.map(([offset, velocity]) => Msg.Scrolled({ offset, velocity }))
-      return isHeldAfter([Msg.ListHeld(), ...coasting])
-        && !isHeldAfter([Msg.ListHeld(), Msg.ListLetGo(), ...coasting])
-    })
-  })
-
-  // Material's extended FAB: an icon when scrolling down, extended again when scrolling up.
-  test('the add button is an icon after a scroll down, and extended by a scroll up while the list still moves', () => {
-    const laidOut = fc.integer({ min: 20, max: 400 }).chain((headline) =>
-      changed((own) => ({ ...own, layout: { ...own.layout, headline } }))
-    )
-    // Far enough down to collapse the bar a step.
-    assertProperty([laidOut, fc.nat({ max: 10_000 })], (from, past) => {
-      const offset = from.own.layout.headline / 20 + past
-      const fabAfter = (messages: ReadonlyArray<Message>) =>
-        makeModel(applyAll(program.update, messages, from).state).fab._tag
-      const down = [Msg.ListHeld(), Msg.Scrolled({ offset, velocity: 2 }), Msg.ListLetGo()]
-      return fabAfter(down) === 'Icon'
-        && fabAfter([...down, Msg.Scrolled({ offset, velocity: -2 })]) === 'Extended'
-        && fabAfter([...down, Msg.Scrolled({ offset: 0, velocity: 2 })]) === 'Extended'
-    })
-  })
-
-  describe('the model', () => {
-    test('collapses the bar as far as the state says, and keys the list by its generation', () => {
-      assertProperty(
-        [state],
-        (s) => makeModel(s).collapse === s.own.collapse && makeModel(s).listKey === s.own.generation,
-      )
-    })
-
-    test('lets the list scroll freely until the headline is laid out', () => {
-      assertProperty([state], (s) => s.own.layout.headline > 0 || makeModel(s).snap._tag === 'Free')
-    })
-
-    // Android stops a fling at the last offset: the list's end, or the headline's if the list ends before it.
-    test('snaps the list to its top, to the end of the headline, and past it a dp apart to its end', () => {
-      assertProperty([state], (s) => {
-        const snap = makeModel(s).snap
-        if (snap._tag === 'Free') {
-          return s.own.layout.headline === 0
-        }
-        const { headline, list, content } = s.own.layout
-        const end = Math.max(content - list, headline)
-        const past = snap.offsets.slice(1)
-        return snap.offsets[0] === 0
-          && past[0] === headline
-          && past.at(-1) === end
-          && Arr.zip(past, past.slice(1)).every(([before, after]) => after > before && after - before <= 1)
-      })
-    })
-
-    test('draws the add button as its icon alone after a move down, but at the list\'s top', () => {
-      assertProperty(
-        [state],
-        (s) => makeModel(s).fab._tag === (s.own.collapse > 0 && s.own.moved._tag === 'Down' ? 'Icon' : 'Extended'),
-      )
-    })
   })
 })
 
@@ -507,14 +304,7 @@ test('the page has no subscription of its own', () => {
 })
 
 test('starts its child as the child starts, with its commands', () => {
-  expect(program.init.state.own).toEqual({
-    isMenuOpen: false,
-    layout: { headline: 0, list: 0, content: 0 },
-    collapse: 0,
-    generation: 0,
-    touch: { _tag: 'Free' },
-    moved: { _tag: 'Up' },
-  })
+  expect(program.init.state.own).toEqual({ isMenuOpen: false })
   expect(Opt.map(program.init.state.children.Products, ({ state }) => state)).toEqual(
     Opt.some(Products.program.init.state),
   )
