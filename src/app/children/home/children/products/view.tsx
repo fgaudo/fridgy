@@ -82,7 +82,10 @@ const pills: Readonly<Record<Pill, Readonly<{ fill: ColorValue; text: ColorValue
 /** The time left, in its pill, the same selected or not. */
 const signStyle = (pill: Pill) => ({ color: pills[pill].text, backgroundColor: pills[pill].fill })
 
-/** The product's category on its disc, ringed by its time left, in red while it is due, whole once it has expired. */
+/**
+ * The product's category on its disc, ringed by its time left: in red while it is due, whole once it has expired, in
+ * amber while it is getting old.
+ */
 const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode => {
   switch (status._tag) {
     case 'Everlasting':
@@ -95,6 +98,7 @@ const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode =>
     case 'ExpiringSoon':
       return ringedProductAvatar({ icon, ring: { _tag: 'Due', freshness: status.freshness } })
     case 'GettingOld':
+      return ringedProductAvatar({ icon, ring: { _tag: 'GettingOld', freshness: status.freshness } })
     case 'Fresh':
       return ringedProductAvatar({ icon, ring: { _tag: 'TimeLeft', freshness: status.freshness } })
   }

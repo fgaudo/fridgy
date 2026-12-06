@@ -50,6 +50,8 @@ export const productDisc = (disc: Disc) => {
 export type Ring = Data.TaggedEnum<{
   /** In the theme's roles: the product asks nothing yet. */
   TimeLeft: Readonly<{ freshness: number }>
+  /** In amber: the product is through most of its life. */
+  GettingOld: Readonly<{ freshness: number }>
   /** In red: the product is to be eaten within days. */
   Due: Readonly<{ freshness: number }>
   /** A whole ring, in the red of an expired product. */
@@ -61,7 +63,12 @@ type RingColors = Readonly<{ progress: number; indicator: ColorValue; track: Col
 // The track is `outlineVariant`, not Material's `secondaryContainer`, which the disc's fill nearly matches.
 const ringColorsOf = Match.typeTags<Ring, RingColors>()({
   TimeLeft: ({ freshness }) => ({ progress: freshness, indicator: color.primary, track: color.outlineVariant }),
-  Due: ({ freshness }) => ({ progress: freshness, indicator: color.dueRing, track: color.dueRingTrack }),
+  GettingOld: ({ freshness }) => ({
+    progress: freshness,
+    indicator: color.gettingOldRing,
+    track: color.outlineVariant,
+  }),
+  Due: ({ freshness }) => ({ progress: freshness, indicator: color.dueRing, track: color.outlineVariant }),
   Expired: () => ({ progress: 1, indicator: color.expired, track: color.expired }),
 })
 

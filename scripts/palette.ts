@@ -1,5 +1,6 @@
 import {
   argbFromHex,
+  Contrast,
   DynamicScheme,
   Hct,
   hexFromArgb,
@@ -15,14 +16,13 @@ const source = '#fba551'
 // The red of the error, the app's own: Material's is close to it.
 const error = '#c43921'
 
-// The colors that tell how near a product's expiration is, on the pills of Home's rows (`docs/freshness.md`):
-// Material's custom colors, kept apart from the theme's roles so that an accent of the theme means nothing of
-// freshness. A product due today or tomorrow takes the error's red, and an expired one the `expired` roles.
-const customColors = { expiring_soon: '#f2b800', expiring_now: error } as const
+// The arcs of the rings that tell a product's freshness in Home's list (`docs/freshness.md`): a product due in the
+// error's red, one getting old in an amber. Material's custom colors, kept apart from the theme's roles so that an
+// accent of the theme means nothing of freshness. An expired product takes the `expired` roles.
+const ringColors = { due_ring: error, getting_old_ring: '#f2b800' } as const
 
-// In the dark scheme the 2025 spec's containers keep the tone of their hue: the amber light, the red
-// dim. The pill due now would be the dimmest, so there the containers share one tone and differ by hue alone.
-const DARK_CONTAINER_TONE = 65
+// Material's minimum contrast for a graphic: the arc of a ring on its track.
+const GRAPHIC_CONTRAST = 3
 
 // An expired product's pill in the dark scheme: a red deeper than the containers', under white, as the error's solid
 // role is in the light scheme. The dark scheme's error has the containers' tone, and would look due now.
@@ -52,23 +52,23 @@ const scheme = (isDark: boolean, tertiaryPalette?: TonalPalette) => {
   })
 }
 
+/** The first tone from `tone`, away from `track`, at Material's contrast for a graphic on it. */
+const toneOnTrack = (tone: number, track: number): number =>
+  Contrast.ratioOfTones(tone, track) >= GRAPHIC_CONTRAST ? tone : toneOnTrack(tone + (tone >= track ? 1 : -1), track)
+
 /**
- * A custom color's container, `<name>_container`, under `on_<name>_container`: the tertiary's, made from it. Material's
- * own `customColor` keeps the 2021 spec's tones, whose containers turn dark in the dark scheme, where the 2025 spec's
- * stay light. One departure: the dark scheme's containers share `DARK_CONTAINER_TONE`.
+ * The arc of a ring: the solid role the tertiary's would have, made from its color, moved off the track
+ * (`outlineVariant`) until it stands out of it.
  */
-const customRoles = (isDark: boolean) => {
+const ringRoles = (isDark: boolean) => {
   const colors = new MaterialDynamicColors()
-  return Object.entries(customColors).flatMap(([name, hex]) => {
+  const track = Hct.fromInt(scheme(isDark).getArgb(colors.outlineVariant())).tone
+  return Object.entries(ringColors).map(([name, hex]) => {
     const palette = TonalPalette.fromInt(argbFromHex(hex))
-    const dynamicScheme = scheme(isDark, palette)
-    return [
-      [
-        `${name}_container`,
-        isDark ? palette.tone(DARK_CONTAINER_TONE) : dynamicScheme.getArgb(colors.tertiaryContainer()),
-      ],
-      [`on_${name}_container`, isDark ? palette.tone(10) : dynamicScheme.getArgb(colors.onTertiaryContainer())],
-    ] as const
+    const solid = scheme(isDark, palette).getArgb(colors.tertiary())
+    const solidTone = Hct.fromInt(solid).tone
+    const arcTone = toneOnTrack(solidTone, track)
+    return [name, arcTone === solidTone ? solid : palette.tone(arcTone)] as const
   })
 }
 
@@ -80,19 +80,6 @@ const expiredRoles = (isDark: boolean) => {
   return [
     ['expired', isDark ? palette.tone(DARK_EXPIRED_TONE) : dynamicScheme.getArgb(colors.error())],
     ['on_expired', isDark ? palette.tone(100) : dynamicScheme.getArgb(colors.onError())],
-  ] as const
-}
-
-/**
- * The ring of a product due, `due_ring` on `due_ring_track`: the error's red, the time left the lighter part in the dark
- * scheme and the deeper in the light one, as Material's indicator is drawn. The arc is 3:1 on its track at least, and
- * the track as visible on the surface as the ring's own (`docs/freshness.md`).
- */
-const dueRingRoles = (isDark: boolean) => {
-  const palette = TonalPalette.fromInt(argbFromHex(error))
-  return [
-    ['due_ring', palette.tone(isDark ? 70 : 40)],
-    ['due_ring_track', palette.tone(isDark ? 30 : 80)],
   ] as const
 }
 
@@ -110,7 +97,7 @@ const roles = (isDark: boolean) => {
     // The key colors are not roles, and `primary_dim` and the like belong to the 2025 spec only.
     .filter((color) => !/_palette_key_color$|^(primary|secondary|tertiary|error)_dim$/.test(color.name))
     .map((color) => [color.name, dynamicScheme.getArgb(color)] as const)
-    .concat(customRoles(isDark), expiredRoles(isDark), dueRingRoles(isDark))
+    .concat(ringRoles(isDark), expiredRoles(isDark))
 }
 
 /** An ARGB color with another alpha, out of 255. */

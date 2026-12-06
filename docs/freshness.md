@@ -28,14 +28,14 @@ which change at midnight only. The domain decides the case: `Product.expirationS
 from today, the product's creation and its expiration day. `SOON_DAYS` is 3 there: a few days of a weekly shopping.
 Home tells apart only what it words (yesterday, today, tomorrow).
 
-| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Group         | Ring                 | Pill                         |
-| -------------------------- | ----------------------------------- | ---------------- | ------------- | -------------------- | ---------------------------- |
-| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | "Due"         | whole, `expired`     | `expired`, under `onExpired` |
-| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | "Due"         | `dueRing`, its track | neutral                      |
-| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | "Due"         | `dueRing`, its track | neutral                      |
-| `GettingOld`               | `GettingOld`                        | more, see below  | "Getting old" | `primary`, its track | neutral                      |
-| `Fresh`                    | `Fresh`                             | more             | "Fresh"       | `primary`, its track | neutral                      |
-| none: no expiration date   | `Everlasting`                       | none             | "Fresh"       | none                 | none                         |
+| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Group         | Ring             | Pill                         |
+| -------------------------- | ----------------------------------- | ---------------- | ------------- | ---------------- | ---------------------------- |
+| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | "Due"         | whole, `expired` | `expired`, under `onExpired` |
+| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | "Due"         | `dueRing`        | neutral                      |
+| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | "Due"         | `dueRing`        | neutral                      |
+| `GettingOld`               | `GettingOld`                        | more, see below  | "Getting old" | `gettingOldRing` | neutral                      |
+| `Fresh`                    | `Fresh`                             | more             | "Fresh"       | `primary`        | neutral                      |
+| none: no expiration date   | `Everlasting`                       | none             | "Fresh"       | none             | none                         |
 
 A product is getting old by its freshness: more than `SOON_DAYS` days left, and no more than `GETTING_OLD_SHARE`, a
 quarter, of the days from its creation's day to its expiration day. Dried beans kept for a year are getting old three
@@ -46,23 +46,26 @@ days are whole, counted in the device's zone as the others: a product turns old 
 group while it is watched. A cap of 28 days, which kept the long-lived products out of the group until a month from
 their day, was dropped the same day: a ham three quarters through its life sat in "Fresh".
 
-The urgency is said by the group and the ring: a product due is ringed in the error's red, the time left in
-`dueRing`, the rest of the ring in `dueRingTrack`. Both are made in `scripts/palette.ts` from the error's tonal palette:
-in the dark scheme the time left is the lighter red (tone 70) on a dark one (30), in the light scheme the deeper red
-(40) on a light one (80), as Material's indicator is drawn. The arc is 3:1 on its track at least, Material's minimum
-for a graphic, and the track as visible on the surface as the calm ring's:
+The urgency is said by the group and the ring. The arc of a product due is in `dueRing`, the error's red; of one
+getting old in `gettingOldRing`, an amber; of one fresh in `primary`, the theme's; every track is `outlineVariant`.
+The owner asked on 6 December 2026 for the reds and the amber the rings had before the pill, and they are made in
+`scripts/palette.ts` as they were then: Material's custom colors, the solid role a tertiary color would have, moved
+away from the track until the arc is 3:1 on it, Material's minimum for a graphic. A dark red on a light pink track
+was tried the same day for a product due, and dropped: the owner had meant the colors of before.
 
-| Ring of a product due | Light: arc on track, track on `#fff5ed` | Dark: arc on track, track on `#180b00` |
-| --------------------- | --------------------------------------- | -------------------------------------- |
-| `dueRing`, its track  | `#b22c15` on `#ffb4a5`: 3.78:1, 1.59:1  | `#ff8a73` on `#8f1200`: 4.05:1, 2.07:1 |
+| Arc on `outlineVariant` | Light: arc, on `#d2a56e` | Dark: arc, on `#624113` |
+| ----------------------- | ------------------------ | ----------------------- |
+| `dueRing`               | `#ad2912`, 3.01:1        | `#ff7c63`, 3.64:1       |
+| `gettingOldRing`        | `#745700`, 3.01:1        | `#ffce59`, 6.23:1       |
 
 An expired product's ring is whole, in `expired`, the red of its pill. The pill is red only for it: every other pill is
 the disc's own color, `surfaceContainerHighest` under `onSurfaceVariant` (4.94:1 in the light scheme, 6.59:1 in the
 dark one), the same shape at the same edge in every row, as the owner asked on 6 December 2026. The pill wraps the
 text that says the same thing, so the color and the words cannot disagree.
 
-The reds are the error's on purpose: an expired product is an error, and one due today nearly is. They are kept apart
-from the theme's accents, so that Home's FAB, in `primary`, means nothing of freshness. Android's dynamic color is
+The reds are the error's on purpose: an expired product is an error, and one due today nearly is. They and the amber
+are kept apart from the theme's accents, so that Home's FAB, in `primary`, means nothing of freshness; the amber is
+apart from the theme's orange. Android's dynamic color is
 ignored, so these colors are drawn on surfaces that are known. The expired pill is at least 4.5:1, computed from the
 generated resources on 6 December 2026:
 
@@ -71,9 +74,7 @@ generated resources on 6 December 2026:
 | `expired` | `#ad2912`, 6.06:1, 6.30:1       | `#c33820`, 5.38:1, 3.60:1      |
 
 The dark scheme's `error` is light, a tone of 65: an expired product there takes a deeper red under white, as the
-light scheme's solid error is. The amber and red pills of the days left, `expiringSoonContainer` and
-`expiringNowContainer`, were dropped on 6 December 2026 for the red ring: their roles are still generated, and no view
-draws them.
+light scheme's solid error is.
 
 The color once followed the share of life left. That made the color and the text disagree: a cheese bought three
 months ago and good for ten more days was red, a yogurt bought yesterday and good through tomorrow was orange. In a

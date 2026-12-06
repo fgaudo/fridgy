@@ -152,8 +152,9 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   `PlatformColor`. They are generated from the key colors in `scripts/palette.ts`: change those and run
   `bun run update-palette`, never the generated files. Android's dynamic color is ignored, by choice: the theme is
   the app's own palette on every phone, so that the colors of the days left keep their contrast on surfaces that are
-  known. A meaning of the app's own, the freshness of a product, has colors of its own, made from the error's red
-  (`dueRing` and `dueRingTrack`, the ring of a product due; `expired` and `onExpired`), never a role of
+  known. A meaning of the app's own, the freshness of a product, has Material's custom colors
+  (`dueRing`, the arc of a product due; `gettingOldRing`, an amber, of one getting old; `expired` and
+  `onExpired`), never a role of
   the theme, whose accents would carry it wherever they are drawn (`docs/freshness.md`). What is drawn on a role takes its `on` role
   (`primaryContainer` under `onPrimaryContainer`); dimmed text is `onSurfaceVariant`; a disabled control's content
   is `disabledContent` and its container `disabledContainer` (on-surface at 38% and 12%, Material's); a pressed
