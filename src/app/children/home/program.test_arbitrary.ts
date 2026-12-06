@@ -4,7 +4,7 @@ import * as Data from 'effect/Data'
 import * as fc from 'fast-check'
 import * as Products from './children/products/program.test_arbitrary.ts'
 import type * as ProductsProgram from './children/products/program.ts'
-import { type Message, program, type Scroll, type State } from './program.ts'
+import { type Message, program, type Scroll, type State, type Way } from './program.ts'
 
 type ProductsMessage = ProductsProgram.Message
 
@@ -32,6 +32,16 @@ const scroll: fc.Arbitrary<Scroll> = fc.constantFrom<Scroll>(
   { _tag: 'Coasting' },
 )
 
+/** Any way the list last moved. */
+const moved: fc.Arbitrary<Way> = fc.constantFrom<Way>({ _tag: 'Up' }, { _tag: 'Down' })
+
+/** A scroll's speed in dp a millisecond, positive down the list: 0, slow, and fast. */
+export const velocity = fc.oneof(
+  fc.constant(0),
+  fc.double({ min: -0.5, max: 0.5, noNaN: true }),
+  fc.double({ min: -20, max: 20, noNaN: true }),
+)
+
 /** Any state of the page's own. The bar collapses only once the headline is laid out. */
 export const own: fc.Arbitrary<State> = fc.record({
   isMenuOpen: fc.boolean(),
@@ -39,6 +49,7 @@ export const own: fc.Arbitrary<State> = fc.record({
   collapse,
   generation: fc.nat({ max: 5 }),
   scroll,
+  moved,
 }).map((state) => state.layout.headline > 0 ? state : { ...state, collapse: 0 })
 
 /** The page's whole state: its own, and its child's. */
@@ -60,7 +71,7 @@ export const reported: fc.Arbitrary<Message> = fc.oneof(
   height.map((height) => Msg.HeadlineLaidOut({ height })),
   height.map((height) => Msg.ListLaidOut({ height })),
   height.map((height) => Msg.ContentSized({ height })),
-  top.map((offset) => Msg.Scrolled({ offset })),
+  fc.tuple(top, velocity).map(([offset, velocity]) => Msg.Scrolled({ offset, velocity })),
   fc.constant(Msg.ScrollStarted()),
   fc.constant(Msg.ScrollReleased()),
   fc.constant(Msg.ScrollEnded()),

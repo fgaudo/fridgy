@@ -92,7 +92,7 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   (`dispatch({ ...model.nameTyped, value })`). `update` never rejects it by its value: one that changes nothing
   keeps the very same state (Home's `Scrolled`, of which it keeps how far the top app bar collapses). An
   element that reports at each of its events sends one message where the program only needs the end: the end
-  of a scroll is one `ScrollEnded`, which gives Home's FAB its label back.
+  of a scroll is one `ScrollEnded`, which lets Home's rows take presses again.
 - Commands turn expected failures into messages with `Effect.match({ onSuccess, onFailure })` followed by
   `Effect.asSome`, as the last steps of their `Effect.fn`, and carry `Effect.withLogSpan`.
 - A subscription is made from its key alone: `key` names the keys among the types, `subscriptions: (state) =>

@@ -14,7 +14,7 @@ import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.te
 import { hasExpiringProduct } from './children/products/program.test_arbitrary.ts'
 import * as Products from './children/products/program.ts'
 import * as ProductsView from './children/products/view.tsx'
-import { height, message, own, reported, state, top, type Whole, wholeOf } from './program.test_arbitrary.ts'
+import { height, message, own, reported, state, top, velocity, type Whole, wholeOf } from './program.test_arbitrary.ts'
 import { type Event, type Message, type Model, program, type State } from './program.ts'
 import { view } from './view.tsx'
 
@@ -121,11 +121,11 @@ describe('Home update', () => {
           Msg.InfoRequested(),
           Msg.AddRequested(),
           Msg.ScrollStarted(),
-          // As the test's events give them: a layout of nothing, a scroll to the top.
+          // As the test's events give them: a layout of nothing, a scroll to the top, at rest.
           Msg.HeadlineLaidOut({ height: 0 }),
           Msg.ListLaidOut({ height: 0 }),
           Msg.ContentSized({ height: 0 }),
-          Msg.Scrolled({ offset: 0 }),
+          Msg.Scrolled({ offset: 0, velocity: 0 }),
           Msg.ScrollReleased(),
           Msg.ScrollEnded(),
           Msg.TouchEnded({ canceled: true }),
@@ -363,12 +363,18 @@ describe('scrolling', () => {
     )
   })
 
-  test('a scroll collapses the bar as far as the headline is out of view, keeping the very same state within a step', () => {
-    assertProperty([state, top], (before, offset) => {
-      const { after, commands } = step(Msg.Scrolled({ offset }), before)
+  // A finger held on the list trembles: under 0.2 dp a millisecond a scroll tells no way.
+  test('a scroll collapses the bar as far as the headline is out of view, and keeps the way it moved below the top, which a slow scroll leaves, keeping the very same state within a step and a way', () => {
+    assertProperty([state, top, velocity], (before, offset, velocity) => {
+      const { after, commands } = step(Msg.Scrolled({ offset, velocity }), before)
       const collapse = collapseAt(offset, before.own.layout.headline)
-      return Equal.equals(after.own, { ...before.own, collapse })
-        && (collapse !== before.own.collapse || after === before)
+      const moved = collapse === 0 || Math.abs(velocity) < 0.2
+        ? before.own.moved._tag
+        : velocity > 0
+        ? 'Down'
+        : 'Up'
+      return Equal.equals(after.own, { ...before.own, collapse, moved: { _tag: moved } })
+        && (collapse !== before.own.collapse || moved !== before.own.moved._tag || after === before)
         && commands.length === 0
     })
   })
@@ -380,7 +386,8 @@ describe('scrolling', () => {
     )
     assertProperty(
       [laidOut],
-      (from) => step(Msg.Scrolled({ offset: from.own.layout.headline - 0.5 }), from).after.own.collapse === 1,
+      (from) =>
+        step(Msg.Scrolled({ offset: from.own.layout.headline - 0.5, velocity: 0 }), from).after.own.collapse === 1,
     )
   })
 
@@ -425,25 +432,44 @@ describe('scrolling', () => {
 
   // Seen on the emulator and on a phone: a drag that Android cancels sends no release and no momentum. The scroll view
   // still holds the drag, and sends its release and its momentum's end when the next touch, a tap, is lifted.
-  test('a drag that Android cancels leaves the rows taking presses and the add button extended', () => {
+  test('a drag that Android cancels leaves the rows taking presses', () => {
     assertProperty([state], (from) => {
       const after = (messages: ReadonlyArray<Message>) => applyAll(program.update, messages, from).state
       const cancelled = [Msg.ScrollStarted(), Msg.TouchEnded({ canceled: true })]
-      const rests = (s: Whole) => !productsOf(s).isScrolling && makeModel(s).fab._tag === 'Extended'
+      const rests = (s: Whole) => !productsOf(s).isScrolling
       return rests(after(cancelled))
         && rests(after([...cancelled, Msg.ScrollReleased(), Msg.TouchEnded({ canceled: false }), Msg.ScrollEnded()]))
     })
   })
 
   // Seen on a phone: a drag that begins as a fling stops gets the fling's end after its own start.
-  test('a drag that begins before the previous momentum has ended keeps the icon until its own momentum ends', () => {
+  test('a drag that begins before the previous momentum has ended keeps the rows from presses until its own momentum ends', () => {
     assertProperty([changed((own) => ({ ...own, scroll: { _tag: 'Coasting' } }))], (from) => {
+      const isScrollingAfter = (messages: ReadonlyArray<Message>) =>
+        productsOf(applyAll(program.update, messages, from).state).isScrolling
+      const drag = [Msg.ScrollStarted(), Msg.ScrollEnded()]
+      return isScrollingAfter(drag)
+        && isScrollingAfter([...drag, Msg.ScrollReleased()])
+        && !isScrollingAfter([...drag, Msg.ScrollReleased(), Msg.ScrollEnded()])
+    })
+  })
+
+  // Material's extended FAB: an icon when scrolling down, extended again when scrolling up. The list's end of
+  // momentum is React Native's late guess, and the button does not wait for it.
+  test('the add button is an icon after a scroll down, and extended by a scroll up while the list still moves', () => {
+    const laidOut = fc.integer({ min: 20, max: 400 }).chain((headline) =>
+      changed((own) => ({ ...own, layout: { ...own.layout, headline } }))
+    )
+    // Far enough down to collapse the bar a step.
+    assertProperty([laidOut, fc.nat({ max: 10_000 })], (from, past) => {
+      const offset = from.own.layout.headline / 20 + past
       const fabAfter = (messages: ReadonlyArray<Message>) =>
         makeModel(applyAll(program.update, messages, from).state).fab._tag
-      const drag = [Msg.ScrollStarted(), Msg.ScrollEnded()]
-      return fabAfter(drag) === 'Icon'
-        && fabAfter([...drag, Msg.ScrollReleased()]) === 'Icon'
-        && fabAfter([...drag, Msg.ScrollReleased(), Msg.ScrollEnded()]) === 'Extended'
+      const down = [Msg.ScrollStarted(), Msg.Scrolled({ offset, velocity: 2 }), Msg.ScrollReleased()]
+      return fabAfter(down) === 'Icon'
+        && fabAfter([...down, Msg.ScrollEnded()]) === 'Icon'
+        && fabAfter([...down, Msg.Scrolled({ offset, velocity: -2 })]) === 'Extended'
+        && fabAfter([...down, Msg.Scrolled({ offset: 0, velocity: 2 })]) === 'Extended'
     })
   })
 
@@ -476,10 +502,10 @@ describe('scrolling', () => {
       })
     })
 
-    test('draws the add button as its icon alone from the drag to the end of its momentum', () => {
+    test('draws the add button as its icon alone after a move down, but at the list\'s top', () => {
       assertProperty(
         [state],
-        (s) => makeModel(s).fab._tag === (s.own.scroll._tag === 'Resting' ? 'Extended' : 'Icon'),
+        (s) => makeModel(s).fab._tag === (s.own.collapse > 0 && s.own.moved._tag === 'Down' ? 'Icon' : 'Extended'),
       )
     })
   })
@@ -523,6 +549,7 @@ test('starts its child as the child starts, with its commands', () => {
     collapse: 0,
     generation: 0,
     scroll: { _tag: 'Resting' },
+    moved: { _tag: 'Up' },
   })
   expect(Opt.map(program.init.state.children.Products, ({ state }) => state)).toEqual(
     Opt.some(Products.program.init.state),

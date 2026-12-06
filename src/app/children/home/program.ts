@@ -26,6 +26,13 @@ const dragging: Scroll = { _tag: 'Dragging' }
 
 const coasting: Scroll = { _tag: 'Coasting' }
 
+/** The way the list last moved below its top: up at first. The message `Scrolled`. */
+export type Way = Data.TaggedEnum<{ Up: object; Down: object }>
+
+const up: Way = { _tag: 'Up' }
+
+const down: Way = { _tag: 'Down' }
+
 export type State = Readonly<{
   isMenuOpen: boolean
   layout: Layout
@@ -37,6 +44,7 @@ export type State = Readonly<{
   /** Counts the times the list was drawn anew, at its top. */
   generation: number
   scroll: Scroll
+  moved: Way
 }>
 
 /** The page's own messages: its child's are made by `withChildren`. */
@@ -50,8 +58,12 @@ type Own = Data.TaggedEnum<{
   ScrollStarted: object
   /** The finger leaves the list. */
   ScrollReleased: object
-  /** How far the list has scrolled, in pixels from its top. */
-  Scrolled: { offset: number }
+  /**
+   * How far the list has scrolled, in dp from its top, and its speed in dp a millisecond, positive down the list.
+   * The first event of a scroll view may give the wrong sign: React Native's difference overflows (`docs/motion.md`,
+   * "Home's top app bar and its FAB").
+   */
+  Scrolled: { offset: number; velocity: number }
   /** The end of a momentum, which follows every release, even one without a fling. */
   ScrollEnded: object
   /** A touch on the list is over: lifted, or taken away by Android (`canceled`), as when the app leaves under it. */
@@ -93,7 +105,7 @@ export type Model = Readonly<{
    * Free until the headline is laid out.
    */
   snap: Data.TaggedEnum<{ Free: object; Snapping: { offsets: ReadonlyArray<number> } }>
-  /** The add button is the icon alone while the user scrolls. */
+  /** The add button is the icon alone after a move down the list, but at its top. */
   fab: Data.TaggedEnum<{ Extended: object; Icon: object }>
   // What the list reports, whatever the state: a report the model withheld would be lost by a view not yet drawn
   // again.
@@ -108,6 +120,11 @@ export type Model = Readonly<{
   contentSized: Readonly<{ _tag: 'ContentSized' }>
   products: Products.Model
 }>
+
+// In dp a millisecond, as React Native gives a scroll's speed. A finger held on the list trembles a few pixels each way,
+// a frame apart: slower than this, a scroll tells no way, and the add button does not flicker under it
+// (`docs/motion.md`, "Home's top app bar and its FAB", decision 7).
+const leastSpeed = 0.2
 
 // Each step draws a frame: twenty are a fade, and leave the frames between them to the scroll.
 const steps = 20
@@ -166,6 +183,7 @@ export const program = withChildren({
       collapse: 0,
       generation: 0,
       scroll: resting,
+      moved: up,
     },
   },
   onEvent: {
@@ -199,10 +217,14 @@ export const program = withChildren({
       ScrollReleased: () => ({
         state: state.scroll._tag === 'Dragging' ? { ...state, scroll: coasting } : state,
       }),
-      // As far as the bar's collapse tells it apart.
-      Scrolled: ({ offset }) => {
+      // As far as the bar's collapse and the way tell it apart. A slow scroll tells no way, and nor does one at the
+      // list's top, where the button is extended whatever the way: the bounce back from past the top draws nothing.
+      Scrolled: ({ offset, velocity }) => {
         const collapse = collapseAt(offset, state.layout)
-        return { state: collapse === state.collapse ? state : { ...state, collapse } }
+        const moved = collapse === 0 || Math.abs(velocity) < leastSpeed ? state.moved : velocity > 0 ? down : up
+        return {
+          state: collapse === state.collapse && moved._tag === state.moved._tag ? state : { ...state, collapse, moved },
+        }
       },
       // Only a momentum ends. An end during a drag is the previous release's, which React Native may send once the
       // next drag has begun (`docs/motion.md`, "Home's top app bar and its FAB").
@@ -226,7 +248,7 @@ export const program = withChildren({
     collapse: state.collapse,
     listKey: state.generation,
     snap: state.layout.headline > 0 ? { _tag: 'Snapping', offsets: snapOffsets(state.layout) } : { _tag: 'Free' },
-    fab: state.scroll._tag === 'Resting' ? { _tag: 'Extended' } : { _tag: 'Icon' },
+    fab: state.collapse > 0 && state.moved._tag === 'Down' ? { _tag: 'Icon' } : { _tag: 'Extended' },
     scrollStarted: Own.ScrollStarted(),
     scrollReleased: Own.ScrollReleased(),
     scrollEnded: Own.ScrollEnded(),

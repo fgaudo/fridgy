@@ -96,8 +96,8 @@ const fabGrowing = LinearTransition.duration(duration.medium4).easing(easing.emp
 const fabShrinking = LinearTransition.duration(duration.short4).easing(easing.emphasizedAccelerate)
 
 /**
- * Material's extended FAB: an icon and its action. While the list scrolls it is the icon alone, to leave the products
- * in view.
+ * Material's extended FAB: an icon and its action. After a move down the list it is the icon alone, to leave the
+ * products in view.
  */
 const addButton = (model: Model, { on }: Handlers<Message>) => (
   <Animated.View layout={model.fab._tag === 'Icon' ? fabShrinking : fabGrowing} style={styles.fab}>
@@ -231,7 +231,12 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
             snapToEnd={false}
             onLayout={(event) => dispatch({ ...model.listLaidOut, height: event.nativeEvent.layout.height })}
             onContentSizeChange={(_width, height) => dispatch({ ...model.contentSized, height })}
-            onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
+            onScroll={(event) =>
+              dispatch({
+                ...model.scrolled,
+                offset: event.nativeEvent.contentOffset.y,
+                velocity: event.nativeEvent.velocity?.y ?? 0,
+              })}
             onScrollBeginDrag={on(model.scrollStarted)}
             onScrollEndDrag={on(model.scrollReleased)}
             onMomentumScrollEnd={on(model.scrollEnded)}

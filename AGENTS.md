@@ -211,6 +211,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
   (API 37 and API 29) and on a Galaxy S21.
+- Home's add button takes a scroll slower than 0.2 dp a millisecond for a finger held still, and does not turn under
+  it: tried with a trembling finger injected through `uinput`, never with a real one (`docs/motion.md`, "Home's top
+  app bar and its FAB", decision 7).
 - A backup's restore of op-sqlite's database has not been tried (the `android-release` skill, "The emulator").
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after

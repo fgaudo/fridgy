@@ -9,59 +9,15 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### Home's add button follows the scroll's direction
-
-**Model and effort.** Opus 5.5, `medium`: a change of Home's state, with a rule to try on the phone.
-
-**Depends on** no other step.
-
-**Why.** The add button is an icon from a drag's start to the end of its momentum (`docs/motion.md`, "Home's top
-app bar and its FAB", decision 7). Android's `ScrollView` tells no end of a fling, so React Native guesses it: after
-the release it looks every 20 ms, and sends `onMomentumScrollEnd` after three looks with no scroll
-(`handlePostTouchScrolling`, `ReactScrollView.kt`, React Native 0.88.1). That is 75 to 130 ms after the last
-scroll, by the screen's rate. The label then waits `short2` before it fades in. So the button stays an icon for
-about 200 ms after the list has stopped: the owner's report of 6 December 2026. The times are read in the source,
-not measured. That scroll view has no sooner word of the end.
-
-Material does not ask for one. Its guidelines (m3.material.io, "Extended FAB", "Behavior", read on 6 December 2026)
-say that the extended FAB can become a FAB when scrolling down, and an extended FAB again when scrolling up. They
-say nothing of a list at rest. Every scroll event tells the direction, with no wait, and an event lost is mended by
-the next.
-
-**How.**
-
-- The state holds the way the list last moved, up at first. The button is extended at the list's top (a `collapse`
-  of 0) or after a move up, and an icon after a move down. So a list drawn anew at its top, or pulled back to it
-  with no scroll event, shows it extended.
-- `Scrolled` carries the way with the offset. The view fills it from the event's `velocity.y`. React Native makes
-  it at each change of the scroll, the change of the offset over the time since the last one, positive down the
-  list (`OnScrollDispatchHelper.kt`, `ScrollEvent.kt`, 0.88.1), and FlashList hands the event on as it is
-  (`RecyclerView.js`, 2.3.3). To check on the phone. A scroll view's first event has the wrong sign: its last offset
-  is `Int.MIN_VALUE` then, and the difference overflows. The next event is right. A velocity of 0 changes nothing.
-- The state changes only when the way does, or the collapse. Any other scroll event keeps the very same state and
-  draws no frame, as today. The offset is not kept in the state to tell the way: every event would be a new state,
-  and a draw of Home, 2 to 8 ms (`docs/motion.md`, "The rows in a list").
-- The button no longer reads the scroll's three states. They stay, with their messages, for the rows: the next
-  step removes them.
-- No least distance at first. Try a finger held still on the list, a slow drag, and the snap back to the top after
-  a release short of half the headline. If the button flickers, a least speed comes before a least distance: it
-  needs no state.
-- The label's and the width's choreography stay as they are.
-
-**Done when**, on the phone: the button is an icon on a list scrolled down and at rest; a scroll up extends it
-while the list still moves; it is extended at the list's top; a fling down and one back up draw Home only where the
-bar or the button changes, counted as "A draw of Home" counted them. The program's tests say the rule, and decision
-7 says it with the facts above, checked.
-
 ### Home's rows take no press only while a finger holds the list
 
 **Model and effort.** Opus 5.5, `high`: the rows' presses rest on facts of Gesture Handler not yet seen alone.
 
-**Depends on** the step above: until it is done the add button reads the scroll's three states.
+**Depends on** no other step. The add button no longer reads the scroll's three states: only the rows do.
 
 **Why.** A row takes no press from a drag's start to the end of its momentum (`docs/motion.md`, "Home's rows",
 decision 5), so that a second finger's tap opens no row while another drags the list. The end is React Native's
-guess, 75 to 130 ms after the last scroll (the step above tells how), and Home then draws its rows again to offer
+guess, 75 to 130 ms after the last scroll (decision 7 of "Home's top app bar and its FAB" tells how), and Home then draws its rows again to offer
 their taps. A tap on a row in that time is lost: the owner's report of 6 December 2026. The same guess gave two
 bugs before: an end that came after the next drag's start, and a cancelled drag with no end (decision 7).
 
@@ -100,8 +56,8 @@ If 1 or 3 does not hold, stop, and write what was seen on this step. Then:
   nor their long press while it is held, and `update` rejects one sent just before, as now.
 - The preload and the view's test support know `onFinalize` (`libs/testing/preload.test_support.ts`,
   `libs/tea-react/view.test_support.ts`): they learn `onActivate`.
-- `docs/motion.md`, decisions 5 and 7, and the `views` and `android-release` skills where they speak of the
-  momentum.
+- `docs/motion.md`, decisions 5 and 7, and the `views`, `add-program` and `android-release` skills where they
+  speak of the momentum. Decision 7 keeps the FAB's rule, which reads only the way and the collapse.
 
 **Done when**, on the emulator and on the S21, with injected gestures: a tap on a list that has just stopped opens
 the row, with the measured times written; a tap on a coasting list opens none; a second finger's tap during a drag

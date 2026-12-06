@@ -871,7 +871,7 @@ describe('Subscriptions', () => {
         onHome(({ headlineLaidOut }) => Opt.some({ ...headlineLaidOut, height: 100 })),
         onHome(({ listLaidOut }) => Opt.some({ ...listLaidOut, height: 500 })),
         onHome(({ contentSized }) => Opt.some({ ...contentSized, height: 2000 })),
-        onHome(({ scrolled }) => Opt.some({ ...scrolled, offset: 100 })),
+        onHome(({ scrolled }) => Opt.some({ ...scrolled, offset: 100, velocity: 2 })),
       ])
       const before = yield* user.model
       const keys = listenedIn(yield* user.state)
