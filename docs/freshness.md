@@ -13,7 +13,8 @@ its start:
   when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that never
   expires has no date;
 - **at the row's end, the time left**: a sign, below, `labelSmall`, centered on the row as the disc is. While the
-  product is due it is in a pill of the days left; once it is far, or getting old, it is plain, in `onSurfaceVariant`.
+  product is due it is in a pill of the urgency's color; once it is far, or getting old, in a pill of the disc's
+  color.
 
 With a large font the date wraps under itself, and the row grows, its disc and its sign centered on it. A
 selected row draws its texts in `onSecondaryContainer` and its disc as a check; its pill stays as it is.
@@ -31,8 +32,8 @@ calendar's counts of `docs/dates.md`, which change at midnight only.
 | `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | `expired`, under `onExpired` |
 | `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `expiringNowContainer`       |
 | `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`      |
-| `GettingOld`               | `GettingOld`                        | more, see below  | plain, `onSurfaceVariant`    |
-| `Fresh`                    | `Fresh`                             | more             | plain, `onSurfaceVariant`    |
+| `GettingOld`               | `GettingOld`                        | more, see below  | `surfaceContainerHighest`    |
+| `Fresh`                    | `Fresh`                             | more             | `surfaceContainerHighest`    |
 | none: no expiration date   | `Everlasting`                       | none             | none                         |
 
 The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from today, the product's
@@ -43,14 +44,16 @@ A product kept long is getting old: more than `SOON_DAYS` days left, and no more
 `GETTING_OLD_SHARE`, a quarter, of the days from its creation's day to its expiration day. Dried beans kept for a year
 are getting old four weeks before their day; a yogurt kept for two weeks never is, the calendar marks it; a can kept
 for two years is, four weeks before its day, and not six months before. The days are whole, counted in the device's
-zone as the others: a product turns old at midnight, and a row never changes group while it is watched. Its sign is
-plain, with no pill: its place in the list and its group's header say why it is high ("The order", below). Amber is the
+zone as the others: a product turns old at midnight, and a row never changes group while it is watched. Its pill is
+the generic one: its place in the list and its group's header say why it is high ("The order", below). Amber is the
 calendar's alone, so that it keeps one meaning.
 
 The urgency is the loudest thing in the row, so it is an area of saturated color, which the eye finds before it
-reads: a pill, as Material's badges and chips are. A product far from its day asks nothing, so it has no pill, and
-the colors stay on the rows that need them. The pill wraps the text that says the same thing, so the color and the
-words cannot disagree. The plain sign keeps the pill's padding, so that every sign ends at the same edge.
+reads: a pill, as Material's badges and chips are. A product far from its day asks nothing, so its pill is the
+disc's own color, `surfaceContainerHighest` under `onSurfaceVariant` (4.94:1 in the light scheme, 6.59:1 in the
+dark one), and the saturated colors stay on the rows that need them. Every sign is then the same shape, at the same
+edge, as the owner asked on 6 December 2026. The pill wraps the text that says the same thing, so the color and the
+words cannot disagree.
 
 The pill's colors are Material's custom colors, made in `scripts/palette.ts`: `expiringSoon` from an amber,
 `expiringNow` and `expired` from the error's red. A role of the theme would carry freshness wherever it is drawn:
@@ -84,27 +87,27 @@ The owner opens the app and reads the top of the list, rarely all of it: the ref
 above the FAB. What needs attention is there, in groups, each in the order of the days, then the products with no
 expiration:
 
-1. **what is due**, under no header: expired, today and tomorrow, and 2 to `SOON_DAYS` days. Its pills band it;
-2. **"Getting old"**, under its header: the products getting old, above;
-3. **"Later"**, under its header: the rest, and stored data that is not a product.
+1. **"Due"**: expired, today and tomorrow, and 2 to `SOON_DAYS` days;
+2. **"Getting old"**: the products getting old, above;
+3. **"Fresh"**: the rest, and stored data that is not a product. "Later" read oddly to the owner, the more so after
+   a count.
 
 The storage gives the products in the order of their days (`ORDER BY` in `src/infrastructure/storage/products.ts`),
 and Home's `Products` puts them in their groups (`list.ts`): a group depends on the time, which the storage does not
 know. There is no status before the clock's first tick, so the list is shown only once it has one, and never
-reorders under the eye as the app opens. A header costs half a row, so the pills' colors have none of their own.
+reorders under the eye as the app opens.
 
-A header is Material's list subheader (`src/material/list-subheader.tsx`): `titleSmall` in `primary`, 16dp from the
-edge, 48dp tall at least, heard by TalkBack as a heading, and not selectable. It is shown only while its group has a
-row, and arrives and leaves with it as a row does (`docs/motion.md`, "Home's rows").
+Each group has its header, Material's list subheader (`src/material/list-subheader.tsx`), with how many products
+the group lists before its name: "3 Due", "5 Getting old", "30 Fresh". It is `titleSmall` in `primary`, 16dp from
+the edge, 48dp tall at least, heard by TalkBack as a heading, and not selectable. It is shown only while its group has
+a row, and arrives and leaves with it as a row does (`docs/motion.md`, "Home's rows"); leaving, it still counts the
+rows that leave with it. The top app bar's subtitle counts every product, "38 items", and the headers what each
+group holds.
 
-The top app bar's subtitle counts what needs attention, "6 due · 2 getting old", either alone when the other is none,
-and "12 items" when nothing does. The small bar keeps it in sight as the list scrolls, when the rows that need
-attention fill the first screen.
-
-Seen on the emulator (API 37, the reference screen) on 6 December 2026, with `bun run fill-storage`: the groups,
-their headers and the subtitle in both schemes and at 200% font, where the subtitle stays on one line; TalkBack 17
-hearing "Getting old. Heading", then the group's first row; a header closing with its group's last row deleted, and
-opening with it put back.
+Seen on the emulator (API 37, the reference screen) on 6 December 2026, with `bun run fill-storage`, before the
+first group had a header and the headers their counts: the groups and their headers in both schemes and at 200% font;
+TalkBack 17 hearing "Getting old. Heading", then the group's first row; a header closing with its group's last row
+deleted, and opening with it put back.
 
 ## The ring: the time in the fridge
 
@@ -127,8 +130,10 @@ It is drawn as Material's determinate circular progress indicator around the dis
   the products most due, whose arc is the shortest;
 - it is 3dp wide, 2dp off the 40dp disc, so the avatar's slot is 50dp in every row, ring or not, and the texts of
   the rows stay aligned. The row stays 72dp;
-- there is none on an expired product (its time is over, its pill says it), on one that never expires, and on a
-  selected row, whose disc turns into a check.
+- on an expired product it is whole, in `expired`, the red of its pill (6.30:1 on the surface in the light scheme,
+  3.60:1 in the dark one): its time is over, and the owner asked for the red on 6 December 2026. A product just added has a ring
+  almost whole too: the color tells them apart;
+- there is none on one that never expires, and on a selected row, whose disc turns into a check.
 
 The arc moves when the program reads the clock again, every 30 seconds, not on every frame.
 

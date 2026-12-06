@@ -77,15 +77,12 @@ export type Presence = 'Arriving' | 'Listed' | 'Leaving'
 export type Settling = 'Still' | 'Opening' | 'Closing'
 
 /**
- * The groups of the list, in their order, each in the storage's order, by date: what is due, under no header, what is
- * getting old, and the rest, `Later` (`docs/freshness.md`, "The order").
+ * The groups of the list, in their order, each in the storage's order, by date: what is due, what is getting old, and
+ * the rest (`docs/freshness.md`, "The order").
  */
-export type Group = 'Due' | 'GettingOld' | 'Later'
+export type Group = 'Due' | 'GettingOld' | 'Fresh'
 
-/** A group drawn under its header. */
-export type Heading = Exclude<Group, 'Due'>
-
-const GROUPS: ReadonlyArray<Group> = ['Due', 'GettingOld', 'Later']
+const GROUPS: ReadonlyArray<Group> = ['Due', 'GettingOld', 'Fresh']
 
 export type ProductModel = Data.TaggedEnum<{
   Invalid: Readonly<
@@ -103,21 +100,15 @@ export type ProductModel = Data.TaggedEnum<{
   >
 }>
 
-/** A group's header: it arrives with the group's first row, and leaves with its last. */
-export type HeaderModel = Readonly<{ _tag: 'Header'; heading: Heading; presence: Presence }>
+/**
+ * A group's header, with how many products it lists: it arrives with the group's first row, and leaves with its last,
+ * still counting the rows that leave with it.
+ */
+export type HeaderModel = Readonly<
+  { _tag: 'Header'; group: Group; count: PositiveInteger.PositiveInteger; presence: Presence }
+>
 
 export type RowModel = ProductModel | HeaderModel
-
-/** What the top app bar says of the list. */
-export type Summary = Data.TaggedEnum<{
-  /** Nothing listed needs attention: how many products are listed. */
-  Total: Readonly<{ total: PositiveInteger.PositiveInteger }>
-  /** How many products listed are due, and how many are getting old: one of them at least. */
-  Attention: Readonly<{
-    maybeDue: Opt.Option<PositiveInteger.PositiveInteger>
-    maybeGettingOld: Opt.Option<PositiveInteger.PositiveInteger>
-  }>
-}>
 
 export type ListModel = Data.TaggedEnum<{
   /** Until the list is known, and the time with it when a product expires. */
@@ -126,7 +117,7 @@ export type ListModel = Data.TaggedEnum<{
   Empty: object
   Available: Readonly<{
     deletion: Selection.Deletion
-    summary: Summary
+    total: PositiveInteger.PositiveInteger
     /** The shorter motion, closing, wins when rows arrive and leave at once. */
     settling: Settling
     /** How long a row is held before it is selected: `None` until the system has told it, a moment after Home shows. */
@@ -168,7 +159,7 @@ const itemOf = (entry: Entry): Item =>
 // Stored data that is not a product needs no attention of its freshness.
 const groupOf = (entry: Entry): Group => {
   if (entry._tag === 'Invalid') {
-    return 'Later'
+    return 'Fresh'
   }
   switch (entry.status._tag) {
     case 'Stale':
@@ -181,7 +172,7 @@ const groupOf = (entry: Entry): Group => {
       return 'GettingOld'
     case 'Fresh':
     case 'Everlasting':
-      return 'Later'
+      return 'Fresh'
   }
 }
 
@@ -367,29 +358,19 @@ export const model = (state: State): ListModel => {
         status,
       }),
     })
-  const rows = Arr.flatMap(maybeSections.value, ({ group, rows }): ReadonlyArray<RowModel> => [
-    ...(group === 'Due' ? [] : [{ _tag: 'Header', heading: group, presence: headerPresence(rows) } as const]),
-    ...Arr.map(rows, productOf),
-  ])
+  const rows = Arr.flatMap(maybeSections.value, ({ group, rows }): ReadonlyArray<RowModel> => {
+    const listed = rows.filter((row) => row.presence !== 'Leaving').length
+    // A section has a row: a header with none listed leaves with the rows it counted.
+    const count = PositiveInteger.makeUnsafe(listed > 0 ? listed : rows.length)
+    return [{ _tag: 'Header', group, count, presence: headerPresence(rows) }, ...Arr.map(rows, productOf)]
+  })
   if (!Arr.isReadonlyArrayNonEmpty(rows)) {
     return { _tag: 'Initial' }
   }
-  const listedIn = (group: Group) =>
-    PositiveInteger.make(pipe(
-      Arr.findFirst(maybeSections.value, (section) => section.group === group),
-      Opt.match({
-        onNone: () => 0,
-        onSome: (section) => section.rows.filter((row) => row.presence !== 'Leaving').length,
-      }),
-    ))
-  const maybeDue = listedIn('Due')
-  const maybeGettingOld = listedIn('GettingOld')
   return {
     _tag: 'Available',
     deletion: Selection.deletionOf(state.selection),
-    summary: Opt.isNone(maybeDue) && Opt.isNone(maybeGettingOld)
-      ? { _tag: 'Total', total: PositiveInteger.makeUnsafe(items.length) }
-      : { _tag: 'Attention', maybeDue, maybeGettingOld },
+    total: PositiveInteger.makeUnsafe(items.length),
     settling: Arr.isReadonlyArrayNonEmpty(state.list.departures)
       ? 'Closing'
       : HashSet.size(state.list.arrivals) > 0

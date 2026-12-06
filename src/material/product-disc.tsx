@@ -46,16 +46,24 @@ export const productDisc = (disc: Disc) => {
   return <Box style={[styles.disc, { backgroundColor: fill }]}>{face(disc, text)}</Box>
 }
 
+/** What a product's ring shows. */
+export type Ring = Data.TaggedEnum<{
+  /** The share of its time in the fridge still ahead, 0 to 1. */
+  TimeLeft: Readonly<{ freshness: number }>
+  /** Its time is over: a whole ring, in the red of an expired product. */
+  Expired: object
+}>
+
 /**
  * Material's determinate circular progress indicator around the disc, in its own roles: the share of the product's time
- * in the fridge still ahead, from twelve o'clock, clockwise (`docs/freshness.md`). The track is `outlineVariant`, not
- * Material's `secondaryContainer`, which the disc's fill nearly matches.
+ * in the fridge still ahead, from twelve o'clock, clockwise, or whole once it has expired (`docs/freshness.md`). The
+ * track is `outlineVariant`, not Material's `secondaryContainer`, which the disc's fill nearly matches.
  */
-const ring = (freshness: number) => (
+const ring = (shown: Ring) => (
   <CircularProgress
     style={StyleSheet.absoluteFill}
-    progress={freshness}
-    indicatorColor={color.primary}
+    progress={shown._tag === 'TimeLeft' ? shown.freshness : 1}
+    indicatorColor={shown._tag === 'TimeLeft' ? color.primary : color.expired}
     trackColor={color.outlineVariant}
     thickness={RING_WIDTH}
   />
@@ -64,12 +72,12 @@ const ring = (freshness: number) => (
 /** The list item's avatar: the disc, in a slot that leaves room for a ring, so that every row's text aligns. */
 export const productAvatar = (disc: Disc) => <Box style={styles.slot}>{productDisc(disc)}</Box>
 
-/** The avatar of a product due, ringed by the share of its time in the fridge still ahead (`freshness`, 0 to 1). */
+/** The avatar of a product that expires, ringed by its time in the fridge. */
 export const ringedProductAvatar = (
-  { icon, freshness }: Readonly<{ icon: CategoryIcon; freshness: number }>,
+  { icon, ring: shown }: Readonly<{ icon: CategoryIcon; ring: Ring }>,
 ) => (
   <Box style={styles.slot}>
-    {ring(freshness)}
+    {ring(shown)}
     {productDisc({ _tag: 'Product', icon })}
   </Box>
 )

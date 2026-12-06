@@ -24,7 +24,7 @@ import { takesOrOff } from '#material/press.ts'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { color, duration, easing, motion, pressed, shape, type } from '#styles'
-import type { HeaderModel, Heading, ListModel, Presence, ProductModel, RowModel, Settling, Summary } from './list.ts'
+import type { Group, HeaderModel, ListModel, Presence, ProductModel, RowModel, Settling } from './list.ts'
 import type { Message, Model } from './program.ts'
 import type { ItemSelection, NoticeModel } from './selection.ts'
 import type { DateShown, ProductStatus, Span } from './status.ts'
@@ -35,7 +35,7 @@ type Tone = 'Plain' | 'Variant' | 'Error'
 /** A supporting text of the row, and its tone. */
 type Shown = Readonly<{ text: string; tone: Tone }>
 
-/** How soon a product is due: a pill of its color around the time left, but `Later`, plain. */
+/** How soon a product is due: the color of the pill around the time left, `Later` the generic one. */
 type Due = 'Expired' | 'Now' | 'Soon' | 'Later'
 
 /** The time left, and how soon that is. */
@@ -73,31 +73,31 @@ const tones: Readonly<Record<Tone, ColorValue>> = {
 // On the selected row's container, neither `error` nor `onSurfaceVariant` reaches 4.5:1 in the dark scheme.
 const tintOf = (selection: ItemSelection, tone: Tone) => selection.isSelected ? color.onSecondaryContainer : tones[tone]
 
-const pills: Readonly<Record<Exclude<Due, 'Later'>, Readonly<{ fill: ColorValue; text: ColorValue }>>> = {
+// `Later` is the disc's own color, which says nothing of the urgency.
+const pills: Readonly<Record<Due, Readonly<{ fill: ColorValue; text: ColorValue }>>> = {
   Expired: { fill: color.expired, text: color.onExpired },
   Now: { fill: color.expiringNowContainer, text: color.onExpiringNowContainer },
   Soon: { fill: color.expiringSoonContainer, text: color.onExpiringSoonContainer },
+  Later: { fill: color.surfaceContainerHighest, text: color.onSurfaceVariant },
 }
 
-/** The time left: in its pill, the same selected or not; plain once it is far, in the row's tint. */
-const signStyle = (selection: ItemSelection, due: Due) =>
-  due === 'Later'
-    ? { color: tintOf(selection, 'Variant') }
-    : { color: pills[due].text, backgroundColor: pills[due].fill }
+/** The time left, in its pill, the same selected or not. */
+const signStyle = (due: Due) => ({ color: pills[due].text, backgroundColor: pills[due].fill })
 
-/** The product's category on its disc, ringed by its time left while it has some. */
+/** The product's category on its disc, ringed by its time left, or in red once it has expired. */
 const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode => {
   switch (status._tag) {
     case 'Everlasting':
+      return productAvatar({ _tag: 'Product', icon })
     case 'Stale':
     case 'ExpiredYesterday':
-      return productAvatar({ _tag: 'Product', icon })
+      return ringedProductAvatar({ icon, ring: { _tag: 'Expired' } })
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
     case 'ExpiringSoon':
     case 'GettingOld':
     case 'Fresh':
-      return ringedProductAvatar({ icon, freshness: status.freshness })
+      return ringedProductAvatar({ icon, ring: { _tag: 'TimeLeft', freshness: status.freshness } })
   }
 }
 
@@ -166,7 +166,7 @@ const signOf = (status: ProductStatus): Opt.Option<Sign> => {
       return Opt.some({ text: '1d', due: 'Now' })
     case 'ExpiringSoon':
       return Opt.some({ text: spanSign(status.left), due: 'Soon' })
-    // Its group's header says why it is high: its sign asks nothing more (`docs/freshness.md`, "The order").
+    // Its group's header says why it is high: its pill asks nothing more (`docs/freshness.md`, "The order").
     case 'GettingOld':
     case 'Fresh':
       return Opt.some({ text: spanSign(status.left), due: 'Later' })
@@ -338,17 +338,17 @@ const item = (
         </Box>
         {Opt.match(maybeSign, {
           onNone: () => null,
-          onSome: ({ text, due }) => <Text style={[styles.sign, signStyle(selection, due)]}>{text}</Text>,
+          onSome: ({ text, due }) => <Text style={[styles.sign, signStyle(due)]}>{text}</Text>,
         })}
       </Touchable>,
     ],
   )
 
-const headings: Readonly<Record<Heading, string>> = { GettingOld: 'Getting old', Later: 'Later' }
+const headings: Readonly<Record<Group, string>> = { Due: 'Due', GettingOld: 'Getting old', Fresh: 'Fresh' }
 
-/** A group's header, Material's list subheader, arriving and leaving as a row does. */
-const header = ({ heading, presence }: HeaderModel, settling: Settling) =>
-  frame(`header-${heading}`, presence, settling, listSubheader(headings[heading]))
+/** A group's header, Material's list subheader with its count, arriving and leaving as a row does. */
+const header = ({ group, count, presence }: HeaderModel, settling: Settling) =>
+  frame(`header-${group}`, presence, settling, listSubheader(`${count} ${headings[group]}`))
 
 const headlineOf = (maybeName: Opt.Option<string>) => Opt.getOrElse(maybeName, () => 'Unnamed product')
 
@@ -476,21 +476,12 @@ const fadingEmptyState = (key: string, kind: Kind, icon: string, title: string, 
   </Animated.View>
 )
 
-const subtitleOf = (summary: Summary) => {
-  switch (summary._tag) {
-    case 'Total':
-      return summary.total === 1 ? '1 item' : `${summary.total} items`
-    case 'Attention':
-      return [
-        ...Opt.toArray(Opt.map(summary.maybeDue, (count) => `${count} due`)),
-        ...Opt.toArray(Opt.map(summary.maybeGettingOld, (count) => `${count} getting old`)),
-      ].join(' · ')
-  }
-}
+const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
+  list.total === 1 ? '1 item' : `${list.total} items`
 
 /** The top app bar's subtitle, in the bar so that it stays in view while the list scrolls. Nothing without a list. */
 export const subtitle = (model: Model): string | undefined =>
-  model.list._tag === 'Available' ? subtitleOf(model.list.summary) : undefined
+  model.list._tag === 'Available' ? subtitleOf(model.list) : undefined
 
 const missing = (list: ListModel) => {
   switch (list._tag) {
@@ -521,7 +512,7 @@ type Rows = Readonly<{
   renderItem: ListRenderItem<RowModel>
 }>
 
-const keyOf = (row: RowModel) => row._tag === 'Header' ? `header-${row.heading}` : `${row.id}`
+const keyOf = (row: RowModel) => row._tag === 'Header' ? `header-${row.group}` : `${row.id}`
 
 // FlashList recycles a cell for a row of the same kind, and estimates their heights apart.
 const kindOf = (row: RowModel) => row._tag === 'Header' ? 'header' : 'product'

@@ -591,13 +591,13 @@ describe('Products model', () => {
 
   const shown = fc.oneof(loaded.filter((s) => !hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow)), grouped)
 
-  const RANKS: Readonly<Record<Group, number>> = { Due: 0, GettingOld: 1, Later: 2 }
+  const RANKS: Readonly<Record<Group, number>> = { Due: 0, GettingOld: 1, Fresh: 2 }
 
-  /** The group of an item, by the domain's status at the state's time: an item that is not a product is `Later`. */
+  /** The group of an item, by the domain's status at the state's time: an item that is not a product is `Fresh`. */
   const groupOf = (s: Whole) => (item: Item): Group => {
-    if (item._tag === 'Invalid') return 'Later'
+    if (item._tag === 'Invalid') return 'Fresh'
     return Opt.match(Domain.maybeExpiration(item.product), {
-      onNone: () => 'Later',
+      onNone: () => 'Fresh',
       onSome: (expiration) => {
         // A product that expires is shown only at a known time.
         switch (Domain.expirationStatus(Opt.getOrThrow(s.own.maybeNow))(expiration)._tag) {
@@ -608,7 +608,7 @@ describe('Products model', () => {
           case 'GettingOld':
             return 'GettingOld'
           case 'Fresh':
-            return 'Later'
+            return 'Fresh'
         }
       },
     })
@@ -651,7 +651,7 @@ describe('Products model', () => {
     })
   })
 
-  test('the groups follow each other, what is due first, getting old next, the rest last; a header is over each group but the first, and only over a group with rows', () => {
+  test('the groups follow each other, what is due first, getting old next, the fresh last; a header is over each group, and only over a group with rows', () => {
     assertProperty([shown], (s) => {
       const all = allRows(s)
       const ranks = rows(s).map((row) => RANKS[groupOfRow(s)(row)])
@@ -664,12 +664,8 @@ describe('Products model', () => {
         return isFirst ? [{ group, previous }] : []
       })
       return ranks.every((rank, index) => index === 0 || (ranks[index - 1] ?? rank) <= rank)
-        && headed.every(({ group, previous }) =>
-          group === 'Due'
-            ? previous === undefined
-            : previous?._tag === 'Header' && previous.heading === group
-        )
-        && all.filter((row) => row._tag === 'Header').length === headed.filter(({ group }) => group !== 'Due').length
+        && headed.every(({ previous, group }) => previous?._tag === 'Header' && previous.group === group)
+        && all.filter((row) => row._tag === 'Header').length === headed.length
     })
   })
 
@@ -677,7 +673,7 @@ describe('Products model', () => {
     assertProperty([shown], (s) =>
       allRows(s).every((row) => {
         if (row._tag !== 'Header') return true
-        const presences = rows(s).filter((product) => groupOfRow(s)(product) === row.heading).map(({ presence }) =>
+        const presences = rows(s).filter((product) => groupOfRow(s)(product) === row.group).map(({ presence }) =>
           presence
         )
         const expected = presences.every((presence) => presence === 'Arriving')
@@ -689,18 +685,21 @@ describe('Products model', () => {
       }))
   })
 
-  test('the top app bar counts the products listed that are due and that are getting old, or all of them when none is', () => {
+  // A header that leaves with its group's last rows still says how many it had.
+  test('a header counts the products its group lists, or those leaving with it', () => {
+    assertProperty([shown], (s) =>
+      allRows(s).every((row) => {
+        if (row._tag !== 'Header') return true
+        const products = rows(s).filter((product) => groupOfRow(s)(product) === row.group)
+        const listed = products.filter((product) => !isLeaving(product)).length
+        return row.count === (listed > 0 ? listed : products.length)
+      }))
+  })
+
+  test('the top app bar counts the products listed', () => {
     assertProperty([shown], (s) => {
       const { list } = program.makeModel(s)
-      const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
-      const countOf = (group: Group) => items.filter((item) => groupOf(s)(item) === group).length
-      const [due, old] = [countOf('Due'), countOf('GettingOld')]
-      return list._tag !== 'Available' || Equal.equals(
-        list.summary,
-        due === 0 && old === 0
-          ? { _tag: 'Total', total: items.length }
-          : { _tag: 'Attention', maybeDue: PositiveInteger.make(due), maybeGettingOld: PositiveInteger.make(old) },
-      )
+      return list._tag !== 'Available' || list.total === (s.own.list._tag === 'Loaded' ? s.own.list.items.length : 0)
     })
   })
 
@@ -737,7 +736,7 @@ describe('Products model', () => {
     const salt = stored(4, 400, Opt.none())
     const changed = (products: ReadonlyArray<StoredProduct>) => Msg.ListChanged({ result: Result.succeed(products) })
     const presences = (s: Whole) =>
-      allRows(s).map((row) => `${row._tag === 'Header' ? row.heading : row.id}:${row.presence}`)
+      allRows(s).map((row) => `${row._tag === 'Header' ? `${row.count} ${row.group}` : row.id}:${row.presence}`)
     const loaded =
       step(Msg.TimeChanged({ now }), step(changed([yogurt, beans, cheese, salt]), program.init.state).after)
         .after
@@ -745,34 +744,38 @@ describe('Products model', () => {
     const restored = step(changed([yogurt, beans, cheese, salt]), deleted).after
     const freshDeleted = step(changed([yogurt, beans, salt]), loaded).after
     expect(presences(loaded)).toEqual([
+      '1 Due:Listed',
       '1:Listed',
-      'GettingOld:Listed',
+      '1 GettingOld:Listed',
       '2:Listed',
-      'Later:Listed',
+      '2 Fresh:Listed',
       '3:Listed',
       '4:Listed',
     ])
     expect(presences(deleted)).toEqual([
+      '1 Due:Listed',
       '1:Listed',
-      'GettingOld:Leaving',
+      '1 GettingOld:Leaving',
       '2:Leaving',
-      'Later:Listed',
+      '2 Fresh:Listed',
       '3:Listed',
       '4:Listed',
     ])
     expect(presences(restored)).toEqual([
+      '1 Due:Listed',
       '1:Listed',
-      'GettingOld:Arriving',
+      '1 GettingOld:Arriving',
       '2:Arriving',
-      'Later:Listed',
+      '2 Fresh:Listed',
       '3:Listed',
       '4:Listed',
     ])
     expect(presences(freshDeleted)).toEqual([
+      '1 Due:Listed',
       '1:Listed',
-      'GettingOld:Listed',
+      '1 GettingOld:Listed',
       '2:Listed',
-      'Later:Listed',
+      '1 Fresh:Listed',
       '3:Leaving',
       '4:Listed',
     ])
