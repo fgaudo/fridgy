@@ -87,7 +87,7 @@ describe('Home update', () => {
       const isShown = (state: Whole, id: ProductId) => {
         const list = listOf(state)
         return list._tag === 'Available'
-          && list.products.some((row) => row.id === id && row.presence !== 'Leaving')
+          && list.rows.some((row) => row._tag !== 'Header' && row.id === id && row.presence !== 'Leaving')
       }
       const isSelecting = (state: Whole) => {
         const list = listOf(state)

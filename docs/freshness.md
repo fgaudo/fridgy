@@ -13,7 +13,7 @@ its start:
   when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that never
   expires has no date;
 - **at the row's end, the time left**: a sign, below, `labelSmall`, centered on the row as the disc is. While the
-  product is due it is in a pill of the days left; once it is far it is plain, in `onSurfaceVariant`.
+  product is due it is in a pill of the days left; once it is far, or getting old, it is plain, in `onSurfaceVariant`.
 
 With a large font the date wraps under itself, and the row grows, its disc and its sign centered on it. A
 selected row draws its texts in `onSecondaryContainer` and its disc as a check; its pill stays as it is.
@@ -24,26 +24,28 @@ days, weeks, months or years (`status.ts`). The view writes them.
 ## The pill: the days left
 
 The user asks the list which product to eat first. That answer is in days, so the pill follows the days left: the
-calendar's counts of `docs/dates.md`, which change at midnight only. A product that keeps for months also asks to be
-planned ahead, so the share of its life left can make it soon earlier, never more urgent than soon.
+calendar's counts of `docs/dates.md`, which change at midnight only.
 
-| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left                                                              | Sign                         |
-| -------------------------- | ----------------------------------- | ---------------------------------------------------------------------- | ---------------------------- |
-| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired                                                                | `expired`, under `onExpired` |
-| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1                                                                 | `expiringNowContainer`       |
-| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS`, or more with less than `SOON_SHARE` of its life left | `expiringSoonContainer`      |
-| `Fresh`                    | `Fresh`                             | more, with `SOON_SHARE` of its life left at least                      | plain, `onSurfaceVariant`    |
-| none: no expiration date   | `Everlasting`                       | none                                                                   | none                         |
+| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Sign                         |
+| -------------------------- | ----------------------------------- | ---------------- | ---------------------------- |
+| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | `expired`, under `onExpired` |
+| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | `expiringNowContainer`       |
+| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | `expiringSoonContainer`      |
+| `GettingOld`               | `GettingOld`                        | more, see below  | plain, `onSurfaceVariant`    |
+| `Fresh`                    | `Fresh`                             | more             | plain, `onSurfaceVariant`    |
+| none: no expiration date   | `Everlasting`                       | none             | none                         |
 
-The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from the time, the product's
-creation and its expiration day. `SOON_DAYS` is 3 there: a few days of a weekly shopping. `SOON_SHARE` is a quarter:
-dried beans kept for a year turn soon about three months before their day, a yogurt kept for two weeks still three
-days before it. A product turns soon by its share at any hour, not at midnight; the clock reads it every 30 seconds.
-Home tells apart only what it words (yesterday, today, tomorrow).
+The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`, from today, the product's
+creation and its expiration day. `SOON_DAYS` is 3 there: a few days of a weekly shopping. Home tells apart only what it
+words (yesterday, today, tomorrow).
 
-The share only ever brings the amber earlier. Red stays the calendar's, today and tomorrow: a red that lasted months
-on a product that keeps would teach the eye to pass over it. A product entered in the app close to its day has a
-short life by the share, so the calendar is what marks it.
+A product kept long is getting old: more than `SOON_DAYS` days left, and no more than `GETTING_OLD_DAYS`, 28, nor
+`GETTING_OLD_SHARE`, a quarter, of the days from its creation's day to its expiration day. Dried beans kept for a year
+are getting old four weeks before their day; a yogurt kept for two weeks never is, the calendar marks it; a can kept
+for two years is, four weeks before its day, and not six months before. The days are whole, counted in the device's
+zone as the others: a product turns old at midnight, and a row never changes group while it is watched. Its sign is
+plain, with no pill: its place in the list and its group's header say why it is high ("The order", below). Amber is the
+calendar's alone, so that it keeps one meaning.
 
 The urgency is the loudest thing in the row, so it is an area of saturated color, which the eye finds before it
 reads: a pill, as Material's badges and chips are. A product far from its day asks nothing, so it has no pill, and
@@ -73,7 +75,36 @@ pill is never mistaken for one due today.
 
 The color once followed the share of life left. That made the color and the text disagree: a cheese bought three
 months ago and good for ten more days was red, a yogurt bought yesterday and good through tomorrow was orange. In a
-list sorted by expiration, the colors jumped from row to row.
+list sorted by expiration, the colors jumped from row to row. Amber by the share, for the products kept long, gave
+one color two meanings, and the rows it marked stayed low in the list, where nobody looks.
+
+## The order
+
+The owner opens the app and reads the top of the list, rarely all of it: the reference screen shows about six rows
+above the FAB. What needs attention is there, in groups, each in the order of the days, then the products with no
+expiration:
+
+1. **what is due**, under no header: expired, today and tomorrow, and 2 to `SOON_DAYS` days. Its pills band it;
+2. **"Getting old"**, under its header: the products getting old, above;
+3. **"Later"**, under its header: the rest, and stored data that is not a product.
+
+The storage gives the products in the order of their days (`ORDER BY` in `src/infrastructure/storage/products.ts`),
+and Home's `Products` puts them in their groups (`list.ts`): a group depends on the time, which the storage does not
+know. There is no status before the clock's first tick, so the list is shown only once it has one, and never
+reorders under the eye as the app opens. A header costs half a row, so the pills' colors have none of their own.
+
+A header is Material's list subheader (`src/material/list-subheader.tsx`): `titleSmall` in `primary`, 16dp from the
+edge, 48dp tall at least, heard by TalkBack as a heading, and not selectable. It is shown only while its group has a
+row, and arrives and leaves with it as a row does (`docs/motion.md`, "Home's rows").
+
+The top app bar's subtitle counts what needs attention, "6 due · 2 getting old", either alone when the other is none,
+and "12 items" when nothing does. The small bar keeps it in sight as the list scrolls, when the rows that need
+attention fill the first screen.
+
+Seen on the emulator (API 37, the reference screen) on 6 December 2026, with `bun run fill-storage`: the groups,
+their headers and the subtitle in both schemes and at 200% font, where the subtitle stays on one line; TalkBack 17
+hearing "Getting old. Heading", then the group's first row; a header closing with its group's last row deleted, and
+opening with it put back.
 
 ## The ring: the time in the fridge
 
@@ -89,6 +120,9 @@ It is drawn as Material's determinate circular progress indicator around the dis
   1.11:1 on the disc in the light scheme, and the ring read as the disc's edge; `outlineVariant` is 1.65:1 on it in
   both schemes. The arc is at least 3:1 on the track, Material's minimum for a graphic: 3.02:1 in the light scheme,
   4.66:1 in the dark one;
+- the track is kept. An arc in `outline` with no track, 4.21:1 on the surface in both schemes, was tried on the
+  emulator on 6 December 2026, and the owner kept the ring as it is: a short arc read as a dash apart from the disc,
+  with nothing to tell how much of the time was gone;
 - it says nothing of the urgency, which the pill says. A ring in the colors of the urgency gives the least color to
   the products most due, whose arc is the shortest;
 - it is 3dp wide, 2dp off the 40dp disc, so the avatar's slot is 50dp in every row, ring or not, and the texts of

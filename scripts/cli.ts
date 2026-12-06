@@ -389,7 +389,8 @@ const foods: ReadonlyArray<readonly [string, Category.Category | null]> = [
 
 /**
  * The `index`th of the products that fill the storage: names of every length, the category of the food or none,
- * and a day from five days ago to two months ahead, none on every seventh.
+ * a day from five days ago to two months ahead, none on every seventh, and entered up to 200 days ago, so that some
+ * are getting old.
  */
 const fillerProduct = (index: number, today: Day.Day) => {
   const round = Math.floor(index / foods.length)
@@ -398,6 +399,7 @@ const fillerProduct = (index: number, today: Day.Day) => {
     name: round === 0 ? food : `${food} ${round + 1}`,
     category,
     maybeDay: index % 7 === 6 ? Opt.none() : Opt.some(Day.addDays(today, ((index * 17) % 66) - 5)),
+    daysKept: (index * 37) % 200,
   }
 }
 
@@ -413,7 +415,6 @@ const fillStorageCommand = Cli.Command.make(
   Effect.fn('fillStorageCommand')(function*({ count }) {
     const now = yield* DateTime.nowInCurrentZone
     const today = Day.fromDateTime(now)
-    const created = DateTime.formatIso(now)
     const product = ProductSchema
     const expiration = ProductExpirationSchema
     yield* editDeviceDatabase('fill-storage', (db) => {
@@ -428,7 +429,8 @@ const fillStorageCommand = Cli.Command.make(
         // The trigger deletes the expirations with them.
         db.run(`DELETE FROM ${product.table}`)
         for (let index = 0; index < count; index++) {
-          const { name, category, maybeDay } = fillerProduct(index, today)
+          const { name, category, maybeDay, daysKept } = fillerProduct(index, today)
+          const created = DateTime.formatIso(DateTime.subtract(now, { days: daysKept }))
           const { lastInsertRowid } = insertProduct.run(name, created, category)
           if (Opt.isSome(maybeDay)) insertExpiration.run(lastInsertRowid, maybeDay.value)
         }

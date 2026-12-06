@@ -1,6 +1,7 @@
 import type * as Tea from '@fgaudo/effect-tea'
 import { stateOf } from '@fgaudo/effect-tea/testing'
 import * as Data from 'effect/Data'
+import * as DateTime from 'effect/DateTime'
 import * as HashSet from 'effect/HashSet'
 import * as Opt from 'effect/Option'
 import * as Result from 'effect/Result'
@@ -8,10 +9,11 @@ import * as fc from 'fast-check'
 import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrary.ts'
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
 import * as ProductArbitrary from '#domain/product.test_arbitrary.ts'
-import type { ProductId } from '#domain/product.ts'
+import * as Domain from '#domain/product.ts'
 import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.test_arbitrary.ts'
+import * as Day from '#libs/dates/day.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.test_arbitrary.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
@@ -24,7 +26,7 @@ const Msg = Data.taggedEnum<Message>()
 // A small id space, so that selections and product lists overlap often.
 const IDS = [1, 2, 3, 4, 5, 6].map(ProductArbitrary.nthId)
 
-export const id: fc.Arbitrary<ProductId> = fc.constantFrom(...IDS)
+export const id: fc.Arbitrary<Domain.ProductId> = fc.constantFrom(...IDS)
 
 export const gesture: fc.Arbitrary<Gesture> = fc.constantFrom('Tap', 'LongPress')
 
@@ -37,10 +39,10 @@ export const product: fc.Arbitrary<Item> = fc.oneof(
 export const products = (constraints: { minLength?: number } = {}): fc.Arbitrary<ReadonlyArray<Item>> =>
   fc.uniqueArray(product, { ...constraints, maxLength: 8, selector: (item) => item.id })
 
-/** A product that is no longer listed, with that id. */
-const leavingWith = (leavingId: ProductId): fc.Arbitrary<Item> =>
+/** A product that is no longer listed, with that id, valid ones among `valid`. */
+const leavingWith = (valid: fc.Arbitrary<Domain.Product>) => (leavingId: Domain.ProductId): fc.Arbitrary<Item> =>
   fc.oneof(
-    ProductArbitrary.arbitrary.map((product) => ({ _tag: 'Valid', id: leavingId, product } as const)),
+    valid.map((product) => ({ _tag: 'Valid', id: leavingId, product } as const)),
     maybe(fc.string()).map((maybeName) => ({ _tag: 'Invalid', id: leavingId, maybeName } as const)),
   )
 
@@ -54,7 +56,7 @@ const departuresAmong = (items: ReadonlyArray<Item>, leaving: ReadonlyArray<Item
       (rows, item, index) => [...rows.slice(0, places[index]), { leaving: item }, ...rows.slice(places[index])],
       items,
     )
-    return shown.reduce<{ maybeAfter: Opt.Option<ProductId>; departures: ReadonlyArray<Departure> }>(
+    return shown.reduce<{ maybeAfter: Opt.Option<Domain.ProductId>; departures: ReadonlyArray<Departure> }>(
       ({ maybeAfter, departures }, row) =>
         'leaving' in row
           ? { maybeAfter: Opt.some(row.leaving.id), departures: [...departures, { item: row.leaving, maybeAfter }] }
@@ -64,15 +66,19 @@ const departuresAmong = (items: ReadonlyArray<Item>, leaving: ReadonlyArray<Item
   })
 
 /**
- * A loaded list of those products, some of whose rows may be arriving, with rows leaving that it no longer lists.
+ * A loaded list of those products, some of whose rows may be arriving, with rows leaving that it no longer lists, the
+ * valid ones among `leaving`.
  */
-export const loadedOf = (items: ReadonlyArray<Item>): fc.Arbitrary<State['list']> => {
+export const loadedOf = (
+  items: ReadonlyArray<Item>,
+  leaving: fc.Arbitrary<Domain.Product> = ProductArbitrary.arbitrary,
+): fc.Arbitrary<State['list']> => {
   const ids = items.map((item) => item.id)
   const freeIds = IDS.filter((id) => !ids.includes(id))
   return fc.record({
     arriving: fc.subarray(ids),
     departures: fc.shuffledSubarray(freeIds, { maxLength: Math.min(3, freeIds.length) })
-      .chain((leavingIds) => fc.tuple(...leavingIds.map(leavingWith)))
+      .chain((leavingIds) => fc.tuple(...leavingIds.map(leavingWith(leaving))))
       .chain((leaving) => departuresAmong(items, leaving)),
   }).map(({ arriving, departures }) => (
     { _tag: 'Loaded', items, arrivals: HashSet.fromIterable(arriving), departures } as const
@@ -144,6 +150,44 @@ export const wholeOf = (
 
 /** Any state. */
 export const state: fc.Arbitrary<Whole> = wholeOf(own)
+
+/**
+ * A valid product at `now`, due, getting old or later: its day from three days ago to six weeks ahead, or none, and
+ * entered up to a year before.
+ */
+const productAround = (now: DateTime.Zoned): fc.Arbitrary<Domain.Product> =>
+  fc.record({ daysLeft: maybe(fc.integer({ min: -3, max: 42 })), daysKept: fc.nat({ max: 365 }) }).map((
+    { daysLeft, daysKept },
+  ) =>
+    Opt.getOrThrow(Domain.fromSnapshot({
+      maybeName: Opt.some('Milk'),
+      maybeCreationDate: Opt.some(DateTime.toUtc(DateTime.subtract(now, { days: daysKept }))),
+      maybeExpirationDate: Opt.some(Opt.map(daysLeft, (days) => Day.addDays(Day.fromDateTime(now), days))),
+      maybeCategory: Opt.none(),
+    }))
+  )
+
+/** The states of a loaded list at a known time, whose products are due, getting old or later at it. */
+export const grouped: fc.Arbitrary<Whole> = wholeOf(
+  fc.tuple(own, zoned).chain(([base, now]) =>
+    fc.uniqueArray(
+      fc.oneof(
+        {
+          weight: 4,
+          arbitrary: fc.record({ id, product: productAround(now) }).map((fields): Item => ({
+            _tag: 'Valid',
+            ...fields,
+          })),
+        },
+        { weight: 1, arbitrary: product },
+      ),
+      { minLength: 1, maxLength: 8, selector: (item) => item.id },
+    ).chain((items) => loadedOf(items, productAround(now))).map((list): State => {
+      const state: State = { ...base, list, maybeNow: Opt.some(now) }
+      return hasExpiringProduct(state) ? state : { ...state, maybeNow: Opt.none() }
+    })
+  ),
+)
 
 /** The states in which the clock runs. */
 export const ticking: fc.Arbitrary<Whole> = wholeOf(own.filter(hasExpiringProduct))

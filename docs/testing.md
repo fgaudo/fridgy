@@ -130,7 +130,8 @@ product that is gone. The tests of the edit page's `Gone` state cover it, and th
 
 Home is checked with 200 products (the `android-release` skill, "What the app is checked on"). `bun run
 fill-storage 200` replaces the products of the debug build on the device `adb` reaches with 200 others: names of
-every length, each category and none, days from five ago to two months ahead, one in seven without a day. It goes through `run-as`, as
+every length, each category and none, days from five ago to two months ahead, one in seven without a day, entered up
+to 200 days ago, so that Home's groups are all seen. It goes through `run-as`, as
 `failing-storage` does, and stops the app. Frames are measured on a release: one signed with the debug key
 (`android-release`, "The emulator") has the debug build's application id and key, and `adb install -r` of it over
 the debug build keeps the products. Then `adb shell dumpsys gfxinfo net.gaudo.fridgy`, reset before each gesture,

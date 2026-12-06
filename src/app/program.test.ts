@@ -108,7 +108,7 @@ const backLeavesShown = ({ page }: Model): Opt.Option<boolean> =>
 const rowsOf = (model: Model) =>
   Opt.map(homeShown(model), ({ products: { list } }) =>
     list._tag === 'Available'
-      ? list.products.flatMap((
+      ? list.rows.flatMap((
         row,
       ): ReadonlyArray<Readonly<{ id: Product.ProductId; name: string; expires: boolean }>> =>
         row._tag === 'Valid' && row.presence !== 'Leaving'
@@ -803,7 +803,9 @@ describe('Days, in a zone far from UTC', () => {
     Opt.match(homeShown(model), {
       onNone: () => [],
       onSome: ({ products: { list } }) =>
-        list._tag === 'Available' ? list.products.map((row) => row._tag === 'Valid' ? row.status._tag : row._tag) : [],
+        list._tag === 'Available'
+          ? list.rows.flatMap((row) => row._tag === 'Header' ? [] : [row._tag === 'Valid' ? row.status._tag : row._tag])
+          : [],
     })
 
   for (const { zone, time } of cases) {

@@ -20,10 +20,11 @@ import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
-import type { ProductModel } from './list.ts'
+import type { Group, Item, ProductModel, RowModel } from './list.ts'
 import {
   deleting,
   gesture,
+  grouped,
   hasExpiringProduct,
   id,
   idle,
@@ -221,10 +222,12 @@ describe('Products update', () => {
       })
     })
 
-    test('the rows leaving are the rows shown that the change took out, and none in a list loaded anew', () => {
+    // A list waits for the clock's first tick to be shown: until then, no row is seen leaving.
+    test('the rows leaving are the rows shown that the change took out, and none from a list not shown or loaded anew', () => {
       assertProperty([state, storedProducts], (before, stored) => {
         const { after } = step(changed(stored), before)
-        const expected = before.own.list._tag === 'Loaded'
+        const wasShown = !hasExpiringProduct(before.own) || Opt.isSome(before.own.maybeNow)
+        const expected = before.own.list._tag === 'Loaded' && wasShown
           ? HashSet.difference(HashSet.union(listedIds(before.own), departuresOf(before.own)), listedIds(after.own))
           : HashSet.empty<Domain.ProductId>()
         return Equal.equals(departuresOf(after.own), expected)
@@ -564,11 +567,14 @@ test('the output gives the back button to the list only while it shows a selecti
 
 // A row's look and action, a product's status and the snackbar are decided here, not in the view.
 describe('Products model', () => {
-  /** The rows of a loaded list at a known time. */
-  const rows = (state: Whole) => {
+  /** The rows of a loaded list at a known time, the headers with the products. */
+  const allRows = (state: Whole): ReadonlyArray<RowModel> => {
     const { list } = program.makeModel(state)
-    return list._tag === 'Available' ? list.products : []
+    return list._tag === 'Available' ? list.rows : []
   }
+
+  /** The rows of the products of a loaded list at a known time. */
+  const rows = (state: Whole) => allRows(state).filter((row): row is ProductModel => row._tag !== 'Header')
 
   const isLeaving = (row: ProductModel) => row.presence === 'Leaving'
 
@@ -583,7 +589,40 @@ describe('Products model', () => {
     }),
   )
 
-  const shown = loaded.filter((s) => !hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow))
+  const shown = fc.oneof(loaded.filter((s) => !hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow)), grouped)
+
+  const RANKS: Readonly<Record<Group, number>> = { Due: 0, GettingOld: 1, Later: 2 }
+
+  /** The group of an item, by the domain's status at the state's time: an item that is not a product is `Later`. */
+  const groupOf = (s: Whole) => (item: Item): Group => {
+    if (item._tag === 'Invalid') return 'Later'
+    return Opt.match(Domain.maybeExpiration(item.product), {
+      onNone: () => 'Later',
+      onSome: (expiration) => {
+        // A product that expires is shown only at a known time.
+        switch (Domain.expirationStatus(Opt.getOrThrow(s.own.maybeNow))(expiration)._tag) {
+          case 'Expired':
+          case 'ExpiringNow':
+          case 'ExpiringSoon':
+            return 'Due'
+          case 'GettingOld':
+            return 'GettingOld'
+          case 'Fresh':
+            return 'Later'
+        }
+      },
+    })
+  }
+
+  /** The items of a loaded list, listed and leaving. */
+  const itemsOf = (s: Whole): ReadonlyArray<Item> =>
+    s.own.list._tag === 'Loaded' ? [...s.own.list.items, ...s.own.list.departures.map(({ item }) => item)] : []
+
+  /** The group of a product's row. */
+  const groupOfRow = (s: Whole) => (row: ProductModel): Group => {
+    const item = itemsOf(s).find((item) => item.id === row.id)
+    return item === undefined ? 'Due' : groupOf(s)(item)
+  }
 
   // Nothing is drawn, rather than products without their status, or with one from a time that is not known.
   test('a loaded list is shown at once when no product expires, and once the clock has ticked otherwise', () => {
@@ -595,17 +634,73 @@ describe('Products model', () => {
     )
   })
 
-  test('every stored product is a row, in order, with its kind, and every row leaving is one taken out, in order', () => {
+  test('every stored product is a row, with its kind, in its group, each group in the storage\'s order, and every row leaving is one taken out', () => {
     assertProperty([shown], (s) => {
       const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
       const departures = s.own.list._tag === 'Loaded' ? s.own.list.departures : []
+      // Sorting is stable: within a group, the storage's order stays.
+      const expected = [...items].sort((one, other) => RANKS[groupOf(s)(one)] - RANKS[groupOf(s)(other)])
       const listed = listedRows(s)
       const leaving = rows(s).filter(isLeaving)
-      return listed.length === items.length && listed.every((row, index) => row._tag === items[index]?._tag)
+      return listed.length === expected.length
+        && listed.every((row, index) => row._tag === expected[index]?._tag && row.id === expected[index]?.id)
         && Equal.equals(
-          leaving.map((row) => row.id),
-          departures.map(({ item }) => item.id),
+          HashSet.fromIterable(leaving.map((row) => row.id)),
+          HashSet.fromIterable(departures.map(({ item }) => item.id)),
         )
+    })
+  })
+
+  test('the groups follow each other, what is due first, getting old next, the rest last; a header is over each group but the first, and only over a group with rows', () => {
+    assertProperty([shown], (s) => {
+      const all = allRows(s)
+      const ranks = rows(s).map((row) => RANKS[groupOfRow(s)(row)])
+      const headed = all.flatMap((row, index) => {
+        if (row._tag === 'Header') return []
+        const group = groupOfRow(s)(row)
+        const previous = all[index - 1]
+        const isFirst = previous === undefined || previous._tag === 'Header'
+          || groupOfRow(s)(previous) !== group
+        return isFirst ? [{ group, previous }] : []
+      })
+      return ranks.every((rank, index) => index === 0 || (ranks[index - 1] ?? rank) <= rank)
+        && headed.every(({ group, previous }) =>
+          group === 'Due'
+            ? previous === undefined
+            : previous?._tag === 'Header' && previous.heading === group
+        )
+        && all.filter((row) => row._tag === 'Header').length === headed.filter(({ group }) => group !== 'Due').length
+    })
+  })
+
+  test('a header arrives while every row of its group arrives, leaves while every one leaves, and is listed otherwise', () => {
+    assertProperty([shown], (s) =>
+      allRows(s).every((row) => {
+        if (row._tag !== 'Header') return true
+        const presences = rows(s).filter((product) => groupOfRow(s)(product) === row.heading).map(({ presence }) =>
+          presence
+        )
+        const expected = presences.every((presence) => presence === 'Arriving')
+          ? 'Arriving'
+          : presences.every((presence) => presence === 'Leaving')
+          ? 'Leaving'
+          : 'Listed'
+        return row.presence === expected
+      }))
+  })
+
+  test('the top app bar counts the products listed that are due and that are getting old, or all of them when none is', () => {
+    assertProperty([shown], (s) => {
+      const { list } = program.makeModel(s)
+      const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
+      const countOf = (group: Group) => items.filter((item) => groupOf(s)(item) === group).length
+      const [due, old] = [countOf('Due'), countOf('GettingOld')]
+      return list._tag !== 'Available' || Equal.equals(
+        list.summary,
+        due === 0 && old === 0
+          ? { _tag: 'Total', total: items.length }
+          : { _tag: 'Attention', maybeDue: PositiveInteger.make(due), maybeGettingOld: PositiveInteger.make(old) },
+      )
     })
   })
 
@@ -621,6 +716,66 @@ describe('Products model', () => {
     expect(presences(deleted)).toEqual(['1:Listed', '2:Leaving', '3:Listed', '4:Leaving', '5:Listed'])
     expect(presences(restored)).toEqual(['1:Listed', '2:Arriving', '3:Listed', '4:Leaving', '5:Listed'])
     expect(presences(step(Msg.RowsSettled(), restored).after)).toEqual(['1:Listed', '2:Listed', '3:Listed', '5:Listed'])
+  })
+
+  // A yogurt due in two days, dried beans getting old, a fresh cheese and salt, at noon in Rome.
+  test('a group\'s header arrives with its first row and leaves with its last, and a row leaving stays in its group', () => {
+    const now = DateTime.makeZonedUnsafe({ year: 2026, month: 10, day: 30, hour: 12 }, {
+      timeZone: 'Europe/Rome',
+      adjustForTimeZone: true,
+    })
+    const stored = (n: number, daysKept: number, maybeDaysLeft: Opt.Option<number>): StoredProduct => ({
+      id: ProductArbitrary.nthId(n),
+      maybeName: Opt.some(`Product ${n}`),
+      maybeCreationDate: Opt.some(DateTime.toUtc(DateTime.subtract(now, { days: daysKept }))),
+      maybeExpirationDate: Opt.some(Opt.map(maybeDaysLeft, (days) => Day.addDays(Day.fromDateTime(now), days))),
+      maybeCategory: Opt.none(),
+    })
+    const yogurt = stored(1, 5, Opt.some(2))
+    const beans = stored(2, 300, Opt.some(20))
+    const cheese = stored(3, 1, Opt.some(60))
+    const salt = stored(4, 400, Opt.none())
+    const changed = (products: ReadonlyArray<StoredProduct>) => Msg.ListChanged({ result: Result.succeed(products) })
+    const presences = (s: Whole) =>
+      allRows(s).map((row) => `${row._tag === 'Header' ? row.heading : row.id}:${row.presence}`)
+    const loaded =
+      step(Msg.TimeChanged({ now }), step(changed([yogurt, beans, cheese, salt]), program.init.state).after)
+        .after
+    const deleted = step(changed([yogurt, cheese, salt]), loaded).after
+    const restored = step(changed([yogurt, beans, cheese, salt]), deleted).after
+    const freshDeleted = step(changed([yogurt, beans, salt]), loaded).after
+    expect(presences(loaded)).toEqual([
+      '1:Listed',
+      'GettingOld:Listed',
+      '2:Listed',
+      'Later:Listed',
+      '3:Listed',
+      '4:Listed',
+    ])
+    expect(presences(deleted)).toEqual([
+      '1:Listed',
+      'GettingOld:Leaving',
+      '2:Leaving',
+      'Later:Listed',
+      '3:Listed',
+      '4:Listed',
+    ])
+    expect(presences(restored)).toEqual([
+      '1:Listed',
+      'GettingOld:Arriving',
+      '2:Arriving',
+      'Later:Listed',
+      '3:Listed',
+      '4:Listed',
+    ])
+    expect(presences(freshDeleted)).toEqual([
+      '1:Listed',
+      'GettingOld:Listed',
+      '2:Listed',
+      'Later:Listed',
+      '3:Leaving',
+      '4:Listed',
+    ])
   })
 
   test('a row is selected exactly when its id is, and a long press toggles its selection unless a deletion is in progress or it leaves', () => {
@@ -709,8 +864,8 @@ describe('Products model', () => {
   /** Whether each listed row of a valid product has the status the domain gives it at the state's time. */
   const hasDomainStatus = (s: Whole) => {
     const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
-    return listedRows(s).every((row, index) => {
-      const item = items[index]
+    return listedRows(s).every((row) => {
+      const item = items.find(({ id }) => id === row.id)
       if (row._tag !== 'Valid' || item?._tag !== 'Valid') return row._tag === item?._tag
       return Opt.match(Domain.maybeExpiration(item.product), {
         onNone: () => row.status._tag === 'Everlasting',
@@ -739,6 +894,12 @@ describe('Products model', () => {
               left: Status.spanOf(daysLeft),
               freshness,
             }),
+            GettingOld: ({ daysLeft }): Status.ProductStatus => ({
+              _tag: 'GettingOld',
+              expirationDate,
+              left: Status.spanOf(daysLeft),
+              freshness,
+            }),
             Fresh: ({ daysLeft }): Status.ProductStatus => ({
               _tag: 'Fresh',
               expirationDate,
@@ -763,8 +924,8 @@ describe('Products model', () => {
   test('a valid product\'s row has its category, or none', () => {
     assertProperty([shown], (s) => {
       const items = s.own.list._tag === 'Loaded' ? s.own.list.items : []
-      return listedRows(s).every((row, index) => {
-        const item = items[index]
+      return listedRows(s).every((row) => {
+        const item = items.find(({ id }) => id === row.id)
         return row._tag !== 'Valid' || item?._tag !== 'Valid'
           || Equal.equals(row.maybeCategory, item.product.maybeCategory)
       })
@@ -789,7 +950,7 @@ describe('Products model', () => {
   const signOf = (status: Status.ProductStatus) =>
     status._tag === 'Stale'
       ? `${status.ago.count} ${status.ago._tag} ago`
-      : status._tag === 'ExpiringSoon' || status._tag === 'Fresh'
+      : status._tag === 'ExpiringSoon' || status._tag === 'GettingOld' || status._tag === 'Fresh'
       ? `${status.left.count} ${status.left._tag}`
       : status._tag
 

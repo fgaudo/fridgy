@@ -197,15 +197,19 @@ const onProducts = (pick: (model: Home.Model['products']) => Opt.Option<Products
 export const hearLongPressDelay = (user: User, delay: Duration.Duration) =>
   hearAs(user, 'Home › Products › long-press', onProducts(() => Opt.some({ _tag: 'LongPressDelayChanged', delay })))
 
+/** What the first product of the list, under the headers, sends for a gesture. */
+const onFirstProduct = (gesture: 'maybeToggle' | 'maybeTap') =>
+  onProducts(({ list }) =>
+    list._tag === 'Available'
+      ? Arr.findFirst(list.rows, (row) => row._tag === 'Header' ? Opt.none() : row.selection[gesture])
+      : Opt.none()
+  )
+
 /** A long press on the first product of the list, which selects it. */
-export const selectFirstProduct = onProducts(({ list }) =>
-  list._tag === 'Available' ? list.products[0].selection.maybeToggle : Opt.none()
-)
+export const selectFirstProduct = onFirstProduct('maybeToggle')
 
 /** A tap on the first product of the list: it opens the product, or toggles it once something is selected. */
-export const tapFirstProduct = onProducts(({ list }) =>
-  list._tag === 'Available' ? list.products[0].selection.maybeTap : Opt.none()
-)
+export const tapFirstProduct = onFirstProduct('maybeTap')
 
 /** The contextual top app bar's delete button. */
 export const deleteSelected = onProducts(({ list }) =>

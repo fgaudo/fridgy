@@ -176,23 +176,30 @@ export const maybeExpiration = ({ creationDate, maybeExpirationDate }: Product):
 // The days ahead within which a product is to be eaten soon: a few days of a weekly shopping (`docs/freshness.md`).
 export const SOON_DAYS = 3
 
-// The share of its life left under which a product is to be eaten soon, however many days are left: one that keeps
-// for months is planned ahead (`docs/freshness.md`).
-export const SOON_SHARE = 0.25
+// The most days ahead a product kept long is getting old within: a can kept for two years is not one six months
+// ahead (`docs/freshness.md`).
+export const GETTING_OLD_DAYS = 28
+
+// The share of its life, in days, that a product kept long is getting old within.
+export const GETTING_OLD_SHARE = 0.25
 
 /**
- * How soon a product is to be eaten. The calendar's count of days from today to its expiration day, as the user
- * counts from the date on the package, changes at midnight only. A product with more than `SOON_DAYS` left is soon
- * too once less than `SOON_SHARE` of its life is (`docs/freshness.md`).
+ * How soon a product is to be eaten, by the calendar's count of days from today to its expiration day, as the user
+ * counts from the date on the package: it changes at midnight only (`docs/freshness.md`).
  */
 export type ExpirationStatus = Data.TaggedEnum<{
   /** Past its expiration day: `daysAgo` is 1 the day after it. */
   Expired: Readonly<{ daysAgo: PositiveInteger.PositiveInteger }>
   /** Good through today (`daysLeft` 0) or tomorrow (1). */
   ExpiringNow: Readonly<{ daysLeft: 0 | 1 }>
-  /** Good through a day two to `SOON_DAYS` days ahead, or later with less than `SOON_SHARE` of its life left. */
+  /** Good through a day two to `SOON_DAYS` days ahead. */
   ExpiringSoon: Readonly<{ daysLeft: PositiveInteger.PositiveInteger }>
-  /** Good through a day more than `SOON_DAYS` days ahead, with `SOON_SHARE` of its life left at least. */
+  /**
+   * Good through a day more than `SOON_DAYS` days ahead, and no more than `GETTING_OLD_DAYS` nor `GETTING_OLD_SHARE`
+   * of the days from its creation's day to its expiration day.
+   */
+  GettingOld: Readonly<{ daysLeft: PositiveInteger.PositiveInteger }>
+  /** Good through a day more than `SOON_DAYS` days ahead, and not getting old. */
   Fresh: Readonly<{ daysLeft: PositiveInteger.PositiveInteger }>
 }>
 
@@ -200,15 +207,24 @@ const ExpirationStatus = Data.taggedEnum<ExpirationStatus>()
 
 /** The status of `expiration` at `now`, its days counted in the zone of `now`. */
 export const expirationStatus = (now: DateTime.Zoned) => (expiration: Expiration): ExpirationStatus => {
-  const daysLeft = Day.daysBetween(Day.fromDateTime(now), expiration.expirationDate)
+  const today = Day.fromDateTime(now)
+  const daysLeft = Day.daysBetween(today, expiration.expirationDate)
   if (daysLeft < 0) {
     return ExpirationStatus.Expired({ daysAgo: PositiveInteger.makeUnsafe(-daysLeft) })
   }
   if (daysLeft === 0 || daysLeft === 1) {
     return ExpirationStatus.ExpiringNow({ daysLeft })
   }
-  return daysLeft <= SOON_DAYS || freshness(now)(expiration) < SOON_SHARE
-    ? ExpirationStatus.ExpiringSoon({ daysLeft: PositiveInteger.makeUnsafe(daysLeft) })
+  if (daysLeft <= SOON_DAYS) {
+    return ExpirationStatus.ExpiringSoon({ daysLeft: PositiveInteger.makeUnsafe(daysLeft) })
+  }
+  // Whole days, so that a product turns old at midnight, as the other cases change.
+  const lifeDays = Day.daysBetween(
+    Day.fromDateTime(DateTime.setZone(expiration.creationDate, now.zone)),
+    expiration.expirationDate,
+  )
+  return daysLeft <= GETTING_OLD_DAYS && daysLeft <= lifeDays * GETTING_OLD_SHARE
+    ? ExpirationStatus.GettingOld({ daysLeft: PositiveInteger.makeUnsafe(daysLeft) })
     : ExpirationStatus.Fresh({ daysLeft: PositiveInteger.makeUnsafe(daysLeft) })
 }
 

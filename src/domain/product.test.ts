@@ -247,23 +247,41 @@ describe('Product expiration', () => {
     })
   )
 
-  test('the status counts the days from today to the expiration day: expiring now up to one day ahead, soon up to SOON_DAYS or with less than SOON_SHARE of its life left, fresh otherwise', () => {
+  /** The days from the day `expiration`'s product was created to its expiration day, in the zone of `now`. */
+  const lifeDaysOf = (now: DateTime.Zoned, expiration: Product.Expiration) =>
+    Day.daysBetween(Day.fromDateTime(DateTime.setZone(expiration.creationDate, now.zone)), expiration.expirationDate)
+
+  test('the status counts the days from today to the expiration day: expiring now up to one day ahead, soon up to SOON_DAYS, getting old up to GETTING_OLD_DAYS and GETTING_OLD_SHARE of its life in days, fresh otherwise', () => {
     fc.assert(fc.property(nearItsDay, (maybeCase) =>
       Opt.match(maybeCase, {
         onNone: () => true,
         onSome: ({ expiration, days, now }) => {
           const status = Product.expirationStatus(now)(expiration)
-          const isLate = Product.freshness(now)(expiration) < Product.SOON_SHARE
+          const isOld = days <= Product.GETTING_OLD_DAYS
+            && days <= lifeDaysOf(now, expiration) * Product.GETTING_OLD_SHARE
           switch (status._tag) {
             case 'Expired':
               return days < 0 && status.daysAgo === -days
             case 'ExpiringNow':
               return days >= 0 && days <= 1 && status.daysLeft === days
             case 'ExpiringSoon':
-              return days > 1 && (days <= Product.SOON_DAYS || isLate) && status.daysLeft === days
+              return days > 1 && days <= Product.SOON_DAYS && status.daysLeft === days
+            case 'GettingOld':
+              return days > Product.SOON_DAYS && isOld && status.daysLeft === days
             case 'Fresh':
-              return days > Product.SOON_DAYS && !isLate && status.daysLeft === days
+              return days > Product.SOON_DAYS && !isOld && status.daysLeft === days
           }
+        },
+      })))
+  })
+
+  test('the status changes at midnight only', () => {
+    fc.assert(fc.property(nearItsDay, (maybeCase) =>
+      Opt.match(maybeCase, {
+        onNone: () => true,
+        onSome: ({ expiration, now }) => {
+          const midnight = Day.startIn(Day.fromDateTime(now), now.zone)
+          return Equal.equals(Product.expirationStatus(midnight)(expiration), Product.expirationStatus(now)(expiration))
         },
       })))
   })
@@ -278,7 +296,7 @@ describe('Product expiration', () => {
     }))))
 
   test('a later expiration day is never more urgent', () => {
-    const urgency = { Expired: 0, ExpiringNow: 1, ExpiringSoon: 2, Fresh: 3 } as const
+    const urgency = { Expired: 0, ExpiringNow: 1, ExpiringSoon: 2, GettingOld: 3, Fresh: 4 } as const
     fc.assert(fc.property(utc, zoned, anyDay, fc.nat({ max: 400 }), (creationDate, now, date, later) => {
       const statusOf = Product.expirationStatus(now)
       return urgency[statusOf(expiringOn(creationDate, date))._tag]
@@ -286,8 +304,9 @@ describe('Product expiration', () => {
     }))
   })
 
-  // Dried beans kept for a year: soon three weeks before their day, a quarter of their life left.
-  test('a product with many days left is soon once less than SOON_SHARE of its life is left', () => {
+  // Dried beans kept for a year are getting old from four weeks before their day; a yogurt kept for two weeks never
+  // is, and a can kept for two years only from four weeks before its day.
+  test('a product kept long is getting old within a quarter of its life, and four weeks at most, before its day', () => {
     const now = onOctober30('Europe/Rome', 12, 0)
     const statusOf = (createdDaysAgo: number, daysLeft: number) =>
       Product.expirationStatus(now)(
@@ -296,8 +315,12 @@ describe('Product expiration', () => {
           Day.addDays(Day.fromDateTime(now), daysLeft),
         ),
       )._tag
-    expect(statusOf(345, 20)).toBe('ExpiringSoon')
-    expect(statusOf(10, 20)).toBe('Fresh')
+    expect(statusOf(337, 28)).toBe('GettingOld')
+    expect(statusOf(337, 29)).toBe('Fresh')
+    expect(statusOf(10, 4)).toBe('Fresh')
+    expect(statusOf(12, 4)).toBe('GettingOld')
+    expect(statusOf(700, 29)).toBe('Fresh')
+    expect(statusOf(345, 3)).toBe('ExpiringSoon')
     expect(statusOf(345, 1)).toBe('ExpiringNow')
   })
 

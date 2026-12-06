@@ -156,8 +156,9 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
 5. **The list is a FlashList, which Home's view draws.** It mounts the rows within 250dp of the screen: 17 of 200
    on the phone. So the app's opening and a draw of Home cost the same at any count. The scroll is Home's: the
    list has every prop of the scroll, and FlashList hands them to its scroll view (read in its source, 2.3.3).
-   Products gives its rows as the list's data (`rows`): the products, the key of each, and the function that draws
-   one. They are the same object while Products' model is the same one (`memoizedValue`, in
+   Products gives its rows as the list's data (`rows`): the products and the groups' headers, the key and the kind
+   of each (FlashList recycles a cell for a row of its kind, and estimates their heights apart), and the function
+   that draws one. They are the same object while Products' model is the same one (`memoizedValue`, in
    `#libs/tea-react/tea-react.ts`). FlashList draws a cell again only for a new item or a new function, so a draw of
    Home that changes nothing of Products draws no row.
 6. **A row keeps its key, and no row is ever drawn with another's views.** FlashList recycles: a cell that leaves
@@ -206,7 +207,13 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
 13. **A screen reader reads the rows in order.** FlashList keeps its cells in the order it made them, not the
     rows'. The accessibility tree lists them from the top of the screen down, each with its name and its long
     click, and TalkBack goes through them one by one, scrolling the list past the rows mounted.
-14. **The tests see every row.** The preload's `FlashList` (`libs/testing/preload.test_support.ts`), which About's
+14. **A group's header moves as a row.** The list is in groups (`docs/freshness.md`, "The order"), and a group's
+    header is an item of the list's data, keyed by its group, in a frame of a row's: it arrives while every row of
+    its group arrives, leaves while every one leaves, and stays otherwise, with the same motions as a row. A row
+    leaving stays in its group, after the row it followed there, or first when that row was in another. The groups
+    depend on the clock, which changes them at midnight only: a row that changes group then jumps, as an edited row
+    does (`docs/edit-product.md`).
+15. **The tests see every row.** The preload's `FlashList` (`libs/testing/preload.test_support.ts`), which About's
     tests use too, is a scroll view of its header and every item: `messagesSentBy` calls what each row holds,
     mounted on a phone or not.
 
@@ -214,7 +221,7 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
 
 | What                           | Enters                                                        | Leaves                                                     |
 | ------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------- |
-| A row                          | from height 0 and opacity 0, `medium4`, emphasized decelerate | to height 0 and opacity 0, `short4`, emphasized accelerate |
+| A row, a group's header        | from height 0 and opacity 0, `medium4`, emphasized decelerate | to height 0 and opacity 0, `short4`, emphasized accelerate |
 | The rows under it              | move down, `medium4`, emphasized decelerate                   | move up, `short4`, emphasized accelerate                   |
 | The last rows, the empty state | no motion                                                     | opacity to 0, `short4`, emphasized accelerate              |
 

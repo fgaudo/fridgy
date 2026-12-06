@@ -54,6 +54,8 @@ export type ProductStatus = Data.TaggedEnum<{
   ExpiringTomorrow: Readonly<{ expirationDate: DateShown; freshness: Freshness }>
   /** `Domain.expirationStatus`'s `ExpiringSoon`, good through the day `left` ahead. */
   ExpiringSoon: Readonly<{ expirationDate: DateShown; left: Span; freshness: Freshness }>
+  /** `Domain.expirationStatus`'s `GettingOld`, good through the day `left` ahead. */
+  GettingOld: Readonly<{ expirationDate: DateShown; left: Span; freshness: Freshness }>
   /** `Domain.expirationStatus`'s `Fresh`, good through the day `left` ahead. */
   Fresh: Readonly<{ expirationDate: DateShown; left: Span; freshness: Freshness }>
 }>
@@ -77,6 +79,12 @@ const statusAt = (now: DateTime.Zoned, expiration: Domain.Expiration): ProductSt
     }),
     ExpiringSoon: ({ daysLeft }): ProductStatus => ({
       _tag: 'ExpiringSoon',
+      expirationDate,
+      left: spanOf(daysLeft),
+      freshness,
+    }),
+    GettingOld: ({ daysLeft }): ProductStatus => ({
+      _tag: 'GettingOld',
       expirationDate,
       left: spanOf(daysLeft),
       freshness,

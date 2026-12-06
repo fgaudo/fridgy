@@ -234,7 +234,7 @@ under `src/libs/`, which knows nothing of the app.
 - **A token** (a color role, a size of the type scale, a shape, an elevation, a duration, a curve) is in
   `src/styles.ts`.
 - **A component** (an icon button, a small top app bar, a snackbar's container and text, an outlined text field,
-  a dock's button, an empty state's disc, a product's disc) is in `src/material/`, reached as `#material/…`: a
+  a dock's button, an empty state's disc, a product's disc, a list's subheader) is in `src/material/`, reached as `#material/…`: a
   function that draws one component from its arguments and its handlers. It takes what it draws (a label, an
   icon's name, whether it is disabled) and what each of its events calls. It knows no model, no message and no
   dispatch: the view matches its model and gives it `on(model.close)`, as a `Press` (`#material/press.ts`): it takes

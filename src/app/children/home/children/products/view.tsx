@@ -19,11 +19,12 @@ import { type Handlers, handlers, memoized, memoizedValue, type View } from '#li
 import { type CategoryIcon, categoryNames } from '#material/category-icon.tsx'
 import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
 import { iconButton as drawIconButton } from '#material/icon-button.tsx'
+import { listSubheader } from '#material/list-subheader.tsx'
 import { takesOrOff } from '#material/press.ts'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { color, duration, easing, motion, pressed, shape, type } from '#styles'
-import type { ListModel, Presence, ProductModel, Settling } from './list.ts'
+import type { HeaderModel, Heading, ListModel, Presence, ProductModel, RowModel, Settling, Summary } from './list.ts'
 import type { Message, Model } from './program.ts'
 import type { ItemSelection, NoticeModel } from './selection.ts'
 import type { DateShown, ProductStatus, Span } from './status.ts'
@@ -94,6 +95,7 @@ const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode =>
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
     case 'ExpiringSoon':
+    case 'GettingOld':
     case 'Fresh':
       return ringedProductAvatar({ icon, freshness: status.freshness })
   }
@@ -109,6 +111,7 @@ const ringText = (status: ProductStatus): Opt.Option<string> => {
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
     case 'ExpiringSoon':
+    case 'GettingOld':
     case 'Fresh':
       return Opt.some(`${Math.round(status.freshness * 100)}% of its time left`)
   }
@@ -129,6 +132,7 @@ const dateOf = (status: ProductStatus): Opt.Option<Shown> => {
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
     case 'ExpiringSoon':
+    case 'GettingOld':
     case 'Fresh':
       return Opt.some({ text: `Expires ${formatDate(status.expirationDate)}`, tone: 'Variant' })
   }
@@ -162,6 +166,8 @@ const signOf = (status: ProductStatus): Opt.Option<Sign> => {
       return Opt.some({ text: '1d', due: 'Now' })
     case 'ExpiringSoon':
       return Opt.some({ text: spanSign(status.left), due: 'Soon' })
+    // Its group's header says why it is high: its sign asks nothing more (`docs/freshness.md`, "The order").
+    case 'GettingOld':
     case 'Fresh':
       return Opt.some({ text: spanSign(status.left), due: 'Later' })
   }
@@ -195,6 +201,7 @@ const timeLeftWords = (status: ProductStatus) => {
     case 'ExpiringTomorrow':
       return 'tomorrow'
     case 'ExpiringSoon':
+    case 'GettingOld':
     case 'Fresh':
       return `in ${spanWords(status.left)}`
   }
@@ -248,9 +255,27 @@ const rowMotion = {
 const fadingOut = FadeOut.duration(duration.short4).easing(easing.emphasizedAccelerate)
 
 /**
+ * A row of the list, which clips what it holds. A row leaving is drawn closed, its frame and opacity at 0, and its
+ * layout transition plays the change.
+ */
+const frame = (key: Key, presence: Presence, settling: Settling, content: ReactNode) => (
+  <Animated.View
+    key={key}
+    {...(presence === 'Leaving' ? { layout: rowMotion.leaving } : rowMotion.staying[settling])}
+    {...(presence === 'Arriving' ? { entering: rowMotion.arriving } : {})}
+    {
+      // The list's fade, row by row. A row leaving is closed already.
+      ...(presence === 'Leaving' ? {} : { exiting: fadingOut })
+    }
+    style={[styles.row, presence === 'Leaving' ? styles.rowClosed : undefined]}
+  >
+    {content}
+  </Animated.View>
+)
+
+/**
  * Material's two-line list item, with a leading avatar and a trailing supporting text, both centered: 72dp at least,
- * taller when a large font wraps the supporting text. A long press selects it; a tap does what the model says. A row leaving is drawn
- * closed, its frame and opacity at 0, and its layout transition plays the change.
+ * taller when a large font wraps the supporting text. A long press selects it; a tap does what the model says.
  */
 const item = (
   key: Key,
@@ -264,63 +289,66 @@ const item = (
   maybeSign: Opt.Option<Sign>,
   label: string,
   { on }: Handlers<Message>,
-) => (
-  <Animated.View
-    key={key}
-    {...(presence === 'Leaving' ? { layout: rowMotion.leaving } : rowMotion.staying[settling])}
-    {...(presence === 'Arriving' ? { entering: rowMotion.arriving } : {})}
-    {
-      // The list's fade, row by row. A row leaving is closed already.
-      ...(presence === 'Leaving' ? {} : { exiting: fadingOut })
-    }
-    style={[styles.row, presence === 'Leaving' ? styles.rowClosed : undefined]}
-  >
-    {/* Under the item: Android draws the ripple as the item's background. */}
-    <Animated.View
-      pointerEvents='none'
-      style={[
-        styles.selectedLayer,
-        motion.selectedContainer[selection.isSelected ? 'Selected' : 'Unselected'],
-      ]}
-    />
-    <Touchable
-      accessibilityRole='button'
-      accessibilityLabel={label}
-      accessibilityState={{ selected: selection.isSelected }}
-      // A screen reader asks for the long press as this action, its double tap held.
-      accessibilityActions={Opt.match(selection.maybeToggle, {
-        onNone: () => [],
-        onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
-      })}
-      onAccessibilityAction={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
-      // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
-      androidRipple={{ color: pressed.onSurface }}
-      disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
-      style={styles.item}
-      // Until the system has told its delay, a press waits Gesture Handler's own.
-      delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
-      onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
-      onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
-    >
-      {avatar(selection, badge)}
-      <Box style={styles.itemText}>
-        <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
-          {headline}
-        </Text>
-        {Opt.match(maybeSupporting, {
-          onNone: () => null,
-          onSome: ({ text, tone }) => (
-            <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
-          ),
+) =>
+  frame(
+    key,
+    presence,
+    settling,
+    [
+      // Under the item: Android draws the ripple as the item's background.
+      <Animated.View
+        key='selected'
+        pointerEvents='none'
+        style={[
+          styles.selectedLayer,
+          motion.selectedContainer[selection.isSelected ? 'Selected' : 'Unselected'],
+        ]}
+      />,
+      <Touchable
+        key='item'
+        accessibilityRole='button'
+        accessibilityLabel={label}
+        accessibilityState={{ selected: selection.isSelected }}
+        // A screen reader asks for the long press as this action, its double tap held.
+        accessibilityActions={Opt.match(selection.maybeToggle, {
+          onNone: () => [],
+          onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
         })}
-      </Box>
-      {Opt.match(maybeSign, {
-        onNone: () => null,
-        onSome: ({ text, due }) => <Text style={[styles.sign, signStyle(selection, due)]}>{text}</Text>,
-      })}
-    </Touchable>
-  </Animated.View>
-)
+        onAccessibilityAction={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
+        // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
+        androidRipple={{ color: pressed.onSurface }}
+        disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
+        style={styles.item}
+        // Until the system has told its delay, a press waits Gesture Handler's own.
+        delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
+        onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
+        onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
+      >
+        {avatar(selection, badge)}
+        <Box style={styles.itemText}>
+          <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
+            {headline}
+          </Text>
+          {Opt.match(maybeSupporting, {
+            onNone: () => null,
+            onSome: ({ text, tone }) => (
+              <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
+            ),
+          })}
+        </Box>
+        {Opt.match(maybeSign, {
+          onNone: () => null,
+          onSome: ({ text, due }) => <Text style={[styles.sign, signStyle(selection, due)]}>{text}</Text>,
+        })}
+      </Touchable>,
+    ],
+  )
+
+const headings: Readonly<Record<Heading, string>> = { GettingOld: 'Getting old', Later: 'Later' }
+
+/** A group's header, Material's list subheader, arriving and leaving as a row does. */
+const header = ({ heading, presence }: HeaderModel, settling: Settling) =>
+  frame(`header-${heading}`, presence, settling, listSubheader(headings[heading]))
 
 const headlineOf = (maybeName: Opt.Option<string>) => Opt.getOrElse(maybeName, () => 'Unnamed product')
 
@@ -448,12 +476,21 @@ const fadingEmptyState = (key: string, kind: Kind, icon: string, title: string, 
   </Animated.View>
 )
 
-const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
-  list.total === 1 ? '1 item' : `${list.total} items`
+const subtitleOf = (summary: Summary) => {
+  switch (summary._tag) {
+    case 'Total':
+      return summary.total === 1 ? '1 item' : `${summary.total} items`
+    case 'Attention':
+      return [
+        ...Opt.toArray(Opt.map(summary.maybeDue, (count) => `${count} due`)),
+        ...Opt.toArray(Opt.map(summary.maybeGettingOld, (count) => `${count} getting old`)),
+      ].join(' · ')
+  }
+}
 
 /** The top app bar's subtitle, in the bar so that it stays in view while the list scrolls. Nothing without a list. */
 export const subtitle = (model: Model): string | undefined =>
-  model.list._tag === 'Available' ? subtitleOf(model.list) : undefined
+  model.list._tag === 'Available' ? subtitleOf(model.list.summary) : undefined
 
 const missing = (list: ListModel) => {
   switch (list._tag) {
@@ -476,16 +513,20 @@ const missing = (list: ListModel) => {
 /** Why there is no list, in a layer under it: what fades out of the list's place stays under the rows put back. */
 export const emptyState: View<Model, Message> = memoized((model) => missing(model.list))
 
-/** What Home's list is given of the rows: the products, the key of each, and what draws one. */
+/** What Home's list is given of the rows: the products and the headers, the key and the kind of each, and what draws one. */
 type Rows = Readonly<{
-  data: ReadonlyArray<ProductModel>
-  keyExtractor: (product: ProductModel) => string
-  renderItem: ListRenderItem<ProductModel>
+  data: ReadonlyArray<RowModel>
+  keyExtractor: (row: RowModel) => string
+  getItemType: (row: RowModel) => string
+  renderItem: ListRenderItem<RowModel>
 }>
 
-const keyOf = (product: ProductModel) => `${product.id}`
+const keyOf = (row: RowModel) => row._tag === 'Header' ? `header-${row.heading}` : `${row.id}`
 
-const noRows: ReadonlyArray<ProductModel> = []
+// FlashList recycles a cell for a row of the same kind, and estimates their heights apart.
+const kindOf = (row: RowModel) => row._tag === 'Header' ? 'header' : 'product'
+
+const noRows: ReadonlyArray<RowModel> = []
 
 /**
  * The rows, the very same object while the model is the same one: the list draws a row again only for a new item or
@@ -494,18 +535,21 @@ const noRows: ReadonlyArray<ProductModel> = []
 export const rows = memoizedValue<Model, Message, Rows>((model, dispatch): Rows => {
   const { list } = model
   if (list._tag !== 'Available') {
-    return { data: noRows, keyExtractor: keyOf, renderItem: () => null }
+    return { data: noRows, keyExtractor: keyOf, getItemType: kindOf, renderItem: () => null }
   }
   const events = handlers(dispatch)
   return {
-    data: list.products,
+    data: list.rows,
     keyExtractor: keyOf,
-    renderItem: ({ item: product }) => {
-      switch (product._tag) {
+    getItemType: kindOf,
+    renderItem: ({ item: row }) => {
+      switch (row._tag) {
         case 'Valid':
-          return validItem(product, list.settling, list.maybeLongPressDelay, events)
+          return validItem(row, list.settling, list.maybeLongPressDelay, events)
         case 'Invalid':
-          return invalidItem(product, list.settling, list.maybeLongPressDelay, events)
+          return invalidItem(row, list.settling, list.maybeLongPressDelay, events)
+        case 'Header':
+          return header(row, list.settling)
       }
     },
   }

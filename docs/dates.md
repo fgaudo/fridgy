@@ -22,7 +22,8 @@ In Rome just after midnight, yesterday's product still read "Expires today".
 - **A product has expired from the start of the day after its expiration day, in the device's zone**
   (`Product.expirationStatus` and `Product.freshness`, given the time in that zone). The day counts ("in 3 days",
   "2 days ago") are differences between days, so a clock change never makes a day of 23 or 25 hours count wrong.
-  The freshness is the part of the time from the creation to that end that is left.
+  A product kept long is getting old by the days from its creation's day in that zone (`docs/freshness.md`): every
+  status changes at midnight only. The freshness is the part of the time from the creation to that end that is left.
 - **A new product may expire from its creation's day in the device's zone** (`Product.canExpireOn`, asked with
   that day).
 - **A stored product is read whatever its expiration day** (`Product.fromSnapshot`). The day it was created
