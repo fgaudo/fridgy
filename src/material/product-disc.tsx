@@ -7,12 +7,16 @@ import { type CategoryIcon, categoryIcon } from './category-icon.tsx'
 
 /** What a product's disc shows. */
 export type Disc = Data.TaggedEnum<{
-  /** The product's category, on the surface's container: it asks nothing yet (`docs/freshness.md`). */
+  /** The product's category, on the surface's container: it never expires (`docs/freshness.md`). */
   Product: Readonly<{ icon: CategoryIcon }>
+  /** The product's category, in the green's container: it asks nothing yet. */
+  Fresh: Readonly<{ icon: CategoryIcon }>
   /** The product's category, in the red's container: it is to be eaten within days. */
   Due: Readonly<{ icon: CategoryIcon }>
   /** The product's category, in the amber's container: it is through most of its life. */
   GettingOld: Readonly<{ icon: CategoryIcon }>
+  /** The product's category, in the solid red of its pill: it has expired. */
+  Expired: Readonly<{ icon: CategoryIcon }>
   /** A check: its row is selected. */
   Selected: object
   /** An icon in the error's colors: stored data that is not a product. */
@@ -33,8 +37,10 @@ type Colors = Readonly<{ fill: ColorValue; text: ColorValue }>
 
 const colorsOf = Match.typeTags<Disc, Colors>()({
   Product: () => ({ fill: color.surfaceContainerHighest, text: color.onSurface }),
+  Fresh: () => ({ fill: color.freshContainer, text: color.onFreshContainer }),
   Due: () => ({ fill: color.dueContainer, text: color.onDueContainer }),
   GettingOld: () => ({ fill: color.gettingOldContainer, text: color.onGettingOldContainer }),
+  Expired: () => ({ fill: color.expired, text: color.onExpired }),
   Selected: () => ({ fill: color.primary, text: color.onPrimary }),
   Invalid: () => ({ fill: color.errorContainer, text: color.onErrorContainer }),
 })
@@ -42,8 +48,10 @@ const colorsOf = Match.typeTags<Disc, Colors>()({
 const face = (disc: Disc, tint: ColorValue) =>
   Match.valueTags(disc, {
     Product: (product) => categoryIcon(product.icon, tint),
+    Fresh: (product) => categoryIcon(product.icon, tint),
     Due: (product) => categoryIcon(product.icon, tint),
     GettingOld: (product) => categoryIcon(product.icon, tint),
+    Expired: (product) => categoryIcon(product.icon, tint),
     Selected: () => icon('check', tint),
     Invalid: () => icon('error', tint),
   })
@@ -56,8 +64,8 @@ export const productDisc = (disc: Disc) => {
 
 /** What a product's ring shows: the share of its time in the fridge still ahead, 0 to 1, or that it is over. */
 export type Ring = Data.TaggedEnum<{
-  /** In the theme's roles: the product asks nothing yet. */
-  TimeLeft: Readonly<{ freshness: number }>
+  /** In green: the product asks nothing yet. */
+  Fresh: Readonly<{ freshness: number }>
   /** In amber: the product is through most of its life. */
   GettingOld: Readonly<{ freshness: number }>
   /** In red: the product is to be eaten within days. */
@@ -68,10 +76,9 @@ export type Ring = Data.TaggedEnum<{
 
 type RingColors = Readonly<{ progress: number; indicator: ColorValue; track: ColorValue }>
 
-// The track is `outlineVariant`, not Material's `secondaryContainer`, which the disc's fill nearly matches.
+// On a disc in its container, the track is `secondaryContainer`, as the arc's tone is made for.
 const ringColorsOf = Match.typeTags<Ring, RingColors>()({
-  TimeLeft: ({ freshness }) => ({ progress: freshness, indicator: color.primary, track: color.outlineVariant }),
-  // On a disc in its container, the track is `secondaryContainer`, as the arc's tone is made for.
+  Fresh: ({ freshness }) => ({ progress: freshness, indicator: color.freshRing, track: color.secondaryContainer }),
   GettingOld: ({ freshness }) => ({
     progress: freshness,
     indicator: color.gettingOldRing,
@@ -107,6 +114,6 @@ export const ringedProductAvatar = (
 ) => (
   <Box style={styles.slot}>
     {ring(shown)}
-    {productDisc({ _tag: shown._tag === 'Due' || shown._tag === 'GettingOld' ? shown._tag : 'Product', icon })}
+    {productDisc({ _tag: shown._tag, icon })}
   </Box>
 )

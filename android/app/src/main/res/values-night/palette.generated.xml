@@ -50,6 +50,9 @@
     <color name="md_surface_tint">#ffffa449</color>
     <color name="md_shadow">#ff000000</color>
     <color name="md_scrim">#ff000000</color>
+    <color name="md_fresh_ring">#ffe1ffd7</color>
+    <color name="md_fresh_container">#ff5cb055</color>
+    <color name="md_on_fresh_container">#ff002202</color>
     <color name="md_due_ring">#ffff9783</color>
     <color name="md_due_container">#ffff7258</color>
     <color name="md_on_due_container">#ff3f0400</color>
@@ -109,6 +112,9 @@
     <color name="md_pressed_surface_tint">#1affa449</color>
     <color name="md_pressed_shadow">#1a000000</color>
     <color name="md_pressed_scrim">#1a000000</color>
+    <color name="md_pressed_fresh_ring">#1ae1ffd7</color>
+    <color name="md_pressed_fresh_container">#1a5cb055</color>
+    <color name="md_pressed_on_fresh_container">#1a002202</color>
     <color name="md_pressed_due_ring">#1aff9783</color>
     <color name="md_pressed_due_container">#1aff7258</color>
     <color name="md_pressed_on_due_container">#1a3f0400</color>

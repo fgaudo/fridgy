@@ -77,12 +77,12 @@ export type Presence = 'Arriving' | 'Listed' | 'Leaving'
 export type Settling = 'Still' | 'Opening' | 'Closing'
 
 /**
- * The groups of the list, in their order, each in the storage's order, by date: what is due, what is getting old, and
- * the rest (`docs/freshness.md`, "The order").
+ * The groups of the list, in their order, each in the storage's order, by date: what has expired, what is due, what is
+ * getting old, and the rest (`docs/freshness.md`, "The order").
  */
-export type Group = 'Due' | 'GettingOld' | 'Fresh'
+export type Group = 'Expired' | 'Due' | 'GettingOld' | 'Fresh'
 
-const GROUPS: ReadonlyArray<Group> = ['Due', 'GettingOld', 'Fresh']
+const GROUPS: ReadonlyArray<Group> = ['Expired', 'Due', 'GettingOld', 'Fresh']
 
 export type ProductModel = Data.TaggedEnum<{
   Invalid: Readonly<
@@ -164,6 +164,7 @@ const groupOf = (entry: Entry): Group => {
   switch (entry.status._tag) {
     case 'Stale':
     case 'ExpiredYesterday':
+      return 'Expired'
     case 'ExpiringToday':
     case 'ExpiringTomorrow':
     case 'ExpiringSoon':

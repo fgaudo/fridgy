@@ -17,18 +17,19 @@ const source = '#fba551'
 const error = '#c43921'
 
 // The colors that tell a product's freshness in Home's list, on its disc and its ring's arc (`docs/freshness.md`): a
-// product due in the error's red, one getting old in an amber. Material's custom colors, kept apart from the theme's roles so that an
-// accent of the theme means nothing of freshness. An expired product takes the `expired` roles.
-const ringColors = { due: error, getting_old: '#f2b800' } as const
+// product fresh in a green, one getting old in an amber, one due in the error's red. Material's custom colors, kept
+// apart from the theme's roles so that an accent of the theme means nothing of freshness. An expired product takes the
+// `expired` roles.
+const ringColors = { fresh: '#4fa34a', due: error, getting_old: '#f2b800' } as const
 
-// In the dark scheme the 2025 spec's containers keep the tone of their hue: the amber light, the red dim. The disc due
-// would be the dimmer, so there the containers share one tone and differ by hue alone.
+// In the dark scheme the 2025 spec's containers keep the tone of their hue: the green and the amber light, the red dim.
+// The disc due would be the dimmest, so there the containers share one tone and differ by hue alone.
 const DARK_CONTAINER_TONE = 65
 
 // Material's minimum contrast for a graphic: the arc of a ring on its track.
 const GRAPHIC_CONTRAST = 3
 
-// An expired product's pill in the dark scheme: a red deeper than the containers', under white, as the error's solid
+// An expired product's pill and disc in the dark scheme: a red deeper than the containers', under white, as the error's solid
 // role is in the light scheme. The dark scheme's error has the containers' tone, and would look due now.
 const DARK_EXPIRED_TONE = 45
 
@@ -87,7 +88,7 @@ const freshnessRoles = (isDark: boolean) => {
   })
 }
 
-/** The pill of an expired product, `expired` under `on_expired`: the error's solid roles, but in the dark scheme. */
+/** The pill and the disc of an expired product, `expired` under `on_expired`: the error's solid roles, but in the dark scheme. */
 const expiredRoles = (isDark: boolean) => {
   const dynamicScheme = scheme(isDark)
   const colors = new MaterialDynamicColors()

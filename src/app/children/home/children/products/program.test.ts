@@ -591,7 +591,7 @@ describe('Products model', () => {
 
   const shown = fc.oneof(loaded.filter((s) => !hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow)), grouped)
 
-  const RANKS: Readonly<Record<Group, number>> = { Due: 0, GettingOld: 1, Fresh: 2 }
+  const RANKS: Readonly<Record<Group, number>> = { Expired: 0, Due: 1, GettingOld: 2, Fresh: 3 }
 
   /** The group of an item, by the domain's status at the state's time: an item that is not a product is `Fresh`. */
   const groupOf = (s: Whole) => (item: Item): Group => {
@@ -602,6 +602,7 @@ describe('Products model', () => {
         // A product that expires is shown only at a known time.
         switch (Domain.expirationStatus(Opt.getOrThrow(s.own.maybeNow))(expiration)._tag) {
           case 'Expired':
+            return 'Expired'
           case 'ExpiringNow':
           case 'ExpiringSoon':
             return 'Due'
@@ -651,7 +652,7 @@ describe('Products model', () => {
     })
   })
 
-  test('the groups follow each other, what is due first, getting old next, the fresh last; a header is over each group, and only over a group with rows', () => {
+  test('the groups follow each other, what has expired first, then what is due, then what is getting old, the fresh last; a header is over each group, and only over a group with rows', () => {
     assertProperty([shown], (s) => {
       const all = allRows(s)
       const ranks = rows(s).map((row) => RANKS[groupOfRow(s)(row)])

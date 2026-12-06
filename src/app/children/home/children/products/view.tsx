@@ -83,8 +83,8 @@ const pills: Readonly<Record<Pill, Readonly<{ fill: ColorValue; text: ColorValue
 const signStyle = (pill: Pill) => ({ color: pills[pill].text, backgroundColor: pills[pill].fill })
 
 /**
- * The product's category on its disc, ringed by its time left: in red while it is due, whole once it has expired, in
- * amber while it is getting old.
+ * The product's category on its disc, ringed by its time left: in green while it is fresh, in amber while it is getting
+ * old, in red while it is due, and whole on a red disc once it has expired.
  */
 const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode => {
   switch (status._tag) {
@@ -100,7 +100,7 @@ const freshnessBadge = (status: ProductStatus, icon: CategoryIcon): ReactNode =>
     case 'GettingOld':
       return ringedProductAvatar({ icon, ring: { _tag: 'GettingOld', freshness: status.freshness } })
     case 'Fresh':
-      return ringedProductAvatar({ icon, ring: { _tag: 'TimeLeft', freshness: status.freshness } })
+      return ringedProductAvatar({ icon, ring: { _tag: 'Fresh', freshness: status.freshness } })
   }
 }
 
@@ -345,7 +345,12 @@ const item = (
     ],
   )
 
-const headings: Readonly<Record<Group, string>> = { Due: 'Due', GettingOld: 'Getting old', Fresh: 'Fresh' }
+const headings: Readonly<Record<Group, string>> = {
+  Expired: 'Expired',
+  Due: 'Due',
+  GettingOld: 'Getting old',
+  Fresh: 'Fresh',
+}
 
 /** A group's header, Material's list subheader with its count, arriving and leaving as a row does. */
 const header = ({ group, count, presence }: HeaderModel, settling: Settling) =>
