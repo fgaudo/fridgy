@@ -120,7 +120,7 @@ What the server says is sometimes wrong, and the app takes it: a lentil salad ca
 Material's two-line list item, 72dp at least, as today. Read from its start:
 
 - **The disc**, 40dp, with its ring and its 50dp slot as [`freshness.md`](freshness.md) has them. Its face is the
-  category's icon, 24dp, in `onSurface` on `surfaceContainerHighest`, or the generic icon. A selected row's disc is
+  category's icon, 24dp, or the generic icon, in the colors `freshness.md` gives the disc. A selected row's disc is
   the check, and stored data that is not a product has the error's icon, as today.
 - **The name**, on one line, as wide as the time left leaves it.
 - **Under it, the date**: `Expires Dec 8`, the day as `Day.format` writes it with the short month. The year is

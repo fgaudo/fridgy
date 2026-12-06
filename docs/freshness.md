@@ -5,9 +5,9 @@ Decided on 2026-10-30; the row drawn around the category's icon on 5 December 20
 Home's list (`src/app/children/home/children/products/`) is Material's two-line list item, 72dp at least. Read from
 its start:
 
-- **the disc**, 40dp, with its ring, in a slot of 50dp: the product's category, 24dp, in `onSurface` on
-  `surfaceContainerHighest`, or the generic icon for a product with none (`categoryIcon`,
-  `src/material/category-icon.tsx`). It says nothing of the expiration: the ring does, below;
+- **the disc**, 40dp, with its ring, in a slot of 50dp: the product's category, 24dp, or the generic icon for a
+  product with none (`categoryIcon`, `src/material/category-icon.tsx`). It is in the freshness's container while the
+  product is due or getting old, in `onSurface` on `surfaceContainerHighest` otherwise (below);
 - **the name**, `bodyLarge`, on one line, as wide as the time left leaves it;
 - **under it, the date**, `bodyMedium` in `onSurfaceVariant`: `Expires Dec 8`, the short month. The year is added
   when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that never
@@ -28,14 +28,14 @@ which change at midnight only. The domain decides the case: `Product.expirationS
 from today, the product's creation and its expiration day. `SOON_DAYS` is 3 there: a few days of a weekly shopping.
 Home tells apart only what it words (yesterday, today, tomorrow).
 
-| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Group         | Ring             | Pill                         |
-| -------------------------- | ----------------------------------- | ---------------- | ------------- | ---------------- | ---------------------------- |
-| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | "Due"         | whole, `expired` | `expired`, under `onExpired` |
-| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | "Due"         | `dueRing`        | neutral                      |
-| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | "Due"         | `dueRing`        | neutral                      |
-| `GettingOld`               | `GettingOld`                        | more, see below  | "Getting old" | `gettingOldRing` | neutral                      |
-| `Fresh`                    | `Fresh`                             | more             | "Fresh"       | `primary`        | neutral                      |
-| none: no expiration date   | `Everlasting`                       | none             | "Fresh"       | none             | none                         |
+| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Group         | Disc and ring                           | Pill                         |
+| -------------------------- | ----------------------------------- | ---------------- | ------------- | --------------------------------------- | ---------------------------- |
+| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | "Due"         | whole, `expired`                        | `expired`, under `onExpired` |
+| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | "Due"         | `dueContainer`, `dueRing`               | neutral                      |
+| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | "Due"         | `dueContainer`, `dueRing`               | neutral                      |
+| `GettingOld`               | `GettingOld`                        | more, see below  | "Getting old" | `gettingOldContainer`, `gettingOldRing` | neutral                      |
+| `Fresh`                    | `Fresh`                             | more             | "Fresh"       | neutral, `primary`                      | neutral                      |
+| none: no expiration date   | `Everlasting`                       | none             | "Fresh"       | none                                    | none                         |
 
 A product is getting old by its freshness: more than `SOON_DAYS` days left, and no more than `GETTING_OLD_SHARE`, a
 quarter, of the days from its creation's day to its expiration day. Dried beans kept for a year are getting old three
@@ -46,17 +46,21 @@ days are whole, counted in the device's zone as the others: a product turns old 
 group while it is watched. A cap of 28 days, which kept the long-lived products out of the group until a month from
 their day, was dropped the same day: a ham three quarters through its life sat in "Fresh".
 
-The urgency is said by the group and the ring. The arc of a product due is in `dueRing`, the error's red; of one
-getting old in `gettingOldRing`, an amber; of one fresh in `primary`, the theme's; every track is `outlineVariant`.
-The owner asked on 6 December 2026 for the reds and the amber the rings had before the pill, and they are made in
-`scripts/palette.ts` as they were then: Material's custom colors, the solid role a tertiary color would have, moved
-away from the track until the arc is 3:1 on it, Material's minimum for a graphic. A dark red on a light pink track
-was tried the same day for a product due, and dropped: the owner had meant the colors of before.
+The urgency is said by the group, the disc and the ring, in the colors the discs and rings had before the pill, as
+the owner asked on 6 December 2026. A product due has its disc in `dueContainer` under `onDueContainer`, the error's
+red, and its arc in `dueRing`; one getting old has them in `gettingOldContainer`, an amber, and `gettingOldRing`; both
+on a track of `secondaryContainer`. A product fresh has the neutral disc, and its arc in `primary` on
+`outlineVariant`, which stands out of the neutral disc where `secondaryContainer` does not (1.11:1). The colors are made
+in `scripts/palette.ts`: Material's custom colors, the roles a tertiary color would have, the arc moved away from its
+track until it is 3:1 on it, Material's minimum for a graphic. In the dark scheme the 2025 spec's containers keep the
+tone of their hue, the amber light and the red dim, so there they share one tone, 65, and differ by hue alone. Two
+tries of the same day were dropped: a dark red track under a light red arc, and the freshness's arcs with a neutral
+disc.
 
-| Arc on `outlineVariant` | Light: arc, on `#d2a56e` | Dark: arc, on `#624113` |
-| ----------------------- | ------------------------ | ----------------------- |
-| `dueRing`               | `#ad2912`, 3.01:1        | `#ff7c63`, 3.64:1       |
-| `gettingOldRing`        | `#745700`, 3.01:1        | `#ffce59`, 6.23:1       |
+| Disc and arc    | Light: icon on disc, arc on `#ffc884` | Dark: icon on disc, arc on `#855400` |
+| --------------- | ------------------------------------- | ------------------------------------ |
+| A product due   | `#ff937e`, 6.05:1; `#ad2912`, 4.46:1  | `#ff7258`, 6.35:1; `#ff9783`, 3.06:1 |
+| One getting old | `#f8be0f`, 6.07:1; `#745700`, 4.46:1  | `#c79600`, 6.35:1; `#ffce59`, 4.36:1 |
 
 An expired product's ring is whole, in `expired`, the red of its pill. The pill is red only for it: every other pill is
 the disc's own color, `surfaceContainerHighest` under `onSurfaceVariant` (4.94:1 in the light scheme, 6.59:1 in the

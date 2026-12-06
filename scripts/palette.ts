@@ -16,10 +16,14 @@ const source = '#fba551'
 // The red of the error, the app's own: Material's is close to it.
 const error = '#c43921'
 
-// The arcs of the rings that tell a product's freshness in Home's list (`docs/freshness.md`): a product due in the
-// error's red, one getting old in an amber. Material's custom colors, kept apart from the theme's roles so that an
+// The colors that tell a product's freshness in Home's list, on its disc and its ring's arc (`docs/freshness.md`): a
+// product due in the error's red, one getting old in an amber. Material's custom colors, kept apart from the theme's roles so that an
 // accent of the theme means nothing of freshness. An expired product takes the `expired` roles.
-const ringColors = { due_ring: error, getting_old_ring: '#f2b800' } as const
+const ringColors = { due: error, getting_old: '#f2b800' } as const
+
+// In the dark scheme the 2025 spec's containers keep the tone of their hue: the amber light, the red dim. The disc due
+// would be the dimmer, so there the containers share one tone and differ by hue alone.
+const DARK_CONTAINER_TONE = 65
 
 // Material's minimum contrast for a graphic: the arc of a ring on its track.
 const GRAPHIC_CONTRAST = 3
@@ -57,18 +61,29 @@ const toneOnTrack = (tone: number, track: number): number =>
   Contrast.ratioOfTones(tone, track) >= GRAPHIC_CONTRAST ? tone : toneOnTrack(tone + (tone >= track ? 1 : -1), track)
 
 /**
- * The arc of a ring: the solid role the tertiary's would have, made from its color, moved off the track
- * (`outlineVariant`) until it stands out of it.
+ * The three roles of a freshness color: `<name>_ring`, the arc of a ring, and the disc, `<name>_container` under
+ * `on_<name>_container`. They are the tertiary's, made from it: Material's own `customColor` keeps the 2021 spec's
+ * tones, whose containers turn dark in the dark scheme, where the 2025 spec's stay light. Two departures: the dark
+ * scheme's containers share `DARK_CONTAINER_TONE`, and the arc is moved off its track (`secondaryContainer`) until it
+ * stands out of it.
  */
-const ringRoles = (isDark: boolean) => {
+const freshnessRoles = (isDark: boolean) => {
   const colors = new MaterialDynamicColors()
-  const track = Hct.fromInt(scheme(isDark).getArgb(colors.outlineVariant())).tone
-  return Object.entries(ringColors).map(([name, hex]) => {
+  const track = Hct.fromInt(scheme(isDark).getArgb(colors.secondaryContainer())).tone
+  return Object.entries(ringColors).flatMap(([name, hex]) => {
     const palette = TonalPalette.fromInt(argbFromHex(hex))
-    const solid = scheme(isDark, palette).getArgb(colors.tertiary())
+    const dynamicScheme = scheme(isDark, palette)
+    const solid = dynamicScheme.getArgb(colors.tertiary())
     const solidTone = Hct.fromInt(solid).tone
     const arcTone = toneOnTrack(solidTone, track)
-    return [name, arcTone === solidTone ? solid : palette.tone(arcTone)] as const
+    return [
+      [`${name}_ring`, arcTone === solidTone ? solid : palette.tone(arcTone)],
+      [
+        `${name}_container`,
+        isDark ? palette.tone(DARK_CONTAINER_TONE) : dynamicScheme.getArgb(colors.tertiaryContainer()),
+      ],
+      [`on_${name}_container`, isDark ? palette.tone(10) : dynamicScheme.getArgb(colors.onTertiaryContainer())],
+    ] as const
   })
 }
 
@@ -97,7 +112,7 @@ const roles = (isDark: boolean) => {
     // The key colors are not roles, and `primary_dim` and the like belong to the 2025 spec only.
     .filter((color) => !/_palette_key_color$|^(primary|secondary|tertiary|error)_dim$/.test(color.name))
     .map((color) => [color.name, dynamicScheme.getArgb(color)] as const)
-    .concat(ringRoles(isDark), expiredRoles(isDark))
+    .concat(freshnessRoles(isDark), expiredRoles(isDark))
 }
 
 /** An ARGB color with another alpha, out of 255. */
