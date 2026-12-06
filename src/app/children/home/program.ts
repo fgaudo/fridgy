@@ -122,8 +122,9 @@ const laidOut = (state: State, layout: Layout): State => {
     return state
   }
   const isResized = layout.headline !== state.layout.headline || layout.list !== state.layout.list
+  // The list drawn anew is at rest: the old one's end of momentum never comes.
   if (isResized && state.collapse > 0) {
-    return { ...state, layout, collapse: 0, generation: state.generation + 1 }
+    return { ...state, layout, collapse: 0, generation: state.generation + 1, scroll: resting }
   }
   return { ...state, layout, collapse: Math.min(state.collapse, collapseAt(layout.content - layout.list, layout)) }
 }
@@ -138,8 +139,11 @@ const { withChildren } = Tea.program<{
 }>()
 
 export const program = withChildren({
-  // Always there: only its subscriptions are turned off, by Home's parent.
-  Products: Tea.child(Products.program),
+  // Always there: only its subscriptions are turned off, by Home's parent. Its rows take no press while the list
+  // moves.
+  Products: Tea.child(Products.program, {
+    tell: (state: State) => ({ _tag: 'ScrollChanged', isScrolling: state.scroll._tag !== 'Resting' }),
+  }),
 }).make({
   init: {
     state: {

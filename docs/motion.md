@@ -165,6 +165,14 @@ the empty state are in `src/app/children/home/children/products/view.tsx`; the l
    Android's own scroll view takes a touch that lands while its edge still stretches, and tells no parent: React
    Native's, under a row's `Touchable`, let a fling started at the list's end press the row it began on. Seen on a
    Galaxy S21 on 6 December 2026, and gone with Gesture Handler's (`ScrollView.java` of Android 15, read that day).
+   A drag cancels only a press under one of its own fingers: Gesture Handler cancels a handler only for another
+   that shares a pointer with it (`GestureHandlerOrchestrator.kt`, 3.5.1). A second finger's tap on a row while
+   another drags the list would open it, where Android's scroll view gives that finger to the scroll. So a row takes
+   no press while the list moves, from the drag to the end of its momentum: Home tells Products (`ScrollChanged`),
+   whose rows then offer neither their tap nor their long press, and whose `update` rejects one sent just before.
+   Seen on the S21 on 6 December 2026, with two fingers injected: a tap while another finger dragged opened the row
+   six times in six, and none once the rows took nothing. A finger held on a row while another flings leaves the
+   list still, as on Android, since the scroll follows its first finger: that tap opens the row.
 6. **A row keeps its key, and no row is ever drawn with another's views.** FlashList recycles: a cell that leaves
    its window is given to the row that enters it, under the cell's own React key, a counter. What the cell holds is
    the row's element, keyed by the product's id: for another id React draws it anew. So a row is mounted as it
@@ -293,7 +301,9 @@ Designed on 2026-10-30, after the rows. Implemented in `src/app/children/home/vi
    fling has stopped, leaves it waiting (`handlePostTouchScrolling` in `ReactScrollView.kt`, React
    Native 0.88). Seen on a phone on 4 December 2026, once in about 140 pairs of flings timed by `uinput`: the end
    came 2 ms after the drag's start, and the FAB kept its label to the end of the second fling. That end is
-   ignored. The label fades. The FAB's width follows by a layout transition, which moves only the FAB.
+   ignored. The label fades. The FAB's width follows by a layout transition, which moves only the FAB. The list
+   drawn anew (decision 3) is at rest: the old list's end of momentum never comes, and the rows, which take no press
+   while the list moves ("Home's rows in a list", decision 5), would wait for it.
 8. **One headline for a screen reader.** The headline in the list is the header. The small title repeats it, and is
    hidden from accessibility.
 

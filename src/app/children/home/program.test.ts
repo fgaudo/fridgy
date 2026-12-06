@@ -231,11 +231,21 @@ describe('Home update', () => {
     })
   })
 
+  // A press under another finger than the scroll's is not cancelled by it: the list's rows take none while it moves.
+  test('tells its list whether it moves, from a drag to the end of its momentum, after any report of the list', () => {
+    assertProperty([state, reported], (before, report) => {
+      const { after } = step(report, before)
+      return productsOf(after).isScrolling === (after.own.scroll._tag !== 'Resting')
+    })
+  })
+
   // Products' event goes up as Home's: the root opens the page that edits.
   test('a product to edit is asked for as the list asks', () => {
     assertProperty([state], (before) => {
       const products = productsOf(before)
-      fc.pre(products.list._tag === 'Loaded' && products.selection._tag === 'Idle')
+      fc.pre(
+        products.list._tag === 'Loaded' && products.selection._tag === 'Idle' && before.own.scroll._tag === 'Resting',
+      )
       const items = products.list._tag === 'Loaded' ? products.list.items : []
       return items.every((item) => {
         if (item._tag !== 'Valid') return true
@@ -310,7 +320,7 @@ describe('scrolling', () => {
     { make: (height: number) => Msg.ContentSized({ height }), key: 'content' },
   ] as const
 
-  test('a new height of the list or the headline draws the list anew at its top, under a collapsed bar', () => {
+  test('a new height of the list or the headline draws the list anew at its top, at rest, under a collapsed bar', () => {
     assertProperty(
       [state, height],
       (before, height) =>
@@ -323,6 +333,7 @@ describe('scrolling', () => {
             layout,
             collapse: 0,
             generation: before.own.generation + 1,
+            scroll: { _tag: 'Resting' },
           })
             && commands.length === 0
         }),

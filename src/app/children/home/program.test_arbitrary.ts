@@ -44,9 +44,13 @@ export const own: fc.Arbitrary<State> = fc.record({
 /** The page's whole state: its own, and its child's. */
 export type Whole = Tea.StateOf<typeof program>
 
-/** The whole states of those own states, with any state of the products. */
+/** The whole states of those own states, with any state of the products, told whether the list moves. */
 export const wholeOf = (owns: fc.Arbitrary<State>): fc.Arbitrary<Whole> =>
-  fc.tuple(owns, Products.state).map(([own, products]) => stateOf(program, own, { Products: products }))
+  fc.tuple(owns, Products.state).map(([own, products]) =>
+    stateOf(program, own, {
+      Products: { ...products, own: { ...products.own, isScrolling: own.scroll._tag !== 'Resting' } },
+    })
+  )
 
 /** Any state of the page. */
 export const state: fc.Arbitrary<Whole> = wholeOf(own)

@@ -183,7 +183,8 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`). A scroll view that holds one is Gesture Handler's (`ScrollView`, or a
   FlashList's `renderScrollComponent`): React Native's can take a drag and leave the tap to fire
-  (`docs/motion.md`, "Home's rows in a list"). No tool checks it: a review does. With
+  (`docs/motion.md`, "Home's rows in a list"). No tool checks it: a review does. Its drag cancels only a press
+  under its own finger: what must take no press while it moves takes none in its model (Home's rows). With
   `keyboardShouldPersistTaps='handled'`, a tap a `Touchable` takes leaves the keyboard up: a page that wants it down
   puts it down, by the `Keyboard` service's `dismiss` (`docs/add-products.md`, "The name").
 
