@@ -58,8 +58,6 @@ export type State = Readonly<{
   maybeNow: Opt.Option<DateTime.Zoned>
   /** How far the keyboard covers the page's bottom, in dp, navigation bar included: the window is never resized. */
   keyboardInset: number
-  /** Whether the column is scrolled to its top, where the top app bar rests on the surface. */
-  isAtTop: boolean
 }>
 
 /** The page's own messages. */
@@ -67,8 +65,6 @@ type Page = Data.TaggedEnum<{
   // From the view.
   /** The page's close button. */
   Closed: object
-  /** The column scrolled, to `offset` pixels from its top. */
-  Scrolled: { offset: number }
   // From subscriptions.
   TimeChanged: { now: DateTime.Zoned }
   /** The keyboard has come up, changed height or gone down. */
@@ -112,10 +108,6 @@ export type SnackbarShown = SnackbarProgram.Model<Failure>
 export type PageShown = Readonly<{
   /** How far the page keeps clear of the keyboard, which covers whatever is under it. */
   keyboardInset: number
-  /** Filled by the column with its offset, at each scroll. */
-  scrolled: Readonly<{ _tag: 'Scrolled' }>
-  /** The top app bar takes the scrolled container's color away from the top. */
-  isAtTop: boolean
   /** The name field's text. */
   name: string
   /** The category the product added would take, which the name field shows. */
@@ -230,12 +222,6 @@ const updatePage = Match.typeTags<Page, (state: State) => Transition>()({
 
   KeyboardMoved: ({ inset }) => (state) => ({ state: { ...state, keyboardInset: inset } }),
 
-  // An offset above the top is the column bouncing back to it.
-  Scrolled: ({ offset }) => (state) => {
-    const isAtTop = offset <= 0
-    return isAtTop === state.isAtTop ? { state } : { state: { ...state, isAtTop } }
-  },
-
   // Each press asks the parent to leave, which removes the page on the first one. Leaving while the barcode is
   // looked up interrupts the lookup, with the page. The button is under the fridge's layer while it acknowledges.
   Closed: () => (state) =>
@@ -254,7 +240,6 @@ export const program = withChildren(children).make({
       maybeCategory: Opt.none(),
       maybeNow: Opt.none(),
       keyboardInset: 0,
-      isAtTop: true,
     },
     commands: [Command.CheckCamera()],
   },
@@ -264,7 +249,6 @@ export const program = withChildren(children).make({
       case 'Closed':
       case 'TimeChanged':
       case 'KeyboardMoved':
-      case 'Scrolled':
         return updatePage(message)(state)
       case 'NameTyped':
       case 'NameCleared':
@@ -334,8 +318,6 @@ export const program = withChildren(children).make({
     const { conclusion } = children.Expiration.output()
     const pageShown: PageShown = {
       keyboardInset: state.keyboardInset,
-      scrolled: { _tag: 'Scrolled' },
-      isAtTop: state.isAtTop,
       name: state.name,
       maybeCategory: state.maybeCategory,
       supporting: Name.supportingOf(state),

@@ -9,8 +9,6 @@ import { openLink } from '#infrastructure/links/links.ts'
 import { version } from '#package.json'
 
 export type State = Readonly<{
-  /** Whether the page is scrolled to its top, where the top app bar rests on the surface. */
-  isAtTop: boolean
   licenses: Data.TaggedEnum<{
     Loading: object
     Loaded: Readonly<{ items: ReadonlyArray<Licenses.License> }>
@@ -20,8 +18,6 @@ export type State = Readonly<{
 type Own = Data.TaggedEnum<{
   /** The top app bar's back arrow. */
   Closed: object
-  /** The list scrolled, to `offset` pixels from its top. */
-  Scrolled: { offset: number }
   /** A link of the page, which opens `url` on every press. */
   LinkPressed: { url: string }
   // From commands.
@@ -78,10 +74,6 @@ export type LicenseCard = Readonly<{
 
 export type Model = Readonly<{
   back: Own
-  /** Filled by the list with its offset, at each scroll. */
-  scrolled: Readonly<{ _tag: 'Scrolled' }>
-  /** The top app bar takes a container's color once the page scrolls under it. */
-  isAtTop: boolean
   /** What each link of the page's own card sends. */
   links: Readonly<{ [Link in keyof typeof linkUrls]: Own }>
   licenses: Data.TaggedEnum<{
@@ -119,7 +111,7 @@ const { make } = Tea.program<{
 
 export const program = make({
   init: {
-    state: { isAtTop: true, licenses: { _tag: 'Loading' } },
+    state: { licenses: { _tag: 'Loading' } },
     commands: [Command.LoadLicenses()],
   },
 
@@ -132,13 +124,6 @@ export const program = make({
 
     // Each press asks the parent to leave, which removes the page on the first one.
     Closed: () => (state) => ({ state, events: [Event.LeaveRequested()] }),
-
-    // The page scrolls often, and only a change draws a frame: the very same state while it stays on the same side
-    // of its top.
-    Scrolled: ({ offset }) => (state) => {
-      const isAtTop = offset <= 0
-      return isAtTop === state.isAtTop ? { state } : { state: { ...state, isAtTop } }
-    },
 
     LinkPressed: ({ url }) => (state) => ({ state, commands: [Command.OpenLink({ url })] }),
   }),
@@ -154,8 +139,6 @@ export const program = make({
 
   makeModel: (state) => ({
     back: Own.Closed(),
-    scrolled: { _tag: 'Scrolled' } as const,
-    isAtTop: state.isAtTop,
     links: {
       license: Own.LinkPressed({ url: linkUrls.license }),
       source: Own.LinkPressed({ url: linkUrls.source }),

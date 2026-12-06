@@ -206,12 +206,11 @@ open.
 
 1. **The bar is Material's small one, pinned.** `topAppBar`, with `topAppBarTitles`: "Fridgy" and the count under
    it, always drawn, 64dp, or as tall as its text at a larger font. The list scrolls under it.
-2. **It takes no color from the scroll.** It is on `color.surface`, at rest and scrolled. About's bar takes
-   `surfaceContainer` from one fact of its scroll, whether the list is at its top, and Home's does not copy it.
-   Home's list gets shorter as products are deleted. Android then pulls the scroll back within the list's end with
-   no scroll event, and the fact would stay wrong on a list that can no longer scroll.
-3. **The selection's bar is the same bar**, on `secondaryContainer`, its title "2 selected". Its color changes
-   with the rows', at once ("The selection's color", below).
+2. **It takes its color from the scroll, as every page's bar does.** It is on `color.surface` while the list is at
+   its top, and on `surfaceContainer` once the list scrolls under it ("A top app bar over what scrolls", below).
+   The program hears nothing of it.
+3. **The selection's bar is the same bar**, on `secondaryContainer`, its title "2 selected", whatever the scroll.
+   Its color changes with the rows', at once ("The selection's color", below).
 4. **One title for a screen reader.** The bar's title is the page's header: `topAppBarTitles` gives it the
    header's role. The count follows it.
 5. **The FAB is always extended**, its icon and its label, with no motion. Material lets an extended FAB shrink to
@@ -219,6 +218,27 @@ open.
    m3.material.io on 6 December 2026). That needs the way the list moves, which only the scroll's events tell.
 
 Nothing of the bar or of the FAB moves but the menu (the table at the top).
+
+## A top app bar over what scrolls
+
+Drawn on 6 December 2026, in `src/material/top-app-bar.tsx` (`scrolledUnder`), for every page with a bar over a
+scrolling column or list: Home, About, AddProducts and EditProduct.
+
+1. **The bar takes `surfaceContainer` once its content scrolls under it**, and `surface` while the content is at
+   its top, as Material's small top app bar does. The color changes at once.
+2. **The platform keeps it, not a program.** Whether the content is scrolled under the bar is its scroll view's,
+   as the offset is (`AGENTS.md`: what the platform keeps is no state of the app). A widget of `src/material/`
+   keeps it, beside the scroll view: it draws the bar on the color it gives, and the content with the handler of
+   its scroll view's `onScroll`. It is mounted and dropped with the scroll view.
+3. **An activity recreated starts both at the top.** A change of the theme recreates the activity: the scroll view
+   is mounted anew at its top, and sends no scroll event, while the program keeps running. A fact kept in a
+   program's state stayed "scrolled", and the bar kept its color over a list at its top. The widget is mounted
+   anew with the scroll view, at the top.
+4. **A content that gets shorter scrolls back with an event.** When Home's list gets shorter than the screen,
+   Android pulls the scroll back to its top and the list sends a scroll event at offset 0, with the new content's
+   height (seen on 6 December 2026, "The bar over what scrolls", below).
+5. **A page that changes case keeps the widget in place.** EditProduct's column is the same element while editing,
+   saving and gone: the column keeps its scroll, and the bar its color.
 
 ## The selection's color
 
@@ -548,7 +568,7 @@ Seen on 6 December 2026, on the emulator (API 37, the reference screen, three-bu
 signed with the debug key, with 200 products, for Home's top app bar and its FAB:
 
 - **The bar and the FAB (seen).** At the list's top and scrolled, at a font of 100% and of 200%: "Fridgy" and
-  "200 items" in the small bar, on the surface, and the FAB extended. A row long pressed turned the same bar into
+  "200 items" in the small bar, and the FAB extended. A row long pressed turned the same bar into
   "1 selected" on `secondaryContainer`. A change of the theme with the list scrolled brought it back at its top.
 - **The empty state (seen).** 128dp under the bar, at 100% and at 200%, its text ending above the FAB.
 - **A screen reader (seen).** `uiautomator dump` gives the bar's title the class of a group's header,
@@ -578,6 +598,16 @@ with a run of empty lines a row tall:
   under the bar changed as it sank, and the rows on screen stayed where they were.
 - **The accessibility tree (seen).** After a fling, `uiautomator dump --compressed` listed the rows from the top of
   the screen down, each with its name, its click and its long click.
+
+Seen on 6 December 2026, on the same Galaxy S21, in releases signed with the debug key, for "A top app bar over
+what scrolls". The bar's color is a pixel of the bar against one of a row's surface:
+
+- **The bar over what scrolls (seen).** Home with 12 products: the bar on the surface at the top, on
+  `surfaceContainer` at the list's end, on `secondaryContainer` with a row selected. Five rows deleted at the list's
+  end left 695dp of content in a list 713dp tall: the list sent a scroll event at offset 0 (twice in two runs, read
+  in a scratch build that logged the list's events), and the bar was on the surface. With 30 products scrolled, a
+  change of the theme drew the list at its top with no scroll event, and the bar on the surface; About the same.
+  AddProducts with the keyboard up, its column scrolled: the bar on `surfaceContainer`. EditProduct was not tried.
 
 Measured on 2026-12-04, on the same phone, in a release signed with the debug key, each run three times, by
 `adb shell input swipe`, with `dumpsys gfxinfo` reset before each. The flings: four fast ones down from About's

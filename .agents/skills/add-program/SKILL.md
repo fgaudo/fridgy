@@ -86,11 +86,11 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   its controls (`open: Message`), picked from the state as `update` reads it, never by calling `update`. The
   view sends only what the model holds. A model is data and holds no function: a message for each value of a
   small set is held for each value (a keypad's digits).
-- What an element holds or reports (the text of a field, a layout's height, a scroll's offset) is a message
-  with its value (`NameTyped { value }`, `Scrolled { offset }`), which the model holds without it
+- What an element holds or reports (the text of a field, a layout's height) is a message
+  with its value (`NameTyped { value }`, `KeyboardMoved { inset }`), which the model holds without it
   (`nameTyped: { _tag: 'NameTyped' }`) wherever the view draws the element, and the view fills
   (`dispatch({ ...model.nameTyped, value })`). `update` never rejects it by its value: one that changes nothing
-  keeps the very same state (About's `Scrolled`, of which it keeps whether the list is at its top). A state
+  keeps the very same state (`NameTyped` with the name already typed). A state
   made from an element's events follows what each event tells whole, never a phase rebuilt from a start and an
   end that come apart: one lost, late or out of order leaves it wrong. Where a start and an end are needed, both
   are one gesture's.

@@ -22,8 +22,6 @@ export type Whole = Tea.StateOf<typeof program>
 const Msg = Data.taggedEnum<Message>()
 
 /** How far the keyboard covers the page: down most often, otherwise as tall as a keyboard. */
-/** An offset of the column, in pixels from its top: above it as the column bounces, at it, or under it. */
-export const offset = fc.double({ min: -10, max: 10_000, noNaN: true })
 
 export const keyboardInset = fc.oneof({ arbitrary: fc.constant(0), weight: 3 }, fc.integer({ min: 120, max: 400 }))
 
@@ -51,15 +49,15 @@ const failing: fc.Arbitrary<SnackbarProgram.State<Failure>> = Snackbar.state(
   fc.constantFrom<Failure>('SaveFailed', 'OrderNotKept'),
 )
 
-/** What the page keeps of its window: the keyboard, and whether the column is at its top. */
-const page = fc.record({ keyboardInset, isAtTop: fc.boolean() })
+/** What the page keeps of its window: the keyboard. */
+const page = fc.record({ keyboardInset })
 
 // Until the clock has told the time, the date is as it started, its order read or not yet, and nothing has told the
 // snackbar.
 export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset, maybe(dateOrder)).map((
   [id, original, keyboardInset, maybeOrder],
 ) =>
-  stateOf(program, { id, original, keyboardInset, isAtTop: true, form: { _tag: 'Loading' } }, {
+  stateOf(program, { id, original, keyboardInset, form: { _tag: 'Loading' } }, {
     Expiration: {
       maybeStored: Opt.some(original),
       page: { maybeToday: Opt.none(), input: 'Locked' },
@@ -72,7 +70,7 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset,
 
 // Until the date's order is known, no field is drawn: the name is the stored one, and nothing failed yet.
 export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, page).chain((
-  [{ original, now, expiration }, id, { keyboardInset, isAtTop }],
+  [{ original, now, expiration }, id, { keyboardInset }],
 ) =>
   Opt.isNone(expiration.maybeOrder)
     ? fc.constant(
@@ -80,12 +78,11 @@ export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, page).chain((
         id,
         original,
         keyboardInset,
-        isAtTop,
         form: { _tag: 'Editing', now, fields: { name: original.name } },
       }, { Expiration: expiration }),
     )
     : fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
-      stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Editing', now, fields } }, {
+      stateOf(program, { id, original, keyboardInset, form: { _tag: 'Editing', now, fields } }, {
         Expiration: expiration,
         Snackbar: snackbar,
       })
@@ -96,10 +93,10 @@ export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, page).chain((
 const submitted = dated.filter(({ expiration }) => Opt.isSome(expiration.maybeOrder))
 
 export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page, product).chain((
-  [{ original, now, expiration }, id, { keyboardInset, isAtTop }, saved],
+  [{ original, now, expiration }, id, { keyboardInset }, saved],
 ) =>
   fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
-    stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Saving', now, fields, product: saved } }, {
+    stateOf(program, { id, original, keyboardInset, form: { _tag: 'Saving', now, fields, product: saved } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })
@@ -108,12 +105,12 @@ export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page, product
 
 // Its snackbar says so until it has stood its time, which leaves the page.
 export const gone: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page).chain((
-  [{ original, now, expiration }, id, { keyboardInset, isAtTop }],
+  [{ original, now, expiration }, id, { keyboardInset }],
 ) =>
   fc.tuple(fieldsOf(original), Snackbar.standing(fc.constant<Failure>('ProductGone'))).map((
     [fields, snackbar],
   ) =>
-    stateOf(program, { id, original, keyboardInset, isAtTop, form: { _tag: 'Gone', now, fields } }, {
+    stateOf(program, { id, original, keyboardInset, form: { _tag: 'Gone', now, fields } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })
@@ -137,6 +134,5 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.Closed()),
   zoned.map((now) => Msg.TimeChanged({ now })),
   keyboardInset.map((inset) => Msg.KeyboardMoved({ inset })),
-  offset.map((at) => Msg.Scrolled({ offset: at })),
   outcome.map((outcome) => Msg.Saved({ outcome })),
 )

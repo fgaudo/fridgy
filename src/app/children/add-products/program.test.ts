@@ -36,7 +36,6 @@ import {
   lookingUp,
   outcome as lookupOutcome,
   message,
-  offset,
   scanning,
   state,
   type Whole,
@@ -221,10 +220,8 @@ describe('AddProducts update', () => {
         repeatable: (msg) =>
           msg._tag === 'Closed' || msg._tag === 'LinkPressed'
           || (msg._tag === 'Expiration' && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased')),
-        // The view scrolls its column to its top, which changes nothing there.
-        inert: (msg, s) =>
-          (msg._tag === 'NameTyped' && msg.value === s.own.name)
-          || (msg._tag === 'Scrolled' && msg.offset <= 0 === s.own.isAtTop),
+        // The field sends the name it shows, which changes nothing.
+        inert: (msg, s) => msg._tag === 'NameTyped' && msg.value === s.own.name,
       })).toEqual([])
     }))
   })
@@ -486,15 +483,6 @@ describe('AddProducts update', () => {
       (before, inset) =>
         Equal.equals(step(Msg.KeyboardMoved({ inset }), before).after.own, withOwn(before, { keyboardInset: inset })),
     )
-  })
-
-  test('a scroll keeps whether the column is at its top, and the very same state while that does not change', () => {
-    assertProperty([state, offset], (before, at) => {
-      const { after, commands, events } = step(Msg.Scrolled({ offset: at }), before)
-      const isAtTop = at <= 0
-      return (isAtTop !== before.own.isAtTop || after === before)
-        && Equal.equals(after.own, withOwn(before, { isAtTop })) && commands.length === 0 && events.length === 0
-    })
   })
 
   // Under the fridge, the date already looks as it will once it has gone.
@@ -806,8 +794,6 @@ describe('AddProducts update', () => {
           ? Equal.equals(model, {
             _tag: 'LookingUp',
             keyboardInset: s.own.keyboardInset,
-            scrolled: { _tag: 'Scrolled' },
-            isAtTop: s.own.isAtTop,
             name: s.own.name,
             maybeCategory: s.own.maybeCategory,
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
@@ -821,11 +807,10 @@ describe('AddProducts update', () => {
       })
     })
 
-    test('every state draws how far the page keeps clear of the keyboard, whether its column is at its top, the name with the category held, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
+    test('every state draws how far the page keeps clear of the keyboard, the name with the category held, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
         return model.keyboardInset === s.own.keyboardInset
-          && model.isAtTop === s.own.isAtTop
           && model.name === s.own.name
           && Equal.equals(model.maybeCategory, s.own.maybeCategory)
           && Equal.equals(model.date, Expiration.program.makeModel(dateOf(s)))

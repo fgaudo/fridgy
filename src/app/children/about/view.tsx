@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
 import { takes } from '#material/press.ts'
-import { topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
+import { scrolledUnder, topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
 import { color, icon, shape, type } from '#styles'
 import type { LicenseCard, Message, Model } from './program.ts'
 
@@ -106,21 +106,31 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
   return (
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
-        {topAppBar({
-          leading: iconButton({ icon: 'arrow_back', label: 'Back', tint: 'onSurface', press: takes(on(model.back)) }),
-          title: topAppBarTitle('About'),
-          containerColor: model.isAtTop ? color.surface : color.surfaceContainer,
+        {scrolledUnder({
+          bar: (containerColor) =>
+            topAppBar({
+              leading: iconButton({
+                icon: 'arrow_back',
+                label: 'Back',
+                tint: 'onSurface',
+                press: takes(on(model.back)),
+              }),
+              title: topAppBarTitle('About'),
+              containerColor,
+            }),
+          content: (onScroll) => (
+            <FlashList
+              style={styles.list}
+              contentContainerStyle={styles.content}
+              scrollEventThrottle={16}
+              onScroll={onScroll}
+              data={model.licenses._tag === 'Loading' ? [] : model.licenses.cards}
+              keyExtractor={(licenseCard) => licenseCard.key}
+              renderItem={({ item }) => <Box style={styles.card}>{card(on, item)}</Box>}
+              ListHeaderComponent={intro(model, on)}
+            />
+          ),
         })}
-        <FlashList
-          style={styles.list}
-          contentContainerStyle={styles.content}
-          scrollEventThrottle={16}
-          onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}
-          data={model.licenses._tag === 'Loading' ? [] : model.licenses.cards}
-          keyExtractor={(licenseCard) => licenseCard.key}
-          renderItem={({ item }) => <Box style={styles.card}>{card(on, item)}</Box>}
-          ListHeaderComponent={intro(model, on)}
-        />
       </Box>
     </SafeAreaView>
   )

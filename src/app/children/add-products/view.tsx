@@ -2,7 +2,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import { Fragment, type ReactNode } from 'react'
-import { View as Box, StyleSheet, Text } from 'react-native'
+import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
 import Animated, { Keyframe } from 'react-native-reanimated'
 import * as Expiration from '#app/programs/expiration/view.tsx'
@@ -15,7 +15,7 @@ import { keyboardFrame } from '#material/keyboard-frame.tsx'
 import { held, off, type Press, takes } from '#material/press.ts'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { type FieldState, outlinedTextField } from '#material/text-field.tsx'
-import { topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
+import { scrolledUnder, topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
 import { color, duration, easing, icon, motion, shape, type } from '#styles'
 import * as Fridge from './children/fridge/view.tsx'
 import type { NameTyped, Supporting } from './name.ts'
@@ -138,13 +138,13 @@ const appBar = (
   iconName: string,
   iconTitle: string,
   shown: Control,
-  isAtTop: boolean,
+  containerColor: ColorValue,
   dispatch: Tea.Dispatch<Message>,
 ) =>
   topAppBar({
     leading: iconButton({ icon: iconName, label: iconTitle, tint: 'onSurface', press: press(shown, dispatch) }),
     title: topAppBarTitle(title),
-    containerColor: isAtTop ? color.surface : color.surfaceContainer,
+    containerColor,
   })
 
 /** The field's supporting text. The line is there even when empty, so that a text appearing moves nothing. */
@@ -258,21 +258,28 @@ const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
 const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
   return [
-    <Box key='bar'>{appBar('Add products', 'close', 'Close', controls.close, shown.isAtTop, dispatch)}</Box>,
-    <ScrollView
-      key='column'
-      keyboardShouldPersistTaps='handled'
-      scrollEventThrottle={16}
-      contentContainerStyle={styles.column}
-      onScroll={(event) => dispatch({ ...shown.scrolled, offset: event.nativeEvent.contentOffset.y })}
-    >
-      <Box style={styles.form}>
-        <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
-        <Box style={styles.spare} />
-        <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
-      </Box>
-      {Expiration.keypad(shown.date, toDate)}
-    </ScrollView>,
+    <Fragment key='column'>
+      {scrolledUnder({
+        bar: (containerColor) => (
+          <Box>{appBar('Add products', 'close', 'Close', controls.close, containerColor, dispatch)}</Box>
+        ),
+        content: (onScroll) => (
+          <ScrollView
+            keyboardShouldPersistTaps='handled'
+            scrollEventThrottle={16}
+            contentContainerStyle={styles.column}
+            onScroll={onScroll}
+          >
+            <Box style={styles.form}>
+              <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
+              <Box style={styles.spare} />
+              <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
+            </Box>
+            {Expiration.keypad(shown.date, toDate)}
+          </ScrollView>
+        ),
+      })}
+    </Fragment>,
     <Fragment key='dock'>
       {dock([
         <Fragment key='add'>{addButton(controls.add, dispatch)}</Fragment>,
@@ -288,7 +295,7 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
  */
 const scanner = (model: Model & { _tag: 'Scanning' }, dispatch: Tea.Dispatch<Message>) => (
   <Animated.View key='scanner' {...motion.fullScreenDialog} style={styles.dialog}>
-    {appBar('Scan barcode', 'close', 'Close', control(Opt.some(model.closeScanner)), true, dispatch)}
+    {appBar('Scan barcode', 'close', 'Close', control(Opt.some(model.closeScanner)), color.surface, dispatch)}
     {model.camera === 'Available'
       ? [
         <Box key='camera' style={styles.scanner}>

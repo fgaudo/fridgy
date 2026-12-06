@@ -25,7 +25,8 @@ app, and it forbids neither:
   one (Products' `rows`), is made through `memoizedValue`: the same value while the model and the dispatch are. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
   in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
   `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
-- **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus. It is a component of
+- **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus, and a top app bar
+  whether its content is scrolled under it (`scrolledUnder`). It is a component of
   `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
   the program is to know of it reaches the handlers the view gives it.
 
@@ -38,8 +39,7 @@ else the id": deciding). A decision moves to `makeModel`, as a case named for wh
 (`Placeholder | Choosing | NamingNothing`, `Loading | Loaded`, `ExpiringToday | ExpiringTomorrow | Fresh { inDays }`),
 and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
 days they name, the one named chosen, the placeholders while they name none yet, or that no more digits can name
-one"). A boolean in a model is a fact the view draws two ways, and nothing more: a row's `isSelected`, About's
-`isAtTop`. It is a tag instead when the view would turn it back into cases, or combine it with another boolean,
+one"). A boolean in a model is a fact the view draws two ways, and nothing more: a row's `isSelected`. It is a tag instead when the view would turn it back into cases, or combine it with another boolean,
 and when one of its cases carries a message (the date's `Control`, `Takes { message } | Held | Off`).
 What stays in the view: texts, formatting (`formatDay`; a month's name, drawn in the tone the model gives),
 styles and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and filled
@@ -51,9 +51,8 @@ when chosen). The model holds exactly what the view draws: a field no view reads
   case: `onPress={model.menu._tag === 'Closed' ? on(model.menu.open) : undefined}`. A view never builds a message:
   it sends what the model holds, and a control shown where `update` rejects its message is a bug the tests find.
   A dispatch applies its message before it returns: when a callback returns, `update` has seen it.
-- What a callback carries (a field's text, a scroll's offset, a layout's height) fills a message the model holds
-  without its value:
-  `onScroll={(event) => dispatch({ ...model.scrolled, offset: event.nativeEvent.contentOffset.y })}`. The view
+- What a callback carries (a field's text, a layout's height) fills a message the model holds without its value:
+  `onChangeText={(value) => dispatch({ ...model.nameTyped, value })}`. The view
   copies the value as the element gives it: it combines none, compares none and converts none.
 - A text field the user types into is controlled, as the guide draws one ("A controlled element", in "Writing a
   bridge"): its `value` is the model's text, and `onChangeText` fills the model's `nameTyped`. The program clears
@@ -132,8 +131,8 @@ colors (`primaryContainer` for what is merely missing, `errorContainer` for what
 `headlineSmall` title and a `bodyLarge` text. Every top app bar is the small one, with the emphasized title, 64dp,
 its title 16dp from the edge, or 56dp after a leading icon button, as Compose's `TopAppBar`; a bar holds text, so
 64dp is its minimum height. It is the surface's color at rest and `surfaceContainer` once the page scrolls under
-it, but Home's, which stays the surface's: its list gets shorter, and Android then pulls the scroll back with no
-event (`docs/motion.md`, "Home's top app bar and its FAB"). A menu opened from a bar's icon button is drawn in the bar's flow,
+it, by `scrolledUnder` (`#material/top-app-bar.tsx`), which keeps that fact beside the scroll view: no program
+hears the scroll (`docs/motion.md`, "A top app bar over what scrolls"). A menu opened from a bar's icon button is drawn in the bar's flow,
 its top 8dp above the bar's lower edge: under the button in a bar 64dp tall, and within the bar's bounds, which
 TalkBack needs ("Screen readers").
 A page is laid out for the reference screen, 320dp wide and 640dp between the system bars (the `android-release` skill, "Supported screen sizes"): it fits the reference without scrolling, and a column that
@@ -182,7 +181,7 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
   `exclusive` (`docs/date-entry.md`). A scroll view that holds one is Gesture Handler's (`ScrollView`, or a
   FlashList's `renderScrollComponent`): React Native's can take a drag and leave the tap to fire
-  (`docs/motion.md`, "Home's rows", decision 5). No tool checks it: a review does. Its drag cancels only a press
+  (`docs/motion.md`, "Home's rows", decision 2). No tool checks it: a review does. Its drag cancels only a press
   under its own finger: a second finger's tap on a row, while another drags Home's list, opens the row. With
   `keyboardShouldPersistTaps='handled'`, a tap a `Touchable` takes leaves the keyboard up: a page that wants it down
   puts it down, by the `Keyboard` service's `dismiss` (`docs/add-products.md`, "The name").

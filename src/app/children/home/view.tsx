@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { iconButton } from '#material/icon-button.tsx'
 import { held, takes } from '#material/press.ts'
-import { topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
+import { scrolledUnder, topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
 import { color, duration, easing, elevation, icon, pressed, shape, type } from '#styles'
 import * as Products from './children/products/view.tsx'
 import type { Message, Model } from './program.ts'
@@ -123,7 +123,7 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
 
 /**
  * The page: Material's small top app bar, its title and the count, over the products' list, and the FAB with the
- * snackbar above it. The list scrolls under the bar, which takes no color from it. The contextual bar of the selected
+ * snackbar above it. The list scrolls under the bar, which takes a container's color from it. The contextual bar of the selected
  * products is the same bar, in its own colors.
  */
 export const view: View<Model, Message> = memoized((model, dispatch) => {
@@ -141,44 +141,54 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
   return (
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
-        <Box pointerEvents='box-none' style={[styles.bar, model.menu._tag === 'Open' ? styles.barOpen : undefined]}>
-          <Box importantForAccessibility={under}>
-            {topAppBar({
-              leading: selection?.leading,
-              title: topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant }),
-              trailing: selection === undefined
-                ? iconButton({
-                  icon: 'more_vert',
-                  label: 'More options',
-                  tint: 'onSurface',
-                  press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
-                })
-                : selection.trailing,
-              containerColor: selection === undefined ? color.surface : color.secondaryContainer,
-            })}
-          </Box>
-          {menu(model.menu, events)}
-        </Box>
-        <Box style={styles.list}>
-          <Box
-            collapsable={false}
-            importantForAccessibility={under}
-            pointerEvents='box-none'
-            style={styles.emptyLayer}
-          >
-            {Products.emptyState(model.products, toProducts)}
-          </Box>
-          <FlashList
-            {...Products.rows(model.products, toProducts)}
-            // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows", decision 5).
-            renderScrollComponent={ScrollView}
-            contentContainerStyle={styles.listContent}
-            // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
-            maintainVisibleContentPosition={{ disabled: true }}
-            importantForAccessibility={under}
-            scrollEnabled={model.menu._tag === 'Closed'}
-          />
-        </Box>
+        {scrolledUnder({
+          // A selection's container wins over the scroll's.
+          bar: (containerColor) => (
+            <Box pointerEvents='box-none' style={[styles.bar, model.menu._tag === 'Open' ? styles.barOpen : undefined]}>
+              <Box importantForAccessibility={under}>
+                {topAppBar({
+                  leading: selection?.leading,
+                  title: topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant }),
+                  trailing: selection === undefined
+                    ? iconButton({
+                      icon: 'more_vert',
+                      label: 'More options',
+                      tint: 'onSurface',
+                      press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
+                    })
+                    : selection.trailing,
+                  containerColor: selection === undefined ? containerColor : color.secondaryContainer,
+                })}
+              </Box>
+              {menu(model.menu, events)}
+            </Box>
+          ),
+          content: (onScroll) => (
+            <Box style={styles.list}>
+              <Box
+                collapsable={false}
+                importantForAccessibility={under}
+                pointerEvents='box-none'
+                style={styles.emptyLayer}
+              >
+                {Products.emptyState(model.products, toProducts)}
+              </Box>
+              <FlashList
+                {...Products.rows(model.products, toProducts)}
+                // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's rows",
+                // decision 2).
+                renderScrollComponent={ScrollView}
+                contentContainerStyle={styles.listContent}
+                // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
+                maintainVisibleContentPosition={{ disabled: true }}
+                importantForAccessibility={under}
+                scrollEnabled={model.menu._tag === 'Closed'}
+                scrollEventThrottle={16}
+                onScroll={onScroll}
+              />
+            </Box>
+          ),
+        })}
         <Box
           collapsable={false}
           accessibilityLiveRegion='polite'

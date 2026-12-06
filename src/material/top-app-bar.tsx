@@ -1,5 +1,12 @@
-import type { ReactNode } from 'react'
-import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
+import { type ReactNode, useState } from 'react'
+import {
+  View as Box,
+  type ColorValue,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  StyleSheet,
+  Text,
+} from 'react-native'
 import { color, type } from '#styles'
 
 // The insets of Compose's `TopAppBar` (`AppBar.kt`, read on 4 December 2026): 4dp at each end of the bar, and 4dp
@@ -30,6 +37,36 @@ export const topAppBar = (
     {trailing}
   </Box>
 )
+
+/** What a scroll view's `onScroll` calls. */
+export type OnScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => void
+
+type ScrolledUnderProps = Readonly<{
+  /** The bar, drawn on the container it is given. */
+  bar: (containerColor: ColorValue) => ReactNode
+  /** What scrolls under the bar, whose scroll view calls `onScroll`. */
+  content: (onScroll: OnScroll) => ReactNode
+}>
+
+// Whether the content is scrolled under the bar belongs to its scroll view, as the offset does: it is kept here, and
+// mounted and dropped with the scroll view. An activity recreated mounts both anew at the top, and sends no scroll
+// event. A content that gets shorter, which Android scrolls back, sends one (`docs/motion.md`, "A top app bar over
+// what scrolls").
+const ScrolledUnder = ({ bar, content }: ScrolledUnderProps) => {
+  const [isScrolledUnder, setScrolledUnder] = useState(false)
+  return (
+    <>
+      {bar(isScrolledUnder ? color.surfaceContainer : color.surface)}
+      {content((event) => setScrolledUnder(event.nativeEvent.contentOffset.y > 0))}
+    </>
+  )
+}
+
+/**
+ * Material's top app bar over what scrolls under it: the bar on the surface while the content is at its top, on
+ * `surfaceContainer` once the content scrolls under it.
+ */
+export const scrolledUnder = (props: ScrolledUnderProps) => <ScrolledUnder {...props} />
 
 /** The bar's title, the page's header, on one line. */
 export const topAppBarTitle = (text: string) => (

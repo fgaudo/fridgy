@@ -120,7 +120,7 @@ sharing it would take parameters that describe the caller.
 A page of the root, started from flags: the root declares it a child that is there while it is shown
 (`Tea.childWhen`), with the flags its `Page.EditProduct` carries from Home's event. Same shape as every program; its
 children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own state is
-`{ id, original, keyboardInset, isAtTop, form }`, the form one union: `Loading | Editing | Saving | Gone`.
+`{ id, original, keyboardInset, form }`, the form one union: `Loading | Editing | Saving | Gone`.
 
 - **The flags are the id and the product the row shows**, valid by construction. The page edits what the user saw,
   and never reads the product again (see "Why it is so"); the storage still has the last word when the page saves

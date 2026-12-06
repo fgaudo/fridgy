@@ -20,13 +20,9 @@ const { outcome, step } = outcomesOf(program.update)
 
 const { makeModel } = program
 
-/** An offset of the list, in pixels from its top: above it as the list bounces, at it, or under it. */
-const offset = fc.double({ min: -10, max: 10_000, noNaN: true })
-
-/** The messages that `model` holds, the scroll filled with `at`, in the order the view draws them. */
-const messagesOf = (model: Model, at: number): ReadonlyArray<Message> => [
+/** The messages that `model` holds, in the order the view draws them. */
+const messagesOf = (model: Model): ReadonlyArray<Message> => [
   model.back,
-  { ...model.scrolled, offset: at },
   model.links.license,
   model.links.source,
   model.links.openFoodFacts,
@@ -42,7 +38,6 @@ const messagesOf = (model: Model, at: number): ReadonlyArray<Message> => [
 const arriving = (before: State): fc.Arbitrary<Message> =>
   fc.oneof(
     fc.constant(Msg.Closed()),
-    offset.map((at) => Msg.Scrolled({ offset: at })),
     fc.webUrl().map((url) => Msg.LinkPressed({ url })),
     ...(before.licenses._tag === 'Loading' ? [licenses.map((items) => Msg.LicensesLoaded({ licenses: items }))] : []),
   )
@@ -62,26 +57,22 @@ describe('About update', () => {
   })
 
   // Going back asks the parent to leave on every tap: the parent removes the page on the first one, so a second
-  // tap from the same frame goes to a visit that is over, and the library drops it. A scroll that stays on the
-  // same side of the top changes nothing, and is held all the same: the list reports every scroll. A link opens on
-  // every press.
+  // tap from the same frame goes to a visit that is over, and the library drops it. A link opens on every press.
   test('the model holds what update accepts, all of it, and acts once when sent twice', () => {
-    fc.assert(fc.property(state, offset, (before, at) => {
+    fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(program.update, {
         state: before,
-        held: messagesOf(makeModel(before), at),
-        candidates: [Msg.Closed(), Msg.Scrolled({ offset: at })],
+        held: messagesOf(makeModel(before)),
+        candidates: [Msg.Closed()],
         repeatable: (msg) => msg._tag === 'Closed' || msg._tag === 'LinkPressed',
-        inert: (msg, s) => msg._tag === 'Scrolled' && msg.offset <= 0 === s.isAtTop,
       })).toEqual([])
     }))
   })
 
-  // `messagesSentBy` scrolls the list to its top.
   test('the view sends what its model holds', () => {
     assertProperty([state], (before) => {
       const model = makeModel(before)
-      return Equal.equals(messagesSentBy<Model, Message>(view, model), messagesOf(model, 0))
+      return Equal.equals(messagesSentBy<Model, Message>(view, model), messagesOf(model))
     })
   })
 
@@ -128,34 +119,21 @@ describe('About update', () => {
     })
   })
 
-  test('a scroll keeps whether the page is at its top, and the very same state while that does not change', () => {
-    assertProperty([state, offset], (before, at) => {
-      const { after, commands, events } = step(Msg.Scrolled({ offset: at }), before)
-      const isAtTop = at <= 0
-      return after.isAtTop === isAtTop && (isAtTop !== before.isAtTop || after === before)
-        && Equal.equals(after, { ...before, isAtTop }) && commands.length === 0 && events.length === 0
-    })
-  })
-
   describe('the model', () => {
     const blank = fc.string({ unit: fc.constantFrom(' ', '\t', '\n'), maxLength: 3 })
     const visible = (text: string) => text.trim().length > 0
     /** The card of one loaded license. */
     const cardOf = (l: License) => {
-      const { licenses } = makeModel({
-        isAtTop: true,
-        licenses: { _tag: 'Loaded', items: [l] },
-      })
+      const { licenses } = makeModel({ licenses: { _tag: 'Loaded', items: [l] } })
       return licenses._tag === 'Loaded' && licenses.cards[0] !== undefined
         ? licenses.cards[0]
         : Tea.defect('one license makes one card')
     }
 
-    test('shows the licenses once they are loaded, and nothing before, and whether it is at its top', () => {
+    test('shows the licenses once they are loaded, and nothing before', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
-        return model.isAtTop === s.isAtTop
-          && model.licenses._tag === s.licenses._tag
+        return model.licenses._tag === s.licenses._tag
           && (model.licenses._tag !== 'Loaded' || s.licenses._tag !== 'Loaded'
             || model.licenses.cards.length === s.licenses.items.length)
       })
