@@ -264,11 +264,11 @@ The pass, on both screens of "Supported screen sizes":
   `emulator -avd <avd> -camera-back webcam0`; a code shown on a phone's screen reads; without a webcam, a scratch
   `BarcodeCamera` in `native.tsx`, never committed, that answers a barcode a moment after the scanner opens, checks
   all that follows the camera) closes it and names the
-  product, and with TalkBack its attribution, "From Open Food Facts", is a link of its own (not yet tried: it is
-  drawn as About's links are, which TalkBack reaches); a change of the theme or of the font size with the scanner on
-  leaves its preview drawn, and one with its permission's dialog up opens it once allowed, or says "Camera not
-  available" once refused (`docs/open-food-facts-lookup.md`). Without a webcam, the emulator's virtual scene shows
-  the preview, but no code to read;
+  product, and with TalkBack its attribution, "From Open Food Facts", is a link of its own (not yet tried, "Known
+  gaps" in `AGENTS.md`: it is drawn as About's links are, which TalkBack reaches); a change of the theme or of the
+  font size with the scanner on leaves its preview drawn, and one with its permission's dialog up opens it once
+  allowed, or says "Camera not available" once refused (`docs/open-food-facts-lookup.md`). Without a webcam, the
+  emulator's virtual scene shows the preview, but no code to read;
 - with TalkBack, each page: every control heard with its role and name, the fields with their text and their name,
   each letter typed in a field heard (then as "replaced": "Known gaps" in `AGENTS.md`), a product's row and the date's backspace with their held action ("Double-tap and hold to Select", "to Clear"),
   the digits as they are typed, the product added, the snackbar's text and "Undo" as it appears, nothing under
@@ -383,8 +383,8 @@ The version is `YEAR.MONTH.N`, N counting the releases of the month from 0 (`202
 5. is built (`./gradlew bundleRelease`) and uploaded to the Play Console as an AAB signed with the upload key of the
    previous releases (Play App Signing holds the app's key; `build.gradle` signs no release), with the AAB's size
    noted, and the console brought up to date with it: the store listing (screenshots and description of the app as
-   it is, the "What's new" text), the Data safety form (the developer collects nothing; the camera, for the scanner,
-   once it is drawn again; a scanned barcode is sent to Open Food Facts), the privacy policy's URL
+   it is, the "What's new" text), the Data safety form (the developer collects nothing; the camera, for the scanner;
+   a scanned barcode is sent to Open Food Facts), the privacy policy's URL
    (`https://github.com/fgaudo/fridgy/blob/main/PRIVACY.md`, the one About links) and no link to the old docs site
    (`fgaudo.github.io/fridgy`, gone);
 6. is tagged in git (`v2026.10.0`). From then on, the migrations it holds never change (the `add-service` skill,

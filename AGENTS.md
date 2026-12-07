@@ -207,6 +207,12 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   by itself: React Native writes a controlled `TextInput`'s whole text again at each key, and that TalkBack reads it
   as a replacement (the `views` skill, "Screen readers"). TalkBack 17.0.1 is said to have fixed it
   (react/react-native#48233, 27 July 2026; Google's issue 445102895): not checked here.
+- With TalkBack, not yet tried: the scanner's attribution, "From Open Food Facts", reached as a link of its own, and
+  a snackbar's "Undo" reached before the snackbar leaves (the `views` skill, "Screen readers";
+  `docs/testing.md`, "Verified, and not").
+- The scanner has read a code only on the emulator, through the host's webcam, on 30 October 2026
+  (`docs/open-food-facts-lookup.md`, "Verified, and not"): a phone's own camera is not yet tried, nor a code read
+  after an activity recreated with the scanner on.
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

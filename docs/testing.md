@@ -207,7 +207,7 @@ module, and after the first release of each of those. Its result is written in t
   About. The pass found and fixed: the backspace's clearing and a row's selection could not be asked for; a snackbar,
   and the digits typed, were not heard; Home's menu item was out of reach, and the scrim said "Unlabelled"; a field
   was read by its label instead of its text. Not seen: the attribution of a lookup, and a snackbar's "Undo" reached
-  in time (`ROADMAP.md`).
+  in time ("Known gaps" in `AGENTS.md`).
 - Verified on 2026-12-03, in the emulator on API 37, with `bun run storage-check`: the check passes on op-sqlite,
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
 - Verified on 2026-12-05, in the emulator on API 37, with `bun run storage-check`: the check passes with the
