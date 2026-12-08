@@ -294,6 +294,17 @@ describe('Product expiration', () => {
       maybeCategory: Opt.none(),
     }))))
 
+  // A stored product can always be shown: restored or damaged data may name the last day a day can.
+  test('a product stored to expire on 9999-12-31 has a status and a freshness', () => {
+    const last = Day.makeUnsafe({ year: 9999, month: 12, day: 31 })
+    fc.assert(fc.property(utc, zoned, (creationDate, now) => {
+      const expiration = expiringOn(creationDate, last)
+      Product.expirationStatus(now)(expiration)
+      Product.freshness(now)(expiration)
+      return true
+    }))
+  })
+
   test('a later expiration day is never more urgent', () => {
     const urgency = { Expired: 0, ExpiringNow: 1, ExpiringSoon: 2, GettingOld: 3, Fresh: 4 } as const
     fc.assert(fc.property(utc, zoned, anyDay, fc.nat({ max: 400 }), (creationDate, now, date, later) => {

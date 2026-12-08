@@ -58,9 +58,21 @@ export const daysBetween = (from: Day, to: Day): number =>
   (DateTime.toEpochMillis(utcMidnightOf(toParts(to))) - DateTime.toEpochMillis(utcMidnightOf(toParts(from))))
   / DAY_MILLIS
 
+const startOf = (parts: Parts, zone: DateTime.TimeZone): DateTime.Zoned =>
+  DateTime.makeZonedUnsafe(parts, { timeZone: zone, adjustForTimeZone: true, disambiguation: 'compatible' })
+
 /** The first instant of `day` in `zone`: its midnight, or the hour after a midnight that a clock change skips. */
-export const startIn = (day: Day, zone: DateTime.TimeZone): DateTime.Zoned =>
-  DateTime.makeZonedUnsafe(toParts(day), { timeZone: zone, adjustForTimeZone: true, disambiguation: 'compatible' })
+export const startIn = (day: Day, zone: DateTime.TimeZone): DateTime.Zoned => startOf(toParts(day), zone)
+
+/**
+ * The first instant of the day after `day` in `zone`, as `startIn` gives it. It exists after the last day a `Day`
+ * names, 9999-12-31, too.
+ */
+export const startOfNextIn = (day: Day, zone: DateTime.TimeZone): DateTime.Zoned => {
+  const parts = toParts(day)
+  // A day past the end of its month is the next month's: the parts become an instant as `Date.UTC` counts them.
+  return startOf({ ...parts, day: parts.day + 1 }, zone)
+}
 
 // A formatter costs 0.3 ms of JavaScript to make, and a list draws the month of every row. One is made for each
 // set of options, and always in English, as the app's texts are.

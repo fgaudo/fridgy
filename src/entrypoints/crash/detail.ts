@@ -1,7 +1,12 @@
 import * as Cause from 'effect/Cause'
 
-const chain = (value: unknown): ReadonlyArray<unknown> =>
-  value instanceof Error && value.cause !== undefined ? [value, ...chain(value.cause)] : [value]
+// An error met again ends the chain: a cause may lead back to an error before it, and the crash screen must show.
+const chain = (value: unknown, seen: ReadonlySet<unknown> = new Set()): ReadonlyArray<unknown> =>
+  seen.has(value)
+    ? []
+    : value instanceof Error && value.cause !== undefined
+    ? [value, ...chain(value.cause, new Set([...seen, value]))]
+    : [value]
 
 const sentence = (value: unknown): string => value instanceof Error ? `${value.name}: ${value.message}` : String(value)
 

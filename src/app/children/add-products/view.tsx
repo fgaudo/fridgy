@@ -147,9 +147,12 @@ const appBar = (
     containerColor,
   })
 
-/** The field's supporting text. The line is there even when empty, so that a text appearing moves nothing. */
+/**
+ * The field's supporting text. The line is there even when empty, so that a text appearing moves nothing. It is a
+ * live region: a screen reader hears a lookup start and end.
+ */
 const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>) => (
-  <Box style={styles.supportingLine}>
+  <Box collapsable={false} accessibilityLiveRegion='polite' style={styles.supportingLine}>
     <Text
       style={styles.supporting}
       accessibilityLabel={supporting._tag === 'TypeOrScan'

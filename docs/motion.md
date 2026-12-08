@@ -215,6 +215,14 @@ open.
    header's role. The count follows it.
 5. **The FAB is its icon alone while the list moves down**, and extended when it moves up or is at its top
    ("An extended FAB over what scrolls", below). The program hears nothing of it.
+6. **The FAB fades away while a selection stands**, and fades back once it is cleared or deleted. Asked for by the
+   owner on 8 December 2026: the selection's actions are the bar's, and adding is not one of them. Its model is
+   `Hidden` then, and `update` rejects a tap sent from a frame drawn before. The FAB keeps whether it is extended,
+   which its scroll view holds. The bar's menu is hidden too: the selection's bar has no overflow button.
+
+| What    | Enters                                        | Leaves                                      |
+| ------- | --------------------------------------------- | ------------------------------------------- |
+| The FAB | opacity from 0, `short4`, standard decelerate | opacity to 0, `short3`, standard accelerate |
 
 Nothing of the bar moves but the menu (the table at the top).
 

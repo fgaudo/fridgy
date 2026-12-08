@@ -71,8 +71,7 @@ const nameFrom = (text: string): Opt.Option<NormalizedString.NormalizedString> =
 
 // An expiration date is a day of the calendar (`docs/dates.md`). The product is good through that day. It has
 // expired from the start of the next one, in the zone of the device.
-const expiresAt = (expirationDate: Day.Day, zone: DateTime.TimeZone) =>
-  Day.startIn(Day.addDays(expirationDate, 1), zone)
+const expiresAt = (expirationDate: Day.Day, zone: DateTime.TimeZone) => Day.startOfNextIn(expirationDate, zone)
 
 /**
  * Whether a product created on `creationDay`, in the zone the expiration is named in, may expire on

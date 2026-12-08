@@ -9,7 +9,7 @@ import type { ProductId } from '#domain/product.ts'
 import { messagesSentBy, viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
-import { hasExpiringProduct } from './children/products/program.test_arbitrary.ts'
+import { clockRuns } from './children/products/program.test_arbitrary.ts'
 import * as Products from './children/products/program.ts'
 import * as ProductsView from './children/products/view.tsx'
 import { message, own, state, type Whole, wholeOf } from './program.test_arbitrary.ts'
@@ -36,7 +36,7 @@ const changed = (change: (own: State) => State) => wholeOf(own.map(change))
 const productsOf = (state: Whole) => Opt.getOrThrow(state.children.Products).state.own
 
 /**
- * A message that cannot arrive in that state: a completion outside its deletion, a tick while no product expires.
+ * A message that cannot arrive in that state: a completion outside its deletion, a tick while the list is not loaded.
  */
 const cannotArrive = (msg: Message, before: Whole) => {
   if (msg._tag !== 'Products') {
@@ -45,7 +45,7 @@ const cannotArrive = (msg: Message, before: Whole) => {
   const products = productsOf(before)
   const inner = msg.message
   return ((inner._tag === 'Deleted' || inner._tag === 'DeleteFailed') && products.selection._tag !== 'Deleting')
-    || (inner._tag === 'TimeChanged' && !hasExpiringProduct(products))
+    || (inner._tag === 'TimeChanged' && !clockRuns(products))
 }
 
 /** Whether the list shows a selection: while it is loaded, and some products are selected or being deleted. */
@@ -67,8 +67,7 @@ describe('Home update', () => {
     // Sent twice from the same frame (a double tap, or a tap on a view that has not caught up yet), it acts once.
     // The add button is the exception: the parent ignores its second tap once the page that adds is shown.
     // What the user could ask for and `update` accepts is in the view, but for what the model hides on purpose:
-    // a list that is not shown, or not yet; the menu while products are selected, as the selection's bar takes
-    // the place of the bar that opens it; a tap that selects while nothing is, as it opens the product instead.
+    // a list that is not shown, or not yet; a tap that selects while nothing is, as it opens the product instead.
     test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
       const listOf = (state: Whole) => makeModel(state).products.list
       const isListShown = (state: Whole) => listOf(state)._tag === 'Available'
@@ -85,9 +84,6 @@ describe('Home update', () => {
       const repeatable = (msg: Message) =>
         msg._tag === 'AddRequested' || (msg._tag === 'Products' && msg.message._tag === 'EditRequested')
       const withheld = (msg: Message, state: Whole) => {
-        if (msg._tag === 'MenuOpened') {
-          return isListShown(state) && isSelecting(state)
-        }
         if (msg._tag === 'Products') {
           const inner = msg.message
           if (inner._tag === 'ItemSelected' && inner.by === 'Tap' && !isSelecting(state)) {
@@ -165,6 +161,7 @@ describe('Home update', () => {
     test('open a closed menu, close an open one, and touch nothing else', () => {
       cases.forEach(({ msg, isOpenBefore }) =>
         assertProperty([changed((own) => ({ ...own, isMenuOpen: isOpenBefore }))], (from) => {
+          fc.pre(isOpenBefore || !showsSelection(from))
           const { after, commands } = step(msg, from)
           return after.own.isMenuOpen === !isOpenBefore && onlyChanged(from.own, after.own, 'isMenuOpen')
             && after.children === from.children
@@ -193,10 +190,27 @@ describe('Home update', () => {
     })
   })
 
+  // The selection's actions take the bar's place: the menu is not there to open.
+  test('MenuOpened is rejected while the list shows a selection', () => {
+    assertProperty([state], (before) => {
+      fc.pre(showsSelection(before))
+      return rejects(Msg.MenuOpened(), before)
+    })
+  })
+
   test('AddRequested asks for the page that adds products, and changes nothing', () => {
     assertProperty([state], (before) => {
+      fc.pre(!showsSelection(before))
       const { after, commands, events } = step(Msg.AddRequested(), before)
       return Equal.equals(after, before) && commands.length === 0 && Equal.equals(events, [Ev.AddRequested()])
+    })
+  })
+
+  // The FAB gives way to the selection's actions: a tap from a frame drawn before is rejected.
+  test('AddRequested is rejected while the list shows a selection', () => {
+    assertProperty([state], (before) => {
+      fc.pre(showsSelection(before))
+      return rejects(Msg.AddRequested(), before)
     })
   })
 
@@ -282,16 +296,25 @@ const productsKeys = (state: Whole) =>
   program.subscriptions(state).flatMap((key) => typeof key === 'object' && key._tag === 'Products' ? [key.key] : [])
 
 // A child's subscriptions run only if the page passes them on.
-test('its child listens to the storage, and to the clock while a product expires', () => {
+test('its child listens to the storage, and to the clock while the list is loaded', () => {
   assertProperty([state], (s) => {
     const keys = productsKeys(s)
-    return keys.includes('changes') && keys.includes('clock') === hasExpiringProduct(productsOf(s))
+    return keys.includes('changes') && keys.includes('clock') === clockRuns(productsOf(s))
   })
 })
 
 // Otherwise the button is the platform's, which leaves the app.
 test('the output gives the back button to the page while its menu is open, or its list shows a selection', () => {
   assertProperty([state], (s) => program.output(s).takesBack === (s.own.isMenuOpen || showsSelection(s)))
+})
+
+// The selection's actions take the bar, and the FAB fades away while they stand.
+test('the FAB is hidden exactly while the list shows a selection, and the menu too unless it is open', () => {
+  assertProperty([state], (s) => {
+    const { menu, add } = makeModel(s)
+    return (add._tag === 'Hidden') === showsSelection(s)
+      && menu._tag === (s.own.isMenuOpen ? 'Open' : showsSelection(s) ? 'Hidden' : 'Closed')
+  })
 })
 
 test('the page has no subscription of its own', () => {

@@ -176,8 +176,8 @@ export const openAbout = [openMenu, requestInfo]
 /** About's own back button, in the top app bar. */
 export const closeAbout = onAbout(({ back }) => Opt.some(back))
 
-/** The page that adds products is reached from Home's button. */
-export const openAddProducts = onHome(({ add }) => Opt.some(add))
+/** The page that adds products is reached from Home's button, while it is shown. */
+export const openAddProducts = onHome(({ add }) => add._tag === 'Shown' ? Opt.some(add.request) : Opt.none())
 
 /** The close button of the page that adds products, while it takes it. */
 export const closeAddProducts = onAddProducts((form) =>

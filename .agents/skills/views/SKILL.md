@@ -202,7 +202,8 @@ Every control is reached and heard with TalkBack, and asked for with its gesture
 - what appears is heard from a live region that stays, `accessibilityLiveRegion='polite'` with
   `collapsable={false}`: Android announces a view added to one, or a text changed in it, and not a view that comes
   as a live region itself, and Fabric flattens a box that only lays out, its live region with it. The frame that
-  holds a page's snackbar is one, the date's typed digits, and the fridge's announcement of the product added. A
+  holds a page's snackbar is one, the date's typed digits, the fridge's announcement of the product added, and
+  the line under AddProducts' name, which tells a lookup's progress and outcome. A
   snackbar with an action stands for Android's "Time to take action" when it is longer than its own 10 seconds
   (`TimeToAct`), so that a finger exploring the screen reaches the action;
 - what lies under something open is hidden: its siblings take `importantForAccessibility='no-hide-descendants'`

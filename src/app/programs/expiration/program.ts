@@ -243,6 +243,16 @@ const maybeNamedDate = (state: State): Opt.Option<Day.Day> => DigitDateEntry.nam
  */
 const takesInput = (state: State) => state.page.input === 'Taken' && Opt.isSome(state.maybeOrder)
 
+/**
+ * The state in another order. Typed digits are cleared: read in another order, they could name another day
+ * unnoticed. The untouched stored date stays, spelled out.
+ */
+const readIn = (state: State, order: DateOrder.DateOrder): State => ({
+  ...state,
+  maybeOrder: Opt.some(order),
+  date: state.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : state.date,
+})
+
 /** A key that removes digits: on the untouched stored date, the date itself, seen whole. */
 const removing = (key: (entry: DigitDateEntry.Entry) => Opt.Option<DigitDateEntry.Entry>) => (state: State) =>
   Opt.isSome(maybeKeptDate(state)) ? Opt.some(DigitDateEntry.empty) : key(entryOf(state))
@@ -385,24 +395,20 @@ export const program = make({
     DateChosen: ({ date }) => (state) => keyed(state, onEntry(DigitDateEntry.choose(date, offeredOf(state)))),
 
     // Only another order than the one in use. The order applies at once, and is kept for the dates to come: the
-    // setting then reports it back, unchanged. Typed digits are cleared: read in another order, they could name
-    // another day unnoticed. The untouched stored date stays, spelled out.
+    // setting then reports it back, unchanged.
     OrderPicked: ({ order }) => (state) =>
       takesInput(state) && !Opt.contains(state.maybeOrder, order)
         ? {
-          state: {
-            ...state,
-            maybeOrder: Opt.some(order),
-            date: state.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : state.date,
-          },
+          state: readIn(state, order),
           commands: [Command.KeepOrder({ order })],
           events: [Event.Pressed()],
         }
         : Tea.reject,
 
-    // The day picked stays, while the digits still name it in the new order.
+    // Another order reported clears the typed digits, as a pick does. Two picks in a row may report the first
+    // after the second has applied: the digits typed in between are not read in it.
     OrderChanged: ({ order }) => (state) => ({
-      state: Opt.contains(state.maybeOrder, order) ? state : { ...state, maybeOrder: Opt.some(order) },
+      state: Opt.contains(state.maybeOrder, order) ? state : readIn(state, order),
     }),
 
     LongPressDelayChanged: ({ delay }) => (state) => ({ state: { ...state, maybeLongPressDelay: Opt.some(delay) } }),

@@ -79,11 +79,17 @@ export const cancelLookup: Message = Message.LookupCancelled()
 
 export const hasName = (state: State) => state.name !== ''
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Whether `name` says `brand` as words of its own, whatever their case: `Mars` is not said by `Marshmallow`.
+const says = (name: string, brand: string) =>
+  new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped(brand)}(?![\\p{L}\\p{N}])`, 'iu').test(name)
+
 /** The first brand, then the name, unless the name already says the brand. The quantity is left out. */
 const composeName = ({ name, maybeBrand }: FoundProduct): string =>
   Opt.match(maybeBrand, {
     onNone: () => name,
-    onSome: (brand) => name.toLocaleLowerCase().includes(brand.toLocaleLowerCase()) ? name : `${brand} ${name}`,
+    onSome: (brand) => says(name, brand) ? name : `${brand} ${name}`,
   })
 
 // It answers once.

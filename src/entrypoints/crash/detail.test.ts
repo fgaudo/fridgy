@@ -34,4 +34,13 @@ describe('detail', () => {
     expect(sentences).toBe('TypeError: outer\nError: inner\nfailed')
     expect(stacks.map((stack) => stack.split('\n')[0])).toEqual(['TypeError: outer', 'Error: inner'])
   })
+
+  // Otherwise the crash screen would never show.
+  test('tells each error of a chain of causes that leads back to itself once', () => {
+    const outer = new Error('outer')
+    const inner = new Error('inner', { cause: outer })
+    outer.cause = inner
+    const [sentences] = detail(Cause.die(outer)).split('\n\n')
+    expect(sentences).toBe('Error: outer\nError: inner')
+  })
 })

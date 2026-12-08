@@ -62,8 +62,11 @@ export type Model = Readonly<{
 /** The platform's back button, which Home tells while the output says that a press is the list's. */
 export type External = Readonly<{ _tag: 'BackPressed' }>
 
-/** Whether a press of the back button is the list's: while it shows a selection, to clear or to hold the press for. */
-export type Output = Readonly<{ takesBack: boolean }>
+/**
+ * Whether the list shows a selection. A press of the back button is the list's then, to clear the selection or to
+ * hold the press for, and the page's own actions give way to the selection's.
+ */
+export type Output = Readonly<{ showsSelection: boolean }>
 
 const Snackbar = SnackbarProgram.make<Selection.Notice>()
 
@@ -128,7 +131,7 @@ export const program = withChildren(children).make({
 
   external: () => Selection.backPressed,
 
-  output: (state) => ({ takesBack: Selection.showsSelection(state) }),
+  output: (state) => ({ showsSelection: Selection.showsSelection(state) }),
 
   // The snackbar's notice has stood its time: nothing is left to do.
   onEvent: { Snackbar: () => (state) => ({ state }) },

@@ -79,12 +79,15 @@ export const notice: fc.Arbitrary<Notice> = fc.oneof(
 /** The snackbar, standing or not, of the notices Products tells. */
 export const snackbar: fc.Arbitrary<Snackbar.State<Notice>> = SnackbarArbitrary.state(notice)
 
-/** Whether a product listed expires: the clock runs, and the time is known, only then. */
+/** Whether a product listed expires: the list is shown only at a known time then. */
 export const hasExpiringProduct = (state: State) =>
   state.list._tag === 'Loaded'
   && state.list.items.some((item) => item._tag === 'Valid' && Opt.isSome(item.product.maybeExpirationDate))
 
-/** Any state of Products' own, with a time only while a product expires. */
+/** Whether the clock runs, and the time may be known: while the list is loaded. */
+export const clockRuns = (state: State) => state.list._tag === 'Loaded'
+
+/** Any state of Products' own, with a time only while the list is loaded. */
 export const own: fc.Arbitrary<State> = fc.record({
   maybeNow: maybe(zoned),
   list,
@@ -92,7 +95,7 @@ export const own: fc.Arbitrary<State> = fc.record({
   maybeLongPressDelay: maybe(delay),
 }).map((
   state,
-) => hasExpiringProduct(state) ? state : { ...state, maybeNow: Opt.none() })
+) => clockRuns(state) ? state : { ...state, maybeNow: Opt.none() })
 
 /** Products' whole state: its own, and its snackbar's. */
 export type Whole = Tea.StateOf<typeof program>
@@ -137,18 +140,15 @@ export const grouped: fc.Arbitrary<Whole> = wholeOf(
         { weight: 1, arbitrary: product },
       ),
       { minLength: 1, maxLength: 8, selector: (item) => item.id },
-    ).chain(loadedOf).map((list): State => {
-      const state: State = { ...base, list, maybeNow: Opt.some(now) }
-      return hasExpiringProduct(state) ? state : { ...state, maybeNow: Opt.none() }
-    })
+    ).chain(loadedOf).map((list): State => ({ ...base, list, maybeNow: Opt.some(now) }))
   ),
 )
 
 /** The states in which the clock runs. */
-export const ticking: fc.Arbitrary<Whole> = wholeOf(own.filter(hasExpiringProduct))
+export const ticking: fc.Arbitrary<Whole> = wholeOf(own.filter(clockRuns))
 
 /** The states in which it does not. */
-export const still: fc.Arbitrary<Whole> = wholeOf(own.filter((state) => !hasExpiringProduct(state)))
+export const still: fc.Arbitrary<Whole> = wholeOf(own.filter((state) => !clockRuns(state)))
 
 export const stateWith = <K extends keyof State>(key: K, arbitrary: fc.Arbitrary<State[K]>) =>
   wholeOf(fc.tuple(own, arbitrary).map(([base, value]): State => ({ ...base, [key]: value })))

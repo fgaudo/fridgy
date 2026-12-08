@@ -22,6 +22,7 @@ import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
 import type { Group, Item, ProductModel, RowModel } from './list.ts'
 import {
+  clockRuns,
   deleting,
   gesture,
   grouped,
@@ -101,12 +102,12 @@ const toldIn = (after: Whole, commands: Commands) => {
 }
 
 /**
- * A message that cannot arrive in that state: a completion while no deletion is in progress, a tick while no product
- * expires.
+ * A message that cannot arrive in that state: a completion while no deletion is in progress, a tick while the list is
+ * not loaded.
  */
 const cannotArrive = (msg: Message, { own }: Whole) =>
   ((msg._tag === 'Deleted' || msg._tag === 'DeleteFailed') && own.selection._tag !== 'Deleting')
-  || (msg._tag === 'TimeChanged' && !hasExpiringProduct(own))
+  || (msg._tag === 'TimeChanged' && !clockRuns(own))
 
 describe('Products update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -117,7 +118,7 @@ describe('Products update', () => {
   })
 
   describe('TimeChanged', () => {
-    test('stores the time and touches nothing else, while a product expires', () => {
+    test('stores the time and touches nothing else, while the list is loaded', () => {
       assertProperty([ticking, zoned], (before, now) => {
         const { after, commands } = step(Msg.TimeChanged({ now }), before)
         return Equal.equals(after.own.maybeNow, Opt.some(now)) && onlyChanged(before.own, after.own, 'maybeNow')
@@ -126,8 +127,8 @@ describe('Products update', () => {
       })
     })
 
-    // The clock runs only while a product expires, so a tick heard otherwise is a bug.
-    test('is a defect while no product expires', () => {
+    // The clock runs only while the list is loaded, so a tick heard otherwise is a bug.
+    test('is a defect while the list is not loaded', () => {
       assertProperty([still, zoned], (before, now) => {
         expect(() => program.update(Msg.TimeChanged({ now }))(before)).toThrow(Tea.InvariantDefect)
         return true
@@ -168,11 +169,19 @@ describe('Products update', () => {
       })
     })
 
-    // The clock stops with the last product that expires, and starts anew with the next one.
-    test('the time is kept while a product still expires, and forgotten otherwise', () => {
+    // A product that comes to expire finds the time already known: the list does not wait for a tick to show it.
+    test('a list loaded keeps the time', () => {
       assertProperty([state, storedProducts], (before, stored) => {
         const { after } = step(changed(stored), before)
-        return Equal.equals(after.own.maybeNow, hasExpiringProduct(after.own) ? before.own.maybeNow : Opt.none())
+        return Equal.equals(after.own.maybeNow, before.own.maybeNow)
+      })
+    })
+
+    // The list is not drawn without rows while the clock starts again: it never stopped.
+    test('a list that comes to hold a product that expires is shown at once, once the clock has ticked', () => {
+      assertProperty([grouped, storedProducts], (before, stored) => {
+        const { after } = step(changed(stored), before)
+        return program.makeModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
       })
     })
 
@@ -421,12 +430,16 @@ describe('Products update', () => {
   })
 
   describe('DeleteFailed', () => {
-    // Its snackbar replaces the one standing, an offer to undo included.
-    test('gives the selection back, tells the snackbar of the failure, for a short while, and vibrates', () => {
+    // Its snackbar replaces the one standing, an offer to undo included. The list may have changed meanwhile.
+    test('gives back the selection still listed, tells the snackbar of the failure, for a short while, and vibrates', () => {
       assertProperty([stateWith('selection', deleting)], (before) => {
         const { after, commands } = step(Msg.DeleteFailed(), before)
-        return after.own.selection._tag === 'Selecting'
-          && Equal.equals(selectedIds(after.own.selection), selectedIds(before.own.selection))
+        const listed = listedIds(before.own)
+        const kept = before.own.list._tag === 'Loaded'
+          ? HashSet.filter(selectedIds(before.own.selection), (id) => HashSet.has(listed, id))
+          : selectedIds(before.own.selection)
+        return Equal.equals(selectedIds(after.own.selection), kept)
+          && after.own.selection._tag === (HashSet.size(kept) === 0 ? 'Idle' : 'Selecting')
           && onlyChanged(before.own, after.own, 'selection')
           && Equal.equals(toldIn(after, commands), Opt.some({ notice: { _tag: 'DeleteFailed' }, lasting: 'Short' }))
           && Equal.equals(ownCommands(commands), [Cmd.Vibrate({ feedback: 'Reject' })])
@@ -472,13 +485,29 @@ describe('Products update', () => {
     })
   })
 
+  /** Whether the snackbar standing offers to undo a deletion. */
+  const offersUndo = (state: Whole) =>
+    Opt.exists(standingOf(state), ({ notice }) => notice._tag === 'Deleted' && Opt.isSome(notice.maybeProducts))
+
   // The storage is as it was: there is nothing to give back but the news.
   test('RestoreFailed tells the snackbar of the failure, for a short while, vibrates, and changes nothing else', () => {
     assertProperty([state], (before) => {
+      fc.pre(!offersUndo(before))
       const { after, commands } = step(Msg.RestoreFailed(), before)
       return Equal.equals(toldIn(after, commands), Opt.some({ notice: { _tag: 'RestoreFailed' }, lasting: 'Short' }))
         && Equal.equals(after.own, before.own)
         && Equal.equals(ownCommands(commands), [Cmd.Vibrate({ feedback: 'Reject' })])
+    })
+  })
+
+  // A later deletion's products would be lost for good with its offer.
+  test('RestoreFailed leaves standing a later deletion\'s offer to undo, and only vibrates', () => {
+    assertProperty([withStanding], (before) => {
+      fc.pre(offersUndo(before))
+      const { after, commands } = step(Msg.RestoreFailed(), before)
+      return Equal.equals(standingOf(after), standingOf(before))
+        && after.own === before.own
+        && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Reject' })])
     })
   })
 })
@@ -486,18 +515,17 @@ describe('Products update', () => {
 /** Whether the state lists that key among its own, by value. */
 const listens = (state: Whole, key: unknown) => program.subscriptions(state).some((other) => Equal.equals(other, key))
 
-// The storage and the delay of a long press are observed in every state; the clock ticks only for a product that
-// expires.
-test('listens to the storage and the delay of a long press always, and to the clock while a product listed expires', () => {
+// The storage and the delay of a long press are observed in every state; the clock ticks while the list is loaded.
+test('listens to the storage and the delay of a long press always, and to the clock while the list is loaded', () => {
   assertProperty(
     [state],
-    (s) => listens(s, 'changes') && listens(s, 'long-press') && listens(s, 'clock') === hasExpiringProduct(s.own),
+    (s) => listens(s, 'changes') && listens(s, 'long-press') && listens(s, 'clock') === clockRuns(s.own),
   )
 })
 
 // Otherwise the press is Home's, or the platform's, which leaves the app.
-test('the output gives the back button to the list only while it shows a selection', () => {
-  assertProperty([state], (s) => program.output(s).takesBack === showsSelection(s.own))
+test('the output says whether the list shows a selection, which takes the back button', () => {
+  assertProperty([state], (s) => program.output(s).showsSelection === showsSelection(s.own))
 })
 
 // A row's look and action, a product's status and the snackbar are decided here, not in the view.
@@ -511,12 +539,13 @@ describe('Products model', () => {
   /** The rows of the products of a loaded list at a known time. */
   const rows = (state: Whole) => allRows(state).filter((row): row is ProductModel => row._tag !== 'Header')
 
-  /** A loaded list of products, with a time when one of them expires. */
+  /** A loaded list of products, with a time or before the clock's first tick. */
   const loaded = wholeOf(
-    fc.tuple(own, products({ minLength: 1 }).chain(loadedOf), maybe(zoned)).map(([base, list, maybeNow]): State => {
-      const loaded: State = { ...base, list, maybeNow }
-      return hasExpiringProduct(loaded) ? loaded : { ...loaded, maybeNow: Opt.none() }
-    }),
+    fc.tuple(own, products({ minLength: 1 }).chain(loadedOf), maybe(zoned)).map(([base, list, maybeNow]): State => ({
+      ...base,
+      list,
+      maybeNow,
+    })),
   )
 
   const shown = fc.oneof(loaded.filter((s) => !hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow)), grouped)

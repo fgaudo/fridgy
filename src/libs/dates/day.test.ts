@@ -54,6 +54,21 @@ describe('Day', () => {
     })
   })
 
+  test('the next day starts in a zone where that day starts there', () => {
+    assertProperty(
+      [day, zone],
+      (date, zone) => DateTime.Equivalence(Day.startOfNextIn(date, zone), Day.startIn(Day.addDays(date, 1), zone)),
+    )
+  })
+
+  // A product stored to expire on it still has a moment when it has expired.
+  test('the day after the last day a day names starts, in any zone', () => {
+    assertProperty([zone], (zone) => {
+      const last = Day.makeUnsafe({ year: 9999, month: 12, day: 31 })
+      return DateTime.toEpochMillis(Day.startOfNextIn(last, zone)) > DateTime.toEpochMillis(Day.startIn(last, zone))
+    })
+  })
+
   // In UTC, it is already October 31 in New York at 20:30.
   test('of the evening in New York is the day there, not UTC\'s', () => {
     const now = DateTime.makeZonedUnsafe('2026-10-31T00:30:00Z', { timeZone: 'America/New_York' })

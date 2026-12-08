@@ -134,7 +134,7 @@ included. Asked for by the owner: quick, the page behind it a little darker. A b
 the owner ruled on 3 December 2026 that it is not needed.
 
 - **It takes every touch.** The owner ruled that nothing is typed or tapped while it plays. The name is read-only
-  meanwhile, which closes the keyboard, and the keypad is locked.
+  meanwhile, which closes the keyboard, and the keypad is held.
 - **It is a state of the page**, left only when the fridge has gone: `update` rejects what the page's controls send
   meanwhile, and the view only draws that.
 - **The system's back button leaves the page.** The product is written: nothing is in the middle of anything.

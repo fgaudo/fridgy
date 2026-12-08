@@ -212,13 +212,15 @@ class BarcodeCameraModule(context: ReactApplicationContext) : NativeBarcodeCamer
     unbind()
   }
 
+  // The thread is shut down even when nothing was bound: `bind` makes it before the camera can refuse.
   private fun unbind() {
-    val bound = bound ?: return
-    this.bound = null
-    bound.cameraState.removeObserver(bound.observer)
-    bound.analysis.clearAnalyzer()
-    bound.provider.unbind(bound.analysis)
-    bound.preview?.let { bound.provider.unbind(it) }
+    bound?.let { bound ->
+      bound.cameraState.removeObserver(bound.observer)
+      bound.analysis.clearAnalyzer()
+      bound.provider.unbind(bound.analysis)
+      bound.preview?.let { bound.provider.unbind(it) }
+    }
+    bound = null
     analyzing?.shutdown()
     analyzing = null
   }

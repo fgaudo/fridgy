@@ -938,6 +938,12 @@ describe('the lookup', () => {
       [found('Spaghetti n.5', Opt.some('Barilla'), Opt.some('grains')), 'Barilla Spaghetti n.5'],
       [found('Nutella', Opt.some('Nutella'), Opt.some('snacks')), 'Nutella'],
       [found('Coca cola can', Opt.some('Coca Cola'), Opt.some('drinks')), 'Coca cola can'],
+      // A brand inside a word of the name is not said by it.
+      [found('Marshmallow', Opt.some('Mars')), 'Mars Marshmallow'],
+      [found('Biscotti al cacao', Opt.some('Bio')), 'Bio Biscotti al cacao'],
+      [found('Petit Écolier', Opt.some('LU')), 'LU Petit Écolier'],
+      [found('Mini M&M\'s', Opt.some('M&M\'s')), 'Mini M&M\'s'],
+      [found('Céréales Lion (Nestlé)', Opt.some('nestlé')), 'Céréales Lion (Nestlé)'],
       [found('Milk', Opt.none()), 'Milk'],
     ] as const
     for (const [product, name] of cases) {

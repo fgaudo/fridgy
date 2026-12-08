@@ -5,10 +5,10 @@ import * as NormalizedStringArbitrary from './normalized-string.test_arbitrary.t
 import * as NormalizedString from './normalized-string.ts'
 
 const whitespace = [' ', '\t', '\n', '\r', '\f', '\v', ' ', ' ', '　']
-// Control characters and invisible marks, which normalization removes.
-const invisible = ['\u0000', '\u0007', '\u0085', '­', '​', '⁠']
+// Control characters, invisible marks and bidirectional overrides, which normalization removes.
+const invisible = ['\u0000', '\u0007', '\u0085', '­', '​', '⁠', '\u202a', '\u202e']
 
-const isInvisible = (char: string) => /^[\p{Cc}­​⁠]$/u.test(char) && !/^\s$/.test(char)
+const isInvisible = (char: string) => /^[\p{Cc}­​⁠\u202a-\u202e]$/u.test(char) && !/^\s$/.test(char)
 
 // Mixes plain text with the characters normalization cares about: whitespace, invisible marks, a combining
 // accent, and compatibility characters that NFC keeps as they are.
@@ -69,6 +69,11 @@ describe('NormalizedString.fromString', () => {
       // NFC keeps what NFKC would rewrite.
       ['H₂O', 'H₂O'],
       ['ﬁsh', 'ﬁsh'],
+      // A mark between a letter and its accent goes, and they compose.
+      ['Cafe​\u0301', 'Café'],
+      ['e\u0000\u0301x', 'éx'],
+      // An override would draw the name backwards.
+      ['\u202eabc', 'abc'],
       // ZWJ joins the family emoji: it stays.
       ['\u{1F468}‍\u{1F469}‍\u{1F467} famiglia', '\u{1F468}‍\u{1F469}‍\u{1F467} famiglia'],
     ]

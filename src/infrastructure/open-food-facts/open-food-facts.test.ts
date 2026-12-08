@@ -166,6 +166,27 @@ describe('OpenFoodFacts.fetchProduct', () => {
     )
   })
 
+  // The server's types are not promised: a field that is no text is read as missing, and the rest still is.
+  test('answers a product whose brands or quantity are no text as without them', async () => {
+    for (const other of [null, 500, ['Barilla'], { name: 'Barilla' }]) {
+      const { exit } = await fetchWith(
+        Effect.succeed(json({ ...found, product: { product_name: 'Milk', brands: other, quantity: other } })),
+      )
+      expect(exit).toEqual(
+        Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none(), foodGroups: [], categories: [] })),
+      )
+    }
+  })
+
+  test('answers the main name when the one in the language asked is no text', async () => {
+    const { exit } = await fetchWith(
+      Effect.succeed(json({ ...found, product: { product_name: 'Milk', product_name_it: null } })),
+    )
+    expect(exit).toEqual(
+      Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none(), foodGroups: [], categories: [] })),
+    )
+  })
+
   test('answers None for a product without a name, missing or blank', async () => {
     for (const product_name of [undefined, '', '  ']) {
       const { exit } = await fetchWith(
@@ -186,7 +207,6 @@ describe('OpenFoodFacts.fetchProduct', () => {
       { body: '<html>Not found</html>', status: 404, contentType: 'text/html' },
       { body: '<html>Bad gateway</html>', status: 200, contentType: 'text/html' },
       json({ product: {} }),
-      json({ ...found, product: { ...found.product, brands: ['Barilla'] } }),
     ]
     for (const answer of answers) {
       const { exit } = await fetchWith(Effect.succeed(answer))

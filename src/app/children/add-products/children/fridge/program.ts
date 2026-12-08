@@ -29,7 +29,7 @@ export type State = Readonly<{
   fridge: Fridge
 }>
 
-/** What the page tells: a product added, and the day of its clock then. */
+/** What the page tells: a product added. */
 export type External = Readonly<{ _tag: 'Admitted'; product: Product.Product }>
 
 export type Message = Data.TaggedEnum<{

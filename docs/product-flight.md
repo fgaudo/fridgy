@@ -56,8 +56,8 @@ the timers, closed for the last `short3`, and goes.
 ## Where things are, in the code
 
 - **State and model** (`children/fridge/program.ts`): `fridge` and `added`. The page tells the child each product
-  added, `Admitted { product, today }`, the day of the page's clock then, and the child raises `Gone` once it has
-  closed, which ends the page's `Acknowledging`. The page's model shows the child's in every phase.
+  added, `Admitted { product }`, and the child raises `Gone` once it has closed, which ends the page's
+  `Acknowledging`. The page's model shows the child's in every phase.
 - **View** (`children/fridge/view.tsx`): a layer the page draws over the whole window, the scrim and the fridge
   centred in it, 144dp tall, whatever the keyboard does under it. The layer is keyed by its visit (the product's
   number), so that one fading away and the next stand apart; the door by the phase, so that closing plays its

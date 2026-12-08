@@ -36,11 +36,17 @@ export type External = Readonly<{ _tag: 'BackPressed' }>
 export type Output = Readonly<{ takesBack: boolean }>
 
 export type Model = Readonly<{
+  /** `Hidden` while the list shows a selection, whose actions take the bar. */
   menu: Data.TaggedEnum<{
+    Hidden: object
     Closed: { open: Own }
     Open: { close: Own; requestInfo: Own }
   }>
-  add: Own
+  /** The FAB: `Hidden` while the list shows a selection. */
+  add: Data.TaggedEnum<{
+    Hidden: object
+    Shown: { request: Own }
+  }>
   products: Products.Model
 }>
 
@@ -65,13 +71,17 @@ export const program = withChildren({
   external: (_, children) => (state) =>
     state.isMenuOpen
       ? { state: { ...state, isMenuOpen: false } }
-      : children.Products.output().takesBack
+      : children.Products.output().showsSelection
       ? { state, tell: [{ _tag: 'Products', message: { _tag: 'BackPressed' } }] }
       : Tea.defect('BackPressed with nothing to close: the root tells the press only while the output says so'),
-  output: (state, children) => ({ takesBack: state.isMenuOpen || children.Products.output().takesBack }),
-  update: (message) => (state) =>
+  output: (state, children) => ({ takesBack: state.isMenuOpen || children.Products.output().showsSelection }),
+  // While the list shows a selection, the menu and the FAB give way to the selection's actions.
+  update: (message, children) => (state) =>
     Match.valueTags(message, {
-      MenuOpened: () => !state.isMenuOpen ? { state: { ...state, isMenuOpen: true } } : Tea.reject,
+      MenuOpened: () =>
+        !state.isMenuOpen && !children.Products.output().showsSelection
+          ? { state: { ...state, isMenuOpen: true } }
+          : Tea.reject,
       MenuClosed: () => state.isMenuOpen ? { state: { ...state, isMenuOpen: false } } : Tea.reject,
       // Asked from the menu, which closes on the way.
       InfoRequested: () =>
@@ -79,15 +89,21 @@ export const program = withChildren({
           ? { state: { ...state, isMenuOpen: false }, events: [Event.InfoRequested()] }
           : Tea.reject,
       // Each tap asks: the parent opens the page once.
-      AddRequested: () => ({ state, events: [Event.AddRequested()] }),
+      AddRequested: () =>
+        !children.Products.output().showsSelection ? { state, events: [Event.AddRequested()] } : Tea.reject,
     }),
-  makeModel: (state, children) => ({
-    menu: state.isMenuOpen
-      ? { _tag: 'Open', close: Own.MenuClosed(), requestInfo: Own.InfoRequested() }
-      : { _tag: 'Closed', open: Own.MenuOpened() },
-    add: Own.AddRequested(),
-    products: children.Products(),
-  }),
+  makeModel: (state, children) => {
+    const { showsSelection } = children.Products.output()
+    return {
+      menu: state.isMenuOpen
+        ? { _tag: 'Open', close: Own.MenuClosed(), requestInfo: Own.InfoRequested() }
+        : showsSelection
+        ? { _tag: 'Hidden' }
+        : { _tag: 'Closed', open: Own.MenuOpened() },
+      add: showsSelection ? { _tag: 'Hidden' } : { _tag: 'Shown', request: Own.AddRequested() },
+      products: children.Products(),
+    }
+  },
 })
 
 export type Message = Tea.MessageOf<typeof program>

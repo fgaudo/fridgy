@@ -54,18 +54,15 @@ export const TIMEOUT = '5 seconds'
 const Answer = Schema.Struct({
   // 1 found, 0 not found.
   status: Schema.Finite,
-  // Its keys depend on the language asked: picked by hand, then decoded as `Fields`.
+  // Its keys depend on the language asked: picked by hand, then each read as a text.
   product: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 })
 
-const Fields = Schema.Struct({
-  localName: Schema.optional(Schema.String),
-  name: Schema.optional(Schema.String),
-  brands: Schema.optional(Schema.String),
-  quantity: Schema.optional(Schema.String),
-})
+/** The texts a product's fields give: one that is no text (`null`, a number) is as missing. */
+type Fields = Readonly<Record<'localName' | 'name' | 'brands' | 'quantity', Opt.Option<string>>>
 
-const decodeFields = Schema.decodeUnknownEffect(Fields)
+// One field that is not a text never fails the others.
+const textOf = Schema.decodeUnknownOption(Schema.String)
 
 // The tags only give a category, which a product may lack. Whatever they are, they never fail the name.
 const decodeTags = (tags: unknown): ReadonlyArray<string> =>
@@ -74,17 +71,17 @@ const decodeTags = (tags: unknown): ReadonlyArray<string> =>
 /** The first subtag of a language tag of 2 or 3 letters: it goes into the URL, so anything else is English. */
 export const languageOf = (language: string) => /^[a-z]{2,3}$/.test(language) ? language : 'en'
 
-const nonBlank = (maybe: string | undefined) => Opt.flatMap(Opt.fromNullishOr(maybe), NormalizedString.fromString)
+const nonBlank = (maybe: Opt.Option<string>) => Opt.flatMap(maybe, NormalizedString.fromString)
 
 const productOf = (
-  fields: typeof Fields.Type,
+  fields: Fields,
   tags: Pick<Product, 'foodGroups' | 'categories'>,
 ): Opt.Option<Product> =>
   Opt.map(
     Opt.orElse(nonBlank(fields.localName), () => nonBlank(fields.name)),
     (name) => ({
       name,
-      brands: Arr.getSomes((fields.brands ?? '').split(',').map(NormalizedString.fromString)),
+      brands: Arr.getSomes(Opt.getOrElse(fields.brands, () => '').split(',').map(NormalizedString.fromString)),
       maybeQuantity: nonBlank(fields.quantity),
       ...tags,
     }),
@@ -139,7 +136,12 @@ export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
             categories_tags: categories,
           } = product
           const maybeProduct = status === 1 && answer.product !== undefined
-            ? productOf(yield* decodeFields({ localName, name, brands, quantity }), {
+            ? productOf({
+              localName: textOf(localName),
+              name: textOf(name),
+              brands: textOf(brands),
+              quantity: textOf(quantity),
+            }, {
               foodGroups: decodeTags(foodGroups),
               categories: decodeTags(categories),
             })

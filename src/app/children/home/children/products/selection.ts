@@ -249,11 +249,12 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       }
       : Tea.defect('Deleted while no deletion is in progress: only a completion leaves Deleting'),
 
-  // Its snackbar replaces the one standing, and the offer to undo with it.
+  // Its snackbar replaces the one standing, and the offer to undo with it. The selection given back keeps only what
+  // is still listed: the list may have changed while the deletion ran.
   DeleteFailed: () => (state) =>
     state.selection._tag === 'Deleting'
       ? {
-        state: { ...state, selection: Selection.Selecting({ ids: state.selection.ids }) },
+        state: listChanged({ ...state, selection: Selection.Selecting({ ids: state.selection.ids }) }).state,
         commands: [Command.Vibrate({ feedback: 'Reject' })],
         tell: [tell(Notice.DeleteFailed())],
       }
@@ -271,12 +272,16 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       }),
     }),
 
-  // Accepted in every state: the user may have done anything since asking, and the storage is as it was.
-  RestoreFailed: () => (state) => ({
-    state,
-    commands: [Command.Vibrate({ feedback: 'Reject' })],
-    tell: [tell(Notice.RestoreFailed())],
-  }),
+  // Accepted in every state: the user may have done anything since asking, and the storage is as it was. A later
+  // deletion's offer to undo is not replaced: those products would be lost for good. The vibration alone tells then.
+  RestoreFailed: () => (state, children) =>
+    Opt.isSome(undoable(children.Snackbar.output()))
+      ? { state, commands: [Command.Vibrate({ feedback: 'Reject' })] }
+      : {
+        state,
+        commands: [Command.Vibrate({ feedback: 'Reject' })],
+        tell: [tell(Notice.RestoreFailed())],
+      },
 })
 
 /**

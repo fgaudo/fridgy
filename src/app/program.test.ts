@@ -863,14 +863,12 @@ describe('Subscriptions', () => {
       expect(yield* listening('Home')).toBe(true)
     })))
 
-  // A product selected on Home is still selected once the page over it is left.
+  // A selection opens no page: the FAB and the menu give way to its actions. The list is as it was.
   test('Home keeps its state under a page, and listens to the same again once the page is left', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addMilk(user)
-      yield* user.send(selectFirstProduct)
       const before = yield* user.model
       const keys = listenedIn(yield* user.state)
-      expect(deletionShown(before)).toEqual(Opt.some('Possible'))
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
       yield* back(user)
@@ -903,18 +901,27 @@ describe('Subscriptions', () => {
     expect(() => program.update({ _tag: 'BackPressed' })(program.init.state)).toThrow(Tea.InvariantDefect)
   })
 
-  // What is on top closes first: the menu's scrim covers the list.
-  test('back on Home closes the menu first, then clears the selection, and then is the platform\'s', () =>
+  // The selection's bar has no menu: one is never open over a selection.
+  test('back on Home closes the menu, or clears the selection, and then is the platform\'s', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const listensToBack = Effect.map(user.state, (state) => listenedIn(state).includes('back-button'))
       yield* addMilk(user)
-      yield* perform(user, [selectFirstProduct, openMenu])
+      yield* user.send(openMenu)
       yield* back(user)
+      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(yield* listensToBack).toBe(false)
+      yield* user.send(selectFirstProduct)
       const model = yield* user.model
-      expect(Opt.map(homeShown(model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(Opt.map(homeShown(model), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
+        Opt.some(['Hidden', 'Hidden']),
+      )
       expect(deletionShown(model)).toEqual(Opt.some('Possible'))
       yield* back(user)
-      expect(deletionShown(yield* user.model)).toEqual(Opt.some('NothingSelected'))
+      const cleared = yield* user.model
+      expect(deletionShown(cleared)).toEqual(Opt.some('NothingSelected'))
+      expect(Opt.map(homeShown(cleared), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
+        Opt.some(['Closed', 'Shown']),
+      )
       expect(yield* listensToBack).toBe(false)
     })))
 })

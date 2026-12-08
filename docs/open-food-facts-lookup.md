@@ -163,7 +163,8 @@ the page through the `links` service, as About's links do.
 - **The client** (`OpenFoodFacts`, on `HttpClient`) is the only module that knows the API's shape. It holds the
   request (`fields`, `app_name`, `app_version`, the `User-Agent` header), the timeout, and the decoding of a 2xx
   or a 404. Any other status, a body that is not JSON (such as an HTML error page from a proxy), or one that is not
-  the API's, is an `OpenFoodFactsError`. It builds `productUrl` on the configured base URL. It logs the request's
+  the API's, is an `OpenFoodFactsError`. A field of the product that is not a text (`null`, a number), which the API
+  does not promise against, is read as missing, as the tags are read as no list: it never fails the others. It builds `productUrl` on the configured base URL. It logs the request's
   code at `debug`, and a product found or not at `info`, never the whole body. Its `Product` carries every
   non-blank brand in the server's order, of which the adapter takes the first, and the two lists of tags as they
   came. A tag key missing, or one that is not a list of texts, is an empty list: the tags never fail the name. The

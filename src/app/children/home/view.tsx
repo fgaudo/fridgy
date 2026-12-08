@@ -2,7 +2,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { ScrollView, Touchable } from 'react-native-gesture-handler'
-import Animated, { Keyframe } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut, Keyframe } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { extendedFab, fabOverScroll } from '#material/fab.tsx'
@@ -73,6 +73,11 @@ const menuExiting = new Keyframe({
   100: { opacity: 0, transform: [{ scale: 0.8 }], easing: easing.emphasizedAccelerate },
 }).duration(duration.short4)
 
+// The FAB gives way to a selection's actions (`docs/motion.md`, "Home's top app bar and its FAB").
+const fabEntering = FadeIn.duration(duration.short4).easing(easing.standardDecelerate)
+
+const fabExiting = FadeOut.duration(duration.short3).easing(easing.standardAccelerate)
+
 /** What closes the menu: a tap anywhere but on it. A screen reader closes it with the back button, as Android's. */
 const scrim = (menu: Model['menu'], { on }: Handlers<Message>) =>
   menu._tag === 'Open'
@@ -101,7 +106,8 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
 /**
  * The page: Material's small top app bar, its title and the count, over the products' list, and the FAB with the
  * snackbar above it. The list scrolls under the bar, which takes a container's color from it, and the FAB is its icon
- * alone while the list moves down. The contextual bar of the selected products is the same bar, in its own colors.
+ * alone while the list moves down. The contextual bar of the selected products is the same bar, in its own colors,
+ * and the FAB fades away while it stands.
  */
 export const view: View<Model, Message> = memoized((model, dispatch) => {
   const events = handlers(dispatch)
@@ -183,7 +189,18 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
               ),
               fab: (isExtended) => (
                 <Box importantForAccessibility={under} pointerEvents='box-none' style={styles.fabSlot}>
-                  {extendedFab({ icon: 'add', label: 'Add products', isExtended, onPress: on(model.add) })}
+                  {model.add._tag === 'Shown'
+                    ? (
+                      <Animated.View entering={fabEntering} exiting={fabExiting}>
+                        {extendedFab({
+                          icon: 'add',
+                          label: 'Add products',
+                          isExtended,
+                          onPress: on(model.add.request),
+                        })}
+                      </Animated.View>
+                    )
+                    : null}
                 </Box>
               ),
             }),

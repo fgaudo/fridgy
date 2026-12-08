@@ -305,14 +305,19 @@ describe('Expiration update', () => {
       }))
   })
 
-  test('OrderChanged keeps the order, in any state, and leaves the very same state on the order in use', () => {
+  // Two picks in a row may report the first after the second has applied: digits typed in between are not read in it.
+  test('OrderChanged keeps another order in any state, clearing the typed digits, and leaves the very same state on the order in use', () => {
     assertProperty([state, order], (before, changed) => {
       const result = step(Msg.OrderChanged({ order: changed }), before)
       return Opt.contains(before.maybeOrder, changed)
         ? result.after === before
         : Equal.equals(result, {
           rejected: false,
-          after: { ...before, maybeOrder: Opt.some(changed) },
+          after: {
+            ...before,
+            maybeOrder: Opt.some(changed),
+            date: before.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : before.date,
+          },
           commands: [],
           events: [],
         })
