@@ -4,6 +4,7 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import * as Match from 'effect/Match'
+import * as Opt from 'effect/Option'
 import type * as Product from '#domain/product.ts'
 import * as Products from './children/products/program.ts'
 
@@ -38,12 +39,12 @@ export type Output = Readonly<{ takesBack: boolean }>
 export type Model = Readonly<{
   /**
    * `Hidden` while the list shows a selection, whose actions take the bar. A menu already open stays `Open` until
-   * closed, even over a selection.
+   * closed, even over a selection, which leaves its item nothing to ask.
    */
   menu: Data.TaggedEnum<{
     Hidden: object
     Closed: { open: Own }
-    Open: { close: Own; requestInfo: Own }
+    Open: { close: Own; maybeRequestInfo: Opt.Option<Own> }
   }>
   /** The FAB: `Hidden` while the list shows a selection. */
   add: Data.TaggedEnum<{
@@ -86,9 +87,9 @@ export const program = withChildren({
           ? { state: { ...state, isMenuOpen: true } }
           : Tea.reject,
       MenuClosed: () => state.isMenuOpen ? { state: { ...state, isMenuOpen: false } } : Tea.reject,
-      // Asked from the menu, which closes on the way.
+      // Asked from the menu, which closes on the way. Not over a selection, which a page over Home would hide.
       InfoRequested: () =>
-        state.isMenuOpen
+        state.isMenuOpen && !children.Products.output().showsSelection
           ? { state: { ...state, isMenuOpen: false }, events: [Event.InfoRequested()] }
           : Tea.reject,
       // Each tap asks: the parent opens the page once.
@@ -99,7 +100,11 @@ export const program = withChildren({
     const { showsSelection } = children.Products.output()
     return {
       menu: state.isMenuOpen
-        ? { _tag: 'Open', close: Own.MenuClosed(), requestInfo: Own.InfoRequested() }
+        ? {
+          _tag: 'Open',
+          close: Own.MenuClosed(),
+          maybeRequestInfo: showsSelection ? Opt.none() : Opt.some(Own.InfoRequested()),
+        }
         : showsSelection
         ? { _tag: 'Hidden' }
         : { _tag: 'Closed', open: Own.MenuOpened() },

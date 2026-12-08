@@ -169,7 +169,7 @@ export const hearList = Effect.fnUntraced(function*(user: User, products: Readon
 
 export const openMenu = onHome(({ menu }) => menu._tag === 'Closed' ? Opt.some(menu.open) : Opt.none())
 
-export const requestInfo = onHome(({ menu }) => menu._tag === 'Open' ? Opt.some(menu.requestInfo) : Opt.none())
+export const requestInfo = onHome(({ menu }) => menu._tag === 'Open' ? menu.maybeRequestInfo : Opt.none())
 
 /** About is reached from Home's menu. */
 export const openAbout = [openMenu, requestInfo]

@@ -218,7 +218,8 @@ open.
 6. **The FAB fades away while a selection stands**, and fades back once it is cleared or deleted. Asked for by the
    owner on 8 December 2026: the selection's actions are the bar's, and adding is not one of them. Its model is
    `Hidden` then, and `update` rejects a tap sent from a frame drawn before. The FAB keeps whether it is extended,
-   which its scroll view holds. The bar's menu is hidden too: the selection's bar has no overflow button.
+   which its scroll view holds. The bar's menu is hidden too: the selection's bar has no overflow button. A menu
+   already open when a selection starts stays until closed, its item disabled.
 
 | What    | Enters                                        | Leaves                                      |
 | ------- | --------------------------------------------- | ------------------------------------------- |

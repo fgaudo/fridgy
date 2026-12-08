@@ -177,9 +177,10 @@ describe('Home update', () => {
     })
   })
 
-  test('InfoRequested closes the menu and asks for the info page, or is rejected when the menu is closed', () => {
+  // A selection may start while the menu is open: About is not asked for over it.
+  test('InfoRequested closes the menu and asks for the info page, or is rejected when the menu is closed or the list shows a selection', () => {
     assertProperty([state], (before) => {
-      if (!before.own.isMenuOpen) {
+      if (!before.own.isMenuOpen || showsSelection(before)) {
         return rejects(Msg.InfoRequested(), before)
       }
       const { after, commands, events } = step(Msg.InfoRequested(), before)
@@ -314,6 +315,13 @@ test('the FAB is hidden exactly while the list shows a selection, and the menu t
     const { menu, add } = makeModel(s)
     return (add._tag === 'Hidden') === showsSelection(s)
       && menu._tag === (s.own.isMenuOpen ? 'Open' : showsSelection(s) ? 'Hidden' : 'Closed')
+  })
+})
+
+test('the open menu offers About exactly while the list shows no selection', () => {
+  assertProperty([changed((own) => ({ ...own, isMenuOpen: true }))], (s) => {
+    const { menu } = makeModel(s)
+    return menu._tag === 'Open' && Opt.isSome(menu.maybeRequestInfo) === !showsSelection(s)
   })
 })
 

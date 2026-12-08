@@ -1,5 +1,6 @@
 import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
+import * as Opt from 'effect/Option'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { ScrollView, Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LayoutAnimationConfig } from 'react-native-reanimated'
@@ -7,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { extendedFab, fabOverScroll } from '#material/fab.tsx'
 import { iconButton } from '#material/icon-button.tsx'
-import { held, takes } from '#material/press.ts'
+import { held, takes, takesOrOff, touchableOf } from '#material/press.ts'
 import { scrolledUnder, topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
 import { color, duration, easing, elevation, icon, pressed, shape, type } from '#styles'
 import * as Products from './children/products/view.tsx'
@@ -85,23 +86,29 @@ const scrim = (menu: Model['menu'], { on }: Handlers<Message>) =>
     : null
 
 /** Material's menu, under the bar's trailing icon button: drawn in the bar, whose height it follows. */
-const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
-  menu._tag === 'Open'
-    ? (
-      <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
-        <Touchable
-          accessibilityRole='menuitem'
-          accessibilityLabel='About'
-          androidRipple={{ color: pressed.onSurface }}
-          style={styles.menuItem}
-          onPress={on(menu.requestInfo)}
-        >
-          {icon('info', color.onSurfaceVariant)}
-          <Text style={styles.menuItemText}>About</Text>
-        </Touchable>
-      </Animated.View>
-    )
-    : null
+const menu = (menu: Model['menu'], { on }: Handlers<Message>) => {
+  if (menu._tag !== 'Open') {
+    return null
+  }
+  // Disabled over a selection that started while the menu was open.
+  const press = takesOrOff(Opt.map(menu.maybeRequestInfo, on))
+  const isOff = press._tag === 'Off'
+  return (
+    <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
+      <Touchable
+        accessibilityRole='menuitem'
+        accessibilityLabel='About'
+        accessibilityState={{ disabled: isOff }}
+        androidRipple={{ color: pressed.onSurface }}
+        style={styles.menuItem}
+        {...touchableOf(press)}
+      >
+        {icon('info', isOff ? color.disabledContent : color.onSurfaceVariant)}
+        <Text style={[styles.menuItemText, isOff ? { color: color.disabledContent } : undefined]}>About</Text>
+      </Touchable>
+    </Animated.View>
+  )
+}
 
 /**
  * The page: Material's small top app bar, its title and the count, over the products' list, and the FAB with the
