@@ -290,100 +290,6 @@ Drawn on 6 December 2026, in `src/material/fab.tsx` (`fabOverScroll`, `extendedF
 | The FAB's label | opacity from 0, `short4`, standard decelerate, after `short2` | opacity to 0, `short2`, standard accelerate |
 | The FAB's width | grows, `medium4`, emphasized decelerate                       | shrinks, `short4`, emphasized accelerate    |
 
-## Home's medium top app bar
-
-Designed on 8 December 2026, and set aside by the owner that day, before it was drawn: it is parked in
-`ROADMAP.md`, to be thought over whole, its lack of a snap first. Home's bar is the small one, as "Home's top app
-bar and its FAB" tells. The owner asked on 6 December 2026 for Material's medium
-bar on Home, with what the scroll tells kept beside the scroll view: Home's program knows nothing of the scroll.
-
-Material's medium flexible top app bar holds the title on a row of its own under the icons, and collapses to the
-small bar as the content scrolls under it. Its sizes and curves are Compose Material 3's (`AppBar.kt` and the
-`AppBarMediumFlexibleTokens`, `AppBarSmallTokens` and `AppBarTokens` of androidx, read on 8 December 2026).
-
-### Decisions
-
-1. **The headline is the top of the list, and Android scrolls it.** The bar above the list stays the small one:
-   its icons and a small title. The medium bar's lower row, the headline, is the list's header
-   (`ListHeaderComponent`): the title and the count under it. Android scrolls it out from under the small bar with
-   the rows, in the scroll's own frame, and the bar's edge cuts it as it goes. This is what Compose's medium bar
-   does: its lower row goes up and out, clipped. Nothing of the app places it. A headline over the list, moved by a
-   transform that follows the offset, would trail the rows by a frame whenever its update missed the scroll's.
-   FlashList draws its header as the scroll view's first child, before its rows: mounted while the list is, no
-   cell, never recycled. It measures where its rows begin after each draw, so a headline that grows moves them
-   (`useSecondaryProps.tsx` and `RecyclerView.tsx`, 2.3.3, read on 8 December 2026).
-2. **Its sizes are Material's.** The whole bar is 112dp with a title alone and 136dp with a subtitle, over a small
-   bar of 64dp: the headline is at least 48dp, or 72dp with the count. Its text stands at its bottom, 12dp from it,
-   or 16dp with the count, and 16dp from each side. Compose asks for 24dp under the last baseline and gives what
-   the row has left, which by the type scale's line heights comes to these. The title is `headlineMedium`,
-   emphasized as the app's bars are, and the count `labelLarge`; the small title stays `titleLargeEmphasized` over
-   `labelMedium`. The heights are minimums: a larger font grows both rows (decision 11).
-3. **The collapse is a function of the offset alone.** It is how much of the headline has scrolled out: the
-   offset over the headline's height, from 0 to 1, and 0 until the headline is laid out. No measure of the list or
-   of its content takes part, and nothing is remembered from one event to the next.
-4. **A widget of `src/material/` keeps it, on the UI thread.** It stands beside the scroll view, as `scrolledUnder`
-   does ("A top app bar over what scrolls"), whose place it takes on Home: the container's color is the collapse's.
-   It is mounted and dropped with the scroll view, so an activity recreated starts it expanded, at the top.
-   Reanimated gives the offset as a shared value, written by a worklet at each of the scroll view's native events
-   (`useScrollOffset`, on the list's ref), and the headline's layout writes its height into another. Three
-   animated styles, opacities all, read them. A scroll across the headline draws nothing in React and sends no
-   message. A widget's state would draw the bar and the list at each step, on the JavaScript thread, a frame or
-   two after the scroll.
-   Reanimated finds the scroll view by the ref's `getScrollableNode`, which FlashList's ref has
-   (`useAnimatedRefCommon.ts`, 4.7.1, and `useRecyclerViewController.tsx`, 2.3.3). It listens to the native event
-   itself and takes no prop: the list's `onScroll` stays the FAB's ("An extended FAB over what scrolls"), whose
-   widget is nested in the bar's content as before.
-5. **No snap.** The bar stays where the list stops, at any collapse. The list has no `snapToOffsets`: a fling
-   from the top goes as far as Android takes it. A snap comes back only once something tells a fling's end on
-   time: React Native guesses it 75 to 200 ms late, and its `snapToOffsets` stops at the headline's end a fling
-   that starts before it.
-6. **A title can be read at every offset.** Compose's curves are a snapping bar's, which rests only expanded or
-   collapsed: its large title fades by the whole collapse and its small one comes late, so that at 0.7 of the
-   collapse the first is at 30% and the second at 16% (computed from `1 - fraction` and `TopTitleAlphaEasing`).
-   Its `exitUntilCollapsedScrollBehavior` snaps by default. A bar that rests anywhere hands over early and quickly:
-   - the headline fades out over the first quarter of the collapse, evenly. The bar's edge reaches the title's
-     letters at about a tenth, and they are cut and faint together;
-   - the small title is at opacity 0 for that quarter, then fades in by half the collapse, quickly at first
-     (standard decelerate);
-   - the container's color comes over the whole collapse, early, as Compose's (`legacyAccelerate`, its
-     `FastOutLinearInEasing`). `PlatformColor` is no value to mix, so a layer of `surfaceContainer` lies under the
-     content of both rows, which are one surface, and its opacity follows the collapse.
-
-   Both titles are under half their opacity between an eighth and 0.28 of the collapse: 11dp of scroll at a font
-   of 100%. Past half the collapse the small bar is as it is collapsed, with what is left of the headline's row
-   under it, empty, on the same color. The values are those of the scratch build of 8 December 2026 ("Verified,
-   and not"): the owner's eye on a phone settles them.
-7. **A list that cannot scroll the headline out leaves the bar where it gets.** A content shorter than the
-   screen does not scroll, and the bar stays expanded. One a little longer rests partly collapsed at its end.
-   A list that gets shorter is pulled back by Android, with a scroll event at its new offset, and the bar follows.
-8. **The empty state is in the list's header, under the headline.** The layout puts it there at any font, and it
-   scrolls with the headline when the screen is shorter than both. Its disc stays 128dp under the small bar on the
-   reference at a font of 100%. It is no longer a layer under the list ("Home's rows", decisions 5 and 7): its
-   place would be the headline's height, which only the layout knows.
-9. **The selection's bar is the same bar, in both shapes.** Its title, "2 selected", is the headline and the small
-   title, and its container, `secondaryContainer`, lies over both rows whatever the collapse, at once ("The
-   selection's color").
-10. **One title for a screen reader: the one that is drawn.** Both titles have the header's role. Android leaves
-    out of the accessibility tree a view whose opacity is 0, and one that fades in comes into it as the list
-    scrolls ("Verified, and not"). The fades leave exactly one title above 0 at every offset: the small one starts
-    just above 0 where the headline reaches it. So TalkBack reads the headline while it shows and the small title
-    after, each where it is drawn, with the count after it, and no state of React says which. Compose hides one
-    title's semantics by half the collapse, to the same end. One node for both, fixed in the small bar, would be
-    heard under a finger where nothing is drawn while the bar is expanded, and not where the headline is.
-11. **A larger font grows the bar.** Both rows are as tall as their text. At 200% on the reference the headline
-    and the small bar fit their text with nothing cut, a selection's title too. Android scales a size as large as
-    the headline's by less than the setting says, so the headline grows less than the rows do.
-
-### The choreographies
-
-The fades follow the scroll and have no duration: each is an opacity by the collapse, from 0, expanded, to 1.
-
-| What                  | From            | To              | Curve               |
-| --------------------- | --------------- | --------------- | ------------------- |
-| The headline          | 1, at 0         | 0, at a quarter | linear              |
-| The small title       | 0, at a quarter | 1, at a half    | standard decelerate |
-| The container's layer | 0, at 0         | 1, at 1         | legacy accelerate   |
-
 ## The selection's color
 
 Asked for by the owner on 3 December 2026, in Home's view and Products' view.
@@ -770,34 +676,6 @@ what scrolls". The bar's color is a pixel of the bar against one of a row's surf
   change of the theme drew the list at its top with no scroll event, and the bar on the surface; About the same.
   AddProducts with the keyboard up, its column scrolled: the bar on `surfaceContainer`. EditProduct was not tried.
 
-Seen on 8 December 2026, on the emulator (API 37, the reference screen, three-button navigation), for the design of
-"Home's medium top app bar": a scratch `dev` build, not kept, with the headline and the empty state in the list's
-header and a widget that drew the fades as the design tells. A `dev` build tells nothing of frames:
-
-- **The scroll, heard on the UI thread (seen).** With `useScrollOffset` on the ref given to the FlashList, whose
-  scroll view is Gesture Handler's, the fades followed a drag and a fling, and the list's own `onScroll` still
-  shrank and extended the FAB.
-- **The bar at rest (seen).** With 200 products, short drags from the top, about 8dp each, a capture after each:
-  the headline whole; fainter, uncut; faint, its letters cut; then the small title alone, over what was left of
-  the headline's row; then the small bar. A fling from the top went on past the headline.
-- **One title in the accessibility tree (seen).** `uiautomator dump`, which lists what is visible to the user: at
-  the top, the headline's title and its count, and no small title; scrolled to where the headline had faded out,
-  the small title and its count, and no headline. With TalkBack 17: at the top, a touch on the headline said "Fridgy.
-  Heading", and one where the small title stands said nothing; collapsed, a touch on the small title put
-  TalkBack's focus on it.
-- **An activity recreated (seen).** Collapsed, a change of the theme each way and of the display's density: each
-  time the list at its top, the bar expanded and the FAB extended, and after the theme's the next scroll collapsed
-  the bar again. A change of the font size recreates the activity too. A new size of the display, which recreates
-  nothing (`wm size`), kept the scroll and the bar.
-- **A list that gets shorter (seen).** With 8 products, a content of 792dp in a list of 576dp, scrolled to its end,
-  216dp: two deleted left the list at 72dp, with a scroll event at that offset, the headline just out of view under
-  the collapsed bar. One more left a content as tall as the list: an event at 0, and the bar expanded.
-- **A font of 200% (seen).** With 5 products and with none: the headline and its count, a selection's title, and
-  the small title once collapsed, with nothing cut. The empty state stood under the headline and ended above the
-  FAB, and a drag did not scroll it.
-- **The empty state (seen).** At a font of 100%, the headline's title alone, and the disc 128dp under the small
-  bar. The scratch build kept the headline 72dp tall without its count: at 48dp it was not seen.
-
 Measured on 2026-12-04, on the same phone, in a release signed with the debug key, each run three times, by
 `adb shell input swipe`, with `dumpsys gfxinfo` reset before each. The flings: four fast ones down from About's
 top, then four up. The gentle gestures: slow drags, then light flings, stopping short of the top.
@@ -940,10 +818,6 @@ run:
 
 Not yet seen:
 
-- **Home's medium top app bar on a phone.** Its design was seen on the emulator alone, in a `dev` build: the
-  frames of a drag across the headline and of a fling from the top, whether a fade trails the scroll, and whether
-  the handover of the two titles feels right, are a phone's to tell, in a release. Nor was it seen on the tablet
-  and the foldable, turned.
 - **What TalkBack says over the rows of the list.** Its focus was seen going a row at a time; its speech was not
   logged.
 - **The frames of AddProducts' and EditProduct's snackbars.** Each was seen standing on 2026-10-31, with the
