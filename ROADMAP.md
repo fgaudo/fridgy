@@ -9,16 +9,75 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-The owner asked on 6 December 2026 for Home's medium top app bar to come back, with what the scroll tells kept
-beside the scroll view, never in a program. Its design is `docs/motion.md`, "Home's medium top app bar", of
-8 December 2026, with what was seen of it that day in a scratch build ("Verified, and not"). **The owner has not
-read it yet**: the step that draws it starts once the owner has, and takes what the owner changes of it.
+### Design: Home's rows opening and closing their place, recycled
+
+**Model and effort.** Fable 5.2, `high`: a design whose constraints pull apart, whose steps are then written here,
+each with its own model.
+
+**Depends on** no other step. It is made for the list as it is: no header, and the empty state a layer under it.
+The medium bar's design, parked below, would put the headline and the empty state in the list's header
+(`docs/motion.md`, "Home's medium top app bar", decision 8): whichever of the two is drawn second takes the
+other's list as it finds it.
+
+**Why.** Until 6 December 2026 a deleted row closed its place and the rows under it moved up; a row put back by
+"Undo", or added from AddProducts, opened its place; a group's header did as its rows; the last rows faded over the
+empty state; and the selection's color faded in and out. The owner asked on 6 December 2026 to bring them back.
+They were taken out by `dade32ee` ("Recycle Home's rows, arriving and leaving at once"): each row was keyed by its
+product, so that its entering animation and its layout transition followed it, and FlashList's recycling then
+mounted it anew in each cell given to it. A fast fling on the S21 left the list without rows for about half a
+second (`docs/motion.md`, "Home's rows", decision 3). Their design, with its choreographies and what was seen of
+it, is in `docs/motion.md` at the parent of that commit.
+
+**How.** The rows stay recycled: no key by product, and no view mounted in a fling once the cells are made. The
+design decides:
+
+- what moves a row while it opens or closes its place, when its cell may be given to another row at any time: a
+  motion kept by a cell must never be played by the row that enters it, and a row must never fly to another's
+  place. What FlashList 2.3.3 offers for this (a cell's state reset when its item changes, a layout change it is
+  told of) is read in its source and tried, not taken from its documentation;
+- who drives it, by the `views` skill's "Who drives it": whether the program keeps a row that leaves as a phase
+  (the old design held `settling` and a timer of 500 ms), or the platform alone plays it;
+- the rows under a row that opens or closes, which FlashList lays out itself, and whether they move with it;
+- a group's header, which comes with its group's first row and goes with its last;
+- the empty state under the last rows that leave, and under rows put back;
+- the selection's color, which a cell given to another row must not carry;
+- what a screen reader hears of a row that leaves or comes back.
+
+**Done when** `docs/motion.md` holds the design and the facts it relies on, checked on the S21 in a release signed
+with the debug key, with 200 products: fast flings recorded as "A fast fling, recycled" says leave no band of the
+list empty; the steps that draw it are written here; the owner has read it.
+
+## Any time
+
+None of these holds the steps above up. One that waits for a step says so.
+
+Nothing yet.
+
+## Parked
+
+Set aside by the owner, for now, each on the day it says. A parked step waits for the owner to take it up, and
+is then written back under "Next, in order".
+
+### Home's medium top app bar
+
+Set aside on 8 December 2026. The owner asked on 6 December 2026 for Home's medium top app bar to come back, with
+what the scroll tells kept beside the scroll view, never in a program. Its design was written on 8 December 2026:
+`docs/motion.md`, "Home's medium top app bar", with what was seen of it that day in a scratch build ("Verified,
+and not"). The owner, on hearing why the bar does not snap, chose to think the whole design over later: none of
+its decisions is settled, the lack of a snap least of all. Taken up again, it is a design first (Fable 5.2,
+`high`), from that one and its facts; the two steps below are what draws that design as it stands, and follow what
+the owner then decides.
+
+A snap not yet tried: the widget has the offset on the UI thread, and could tell by itself that the list has
+stopped, within a frame or two, and scroll it to its top or to the headline's end. It is still a guess of a
+fling's end, it needs the finger's lift, which React Native 0.88 does not tell of a drag that Android cancels, and
+it moves the scroll by a command, against "Home's rows", decision 4.
 
 ### Draw Home's medium top app bar
 
 **Model and effort.** Opus 5.5, `medium`: a widget, a view and their documents, by a design already decided.
 
-**Depends on** the owner having read the design (above).
+**Depends on** the design taken up again, and settled with the owner (above).
 
 **Why.** The design is decided and nothing draws it: Home's bar is still the small one.
 
@@ -83,56 +142,9 @@ The values of decision 6 are a scratch build's: the owner's eye settles them.
 **Done when** `docs/motion.md` holds the measures and what the owner saw, its "Not yet seen" loses the bar, and the
 gap is gone from `AGENTS.md`.
 
-### Design: Home's rows opening and closing their place, recycled
-
-**Model and effort.** Fable 5.2, `high`: a design whose constraints pull apart, whose steps are then written here,
-each with its own model.
-
-**Depends on** "Draw Home's medium top app bar": both change what Home's list holds, and this one is tried on the
-list as that step leaves it. The list's header then holds the headline and, with no product, the empty state,
-which is no longer a layer under the list (`docs/motion.md`, "Home's medium top app bar", decision 8): an empty
-state under the last rows that leave is decided from there.
-
-**Why.** Until 6 December 2026 a deleted row closed its place and the rows under it moved up; a row put back by
-"Undo", or added from AddProducts, opened its place; a group's header did as its rows; the last rows faded over the
-empty state; and the selection's color faded in and out. The owner asked on 6 December 2026 to bring them back.
-They were taken out by `dade32ee` ("Recycle Home's rows, arriving and leaving at once"): each row was keyed by its
-product, so that its entering animation and its layout transition followed it, and FlashList's recycling then
-mounted it anew in each cell given to it. A fast fling on the S21 left the list without rows for about half a
-second (`docs/motion.md`, "Home's rows", decision 3). Their design, with its choreographies and what was seen of
-it, is in `docs/motion.md` at the parent of that commit.
-
-**How.** The rows stay recycled: no key by product, and no view mounted in a fling once the cells are made. The
-design decides:
-
-- what moves a row while it opens or closes its place, when its cell may be given to another row at any time: a
-  motion kept by a cell must never be played by the row that enters it, and a row must never fly to another's
-  place. What FlashList 2.3.3 offers for this (a cell's state reset when its item changes, a layout change it is
-  told of) is read in its source and tried, not taken from its documentation;
-- who drives it, by the `views` skill's "Who drives it": whether the program keeps a row that leaves as a phase
-  (the old design held `settling` and a timer of 500 ms), or the platform alone plays it;
-- the rows under a row that opens or closes, which FlashList lays out itself, and whether they move with it;
-- a group's header, which comes with its group's first row and goes with its last;
-- the empty state under the last rows that leave, and under rows put back;
-- the selection's color, which a cell given to another row must not carry;
-- what a screen reader hears of a row that leaves or comes back.
-
-**Done when** `docs/motion.md` holds the design and the facts it relies on, checked on the S21 in a release signed
-with the debug key, with 200 products: fast flings recorded as "A fast fling, recycled" says leave no band of the
-list empty; the steps that draw it are written here; the owner has read it.
-
-## Any time
-
-None of these holds the steps above up. One that waits for a step says so.
-
-Nothing yet.
-
-## Parked
-
-Set aside by the owner on 2 December 2026, for now. A parked step waits for the owner to take it up, and
-is then written back under "Next, in order".
-
 ### Design: the app in the user's language
+
+Set aside on 2 December 2026.
 
 **Model and effort.** Fable 5.2, `high`: a design, whose steps are then written here, each with its own model.
 

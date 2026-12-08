@@ -292,8 +292,9 @@ Drawn on 6 December 2026, in `src/material/fab.tsx` (`fabOverScroll`, `extendedF
 
 ## Home's medium top app bar
 
-Designed on 8 December 2026, and not yet drawn: `ROADMAP.md` holds the steps that draw it. Until then Home's bar is
-the small one, as "Home's top app bar and its FAB" tells. The owner asked on 6 December 2026 for Material's medium
+Designed on 8 December 2026, and set aside by the owner that day, before it was drawn: it is parked in
+`ROADMAP.md`, to be thought over whole, its lack of a snap first. Home's bar is the small one, as "Home's top app
+bar and its FAB" tells. The owner asked on 6 December 2026 for Material's medium
 bar on Home, with what the scroll tells kept beside the scroll view: Home's program knows nothing of the scroll.
 
 Material's medium flexible top app bar holds the title on a row of its own under the icons, and collapses to the
