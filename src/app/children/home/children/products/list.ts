@@ -4,7 +4,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
-import type * as DateTime from 'effect/DateTime'
+import * as DateTime from 'effect/DateTime'
 import type * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
@@ -36,7 +36,8 @@ export type List = Data.TaggedEnum<{
 }>
 
 export type Message = Data.TaggedEnum<{
-  ListChanged: { result: Result.Result<ReadonlyArray<StoredProduct>, ProductsReadError> }
+  /** With the time it was read at, which a product that expires is shown at until the clock ticks. */
+  ListChanged: { result: Result.Result<ReadonlyArray<StoredProduct>, ProductsReadError>; now: DateTime.Zoned }
 }>
 
 const Message = Data.taggedEnum<Message>()
@@ -70,7 +71,7 @@ export type HeaderModel = Readonly<{ _tag: 'Header'; group: Group; count: Positi
 export type RowModel = ProductModel | HeaderModel
 
 export type ListModel = Data.TaggedEnum<{
-  /** Until the list is known, and the time with it when a product expires. */
+  /** Until the list is known. */
   Initial: object
   Error: object
   Empty: object
@@ -130,8 +131,8 @@ const groupOf = (entry: Entry): Group => {
 type Section = Readonly<{ group: Group; entries: Arr.NonEmptyReadonlyArray<Entry> }>
 
 /**
- * The groups that have rows, at the time the clock told: `None` until it has ticked when a product expires. The
- * groups depend on the time: a row changes group at midnight only (`Domain.expirationStatus`).
+ * The groups that have rows, at the time the clock told: `None` when a product expires at no known time. The groups
+ * depend on the time: a row changes group at midnight only (`Domain.expirationStatus`).
  */
 const sectionsOf = (
   items: ReadonlyArray<Item>,
@@ -143,10 +144,14 @@ const sectionsOf = (
       return Arr.isReadonlyArrayNonEmpty(entries) ? [{ group, entries }] : []
     }))
 
-export const changes: Tea.Subscription<Message, ProductStore> = Channel.unwrap(
+export const changes: Tea.Subscription<Message, ProductStore | DateTime.CurrentTimeZone> = Channel.unwrap(
   Effect.map(
     Effect.service(ProductStore),
-    ({ changes }) => Channel.map(changes, (result) => Message.ListChanged({ result })),
+    ({ changes }) =>
+      Channel.mapEffect(
+        changes,
+        (result) => Effect.map(DateTime.nowInCurrentZone, (now) => Message.ListChanged({ result, now })),
+      ),
   ),
 )
 
@@ -154,12 +159,16 @@ export const subscriptions: ReadonlyArray<Key> = ['changes']
 
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
   // The selection and the clock follow the list.
-  ListChanged: ({ result }) => (state) => {
+  ListChanged: ({ result, now }) => (state) => {
     const list: List = Result.match(result, {
       onFailure: () => ({ _tag: 'Failed' }),
       onSuccess: (stored) => ({ _tag: 'Loaded', items: Arr.map(stored, validate) }),
     })
-    const next = pipe({ state: { ...state, list } }, Tea.andThen(Selection.listChanged), Tea.andThen(Clock.listChanged))
+    const next = pipe(
+      { state: { ...state, list } },
+      Tea.andThen(Selection.listChanged),
+      Tea.andThen(Clock.listChanged(now)),
+    )
     // The storage sends the list again as Home is shown again. A change that changes nothing is the very same state.
     return Equal.equals(next.state, state) ? { ...next, state } : next
   },
@@ -176,10 +185,9 @@ export const model = (state: State): ListModel => {
   if (!Arr.isReadonlyArrayNonEmpty(items)) {
     return { _tag: 'Empty' }
   }
-  // Until the clock has ticked, the products that expire have no status: the list waits for it.
   const maybeSections = sectionsOf(items, state.maybeNow)
   if (Opt.isNone(maybeSections)) {
-    return { _tag: 'Initial' }
+    return Tea.defect('A product that expires is listed at no known time: the list brings the time with it')
   }
   const productOf = (entry: Entry): ProductModel =>
     Match.valueTags(entry, {
@@ -203,7 +211,7 @@ export const model = (state: State): ListModel => {
     ...Arr.map(entries, productOf),
   ])
   if (!Arr.isReadonlyArrayNonEmpty(rows)) {
-    return { _tag: 'Initial' }
+    return Tea.defect('A list with products has no rows: each product is a row of its group')
   }
   return {
     _tag: 'Available',

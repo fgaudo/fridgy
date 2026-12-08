@@ -48,10 +48,10 @@ const cannotArrive = (msg: Message, before: Whole) => {
     || (inner._tag === 'TimeChanged' && !clockRuns(products))
 }
 
-/** Whether the list shows a selection: while it is loaded, and some products are selected or being deleted. */
+/** Whether the list shows a selection: while it lists products, and some are selected or being deleted. */
 const showsSelection = (state: Whole) => {
   const products = productsOf(state)
-  return products.list._tag === 'Loaded' && products.selection._tag !== 'Idle'
+  return products.list._tag === 'Loaded' && products.list.items.length > 0 && products.selection._tag !== 'Idle'
 }
 
 describe('Home update', () => {

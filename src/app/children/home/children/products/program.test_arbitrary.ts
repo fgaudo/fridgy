@@ -80,22 +80,18 @@ export const notice: fc.Arbitrary<Notice> = fc.oneof(
 export const snackbar: fc.Arbitrary<Snackbar.State<Notice>> = SnackbarArbitrary.state(notice)
 
 /** Whether a product listed expires: the list is shown only at a known time then. */
-export const hasExpiringProduct = (state: State) =>
+export const hasExpiringProduct = (state: Pick<State, 'list'>) =>
   state.list._tag === 'Loaded'
   && state.list.items.some((item) => item._tag === 'Valid' && Opt.isSome(item.product.maybeExpirationDate))
 
-/** Whether the clock runs, and the time may be known: while the list is loaded. */
-export const clockRuns = (state: State) => state.list._tag === 'Loaded'
+/** Whether the clock runs, and the time is known: while a product listed expires. */
+export const clockRuns = hasExpiringProduct
 
-/** Any state of Products' own, with a time only while the list is loaded. */
-export const own: fc.Arbitrary<State> = fc.record({
-  maybeNow: maybe(zoned),
-  list,
-  selection,
-  maybeLongPressDelay: maybe(delay),
-}).map((
-  state,
-) => clockRuns(state) ? state : { ...state, maybeNow: Opt.none() })
+/** Any state of Products' own, with a time exactly while a product listed expires. */
+export const own: fc.Arbitrary<State> = fc.tuple(
+  fc.record({ list, selection, maybeLongPressDelay: maybe(delay) }),
+  zoned,
+).map(([state, now]) => ({ ...state, maybeNow: clockRuns(state) ? Opt.some(now) : Opt.none() }))
 
 /** Products' whole state: its own, and its snackbar's. */
 export type Whole = Tea.StateOf<typeof program>
@@ -140,7 +136,10 @@ export const grouped: fc.Arbitrary<Whole> = wholeOf(
         { weight: 1, arbitrary: product },
       ),
       { minLength: 1, maxLength: 8, selector: (item) => item.id },
-    ).chain(loadedOf).map((list): State => ({ ...base, list, maybeNow: Opt.some(now) }))
+    ).chain(loadedOf).map((list): State => {
+      const state: State = { ...base, list, maybeNow: Opt.some(now) }
+      return clockRuns(state) ? state : { ...state, maybeNow: Opt.none() }
+    })
   ),
 )
 
@@ -175,5 +174,5 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.oneof(
     fc.string().map((cause) => Result.fail(new ProductsReadError({ cause }))),
     storedProducts.map((products) => Result.succeed(products)),
-  ).map((result) => Msg.ListChanged({ result })),
+  ).chain((result) => zoned.map((now) => Msg.ListChanged({ result, now }))),
 )

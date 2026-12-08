@@ -146,8 +146,12 @@ export const productsOf = (items: ReadonlyArray<Item>, ids: HashSet.HashSet<Doma
   return HashSet.every(ids, isProduct) && Arr.isReadonlyArrayNonEmpty(products) ? Opt.some(products) : Opt.none()
 }
 
-/** Whether a press of the back button is the list's: while it shows a selection. */
-export const showsSelection = (state: State) => state.list._tag === 'Loaded' && state.selection._tag !== 'Idle'
+/**
+ * Whether the list shows a selection, with its bar: while it lists products and some are selected. A deletion whose
+ * products the storage has already taken away leaves the list empty, and shows none.
+ */
+export const showsSelection = (state: State) =>
+  state.list._tag === 'Loaded' && state.list.items.length > 0 && state.selection._tag !== 'Idle'
 
 export const deleteProducts = Effect.fn('DeleteProducts')(
   function*({ ids }: Readonly<{ ids: NonEmptyHashSet.NonEmptyHashSet<Domain.ProductId> }>) {

@@ -17,7 +17,6 @@ import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
-import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
 import type { Group, Item, ProductModel, RowModel } from './list.ts'
@@ -62,8 +61,15 @@ const listedIds = (state: State) =>
     state.list._tag === 'Loaded' ? state.list.items.map((item) => item.id) : [],
   )
 
-/** Whether the list shows a selection: what the back button closes. */
-const showsSelection = (state: State) => state.list._tag === 'Loaded' && state.selection._tag !== 'Idle'
+/** Whether the list shows a selection, with its bar: what the back button closes. */
+const showsSelection = (state: State) =>
+  state.list._tag === 'Loaded' && state.list.items.length > 0 && state.selection._tag !== 'Idle'
+
+/** A time the storage may read a list at, where the time does not matter. */
+const noon = DateTime.makeZonedUnsafe({ year: 2026, month: 12, day: 8, hour: 12 }, {
+  timeZone: 'Europe/Rome',
+  adjustForTimeZone: true,
+})
 
 /** What the storage sends for products with those ids: not valid ones, which need no time to be shown. */
 const storedWith = (ids: ReadonlyArray<Domain.ProductId>): ReadonlyArray<StoredProduct> =>
@@ -102,8 +108,8 @@ const toldIn = (after: Whole, commands: Commands) => {
 }
 
 /**
- * A message that cannot arrive in that state: a completion while no deletion is in progress, a tick while the list is
- * not loaded.
+ * A message that cannot arrive in that state: a completion while no deletion is in progress, a tick while no listed
+ * product expires.
  */
 const cannotArrive = (msg: Message, { own }: Whole) =>
   ((msg._tag === 'Deleted' || msg._tag === 'DeleteFailed') && own.selection._tag !== 'Deleting')
@@ -118,7 +124,7 @@ describe('Products update', () => {
   })
 
   describe('TimeChanged', () => {
-    test('stores the time and touches nothing else, while the list is loaded', () => {
+    test('stores the time and touches nothing else, while a listed product expires', () => {
       assertProperty([ticking, zoned], (before, now) => {
         const { after, commands } = step(Msg.TimeChanged({ now }), before)
         return Equal.equals(after.own.maybeNow, Opt.some(now)) && onlyChanged(before.own, after.own, 'maybeNow')
@@ -127,8 +133,8 @@ describe('Products update', () => {
       })
     })
 
-    // The clock runs only while the list is loaded, so a tick heard otherwise is a bug.
-    test('is a defect while the list is not loaded', () => {
+    // The clock runs only while a listed product expires, so a tick heard otherwise is a bug.
+    test('is a defect while no listed product expires', () => {
       assertProperty([still, zoned], (before, now) => {
         expect(() => program.update(Msg.TimeChanged({ now }))(before)).toThrow(Tea.InvariantDefect)
         return true
@@ -156,11 +162,12 @@ describe('Products update', () => {
   })
 
   describe('ListChanged', () => {
-    const changed = (products: ReadonlyArray<StoredProduct>) => Msg.ListChanged({ result: Result.succeed(products) })
+    const changed = (products: ReadonlyArray<StoredProduct>, now = noon) =>
+      Msg.ListChanged({ result: Result.succeed(products), now })
 
     test('a failure marks the list as failed, forgets the time and touches nothing else', () => {
-      assertProperty([state, fc.string()], (before, cause) => {
-        const failed = Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause })) })
+      assertProperty([state, fc.string(), zoned], (before, cause, now) => {
+        const failed = Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause })), now })
         const { after, commands } = step(failed, before)
         return after.own.list._tag === 'Failed' && Opt.isNone(after.own.maybeNow)
           && onlyChanged(before.own, after.own, 'list', 'maybeNow')
@@ -169,16 +176,20 @@ describe('Products update', () => {
       })
     })
 
-    // A product that comes to expire finds the time already known: the list does not wait for a tick to show it.
-    test('a list loaded keeps the time', () => {
-      assertProperty([state, storedProducts], (before, stored) => {
-        const { after } = step(changed(stored), before)
-        return Equal.equals(after.own.maybeNow, before.own.maybeNow)
+    // The clock's time is kept: it may be later than the list's. The first product that expires is shown at once, at
+    // the time the list was read, rather than after the clock's first tick.
+    test('the time is kept while a product expires, taken from the list when the first comes, and gone with the last', () => {
+      assertProperty([state, storedProducts, zoned], (before, stored, now) => {
+        const { after } = step(changed(stored, now), before)
+        const expected = !hasExpiringProduct(after.own)
+          ? Opt.none()
+          : Opt.isSome(before.own.maybeNow)
+          ? before.own.maybeNow
+          : Opt.some(now)
+        return Equal.equals(after.own.maybeNow, expected)
       })
     })
 
-    // A list left with nothing that expires keeps the time all the same: a product that expires, added later, is drawn
-    // at once, rather than after the clock ticks again.
     test('a list that loses its last product that expires, and then gains one, shows it at once', () => {
       assertProperty(
         [zoned, fc.uniqueArray(id, { maxLength: 8 }), storedProducts],
@@ -190,9 +201,9 @@ describe('Products update', () => {
             maybeExpirationDate: Opt.some(Opt.some(Day.fromDateTime(now))),
             maybeCategory: Opt.none(),
           }
-          const ticked = step(Msg.TimeChanged({ now }), step(changed([milk]), program.init.state).after).after
-          const withoutExpiring = step(changed(storedWith(ids)), ticked).after
-          const { after } = step(changed(stored), withoutExpiring)
+          const ticked = step(Msg.TimeChanged({ now }), step(changed([milk], now), program.init.state).after).after
+          const withoutExpiring = step(changed(storedWith(ids), now), ticked).after
+          const { after } = step(changed(stored, now), withoutExpiring)
           return program.makeModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
         },
       )
@@ -222,7 +233,7 @@ describe('Products update', () => {
     test('a change that lists what is already listed, or fails again, keeps the very same state', () => {
       assertProperty([state, storedProducts, fc.boolean()], (before, stored, fails) => {
         const message = fails
-          ? Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause: 'again' })) })
+          ? Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause: 'again' })), now: noon })
           : changed(stored)
         const { after: told } = step(message, before)
         const { after, commands } = step(message, told)
@@ -541,6 +552,15 @@ test('the output says whether the list shows a selection, which takes the back b
   assertProperty([state], (s) => program.output(s).showsSelection === showsSelection(s.own))
 })
 
+// Home hides its menu and its FAB by the output, and the view draws the selection's bar by the model.
+test('the output shows a selection exactly when the model draws its bar', () => {
+  assertProperty([state], (s) => {
+    const { list } = program.makeModel(s)
+    const drawsBar = list._tag === 'Available' && list.deletion._tag !== 'NothingSelected'
+    return program.output(s).showsSelection === drawsBar
+  })
+})
+
 // A row's look and action, a product's status and the snackbar are decided here, not in the view.
 describe('Products model', () => {
   /** The rows of a loaded list at a known time, the headers with the products. */
@@ -552,16 +572,15 @@ describe('Products model', () => {
   /** The rows of the products of a loaded list at a known time. */
   const rows = (state: Whole) => allRows(state).filter((row): row is ProductModel => row._tag !== 'Header')
 
-  /** A loaded list of products, with a time or before the clock's first tick. */
+  /** A loaded list of products, with a time while one expires. */
   const loaded = wholeOf(
-    fc.tuple(own, products({ minLength: 1 }).chain(loadedOf), maybe(zoned)).map(([base, list, maybeNow]): State => ({
-      ...base,
-      list,
-      maybeNow,
-    })),
+    fc.tuple(own, products({ minLength: 1 }).chain(loadedOf), zoned).map(([base, list, now]): State => {
+      const state: State = { ...base, list }
+      return { ...state, maybeNow: hasExpiringProduct(state) ? Opt.some(now) : Opt.none() }
+    }),
   )
 
-  const shown = fc.oneof(loaded.filter((s) => !hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow)), grouped)
+  const shown = fc.oneof(loaded, grouped)
 
   const RANKS: Readonly<Record<Group, number>> = { Expired: 0, Due: 1, GettingOld: 2, Fresh: 3 }
 
@@ -596,14 +615,16 @@ describe('Products model', () => {
     return item === undefined ? 'Due' : groupOf(s)(item)
   }
 
-  // Nothing is drawn, rather than products without their status, or with one from a time that is not known.
-  test('a loaded list is shown at once when no product expires, and once the clock has ticked otherwise', () => {
-    assertProperty(
-      [loaded],
-      (s) =>
-        (program.makeModel(s).list._tag === 'Available')
-          === (!hasExpiringProduct(s.own) || Opt.isSome(s.own.maybeNow)),
-    )
+  test('a list of products is shown at once', () => {
+    assertProperty([loaded], (s) => program.makeModel(s).list._tag === 'Available')
+  })
+
+  // The list brings the time with it: a product without its status would be a bug, drawn as none.
+  test('a product that expires listed at no known time is a defect', () => {
+    assertProperty([loaded.filter((s) => hasExpiringProduct(s.own))], (s) => {
+      expect(() => program.makeModel({ ...s, own: { ...s.own, maybeNow: Opt.none() } })).toThrow(Tea.InvariantDefect)
+      return true
+    })
   })
 
   test('every stored product is a row, with its kind, in its group, each group in the storage\'s order', () => {
@@ -654,7 +675,7 @@ describe('Products model', () => {
 
   test('rows taken out leave the list at once, and rows put back are in it at once', () => {
     const changed = (ns: ReadonlyArray<number>) =>
-      Msg.ListChanged({ result: Result.succeed(storedWith(ns.map(ProductArbitrary.nthId))) })
+      Msg.ListChanged({ result: Result.succeed(storedWith(ns.map(ProductArbitrary.nthId))), now: noon })
     const ids = (s: Whole) => rows(s).map((row) => `${row.id}`)
     const loaded = step(changed([1, 2, 3, 4, 5]), program.init.state).after
     const deleted = step(changed([1, 3, 5]), loaded).after
@@ -681,7 +702,8 @@ describe('Products model', () => {
     const beans = stored(2, 300, Opt.some(20))
     const cheese = stored(3, 1, Opt.some(60))
     const salt = stored(4, 400, Opt.none())
-    const changed = (products: ReadonlyArray<StoredProduct>) => Msg.ListChanged({ result: Result.succeed(products) })
+    const changed = (products: ReadonlyArray<StoredProduct>) =>
+      Msg.ListChanged({ result: Result.succeed(products), now })
     const shownRows = (s: Whole) =>
       allRows(s).map((row) => row._tag === 'Header' ? `${row.count} ${row.group}` : `${row.id}`)
     const loaded =

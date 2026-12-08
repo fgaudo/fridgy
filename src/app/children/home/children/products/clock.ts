@@ -1,11 +1,14 @@
 // The clock of `Products`: the current time, which the statuses of the products that expire derive from. It runs
-// while the list is loaded, so that a product that comes to expire finds the time known: `None` until it has ticked.
+// while a product listed expires, and the time is known exactly then: a list that comes to hold the first one brings
+// the time it was read at.
 import * as Tea from '@fgaudo/effect-tea'
+import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import { every } from '#libs/timers/timers.ts'
+import type { Item } from './list.ts'
 import type { State, Step, Transition } from './program.ts'
 
 export type Message = Data.TaggedEnum<{
@@ -16,11 +19,13 @@ const Message = Data.taggedEnum<Message>()
 
 export type Key = 'clock'
 
+const expires = (item: Item) => item._tag === 'Valid' && Opt.isSome(item.product.maybeExpirationDate)
+
 /**
- * Whether the time is needed: while the list is loaded, a product in it may expire. Ticking only while one did, the
- * list waited for the first tick each time one came, drawn without rows meanwhile.
+ * Whether the time is needed: while a product listed expires. A tick changes the state, and Home is drawn again with
+ * the rows on the screen: a list where nothing expires is not.
  */
-const needsClock = ({ list }: State) => list._tag === 'Loaded'
+const needsClock = ({ list }: State) => list._tag === 'Loaded' && Arr.some(list.items, expires)
 
 // Expiration statuses derive from the current time: it is refreshed often
 // enough for days-long expirations.
@@ -35,10 +40,17 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
   TimeChanged: ({ now }) => (state) =>
     needsClock(state)
       ? { state: { ...state, maybeNow: Opt.some(now) } }
-      : Tea.defect('TimeChanged while the list is not loaded: the clock runs only while it is'),
+      : Tea.defect('TimeChanged while no listed product expires: the clock runs only while one does'),
 })
 
-/** The clock stops when the list fails: the time it told goes with it. */
-export const listChanged = (state: State): Step => ({
-  state: needsClock(state) ? state : { ...state, maybeNow: Opt.none() },
+/**
+ * The time follows the list, read at `now`: kept while a product expires, taken from `now` when the first one comes,
+ * and gone with the last. A list sent again as it was keeps the very same time.
+ */
+export const listChanged = (now: DateTime.Zoned) => (state: State): Step => ({
+  state: !needsClock(state)
+    ? { ...state, maybeNow: Opt.none() }
+    : Opt.isSome(state.maybeNow)
+    ? state
+    : { ...state, maybeNow: Opt.some(now) },
 })

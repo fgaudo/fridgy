@@ -157,13 +157,15 @@ export const storedNow = Effect.gen(function*() {
   })
 })
 
-/** `products`, in this order, as the storage sends them to Home's list. */
-export const hearList = (user: User, products: ReadonlyArray<StoredProduct>) =>
-  hearAs(
+/** `products`, in this order, as the storage sends them to Home's list, with the time now. */
+export const hearList = Effect.fnUntraced(function*(user: User, products: ReadonlyArray<StoredProduct>) {
+  const now = yield* DateTime.nowInCurrentZone
+  yield* hearAs(
     user,
     'Home › Products › changes',
-    onProducts(() => Opt.some({ _tag: 'ListChanged', result: Result.succeed(products) })),
+    onProducts(() => Opt.some({ _tag: 'ListChanged', result: Result.succeed(products), now })),
   )
+})
 
 export const openMenu = onHome(({ menu }) => menu._tag === 'Closed' ? Opt.some(menu.open) : Opt.none())
 

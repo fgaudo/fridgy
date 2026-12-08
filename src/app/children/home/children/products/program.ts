@@ -20,7 +20,7 @@ import * as List from './list.ts'
 import * as Selection from './selection.ts'
 
 export type State = Readonly<{
-  /** The current time, in the device's zone, while the clock runs (`clock.ts`). */
+  /** The current time, in the device's zone: known exactly while a listed product expires (`clock.ts`). */
   maybeNow: Opt.Option<DateTime.Zoned>
   list: List.List
   selection: Selection.Selection
