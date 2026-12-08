@@ -16,7 +16,6 @@ import * as Result from 'effect/Result'
 import * as TestClock from 'effect/testing/TestClock'
 import { nthId } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
-import { BackButton } from '#infrastructure/back-button/back-button.ts'
 import { BarcodeCamera } from '#infrastructure/barcode-camera/barcode-camera.ts'
 import { Haptics } from '#infrastructure/haptics/haptics.ts'
 import { Keyboard } from '#infrastructure/keyboard/keyboard.ts'
@@ -323,13 +322,10 @@ export const perform = Effect.fnUntraced(function*(user: User, choices: Readonly
 })
 
 /**
- * A press of the back button, as the root hears it: the test fails when the root does not observe the button, as
- * while no program takes the press.
+ * A press of the back button, as the entrypoint sends it from the root's model: the test fails when the model gives
+ * none, as while no program takes the press and the platform leaves the app.
  */
-export const back = (user: User) => hear(user, 'back-button', { _tag: 'BackPressed' })
-
-// The platform's back button is out of reach: it is heard through `back`.
-const backButton = Layer.succeed(BackButton, { presses: Channel.never })
+export const back = (user: User) => user.send(({ back }) => back)
 
 // A keyboard that never comes up: the pages are drawn whole.
 const keyboard = Layer.succeed(Keyboard, { insets: Channel.never, dismiss: Effect.void })
@@ -369,7 +365,6 @@ const productLookup = Layer.succeed(ProductLookup, { lookup: () => Effect.never 
 // of `rehearsed`.
 const layer = Layer.mergeAll(
   App.layer.pipe(Layer.provide(SqliteMemory.layer)),
-  backButton,
   barcodeCamera,
   haptics,
   keyboard,

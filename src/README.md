@@ -48,8 +48,8 @@ src/
 │                        the opening of a link (links/), the vibrations (haptics/, `docs/haptics.md`), how long
 │                        the user asks a control that leaves by itself to stay, a snackbar with an action
 │                        (time-to-act/, Android's "Time to take action"), and the app's
-│                        own native modules, the back button that Android's predictive back is told of
-│                        (back-button/), the camera that reads barcodes (barcode-camera/) and the system's delay of
+│                        own native modules, the back button that Android's predictive back is told of, which
+│                        the entrypoint binds to the root's model (back-button/), the camera that reads barcodes (barcode-camera/) and the system's delay of
 │                        a long press (long-press/), each with the spec React Native's codegen reads (`Native*.ts`).
 │                        Its adapters are named `<service>.<backing>.ts`
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the

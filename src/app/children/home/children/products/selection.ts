@@ -253,11 +253,14 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
   // is still listed: the list may have changed while the deletion ran.
   DeleteFailed: () => (state) =>
     state.selection._tag === 'Deleting'
-      ? {
-        state: listChanged({ ...state, selection: Selection.Selecting({ ids: state.selection.ids }) }).state,
-        commands: [Command.Vibrate({ feedback: 'Reject' })],
-        tell: [tell(Notice.DeleteFailed())],
-      }
+      ? Tea.andThen(
+        {
+          state: { ...state, selection: Selection.Selecting({ ids: state.selection.ids }) },
+          commands: [Command.Vibrate({ feedback: 'Reject' })],
+          tell: [tell(Notice.DeleteFailed())],
+        },
+        listChanged,
+      )
       : Tea.defect('DeleteFailed while no deletion is in progress: only a completion leaves Deleting'),
 
   // Only a deletion of products alone can be undone; the offer is taken at once, its snackbar leaving with it, so a

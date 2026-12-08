@@ -138,8 +138,8 @@ type Search = Data.TaggedEnum<{
   }>
   ```
 
-- **The back button** is the root's subscription, told down as `BackPressed` (the `add-program` skill).
-  `Products`' output, `takesBack`, holds while the list shows a selection (**checked**: `showsSelection`). It holds
+- **The back button** is the root's, told down as `BackPressed` (the `add-program` skill).
+  `Products`' output, `showsSelection`, holds while the list shows a selection. It holds
   also while the search is `Open`: the press goes to the selection while there is one, then to the search.
 - **Performance:** the names are folded by every `makeModel`, once per row: a normalization and a regular
   expression per name, for tens of rows. Keeping the folded names in the state would be derived data, and is not

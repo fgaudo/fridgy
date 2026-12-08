@@ -54,7 +54,7 @@ describe('Day', () => {
     })
   })
 
-  test('the next day starts in a zone where that day starts there', () => {
+  test('the day after a day starts in a zone when that day, named on its own, starts there', () => {
     assertProperty(
       [day, zone],
       (date, zone) => DateTime.Equivalence(Day.startOfNextIn(date, zone), Day.startIn(Day.addDays(date, 1), zone)),

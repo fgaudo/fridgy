@@ -36,7 +36,10 @@ export type External = Readonly<{ _tag: 'BackPressed' }>
 export type Output = Readonly<{ takesBack: boolean }>
 
 export type Model = Readonly<{
-  /** `Hidden` while the list shows a selection, whose actions take the bar. */
+  /**
+   * `Hidden` while the list shows a selection, whose actions take the bar. A menu already open stays `Open` until
+   * closed, even over a selection.
+   */
   menu: Data.TaggedEnum<{
     Hidden: object
     Closed: { open: Own }

@@ -830,11 +830,9 @@ describe('Days, in a zone far from UTC', () => {
 })
 
 describe('Subscriptions', () => {
-  /** Whether every key of the state is the page's, by its name, but the root's own, the back button. */
-  const listensTo = (state: State, page: Model['page']['_tag']) => {
-    const keys = listenedIn(state).filter((key) => key !== 'back-button')
-    return keys.every((key) => key.startsWith(`${page} › `))
-  }
+  /** Whether every key of the state is the page's, by its name. */
+  const listensTo = (state: State, page: Model['page']['_tag']) =>
+    listenedIn(state).every((key) => key.startsWith(`${page} › `))
 
   test('Home listens while it is shown', () => {
     expect(listenedIn(program.init.state).length).toBeGreaterThan(0)
@@ -875,41 +873,44 @@ describe('Subscriptions', () => {
       expect(yield* user.model).toEqual(before)
       expect(listenedIn(yield* user.state)).toEqual(keys)
     })))
+})
 
-  // Otherwise the button is the platform's, which leaves the app. The root observes it for the page shown: over
-  // Home always, and on Home while it says that it has something to close.
-  test('the back button is observed only while a page is over Home, or Home has something to close', () =>
+describe('The back button', () => {
+  /** Whether the root's model gives a press of the back button: otherwise the platform leaves the app. */
+  const takesBack = (user: User) => Effect.map(user.model, ({ back }) => Opt.isSome(back))
+
+  // The root takes it for the page shown: over Home always, and on Home while it says that it has something to close.
+  test('a press is the app\'s only while a page is over Home, or Home has something to close', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      const listensToBack = Effect.map(user.state, (state) => listenedIn(state).includes('back-button'))
-      expect(yield* listensToBack).toBe(false)
+      const isTaken = takesBack(user)
+      expect(yield* isTaken).toBe(false)
       yield* user.send(openMenu)
-      expect(yield* listensToBack).toBe(true)
+      expect(yield* isTaken).toBe(true)
       yield* back(user)
-      expect(yield* listensToBack).toBe(false)
+      expect(yield* isTaken).toBe(false)
       yield* perform(user, openAbout)
-      expect(yield* listensToBack).toBe(true)
+      expect(yield* isTaken).toBe(true)
       yield* user.runAll
       yield* back(user)
-      expect(yield* listensToBack).toBe(false)
+      expect(yield* isTaken).toBe(false)
       yield* user.send(openAddProducts)
-      expect(yield* listensToBack).toBe(true)
+      expect(yield* isTaken).toBe(true)
       yield* checkCamera(user)
     })))
 
-  test('a press of the back button while nothing takes it is a defect: the button is not observed then', () => {
-    expect(listenedIn(program.init.state)).not.toContain('back-button')
+  test('a press while nothing takes it is a defect: the model gives none then', () => {
+    expect(program.makeModel(program.init.state).back).toEqual(Opt.none())
     expect(() => program.update({ _tag: 'BackPressed' })(program.init.state)).toThrow(Tea.InvariantDefect)
   })
 
-  // The selection's bar has no menu: one is never open over a selection.
   test('back on Home closes the menu, or clears the selection, and then is the platform\'s', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      const listensToBack = Effect.map(user.state, (state) => listenedIn(state).includes('back-button'))
+      const isTaken = takesBack(user)
       yield* addMilk(user)
       yield* user.send(openMenu)
       yield* back(user)
       expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
-      expect(yield* listensToBack).toBe(false)
+      expect(yield* isTaken).toBe(false)
       yield* user.send(selectFirstProduct)
       const model = yield* user.model
       expect(Opt.map(homeShown(model), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
@@ -922,7 +923,7 @@ describe('Subscriptions', () => {
       expect(Opt.map(homeShown(cleared), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
         Opt.some(['Closed', 'Shown']),
       )
-      expect(yield* listensToBack).toBe(false)
+      expect(yield* isTaken).toBe(false)
     })))
 })
 

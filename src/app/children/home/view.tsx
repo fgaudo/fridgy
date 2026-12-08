@@ -2,7 +2,7 @@ import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { ScrollView, Touchable } from 'react-native-gesture-handler'
-import Animated, { FadeIn, FadeOut, Keyframe } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut, Keyframe, LayoutAnimationConfig } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { extendedFab, fabOverScroll } from '#material/fab.tsx'
@@ -168,7 +168,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                       // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
                       maintainVisibleContentPosition={{ disabled: true }}
                       importantForAccessibility={under}
-                      scrollEnabled={model.menu._tag === 'Closed'}
+                      scrollEnabled={model.menu._tag !== 'Open'}
                       scrollEventThrottle={16}
                       onScroll={(event) => {
                         onBarScroll(event)
@@ -192,12 +192,15 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                   {model.add._tag === 'Shown'
                     ? (
                       <Animated.View entering={fabEntering} exiting={fabExiting}>
-                        {extendedFab({
-                          icon: 'add',
-                          label: 'Add products',
-                          isExtended,
-                          onPress: on(model.add.request),
-                        })}
+                        {/* The label fades with the FAB, not on its own. */}
+                        <LayoutAnimationConfig skipEntering skipExiting>
+                          {extendedFab({
+                            icon: 'add',
+                            label: 'Add products',
+                            isExtended,
+                            onPress: on(model.add.request),
+                          })}
+                        </LayoutAnimationConfig>
                       </Animated.View>
                     )
                     : null}

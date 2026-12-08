@@ -124,7 +124,7 @@ The whole app is one Elm-style program:
 
 - a **single global state**, changed only by a pure `update(message)(state)`;
 - **effects as data**: `update` returns _commands_ (data that the program's `runCommand` turns into Effects
-  that may produce a message), and _subscriptions_ turn the outside world (database changes, the back button, a
+  that may produce a message), and _subscriptions_ turn the outside world (database changes, the scanner, a
   clock) into messages;
 - a **pure view**: `makeModel` projects the state onto what the view needs, and the view turns that model
   into React Native elements, with no state and no hooks of its own.
@@ -152,15 +152,16 @@ How the code is organized:
   imports nothing of a sibling; Biome enforces the boundaries.
 - **Services and adapters** are the infrastructure's (`src/infrastructure/`), and a program asks for them as they
   are. A store (the products', the order of a date's digits) has one implementation, on SQLite; what has alternatives
-  (the back button, the scanner, the lookup on Open Food Facts) is a service with an adapter for each. `src/app/`
+  (the scanner, the lookup on Open Food Facts) is a service with an adapter for each. `src/app/`
   holds no layer but the root's, which provides the stores.
 - **Shared code moves up**: the entities (`Product`) to `src/domain/`, how things are done (the database's
   schema, how a product is written) to `src/infrastructure/`, Material's tokens to `src/styles.ts` and its
   components to `src/material/`, a whole program two programs use to the root's `programs/` (the snackbar, and the
   expiration date typed on a keypad).
 - **The entrypoint** (`src/entrypoints/native.tsx`) picks what has alternatives: the database's engine, the HTTP
-  client, the lookup on Open Food Facts, and the platform's back button, camera, vibrator, keyboard, long press and
-  links. The tests pick their own.
+  client, the lookup on Open Food Facts, and the platform's camera, vibrator, keyboard, long press and links. The
+  tests pick their own. It binds the back button to the root's model: a press is the app's while the model gives
+  the message it sends.
 - **Views** are TSX, following Material 3, drawn by the runtime's bridge to React (`@fgaudo/effect-tea/react`);
   `src/libs/tea-react/` adds the views' handlers and what shows the app, or the crash screen in its place. A view
   is a function and never a component; a component is only a widget of `src/material/` that keeps what the

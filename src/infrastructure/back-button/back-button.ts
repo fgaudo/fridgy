@@ -1,50 +1,54 @@
-import * as Channel from 'effect/Channel'
-import * as Context from 'effect/Context'
+// The platform's back button (Android's), bound to a program started. A press is the program's while its model
+// says so, and otherwise the platform's, which leaves the app. The binding follows the model in the call that makes
+// each state, so the button is held and released at once, and a press always reads the current state.
+import type * as Tea from '@fgaudo/effect-tea'
 import * as Effect from 'effect/Effect'
-import * as Queue from 'effect/Queue'
-import * as Semaphore from 'effect/Semaphore'
-import * as Stream from 'effect/Stream'
-import * as Source from '#libs/source/source.ts'
+import * as Opt from 'effect/Option'
+
+/** The button as the platform gives it. */
+export type Platform = Readonly<{
+  /** The app takes the button: from Android 16, its press and its gesture are the app's, and Android previews nothing. */
+  hold: () => void
+  /** The platform takes the button back: from Android 16, a gesture previews the way out of the app. */
+  release: () => void
+  /** Hands each press to `isTaken`, which answers at once whether the press is the app's. Returns what stops it. */
+  listen: (isTaken: () => boolean) => () => void
+}>
+
+/** A program whose model gives the message a press sends, while a press is the program's. */
+export type Bindable<Message> = Tea.App<Readonly<{ back: Opt.Option<Message> }>, Message>
 
 /**
- * The platform's back button (Android's). The button is the app's only while it is observed: otherwise the
- * platform acts on it, and leaves the app.
+ * Binds the button to `app` for the scope: held while the model gives a message, which each press sends. The scope's
+ * end releases it, as a run that ends draws nothing more. A model that throws is a defect: the run holds it already.
  */
-export class BackButton extends Context.Service<
-  BackButton,
-  {
-    readonly presses: Source.Source<void, never>
-  }
->()('cac2da1be5d6599d') {}
-
-/**
- * `presses`, which every observer hears, and `press`, for the platform's listener. The button is held from the
- * first observer to the last, one change at a time: an observer that starts as another stops would otherwise have
- * its hold and the other's release run over each other.
- */
-export const observed = Effect.fnUntraced(function*(hold: Effect.Effect<void>, release: Effect.Effect<void>) {
-  const hearers = new Set<() => void>()
-  const oneAtATime = (yield* Semaphore.make(1)).withPermits(1)
-  const presses: Source.Source<void, never> = Source.fromStream(Stream.callback<void>((queue) => {
-    const hear = () => Queue.offerUnsafe(queue, undefined)
-    return Effect.acquireRelease(
-      oneAtATime(Effect.suspend(() => {
-        hearers.add(hear)
-        return hearers.size === 1 ? hold : Effect.void
-      })),
-      () =>
-        oneAtATime(Effect.suspend(() => {
-          hearers.delete(hear)
-          return hearers.size === 0 ? release : Effect.void
-        })),
-    )
-  }))
-  const press = () => {
-    for (const hear of hearers) hear()
-  }
-  return { presses, press }
-})
-
-/** A program's subscription to the button: `message` at each press. */
-export const pressesAs = <Message>(message: Message): Source.Source<Message, never, never, BackButton> =>
-  Channel.unwrap(Effect.map(Effect.service(BackButton), ({ presses }) => Channel.map(presses, () => message)))
+export const bound = <Message>(app: Bindable<Message>, platform: Platform) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      let maybeBack: Opt.Option<Message> = Opt.none()
+      const follow = () => {
+        const next = app.model().back
+        if (Opt.isSome(next) && Opt.isNone(maybeBack)) platform.hold()
+        if (Opt.isNone(next) && Opt.isSome(maybeBack)) platform.release()
+        maybeBack = next
+      }
+      // Read first: a model that throws then leaves nothing bound.
+      follow()
+      const unsubscribe = app.subscribe(follow)
+      const stop = platform.listen(() =>
+        Opt.match(maybeBack, {
+          onNone: () => false,
+          onSome: (message) => {
+            app.dispatch(message)
+            return true
+          },
+        })
+      )
+      return () => {
+        stop()
+        unsubscribe()
+        if (Opt.isSome(maybeBack)) platform.release()
+      }
+    }),
+    (unbind) => Effect.sync(unbind),
+  )

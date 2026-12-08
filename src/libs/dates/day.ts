@@ -70,7 +70,8 @@ export const startIn = (day: Day, zone: DateTime.TimeZone): DateTime.Zoned => st
  */
 export const startOfNextIn = (day: Day, zone: DateTime.TimeZone): DateTime.Zoned => {
   const parts = toParts(day)
-  // A day past the end of its month is the next month's: the parts become an instant as `Date.UTC` counts them.
+  // A day past the end of its month is the next month's: Effect makes the instant with `setUTCFullYear`, which
+  // carries the overflow into the month and the year.
   return startOf({ ...parts, day: parts.day + 1 }, zone)
 }
 

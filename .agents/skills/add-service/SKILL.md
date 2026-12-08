@@ -15,7 +15,7 @@ React Native's) and `src/infrastructure/product-lookup/` (an external API behind
 - **A store** on the storage (`ProductStore`, `DateOrderStore`): a `Context.Service` with its `make` and its
   `layer` in one module of `src/infrastructure/storage/`, written on `SqlClient`. It has one implementation: what
   changes from the phone to a test is the engine, under it. `src/app/layer.ts` provides it.
-- **A service with alternatives** (the platform's `BackButton`, `BarcodeCamera`, `Haptics`, `Keyboard`, `Links`, `LongPress` and `TimeToAct`;
+- **A service with alternatives** (the platform's `BarcodeCamera`, `Haptics`, `Keyboard`, `Links`, `LongPress` and `TimeToAct`;
   the `ProductLookup`, which a test answers itself): its folder holds the service and one adapter per backing.
   The entrypoint picks one, a test another.
 - **What runs nothing** (a file of the build, a constant) is a module, not a service: the licenses
@@ -49,7 +49,7 @@ export class BarcodeCamera extends Context.Service<BarcodeCamera, {
   the module's path: the typecheck rejects any other, and gives the one it expects.
 - The type says how the data ends. One value is an `Effect<A, E>`. Values over time are a
   `Source<A, Done, E>` (`#libs/source`): `Done` is what it ends with, `never` for one that never ends
-  (database changes, the back button). Only on-going observation is a `Source`: a one-off read is an `Effect`.
+  (database changes, the keyboard's insets). Only on-going observation is a `Source`: a one-off read is an `Effect`.
 - Expected failures are typed errors (`Data.TaggedError`) in the error channel; a violated invariant is a
   defect, never an error.
 - A program learns about writes from the storage's changes, never from what a write answers. A store takes a
@@ -61,7 +61,7 @@ export class BarcodeCamera extends Context.Service<BarcodeCamera, {
 The program reads the service in a command or a subscription, never in `update` or the view; its type infers it
 from them. When every program uses it the same way (a platform's fact, heard or done the same by all), that use is
 written once in the service's module, typed with `Source` or as a command's effect, and the programs take it:
-`pressesAs` in `back-button.ts`, `vibrate` in `haptics.ts`.
+`insetsAs` in `keyboard.ts`, `vibrate` in `haptics.ts`.
 
 ## The adapter
 
@@ -98,7 +98,8 @@ storage holds. What a test needs beyond the service (reading back a write, stori
 no write of the app makes) comes from the storage's own test support (`settings.test_support.ts`,
 `barcodes.test_support.ts`, `products.test_support.ts`): reads and writes that only tests need never go into a
 service. An adapter of the platform, which `bun test` cannot load, is seen on the emulator (`docs/testing.md`);
-what it builds on that the platform does not hold is tested apart (`observed`, in `back-button.test.ts`).
+what it builds on that the platform does not hold is tested apart, over a platform the test fakes (`bound`, in
+`back-button.test.ts`).
 
 ## Migrations
 

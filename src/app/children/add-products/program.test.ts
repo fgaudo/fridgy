@@ -940,6 +940,8 @@ describe('the lookup', () => {
       [found('Coca cola can', Opt.some('Coca Cola'), Opt.some('drinks')), 'Coca cola can'],
       // A brand inside a word of the name is not said by it.
       [found('Marshmallow', Opt.some('Mars')), 'Mars Marshmallow'],
+      // A vowel sign is a mark, inside its word: क (ka) is not said by कि (ki).
+      [found('कि', Opt.some('क')), 'क कि'],
       [found('Biscotti al cacao', Opt.some('Bio')), 'Bio Biscotti al cacao'],
       [found('Petit Écolier', Opt.some('LU')), 'LU Petit Écolier'],
       [found('Mini M&M\'s', Opt.some('M&M\'s')), 'Mini M&M\'s'],

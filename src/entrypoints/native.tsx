@@ -16,6 +16,7 @@ import * as AppLayer from '#app/layer.ts'
 import * as App from '#app/program.ts'
 import { view } from '#app/view.tsx'
 import * as BackButtonReactNative from '#infrastructure/back-button/back-button.react-native.ts'
+import * as BackButton from '#infrastructure/back-button/back-button.ts'
 import * as BarcodeCameraReactNative from '#infrastructure/barcode-camera/barcode-camera.react-native.ts'
 import * as HapticsReactNative from '#infrastructure/haptics/haptics.react-native.ts'
 import * as KeyboardReactNative from '#infrastructure/keyboard/keyboard.react-native.ts'
@@ -32,7 +33,6 @@ const layer = Layer.mergeAll(
   Layer.mergeAll(AppLayer.layer, ProductLookupOpenFoodFacts.layer).pipe(
     Layer.provide([SqliteOpSqlite.layer, FetchHttpClient.layer]),
   ),
-  BackButtonReactNative.layer,
   BarcodeCameraReactNative.layer,
   HapticsReactNative.layer,
   KeyboardReactNative.layer,
@@ -49,7 +49,8 @@ const { Root, draw, show } = Renderer.make(view)
 // system's theme recreates the activity, which mounts `Root` again, and the page shown must stay.
 // The program never ends by itself: an end that is not an interruption is a bug. Its cause goes to the log, and the
 // crash screen takes the page's place, with the cause's text. Its button starts the program again, from its `init`, and runs it on a fresh
-// layer: a restart from scratch, with no native code. A second press of it starts nothing.
+// layer: a restart from scratch, with no native code. A second press of it starts nothing. The back button is bound to
+// the run: its end releases the button, and a restart binds it again.
 const start = (): void => {
   let hasRestarted = false
   const restart = () => {
@@ -60,7 +61,9 @@ const start = (): void => {
   const { app, run } = Tea.start(App.program)
   draw(app)
   Effect.runFork(
-    run.pipe(
+    BackButton.bound(app, BackButtonReactNative.platform).pipe(
+      Effect.andThen(run),
+      Effect.scoped,
       Effect.provide(layer),
       Effect.tapCause((cause) =>
         Cause.hasInterruptsOnly(cause)

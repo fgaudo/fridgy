@@ -100,13 +100,16 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   [keys]` lists those that run, and `listen: (key) => subscription` makes each, so a key carries what its
   subscription needs (the snackbar's `Standing { id, until }`). Subscriptions map a service's `Source<A, never>`
   into messages (`Channel.unwrap` to read the service, `Channel.map`); a process that ends turns its `Done` into
-  a message. A service that every program uses the same way writes that use once, beside it: the subscriptions
-  `pressesAs` (`back-button.ts`) and `insetsAs` (`keyboard.ts`), the commands `vibrate` (`haptics.ts`) and
+  a message. A service that every program uses the same way writes that use once, beside it: the subscription
+  `insetsAs` (`keyboard.ts`), the commands `vibrate` (`haptics.ts`) and
   `openLink` (`links.ts`).
-- The back button (`BackButton`, `src/infrastructure/back-button`) spans the pages, so it is the root's: its one
-  subscription, keyed `back-button`, runs while a page is over Home, or while Home's `output` says that it has
-  something to close (`takesBack`), and otherwise the platform leaves the app. The root tells each press to the
-  page shown, as the external message `BackPressed`. A page over Home answers it in `external`, in every state: it
+- The back button spans the pages, so it is the root's. The platform asks at each press whether it is the app's, and
+  only the current state can answer: the button is no subscription, which starts and stops after the state that
+  asks for it. The root's model gives `back`, the message a press sends, while a page is over Home, or while Home's
+  `output` says that it has something to close (`takesBack`); with none, the platform leaves the app. The entrypoint
+  binds the platform's button to it (`src/infrastructure/back-button`), in the call that makes each state, and a
+  test sends it (`back`, in `user.test_support.ts`). The root tells each press to the page shown, as the external
+  message `BackPressed`. A page over Home answers it in `external`, in every state: it
   closes what it has open, asks to be left, or holds the press during a write. It says in its `output` whether a
   press leaves it (`backLeaves`), by the predicate `external` answers by, and its test holds the two together; the
   root's model gives it with the page's case, for Android's back gesture to preview (`docs/motion.md`, decision 6).

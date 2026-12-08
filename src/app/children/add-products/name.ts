@@ -83,7 +83,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Whether `name` says `brand` as words of its own, whatever their case: `Mars` is not said by `Marshmallow`.
 const says = (name: string, brand: string) =>
-  new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped(brand)}(?![\\p{L}\\p{N}])`, 'iu').test(name)
+  new RegExp(`(?:^|[^\\p{L}\\p{M}\\p{N}])${escaped(brand)}(?![\\p{L}\\p{M}\\p{N}])`, 'iu').test(name)
 
 /** The first brand, then the name, unless the name already says the brand. The quantity is left out. */
 const composeName = ({ name, maybeBrand }: FoundProduct): string =>

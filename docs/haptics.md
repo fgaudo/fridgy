@@ -29,7 +29,8 @@ Implemented on 2026-10-28, in `src/infrastructure/haptics` and in the programs t
 | `Reject`    | every failure a snackbar tells (add, save, delete, undo, date order, product gone); the camera fails |
 
 A barcode read vibrates because the phone is then pointed at the product, not looked at. A product that is gone
-when saved is a `Reject`: the save did not happen.
+when saved is a `Reject`: the save did not happen. An undo that fails while a later deletion offers its own undo
+vibrates and tells nothing: its snackbar would take that offer away, and those products would be lost for good.
 
 ## What does not, and why
 

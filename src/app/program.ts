@@ -1,12 +1,11 @@
 // The root: Home, and at most one page over it. The only module that runs the pages' programs (the root view draws
-// their views). The back button is the root's, which spans the pages: observed while a page is over Home, or Home
-// says that it has something to close, and told to the page shown. When it is not observed, the platform leaves the
-// app.
+// their views). The back button is the root's, which spans the pages: its model takes a press while a page is over
+// Home, or Home says that it has something to close, and tells it to the page shown. Otherwise the platform leaves
+// the app.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
-import { type BackButton, pressesAs } from '#infrastructure/back-button/back-button.ts'
 import * as About from './children/about/program.ts'
 import * as AddProducts from './children/add-products/program.ts'
 import * as EditProduct from './children/edit-product/program.ts'
@@ -28,8 +27,6 @@ export type State = Readonly<{
 
 type Own = Readonly<{ _tag: 'BackPressed' }>
 
-type Key = 'back-button'
-
 /**
  * Home always, and the page shown: Home itself, or a page over it. A page over Home is another instance of its program
  * at each visit: it is drawn, and sent to, by the instance's number, which no later visit has.
@@ -37,6 +34,11 @@ type Key = 'back-button'
 export type Model = Readonly<{
   /** Kept as it is under a page, so that Home is drawn again only when its state changes. */
   home: Home.Model
+  /**
+   * What a press of the back button sends, while a program takes it: the entrypoint binds the platform's button to
+   * it (`src/infrastructure/back-button`). With none, the platform leaves the app.
+   */
+  back: Opt.Option<Own>
   /** A page over Home carries whether a press of the back button leaves it, as the page says. */
   page: Data.TaggedEnum<{
     Home: object
@@ -61,9 +63,7 @@ const show = (page: Page): Tea.Step<State> => ({ state: { maybePage: Opt.some(pa
  */
 const leave = () => (): Tea.Step<State> => ({ state: { maybePage: Opt.none() } })
 
-const backButton: Tea.Subscription<Own, BackButton> = pressesAs<Own>({ _tag: 'BackPressed' })
-
-const { withChildren } = Tea.program<{ state: State; model: Model; message: Own; key: Key }>()
+const { withChildren } = Tea.program<{ state: State; model: Model; message: Own }>()
 
 export const program = withChildren({
   // Always there. Under another page it keeps its state and hears its commands' answers, but listens to nothing:
@@ -88,7 +88,7 @@ export const program = withChildren({
       onNone: () =>
         children.Home.output().takesBack
           ? { state, tell: [{ _tag: 'Home', message: { _tag: 'BackPressed' } }] }
-          : Tea.defect('BackPressed with nothing to close: the button is observed only while something takes it'),
+          : Tea.defect('BackPressed with nothing to close: the model gives the press only while something takes it'),
     }),
   onEvent: {
     // Home's requests are honoured only while it is shown. Its view asks on every tap, so two taps of one frame,
@@ -105,12 +105,10 @@ export const program = withChildren({
     EditProduct: leave,
     About: leave,
   },
-  // While no program takes the press, the button is not observed, and the platform leaves the app.
-  subscriptions: (state, children) => !isHomeShown(state) || children.Home.output().takesBack ? ['back-button'] : [],
-  listen: () => backButton,
   // The page that is there, which the state lists one of at most.
-  makeModel: (_, children) => ({
+  makeModel: (state, children) => ({
     home: children.Home(),
+    back: !isHomeShown(state) || children.Home.output().takesBack ? Opt.some({ _tag: 'BackPressed' }) : Opt.none(),
     page: Opt.getOrElse(
       Opt.firstSomeOf<Model['page']>([
         Opt.map(

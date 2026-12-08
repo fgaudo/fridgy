@@ -351,8 +351,8 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
    alone takes 5 to 17.
 4. **A message that changes nothing keeps the very same state.** As Home is shown again, its subscriptions start
    over: the storage sends the list, and the system the delay of a long press, as they were. Neither changes
-   Products' state, and Home is not drawn. The clock's first tick is a new time: while a product expires, it draws
-   the rows mounted ("The rows in a list", below).
+   Products' state, and Home is not drawn. The clock's first tick is a new time: it draws the rows mounted ("The
+   rows in a list", below).
 5. **Home costs by the rows near the screen, not by the products.** The list mounts and draws only those ("Home's
    rows", decision 5). With every row mounted, the app's opening and a draw of Home grew with the products ("The
    app's opening", "A draw of Home", below). The product's disc is half of what a row costs, and is cut on its own.
@@ -377,11 +377,12 @@ Inside an app, the app draws it.
    not, and no version between them is checked. Asking for it on an earlier Android is the owner's to add, and
    was not tried: there React Native registers no callback and `onBackPressed` is no longer called, so the app's
    callback (decision 4) would be the press's only way.
-2. **Out of the app, Android's own preview.** The button is the app's only while it is observed, as the
-   `BackButton` service says: while no program takes the press, the platform leaves the app. Android has to know it
+2. **Out of the app, Android's own preview.** The button is the app's only while the root's model gives the
+   message a press sends: while no program takes the press, the platform leaves the app. Android has to know it
    before the gesture starts, and not at the press: it previews the way out only for a window with no callback of
-   its own (fact 3). So holding and releasing the button reach the platform. The adapter's `hold` registers the
-   app's callback, and its `release` takes it away. React Native's own callback, always there, is removed
+   its own (fact 3). So holding and releasing the button reach the platform, in the call that makes the state
+   (`src/infrastructure/back-button`). The native module's `hold` registers the app's callback, and its `release`
+   takes it away. React Native's own callback, always there, is removed
    (decision 3).
 3. **React Native's callback is removed, by reflection, until React Native lets it be disabled.** From Android 16
    `ReactActivity` registers a callback that is always enabled, kept in a private field (fact 2). `MainActivity`
@@ -495,7 +496,7 @@ without the pauses the whole gesture takes 100 ms, a fling, and Android goes bac
    held: Android tells a `TYPE_CALLBACK` with an animation callback at priority 0. Over AddProducts, in a scratch
    build that logged it: `onBackStarted` with the edge and the touch, then `onBackProgressed` at every frame, 222 in
    3.9 s, linear with the finger (0.63 at 631 of 960 pixels), and `onBackInvoked` at the release.
-   `reactActivityDelegate.onBackPressed()` there sends the press to the adapter: over a page, over Home's menu and
+   `reactActivityDelegate.onBackPressed()` there sends the press to React Native's dispatcher: over a page, over Home's menu and
    over its selection, the gesture moves nothing, and its release does what the button does. Taken back to the
    edge, it does nothing.
 6. **A gesture taken back comes to rest by itself (seen).** Dragged to the middle, back to the edge and released:
@@ -710,7 +711,7 @@ effect of a component around what it returned, which is React's render and Fabri
 - **A draw of Home (measured).** Products' rows were a memoized view: a draw of Home whose list did not change
   drew no row. Such a draw took 2 to 12 ms of JavaScript with 26 products, and 2 to 11 ms with 200. A draw whose
   list changed drew every row: 150 to 195 ms with 200 products. The list changes
-  at each tick of its clock, every 30 seconds while a product expires (a ring's freshness moves with the time), and
+  at each tick of its clock, every 30 seconds while the list is loaded (a ring's freshness moves with the time), and
   at the clock's first tick as Home is shown again.
 - **What a row costs (measured).** With 200 products, the JavaScript and the frame of the opening together, and
   much the same when Home was drawn anew as a page left: about 900 ms as the row is; 440 to 480 ms without its

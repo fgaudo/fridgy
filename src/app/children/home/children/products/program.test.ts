@@ -177,12 +177,25 @@ describe('Products update', () => {
       })
     })
 
-    // The list is not drawn without rows while the clock starts again: it never stopped.
-    test('a list that comes to hold a product that expires is shown at once, once the clock has ticked', () => {
-      assertProperty([grouped, storedProducts], (before, stored) => {
-        const { after } = step(changed(stored), before)
-        return program.makeModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
-      })
+    // A list left with nothing that expires keeps the time all the same: a product that expires, added later, is drawn
+    // at once, rather than after the clock ticks again.
+    test('a list that loses its last product that expires, and then gains one, shows it at once', () => {
+      assertProperty(
+        [zoned, fc.uniqueArray(id, { maxLength: 8 }), storedProducts],
+        (now, ids, stored) => {
+          const milk: StoredProduct = {
+            id: ProductArbitrary.nthId(1),
+            maybeName: Opt.some('Milk'),
+            maybeCreationDate: Opt.some(DateTime.toUtc(now)),
+            maybeExpirationDate: Opt.some(Opt.some(Day.fromDateTime(now))),
+            maybeCategory: Opt.none(),
+          }
+          const ticked = step(Msg.TimeChanged({ now }), step(changed([milk]), program.init.state).after).after
+          const withoutExpiring = step(changed(storedWith(ids)), ticked).after
+          const { after } = step(changed(stored), withoutExpiring)
+          return program.makeModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
+        },
+      )
     })
 
     test('products are validated in order, without commands', () => {

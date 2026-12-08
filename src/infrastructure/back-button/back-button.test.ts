@@ -1,61 +1,118 @@
 import { describe, expect, test } from 'bun:test'
-import * as Channel from 'effect/Channel'
+import * as Tea from '@fgaudo/effect-tea'
 import * as Effect from 'effect/Effect'
-import * as Fiber from 'effect/Fiber'
-import * as Ref from 'effect/Ref'
-import type * as Source from '#libs/source/source.ts'
-import { observed } from './back-button.ts'
+import * as Exit from 'effect/Exit'
+import * as Opt from 'effect/Option'
+import { bound, type Platform } from './back-button.ts'
 
-// The hold and the release run under a semaphore, after the observer has started: a short wait lets them.
-const settle = Effect.sleep('20 millis')
+type Message = 'Take' | 'Give' | 'BackPressed'
 
-/** Observes `presses`, counting what it hears, until the fiber is interrupted. */
-const observe = Effect.fnUntraced(function*(presses: Source.Source<void, never>) {
-  const heard = yield* Ref.make(0)
-  const fiber = yield* Effect.forkChild(Channel.runForEach(presses, () => Ref.update(heard, (n) => n + 1)))
-  yield* settle
-  return { heard: Ref.get(heard), stop: Fiber.interrupt(fiber).pipe(Effect.andThen(settle)) }
+type State = Readonly<{ isTaken: boolean; presses: number }>
+
+type Model = Readonly<{ back: Opt.Option<Message>; presses: number }>
+
+// A program that takes the button while told to, and counts the presses it hears.
+const program = Tea.program<{ state: State; model: Model; message: Message }>().make({
+  init: { state: { isTaken: false, presses: 0 } },
+  update: (message) => (state) =>
+    message === 'Take'
+      ? { state: { ...state, isTaken: true } }
+      : message === 'Give'
+      ? { state: { ...state, isTaken: false } }
+      : state.isTaken
+      ? { state: { ...state, presses: state.presses + 1 } }
+      : Tea.defect('BackPressed while the button is not taken'),
+  makeModel: (state) => ({ back: state.isTaken ? Opt.some('BackPressed') : Opt.none(), presses: state.presses }),
 })
 
-describe('observed', () => {
-  test('holds the button from the first observer to the last, once each', () =>
-    Effect.runPromise(Effect.gen(function*() {
-      const holds = yield* Ref.make(0)
-      const releases = yield* Ref.make(0)
-      const { presses } = yield* observed(Ref.update(holds, (n) => n + 1), Ref.update(releases, (n) => n + 1))
-      const first = yield* observe(presses)
-      const second = yield* observe(presses)
-      expect(yield* Ref.get(holds)).toBe(1)
-      yield* first.stop
-      expect(yield* Ref.get(releases)).toBe(0)
-      yield* second.stop
-      expect(yield* Ref.get(holds)).toBe(1)
-      expect(yield* Ref.get(releases)).toBe(1)
-    })))
+/** A platform that records what it is told, and presses the button on demand. */
+const fakePlatform = () => {
+  const calls: Array<'hold' | 'release'> = []
+  let maybeListener: Opt.Option<() => boolean> = Opt.none()
+  const platform: Platform = {
+    hold: () => {
+      calls.push('hold')
+    },
+    release: () => {
+      calls.push('release')
+    },
+    listen: (isTaken) => {
+      maybeListener = Opt.some(isTaken)
+      return () => {
+        maybeListener = Opt.none()
+      }
+    },
+  }
+  /** A press: whether the app took it, or none while nothing listens. */
+  const press = () => Opt.map(maybeListener, (isTaken) => isTaken())
+  return { calls, platform, press }
+}
 
-  test('a press goes to every observer, and no longer to one that stopped', () =>
-    Effect.runPromise(Effect.gen(function*() {
-      const { presses, press } = yield* observed(Effect.void, Effect.void)
-      const first = yield* observe(presses)
-      const second = yield* observe(presses)
-      press()
-      yield* settle
-      expect(yield* first.heard).toBe(1)
-      expect(yield* second.heard).toBe(1)
-      yield* second.stop
-      press()
-      yield* settle
-      expect(yield* first.heard).toBe(2)
-      expect(yield* second.heard).toBe(1)
-      yield* first.stop
-    })))
+describe('bound', () => {
+  test('holds the button while the model gives a message, once, and releases it when the model stops', () =>
+    Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+      const { app } = Tea.start(program)
+      const { calls, platform } = fakePlatform()
+      yield* bound(app, platform)
+      expect(calls).toEqual([])
+      app.dispatch('Take')
+      app.dispatch('Take')
+      expect(calls).toEqual(['hold'])
+      app.dispatch('Give')
+      expect(calls).toEqual(['hold', 'release'])
+    }))))
 
-  test('a press with no observer goes nowhere', () =>
-    Effect.runPromise(Effect.gen(function*() {
-      const { presses, press } = yield* observed(Effect.void, Effect.void)
-      press()
-      const observer = yield* observe(presses)
-      expect(yield* observer.heard).toBe(0)
-      yield* observer.stop
+  test('holds the button at once when the model gives a message as it is bound', () =>
+    Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+      const { app } = Tea.start(program)
+      app.dispatch('Take')
+      const { calls, platform } = fakePlatform()
+      yield* bound(app, platform)
+      expect(calls).toEqual(['hold'])
+    }))))
+
+  test('a press sends the model\'s message while it gives one, and is the platform\'s otherwise', () =>
+    Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+      const { app } = Tea.start(program)
+      const { platform, press } = fakePlatform()
+      yield* bound(app, platform)
+      expect(press()).toEqual(Opt.some(false))
+      app.dispatch('Take')
+      expect(press()).toEqual(Opt.some(true))
+      expect(app.model().presses).toBe(1)
+      app.dispatch('Give')
+      expect(press()).toEqual(Opt.some(false))
+      expect(app.model().presses).toBe(1)
+    }))))
+
+  test('the scope\'s end stops listening, releases the button held, and follows the model no more', async () => {
+    const { app } = Tea.start(program)
+    const { calls, platform, press } = fakePlatform()
+    await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+      yield* bound(app, platform)
+      app.dispatch('Take')
     })))
+    expect(calls).toEqual(['hold', 'release'])
+    expect(press()).toEqual(Opt.none())
+    app.dispatch('Give')
+    app.dispatch('Take')
+    expect(calls).toEqual(['hold', 'release'])
+  })
+
+  test('a model that throws as the button is bound is a defect, and leaves nothing bound', async () => {
+    const { app } = Tea.start(
+      Tea.program<{ state: State; model: Model; message: Message }>().make({
+        init: { state: { isTaken: true, presses: 0 } },
+        update: () => () => Tea.reject,
+        makeModel: () => {
+          throw new Error('makeModel')
+        },
+      }),
+    )
+    const { calls, platform, press } = fakePlatform()
+    const exit = await Effect.runPromiseExit(Effect.scoped(bound(app, platform)))
+    expect(Exit.hasDies(exit)).toBe(true)
+    expect(calls).toEqual([])
+    expect(press()).toEqual(Opt.none())
+  })
 })
