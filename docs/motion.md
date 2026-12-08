@@ -196,6 +196,127 @@ in `src/app/children/home/children/products/view.tsx`; the list, in `src/app/chi
     tests use too, is a scroll view of its header and every item: `messagesSentBy` calls what each row holds,
     mounted on a phone or not.
 
+## Home's rows opening and closing their place
+
+Designed on 8 December 2026, and not yet drawn: `ROADMAP.md` holds the steps that draw it. Until then Home's rows
+have no motion, as "Home's rows" tells. The owner asked on 6 December 2026 for what the rows did until that day: a
+deleted row closes its place and the rows under it move up; a row put back by "Undo", or added from AddProducts,
+opens its place; a group's header does as its rows; the last rows fade over the empty state; the selection's color
+fades in and out. The rows stay recycled ("Home's rows", decision 3): no row is keyed by its product.
+
+What was seen of it is a scratch build's, on the emulator ("Verified, and not"). Nothing of it was seen on a phone.
+
+### Decisions
+
+1. **A cell keeps its row while the row is in the list's window.** FlashList gives each cell a React key of its
+   own, and remembers which row holds it by the row's key (`keyExtractor`): a draw gives a row the cell it had,
+   before any other row is served (`RenderStackManager.ts`, 2.3.3, read on 8 December 2026). A cell goes to another
+   row only when its row leaves the window, 250dp off the screen, or the list's data. So a motion on a cell's views
+   is its row's own for as long as the row is there. The one moment to guard is the draw that gives the cell
+   another row.
+2. **The program keeps a row that arrives or leaves as a phase, and the platform plays it.** That is the question
+   of "Who drives it" in the `views` skill. Products' state keeps the rows a change of the storage brought in, and
+   the rows it took out, each where it was shown. A timer ends both after `long2`, 500 ms: longer than the opening
+   (`medium4`) and the closing (`short4`). The model gives each row its presence (`Arriving`, `Listed`, `Leaving`),
+   and the list whether its rows settle (`Opening`, `Closing`, `Still`; the shorter motion, closing, wins when rows
+   arrive and leave at once). The phase is the program's because only the program has the row. A deleted row is no
+   longer in the storage's list, and FlashList gives the cell of a row that left the data to another row in the
+   same draw: the platform alone has nothing left to play the row on. The phase also decides: a row leaving takes
+   no tap and is not selected. Where a row stands on its way is the platform's, and no state holds it. A list shown
+   for the first time appears whole. A product added on a page arrives once Home is shown again: Home listens to
+   nothing under a page. The state and its tests are those of the parent of `dade32ee`.
+3. **Reanimated's layout animations draw it, as they draw the pages.** A row's frame is an `Animated.View` that
+   clips its item. An arriving row's frame takes an entering animation, from a height of 0 to the height it is laid
+   out at: a height to `auto` is not a value that Reanimated's CSS can interpolate. A leaving row stays in the
+   list's data, drawn closed, at a height and an opacity of 0, and a layout transition plays the change. FlashList
+   measures every cell after each draw (the layout effect of `RecyclerView.tsx`), so it is told nothing: in the
+   draw that closes or opens a row it lays the rows under at their new place, and each of them takes a layout
+   transition while the rows settle, and moves there from where it was. These animations move a view's frame on
+   the UI thread, and lay nothing out. A height animated in the layout would reach FlashList, which places its
+   cells from JavaScript, a frame or more late, and the rows under would trail it.
+   It rests on Fabric flattening FlashList's cell, a plain view that only lays out: the row's frame is then a
+   direct child of the list's content, and a cell's new `top` is the frame's own move.
+4. **A widget keeps, for each cell, the row its views last drew.** A widget of `src/material/` draws the row's
+   frame: a component, which a `view.tsx` holds none of. It keeps what Android's `RecyclerView` keeps in a view
+   holder: the row the cell's views drew last, and whether a motion may be on them. Nothing of the app's state is
+   in it, and the program's tests see none of it. At each draw:
+   - the same row as at the last draw keeps its views, which take the motion the model names;
+   - another row takes the views as they are, drawn at once: no layout transition and no fade is given in that
+     draw;
+   - but another row takes new views when the old ones may carry a motion, or when it arrives as the rows begin to
+     settle. The frame then gets a new key, a count of the cell's, never the product's, and React makes its views.
+
+   Views may carry a motion when they drew a row that arrived or left, or a row that was in the cell since before
+   the rows began to settle. Only such a row takes the list's layout transition. A row that a scroll brings into
+   the window while the rows settle is drawn in its place at once, open if it is arriving, and its cell is
+   recycled as at rest. So a fling makes views only for the cells that were moving when it began: once each, the
+   cells of the window at most, about 20.
+
+   Leaving the transition out of the draw is not enough for views that move. Reanimated gives a view whose layout
+   transition runs that same transition for its next change of frame, with the `layout` prop gone too
+   (`getRetargetLayoutAnimationConfig`, `LayoutAnimationsProxyCommon.cpp`, 4.7.1, read on 8 December 2026). A cell
+   given another row in the middle of its transition flew to that row's place, and a fling left the list empty,
+   with rows crossing it ("Verified, and not"). And an entering animation plays only on a new element.
+
+   FlashList's own hooks for a cell are not needed. `useRecyclingState` is a ref reset when its dependencies
+   change, with a state that asks the list to lay out again (`useRecyclingState.ts`, `useLayoutState.ts`). The
+   widget compares the row with the last one as it draws, and asks for no layout.
+   `prepareForLayoutAnimationRender` is for React Native's `LayoutAnimation`.
+5. **The cell's `top` is not moved by a CSS transition.** It would need no new views: a transition left out of a
+   draw moves nothing. Tried, with the cell an `Animated.View` (`CellRendererComponent`) and a transition of `top`
+   while the rows settle, and dropped. After the rows had settled, the row under the one deleted stayed covered by
+   the next one until something drew the list again: FlashList places its cells in two draws, the second with the
+   heights it measured, and the second did not reach the views. And views dropped as decision 4 says faded inside
+   their cell, over the row that entered it.
+6. **FlashList still does not move the scroll** ("Home's rows", decision 4). A row deleted above the screen makes
+   the rows on screen rise from where they are.
+7. **A group's header moves as a row.** It arrives while every row of its group arrives, leaves while every one
+   leaves, and stays otherwise, drawn by the same widget with the same motions. Its cell goes to headers alone. A
+   row leaving stays in its group, after the row it followed there, or first when that row was in another.
+8. **The last rows fade over the empty state, and rows put back cover it.** When the last rows are deleted the
+   list has no rows at once: none is kept leaving. FlashList drops every cell, and each row's frame has an exiting
+   animation, a fade: the rows fade together over the empty state, as they were, a selected one in the selection's
+   color. Rows put back over the empty state all arrive, and open their place while the empty state's own exiting
+   fade plays under them. A row leaving has no exiting animation: it is closed already. The views that decision 4
+   drops fade too, where they were: off the screen, since their row has left the window. That rests on the
+   flattened cell too (decisions 3 and 5).
+9. **The selection's color fades, and never on a cell given another row.** A row selected, and the bar that turns
+   contextual, take `secondaryContainer` and lose it by a fade, together. `PlatformColor` is not a value that can
+   be mixed, so the color is a layer over the row's surface, and over the bar's, at an opacity of 1 while selected
+   and 0 otherwise, with Reanimated's CSS transition on the opacity. A transition starts from the opacity drawn: a
+   row deselected in the middle of its fade turns back from where it is. The row's layer lies under its
+   `Touchable`, whose ripple Android draws as the item's background. The widget of decision 4 draws the row's
+   layer: in the draw that gives the cell another row, the layer's style holds the opacity alone, and the color is
+   there at once. The text, the avatar's check and the bar's icons change at once: the error's and
+   `onSurfaceVariant`'s supporting text read below 4.5:1 on the fading container in the dark scheme, for the
+   `short3` of the fade, on a row deselected.
+10. **A screen reader is told nothing of the motion.** A row leaving is hidden from it at once: it is gone, and its
+    closed frame must take no focus. A row arriving is in the tree at once, with its name and its actions. The
+    snackbar tells of the deletion, in its live region.
+11. **Reduced motion is instant**, as every motion of the app ("Reduced motion"). The program's phase lasts its
+    500 ms all the same, with the row leaving drawn closed.
+12. **What neither arrives nor leaves has no motion.** An edited row that changes place, and a row that changes
+    group at midnight, jump.
+
+### The choreographies
+
+| What                                    | Enters                                                        | Leaves                                                     |
+| --------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| A row, a group's header                 | from height 0 and opacity 0, `medium4`, emphasized decelerate | to height 0 and opacity 0, `short4`, emphasized accelerate |
+| The rows under it                       | move down, `medium4`, emphasized decelerate                   | move up, `short4`, emphasized accelerate                   |
+| The last rows, the empty state          | no motion                                                     | opacity to 0, `short4`, emphasized accelerate              |
+| The selection's layer, on a row and bar | opacity from 0 to 1, `short4`, standard decelerate            | opacity from 1 to 0, `short3`, standard accelerate         |
+
+### What a fling shows after a change
+
+While JavaScript draws, Android goes on scrolling, and FlashList mounts only 250dp ahead: a fling that meets a
+draw of every mounted row can outrun the rows. Today's rows show it only in a fling begun as the deletion lands.
+The design adds to that draw (every row told that the rows settle, the transitions started) and makes the views of
+decision 4: on the emulator a fling begun 150 ms after the tap that deletes still showed a band of the list empty,
+for 4 or 5 frames, and one begun 300 ms after showed none ("Verified, and not"). A hand takes about that long from
+the bar's button to the list. What a phone shows is not known, and the first step of `ROADMAP.md` measures it
+before anything is drawn.
+
 ## Home's top app bar and its FAB
 
 Drawn on 6 December 2026, in `src/app/children/home/view.tsx`. The owner decided that day that Home's list scrolls
@@ -816,7 +937,53 @@ run:
   physical pixel to the right. On the reference screen (`wm density 540`) at a font of 200%, and in the light
   scheme: the disc 40dp, its date inside it, the rings as `docs/freshness.md` tells.
 
+Seen and measured on 8 December 2026, on the emulator (API 37, 320dp wide, Vulkan at 60 Hz), for "Home's rows
+opening and closing their place": scratch builds, not kept, of the state and the views of the parent of `dade32ee`
+on that day's code, the rows not keyed and their frame drawn as decision 4 tells, with 200 products. The motions
+were seen in recordings of a `dev` build with every token ×10, and of releases signed with the debug key at the
+real speed:
+
+- **A row deleted and put back (seen).** At both speeds: the row's color faded, the row closed its place from
+  below as it faded, and the rows under it rose with it. Once the rows had settled, each row stood in its place.
+  "Undo" opened the row's place in a cell that had drawn another row, the rows under it moving down, and no trace
+  of the row the cell held.
+- **A group, and the whole list (seen).** At ×10, with five products: the two rows of a group deleted, their
+  header closed with them, and came back with them. Every row deleted: they faded together over the empty state,
+  in the selection's color. Put back, they opened over the empty state as it faded.
+- **A fling while the rows settle (seen).** At ×10, a row deleted and the list flung down and back within the
+  5 s the rows then settle for. With new views for every cell given another row: each row in its place, in every
+  frame looked at. With the views kept and the layout transition left out of the draw that changes the row: the
+  list empty for whole frames, and rows crossing it and lying over others.
+- **The selection's color on a recycled cell (seen).** At ×10, three rows selected, flung away and back. With the
+  transition given at every draw, the rows came back faint, and filled in the frames after. With the transition left out of
+  the draw that changes the row, they came back full in the first frame, while the list still moved, and
+  Reanimated logged no warning. A row selected and deselected in its place still faded both ways.
+- **A fling at rest (measured).** `adb shell input swipe 480 1700 480 300 40`, four down and four up, 1.2 s apart,
+  three runs, the app started anew before each. Today's code: 0.42 to 1.27% of the frames late. The design: 0.42
+  to 0.63%. No missed vsync in either, of about 475 frames a run.
+- **A fling after a deletion (measured).** A row selected, then the tap on the bar's delete and a fling down
+  (`input swipe 480 1450 480 300 40`) in one `adb shell`, with a pause between them; the screen recorded
+  (`screenrecord --size 480x1088`), and every frame read back for its longest run of lines with nothing drawn in
+  the list's area. A row is 108 lines there, and a list with every row drawn has runs of 44. Two runs each, about 210 frames a
+  run; the frames with a run of 100 lines or more:
+
+  | The fling begins        | Today's code | The design |
+  | ----------------------- | ------------ | ---------- |
+  | with the tap (12 ms on) | 8 to 9       | 14 to 15   |
+  | 150 ms after it         | none         | 4 to 5     |
+  | 300 ms after it         | none         | none       |
+
+  No row was out of place in the frames looked at. With new views for every cell given another row while the rows
+  settle, in place of decision 4's fewer, the first case took 15 frames; the others were not measured.
+- **A transition of the cell's `top` (seen, and dropped).** Decision 5. In a release, after a row deleted had
+  left, the row under it was covered by the next one until "Undo" drew the list again. The row "Undo" put back
+  opened under the fading text of the row its cell had held.
+
 Not yet seen:
+
+- **Home's rows opening and closing their place, on a phone.** Every figure above is the emulator's. Nor: a
+  product added on AddProducts, opening its place as the page sinks; many rows put back at once; "Remove
+  animations"; a font of 200%; the dark theme; what TalkBack does with a row that leaves.
 
 - **What TalkBack says over the rows of the list.** Its focus was seen going a row at a time; its speech was not
   logged.
