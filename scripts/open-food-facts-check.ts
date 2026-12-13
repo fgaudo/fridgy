@@ -5,7 +5,11 @@ import * as HttpClientError from 'effect/http/HttpClientError'
 import * as Opt from 'effect/Option'
 import * as Schema from 'effect/Schema'
 import type { Category } from '#domain/category.ts'
-import { foodGroupsKnown, foodGroupsLeftOut, isUnknownFoodGroup } from '#infrastructure/open-food-facts/category.ts'
+import {
+  foodGroupsKnown,
+  foodGroupsLeftOut,
+  isUnknownFoodGroup,
+} from '#infrastructure/product-lookup/open-food-facts/category.ts'
 
 /** Six products, each with the category it maps to and the table that decides it. */
 export const expectations: ReadonlyArray<

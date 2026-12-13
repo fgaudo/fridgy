@@ -21,8 +21,12 @@ import * as Stream from 'effect/Stream'
 import * as Woff2 from 'wawoff2'
 import type * as Category from '#domain/category.ts'
 import { Entries } from '#infrastructure/licenses/licenses.ts'
-import { categoryOf } from '#infrastructure/open-food-facts/category.ts'
-import { OpenFoodFacts, type OpenFoodFactsError, USER_AGENT } from '#infrastructure/open-food-facts/open-food-facts.ts'
+import { categoryOf } from '#infrastructure/product-lookup/open-food-facts/category.ts'
+import {
+  OpenFoodFacts,
+  type OpenFoodFactsError,
+  USER_AGENT,
+} from '#infrastructure/product-lookup/open-food-facts/open-food-facts.ts'
 import * as StorageCheck from '#infrastructure/storage/check.ts'
 import { ProductExpirationSchema, ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
 import * as Day from '#libs/dates/day.ts'

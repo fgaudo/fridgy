@@ -88,7 +88,7 @@ const productOf = (
   )
 
 export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
-  '9fd2c82dd9ee1f03',
+  'b23191c30fdc1919',
   {
     make: Effect.gen(function*() {
       const baseUrl = yield* Config.String('baseUrl').pipe(

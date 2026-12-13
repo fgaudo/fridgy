@@ -6,7 +6,7 @@ import * as HttpClientRequest from 'effect/http/HttpClientRequest'
 import * as HttpClientResponse from 'effect/http/HttpClientResponse'
 import * as Opt from 'effect/Option'
 import * as Schema from 'effect/Schema'
-import { foodGroupsKnown, foodGroupsLeftOut } from '#infrastructure/open-food-facts/category.ts'
+import { foodGroupsKnown, foodGroupsLeftOut } from '#infrastructure/product-lookup/open-food-facts/category.ts'
 import { isUnanswered, productDifference, taxonomyDifferences } from './open-food-facts-check.ts'
 
 const request = HttpClientRequest.get('https://world.openfoodfacts.org/api/v2/product/1')

@@ -73,11 +73,12 @@ written once in the service's module, typed with `Source` or as a command's effe
   fall-back to the device's locale's).
 - A library's stream becomes a `Source` with `Source.fromStream`, which keeps listening once the stream has
   ended.
-- An external API's client is a module of its own, the only one that knows its shape (`OpenFoodFacts` in
-  `#infrastructure/open-food-facts/open-food-facts.ts`: how a code is normalized, which fields are asked for, how
-  the answer is decoded, its timeout), which the adapter (`product-lookup.open-food-facts.ts`) wraps with the
-  cache. Such an adapter also exports its layer without the client (`layerOnClient`), so that its test gives it a
-  fake one.
+- An external API's client is a module of its own, the only one that knows its shape, in the folder of the
+  service whose adapter it backs (`OpenFoodFacts` in
+  `#infrastructure/product-lookup/open-food-facts/open-food-facts.ts`: how a code is normalized, which fields are
+  asked for, how the answer is decoded, its timeout). The adapter (`product-lookup.open-food-facts.ts`) wraps it
+  with the cache. Such an adapter also exports its layer without the client (`layerOnClient`), so that its test
+  gives it a fake one.
 
 ## Where the adapter is provided
 

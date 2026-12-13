@@ -9,34 +9,6 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### Move the Open Food Facts client under the lookup it backs
-
-**Model and effort.** Sonnet 5.5, `medium`: four files moved and the imports that name them, as this step lists
-them.
-
-**Depends on** no other step.
-
-**Why.** Every folder of `src/infrastructure/` but `open-food-facts/` is the storage, or something a program asks
-for. The client is what one adapter, `product-lookup.open-food-facts.ts`, is backed by, and no program imports it:
-beside `product-lookup/` it reads as a service of its own. Its other users are three scripts.
-
-**How.** `git mv src/infrastructure/open-food-facts src/infrastructure/product-lookup/open-food-facts`. The four
-files keep their names, and nothing inside them changes: they reach each other by `./`. Then, and nothing else:
-
-- the adapter and its test (`product-lookup.open-food-facts.ts`, `product-lookup.open-food-facts.test.ts`) import
-  the client downwards, by `./open-food-facts/category.ts` and `./open-food-facts/open-food-facts.ts`;
-- `scripts/cli.ts`, `scripts/open-food-facts-check.ts` and `scripts/open-food-facts-check.test.ts` import it by
-  `#infrastructure/product-lookup/open-food-facts/…`;
-- the documents that name the folder name the new one: `src/README.md` (the tree's paragraph on
-  `infrastructure/`), `docs/open-food-facts-lookup.md` (its first paragraph), `docs/product-category.md` ("The
-  client"), and the `add-service` skill ("An external API's client is a module of its own"), which also says
-  where such a client lives: in the folder of the service whose adapter it backs.
-
-No rule of `biome.json` names the folder, and none changes. Nothing kept a program from importing the client
-before the move, and nothing does after it: that stays a review's.
-
-**Done when** `git grep -n "infrastructure/open-food-facts"` finds nothing.
-
 ### Drop the relative way to the root's `programs/`, which no file uses
 
 **Model and effort.** Sonnet 5.5, `medium`: a glob taken out of three rules, and the sentences that tell it, as this
@@ -67,7 +39,7 @@ file beside `src/app/children/about/program.ts`, never committed, that imports
 
 **Model and effort.** Sonnet 5.5, `medium`: a paragraph told again as a list, with nothing added.
 
-**Depends on** "Move the Open Food Facts client under the lookup it backs", which changes the same paragraph.
+**Depends on** no other step.
 
 **Why.** `src/README.md` is where an agent is sent to find a module. Its tree draws `app/` as entries, each with
 its line, and tells `infrastructure/` as one sentence of eighteen lines, which every new service is threaded

@@ -2,7 +2,7 @@
 
 The code is the page that adds products (`src/app/children/add-products/`, the lookup in `name.ts`, the scanner in
 `scanner.ts`), the lookup `src/infrastructure/product-lookup/`, the camera `src/infrastructure/barcode-camera/` with its
-native module, the client `src/infrastructure/open-food-facts/` and the cache `src/infrastructure/storage/barcodes.ts`.
+native module, the client `src/infrastructure/product-lookup/open-food-facts/` and the cache `src/infrastructure/storage/barcodes.ts`.
 The category a product's tags give is [`product-category.md`](product-category.md)'s. Read [`AGENTS.md`](../AGENTS.md),
 the `add-service` and `add-program` skills and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`,
 before changing them. The page's layout is [`add-products.md`](add-products.md), its motion [`motion.md`](motion.md).

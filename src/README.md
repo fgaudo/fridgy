@@ -41,7 +41,7 @@ src/
 │                        `date-order.ts`, on how a setting is read and written, `SettingStore`; Open Food Facts'
 │                        answers, cached, `BarcodeCache` in `barcodes.ts`; and what the stores need of an engine,
 │                        `check.ts`); the lookup of a scanned product (product-lookup/: the cache's rules, on the
-│                        client of Open Food Facts' API, open-food-facts/: how a code is normalized, asked for,
+│                        client of Open Food Facts' API, product-lookup/open-food-facts/: how a code is normalized, asked for,
 │                        decoded, and what category its tags give); the licenses the About page shows, and the two
 │                        files they are generated in (licenses/); and the platform's facts: how far the keyboard
 │                        covers the window, and putting it down (keyboard/),

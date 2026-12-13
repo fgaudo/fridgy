@@ -182,7 +182,7 @@ keeps it.
   category: a category a later version wrote, or a damaged one, must not hide the product.
 - **The products' store.** A column `category`, text, `NULL` for none, in the first migration, which no
   release holds yet. The list reads it, and the writes write it. The store does not know what the text means.
-- **The client** (`src/infrastructure/open-food-facts/`). `fields` asks for `food_groups_tags` and
+- **The client** (`src/infrastructure/product-lookup/open-food-facts/`). `fields` asks for `food_groups_tags` and
   `categories_tags` too. The product it answers carries both lists as they came. The function that maps them to a
   category lives beside it.
 - **The cache** (`barcode_lookup`). Two columns hold the two lists as JSON arrays of the tags as they came, so

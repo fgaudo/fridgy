@@ -10,17 +10,12 @@ import * as References from 'effect/References'
 import type * as Sql from 'effect/sql'
 import * as TestClock from 'effect/testing/TestClock'
 import * as fc from 'fast-check'
-import { categoryOf } from '#infrastructure/open-food-facts/category.ts'
-import {
-  normalizeCode,
-  OpenFoodFacts,
-  OpenFoodFactsError,
-  type Product,
-} from '#infrastructure/open-food-facts/open-food-facts.ts'
 import { readRow, refuseWrites, writeRow, writeUnreadableRow } from '#infrastructure/storage/barcodes.test_support.ts'
 import { BarcodeCache } from '#infrastructure/storage/barcodes.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
+import { categoryOf } from './open-food-facts/category.ts'
+import { normalizeCode, OpenFoodFacts, OpenFoodFactsError, type Product } from './open-food-facts/open-food-facts.ts'
 import * as ProductLookupOpenFoodFacts from './product-lookup.open-food-facts.ts'
 import { ProductLookup } from './product-lookup.ts'
 

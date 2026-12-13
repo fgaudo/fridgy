@@ -3,10 +3,10 @@ import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
-import { categoryOf } from '#infrastructure/open-food-facts/category.ts'
-import { languageOf, normalizeCode, OpenFoodFacts } from '#infrastructure/open-food-facts/open-food-facts.ts'
 import { BarcodeCache, type Row } from '#infrastructure/storage/barcodes.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
+import { categoryOf } from './open-food-facts/category.ts'
+import { languageOf, normalizeCode, OpenFoodFacts } from './open-food-facts/open-food-facts.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from './product-lookup.ts'
 
 /**
