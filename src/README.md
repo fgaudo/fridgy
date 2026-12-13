@@ -34,24 +34,28 @@ src/
 │                          draw: no view) and `expiration/` (the expiration date typed on a keypad, with the
 │                          order its digits are read in, which `DateOrderStore` keeps)
 │
-├─ infrastructure/       what the programs need from outside, which they use as it is: the storage (storage/: the
-│                        database's engine, op-sqlite on the phone or wa-sqlite in memory for the tests, its schema
-│                        and migrations, and the stores: the products', `ProductStore`, the list and its changes, and
-│                        the writes, each in one transaction; the order of a date's digits, `DateOrderStore` in
-│                        `date-order.ts`, on how a setting is read and written, `SettingStore`; Open Food Facts'
-│                        answers, cached, `BarcodeCache` in `barcodes.ts`; and what the stores need of an engine,
-│                        `check.ts`); the lookup of a scanned product (product-lookup/: the cache's rules, on the
-│                        client of Open Food Facts' API, product-lookup/open-food-facts/: how a code is normalized, asked for,
-│                        decoded, and what category its tags give); the licenses the About page shows, and the two
-│                        files they are generated in (licenses/); and the platform's facts: how far the keyboard
-│                        covers the window, and putting it down (keyboard/),
-│                        the opening of a link (links/), the vibrations (haptics/, `docs/haptics.md`), how long
-│                        the user asks a control that leaves by itself to stay, a snackbar with an action
-│                        (time-to-act/, Android's "Time to take action"), and the app's
-│                        own native modules, the back button that Android's predictive back is told of, which
-│                        the entrypoint binds to the root's model (back-button/), the camera that reads barcodes (barcode-camera/) and the system's delay of
-│                        a long press (long-press/), each with the spec React Native's codegen reads (`Native*.ts`).
-│                        Its adapters are named `<service>.<backing>.ts`
+├─ infrastructure/       what the programs need from outside, used as it is; adapters are `<service>.<backing>.ts`
+│  ├─ storage/           the database's engine (op-sqlite on the phone, wa-sqlite in memory for the tests), its
+│  │                     schema and migrations, what the stores need of an engine (`check.ts`), and the stores:
+│  │                     `ProductStore` in `products.ts`, the list, its changes and the writes, each in one
+│  │                     transaction; `DateOrderStore` in `date-order.ts`, the order of a date's digits, on how a
+│  │                     setting is read and written, `SettingStore`; `BarcodeCache` in `barcodes.ts`, Open Food
+│  │                     Facts' answers, cached
+│  ├─ product-lookup/    the lookup of a scanned product: the cache's rules, on the client of Open Food Facts' API
+│  │  └─ open-food-facts/    that client: how a code is normalized, asked for, decoded, and what category its
+│  │                         tags give
+│  ├─ licenses/          the licenses the About page shows, and the two files they are generated in
+│  ├─ keyboard/          a platform's fact: how far the keyboard covers the window, and putting it down
+│  ├─ links/             a platform's fact: the opening of a link
+│  ├─ haptics/           a platform's fact: the vibrations (`docs/haptics.md`)
+│  ├─ time-to-act/       a platform's fact: how long the user asks a control that leaves by itself to stay, a
+│  │                     snackbar with an action (Android's "Time to take action")
+│  ├─ back-button/       the app's own native module, with the spec React Native's codegen reads (`Native*.ts`):
+│  │                     the back button that Android's predictive back is told of, which the entrypoint binds to
+│  │                     the root's model
+│  ├─ barcode-camera/    the app's own native module, with its `Native*.ts` spec: the camera that reads barcodes
+│  └─ long-press/        the app's own native module, with its `Native*.ts` spec: the system's delay of a long press
+│
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
 │                        views' handlers, the memo of a child's view, the renderer that draws the app or a screen in
 │                        its place, test support),

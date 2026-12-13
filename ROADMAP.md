@@ -9,23 +9,7 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### Draw `infrastructure/` as a tree in the source map
-
-**Model and effort.** Sonnet 5.5, `medium`: a paragraph told again as a list, with nothing added.
-
-**Depends on** no other step.
-
-**Why.** `src/README.md` is where an agent is sent to find a module. Its tree draws `app/` as entries, each with
-its line, and tells `infrastructure/` as one sentence of eighteen lines, which every new service is threaded
-into. A folder is found there by reading the whole of it.
-
-**How.** In the tree of `src/README.md`, `infrastructure/` keeps one line that says what it is and how an adapter
-is named, and gets an entry for each of its folders, as `app/` has for its modules: the folder, and what it is in a
-line or two. `storage/` keeps its stores, each named with its module. A folder under a service's (the client of
-Open Food Facts) is drawn under it. Every fact the paragraph tells is still told, and none is added. The other
-parts of the tree stay as they are.
-
-**Done when** the entries under `infrastructure/` and `ls src/infrastructure` name the same folders.
+Nothing yet.
 
 ## Any time
 
