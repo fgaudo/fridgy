@@ -229,9 +229,9 @@ child". It belongs to no parent: it knows nothing of who contains it, and a chan
 other cannot take is a sign that they share less than a program. The root's are `snackbar` (generic in its
 notice, `make<Notice>()`, a child of `Products`, `AddProducts` and `EditProduct`) and `expiration` (the date typed on the keypad, with its
 view and the setting of its order, a child of `AddProducts` and `EditProduct`). Its place does not depend on
-who uses it, so a third user elsewhere moves nothing. `biome.json` lets a page import it by
-`../../programs/<program>/`, and a deeper program by `#app/programs/<program>/`, the modules at the program's
-root only, as for a child, its arbitraries from tests included.
+who uses it, so a third user elsewhere moves nothing. `biome.json` lets a program import it by
+`#app/programs/<program>/`, the modules at the program's root only, as for a child, its arbitraries from tests
+included.
 
 ## A page of the root
 

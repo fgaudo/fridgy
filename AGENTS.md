@@ -106,8 +106,7 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   thing of the app that moves up as it is, is a whole program: used by two programs, it lives in the root's
   `programs/`, whatever their depth, so that a third user elsewhere moves nothing. Each uses it as a child,
   through the modules at its root, never as fragments of model or view. They are `snackbar` and `expiration`.
-  Biome lets a page reach one by `../../programs/<program>/`, and a deeper program by
-  `#app/programs/<program>/`.
+  Every program reaches one by `#app/programs/<program>/`.
 - **One storage per setup; a released migration never changes.** Every store is written once, on `SqlClient`; the
   entrypoint provides the engine. A phone has run the migrations of its release, so a migration a release holds is
   never changed, and a fix is a new one. Until a release holds it, a migration is changed in place: between two
@@ -158,10 +157,9 @@ program. The root alone also has `programs/`, for a program two programs use. Th
 
 ## Conventions
 
-- Imports: relative within a part of the project and downwards, but for a page's `../../programs/<program>/`
-  (in the entrypoints and scripts, at most `../../`); another module or part through its alias, from the
-  `imports` of `package.json` (`#app/…`, `#domain/…`, `#libs/…`, `#infrastructure/…`, `#styles`, `#material/…`),
-  never through `tsconfig` paths.
+- Imports: relative within a part of the project and downwards (in the entrypoints and scripts, up to `../../`);
+  another module or part through its alias, from the `imports` of `package.json` (`#app/…`, `#domain/…`,
+  `#libs/…`, `#infrastructure/…`, `#styles`, `#material/…`), never through `tsconfig` paths.
 - Effect modules as namespaces (`import * as Effect from 'effect/Effect'`), with `Arr`, `Opt`, `Req`, `T` for
   `Array`, `Option`, `Request`, `Tuple`. Unions with `Data.TaggedEnum`, matched with `Match`.
 - A function that returns an effect made with `Effect.gen` is an `Effect.fn('Name')` instead, with what would

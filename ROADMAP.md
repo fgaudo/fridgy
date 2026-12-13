@@ -9,32 +9,6 @@ that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
-### Drop the relative way to the root's `programs/`, which no file uses
-
-**Model and effort.** Sonnet 5.5, `medium`: a glob taken out of three rules, and the sentences that tell it, as this
-step lists them.
-
-**Depends on** no other step.
-
-**Why.** `biome.json` lets a page import a program of the root's `programs/` by `../../programs/<program>/`, and
-three documents say a page does. None does: every program, a page as a deeper one, imports it by
-`#app/programs/<program>/`, and the root's tests by `./programs/<program>/`. The exception is the only climbing
-import the rules allow inside `src/app`. Without it one rule holds everywhere but in the entrypoints and the scripts: a
-relative import never goes up.
-
-**How.** No import changes. In `biome.json`, in the three overrides of `src/app` (`src/app/**`, its `view.tsx`, its
-tests), the group `"../**", "!../../programs/*/*"` loses its second glob, and the two messages beside it say what
-is so: an import never goes up, and a program of the root's `programs/` is reached by its alias. Then the
-documents, where each names both ways: `AGENTS.md` (the end of "Shared things move up", and "Imports" in
-"Conventions"), `src/README.md` ("Visibility"), and the `add-program` skill (the paragraph that ends "its
-arbitraries from tests included").
-
-The rule is seen to fail before the documents say it is enforced (`AGENTS.md`, "Tooling enforces a lot"): a scratch
-file beside `src/app/children/about/program.ts`, never committed, that imports
-`../../programs/snackbar/program.ts`, on which `bun run lint` fails.
-
-**Done when** `git grep -nF "../../programs"` finds nothing, and the scratch file was seen to fail.
-
 ### Draw `infrastructure/` as a tree in the source map
 
 **Model and effort.** Sonnet 5.5, `medium`: a paragraph told again as a list, with nothing added.

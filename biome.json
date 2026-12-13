@@ -119,17 +119,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
-                      "!../../programs/*/*"
+                      "../**"
                     ],
-                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child), except to a program of the root's programs/ (../../programs/<program>/, from a page)."
+                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child). A program of the root's programs/ is reached by its alias (#app/programs/<program>/)."
                   },
                   {
                     "group": [
                       "#app/**",
                       "!#app/programs/*/*"
                     ],
-                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/, from deeper than ../../."
+                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/."
                   },
                   {
                     "group": [
@@ -191,17 +190,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
-                      "!../../programs/*/*"
+                      "../**"
                     ],
-                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child), except to a program of the root's programs/ (../../programs/<program>/, from a page)."
+                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child). A program of the root's programs/ is reached by its alias (#app/programs/<program>/)."
                   },
                   {
                     "group": [
                       "#app/**",
                       "!#app/programs/*/*"
                     ],
-                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/, from deeper than ../../."
+                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/."
                   },
                   {
                     "group": [
@@ -258,17 +256,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
-                      "!../../programs/*/*"
+                      "../**"
                     ],
-                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child), except to a program of the root's programs/ (../../programs/<program>/, from a page)."
+                    "message": "A program knows only its own folder: an import never goes up to a parent or across to a sibling (another child). A program of the root's programs/ is reached by its alias (#app/programs/<program>/)."
                   },
                   {
                     "group": [
                       "#app/**",
                       "!#app/programs/*/*"
                     ],
-                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/, from deeper than ../../."
+                    "message": "Inside src/app, files reach each other through relative imports, downwards; the alias is only for the root's programs/."
                   },
                   {
                     "group": [

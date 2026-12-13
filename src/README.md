@@ -111,8 +111,8 @@ adapters, and the test code of a child it reaches (`program.test_*.ts`):
   child only through its `program.ts` and `view.tsx`, at every depth, never through the modules of its concerns; and the infrastructure's services, which it
   takes as they are;
 - a program two programs use lives in the root's `programs/`, whatever their depth, and no other program has a
-  `programs/`. Every program reaches one as it reaches a child, through the modules at its root: a page by
-  `../../programs/<program>/`, a deeper program by `#app/programs/<program>/`;
+  `programs/`. Every program reaches one as it reaches a child, through the modules at its root, by
+  `#app/programs/<program>/`;
 - adapters (`<service>.<backing>.ts`) are imported only by the entrypoints, which pick among alternatives, and
   by tests: a program uses the services;
 - from outside `app/`, only its root modules (`program.ts`, `view.tsx`, `layer.ts`);
