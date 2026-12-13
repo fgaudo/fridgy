@@ -37,6 +37,50 @@ before the move, and nothing does after it: that stays a review's.
 
 **Done when** `git grep -n "infrastructure/open-food-facts"` finds nothing.
 
+### Drop the relative way to the root's `programs/`, which no file uses
+
+**Model and effort.** Sonnet 5.5, `medium`: a glob taken out of three rules, and the sentences that tell it, as this
+step lists them.
+
+**Depends on** no other step.
+
+**Why.** `biome.json` lets a page import a program of the root's `programs/` by `../../programs/<program>/`, and
+three documents say a page does. None does: every program, a page as a deeper one, imports it by
+`#app/programs/<program>/`, and the root's tests by `./programs/<program>/`. The exception is the only climbing
+import the rules allow inside `src/app`. Without it one rule holds everywhere but in the entrypoints and the scripts: a
+relative import never goes up.
+
+**How.** No import changes. In `biome.json`, in the three overrides of `src/app` (`src/app/**`, its `view.tsx`, its
+tests), the group `"../**", "!../../programs/*/*"` loses its second glob, and the two messages beside it say what
+is so: an import never goes up, and a program of the root's `programs/` is reached by its alias. Then the
+documents, where each names both ways: `AGENTS.md` (the end of "Shared things move up", and "Imports" in
+"Conventions"), `src/README.md` ("Visibility"), and the `add-program` skill (the paragraph that ends "its
+arbitraries from tests included").
+
+The rule is seen to fail before the documents say it is enforced (`AGENTS.md`, "Tooling enforces a lot"): a scratch
+file beside `src/app/children/about/program.ts`, never committed, that imports
+`../../programs/snackbar/program.ts`, on which `bun run lint` fails.
+
+**Done when** `git grep -nF "../../programs"` finds nothing, and the scratch file was seen to fail.
+
+### Draw `infrastructure/` as a tree in the source map
+
+**Model and effort.** Sonnet 5.5, `medium`: a paragraph told again as a list, with nothing added.
+
+**Depends on** "Move the Open Food Facts client under the lookup it backs", which changes the same paragraph.
+
+**Why.** `src/README.md` is where an agent is sent to find a module. Its tree draws `app/` as entries, each with
+its line, and tells `infrastructure/` as one sentence of eighteen lines, which every new service is threaded
+into. A folder is found there by reading the whole of it.
+
+**How.** In the tree of `src/README.md`, `infrastructure/` keeps one line that says what it is and how an adapter
+is named, and gets an entry for each of its folders, as `app/` has for its modules: the folder, and what it is in a
+line or two. `storage/` keeps its stores, each named with its module. A folder under a service's (the client of
+Open Food Facts) is drawn under it. Every fact the paragraph tells is still told, and none is added. The other
+parts of the tree stay as they are.
+
+**Done when** the entries under `infrastructure/` and `ls src/infrastructure` name the same folders.
+
 ## Any time
 
 None of these holds the steps above up. One that waits for a step says so.
