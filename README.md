@@ -191,4 +191,4 @@ domain type has a `*.test_arbitrary.ts` file with its generators. Among others, 
 The rules of the codebase are in [`AGENTS.md`](AGENTS.md), written for both people and coding agents; the
 procedures (adding a program or a service, writing a view, releasing) are skills under `.agents/skills/`,
 plain Markdown that any agent reads. The designs of larger features, with the facts they rely on (an external
-API's behaviour, checked against it), are under `docs/`. Code, comments and documentation are in English.
+API's behaviour, checked against it), are under `docs/`.

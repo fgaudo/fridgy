@@ -3,9 +3,8 @@
 What is to be done or decided now, and nothing else: no history, no answers already settled. A step done is
 removed, with the reason in the commit: what a later step needs to know of it is written on that step.
 
-Each step names its model and effort, what it depends on, and how to tell that it is done. Every step also ends
-with `bun run typecheck`, `bun run test`, `bun run lint` and `bunx dprint check` passing, and with the documents
-that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
+Every step ends with `bun run typecheck`, `bun run test`, `bun run lint` and `bunx dprint check` passing, and with
+the documents that describe what it changed brought up to date (`AGENTS.md`, "Conventions").
 
 ## Next, in order
 
@@ -45,7 +44,7 @@ view, seen on a Galaxy S21:
 The code taken out is in the parent of `1ad1123e` ("Take Home's scroll out of its program"): the medium bar in
 `src/app/children/home/view.tsx` and `program.ts`, and its design in `docs/motion.md`.
 
-**Model and effort.** Fable 5.2, `high`: a design whose constraints pull apart, whose steps are then written here,
+**Model and effort.** Opus 5.6, `xhigh`: a design whose constraints pull apart, whose steps are then written here,
 each with its own model.
 
 **Depends on** no other step. The FAB's widget (`fabOverScroll`, `src/material/fab.tsx`) is apart from the bar's
@@ -77,7 +76,7 @@ written here; the owner has read it.
 
 Set aside on 2 December 2026.
 
-**Model and effort.** Fable 5.2, `high`: a design, whose steps are then written here, each with its own model.
+**Model and effort.** Opus 5.6, `xhigh`: a design, whose steps are then written here, each with its own model.
 
 **Depends on** no other step. The owner is asked first: which languages.
 
