@@ -8,55 +8,11 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-The five steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
+The four steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
 tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to all of them. The order is what a user
 meets first. No step needs another, but most of them edit the same files: one at a time, never in parallel. Each moves
 the report's tests of its bugs beside the tests of their modules, under names of their own, or drops them where it says
 so, and takes its bugs out of the report. The step that leaves the report with no bug deletes it, with its patch.
-
-### Keep a page clear of the keyboard in a widget, from the window's own inset
-
-It fixes platform-1 and platform-2.
-
-**Model and effort.** Opus 5.6, `high`: a native view, and a state taken out of two programs.
-
-**Depends on** no other step.
-
-**Why.** Each page keeps a copy of how far the keyboard covers it, made of the events of
-`react-native-keyboard-controller`, and nothing corrects a copy that missed one. With the theme changed while the
-keyboard is up, in front or away, the library sends no event at all (emulator, API 37, 25 December 2026): Android makes
-the activity again, and the library's new view tells only what changes after it. Its latest release, 1.25.1, reads the
-same there. So hearing its "Did" events too cures nothing. `docs/search-products.md` plans a third copy.
-
-**How.**
-
-- A native view of the app, `KeyboardInsets`, its spec in `src/material/`, reads the window's inset of the keyboard
-  before each draw (`OnPreDrawListener`, `getRootWindowInsets`), as the safe area's provider reads the bars, and tells
-  it when it is not the one it told last. A view made anew tells the one it finds. Android gives the insets of the end
-  of the keyboard's motion before it starts (`WindowInsetsAnimation.Callback`): it is where the keyboard is going, as
-  now.
-- `src/material/keyboard-frame.tsx` holds the provider, which the entrypoint mounts in place of `KeyboardProvider`, and
-  `keyboardFrame` reads it: a widget that keeps what a widget of the platform keeps. The provider starts at 0, and
-  keeps nothing back until the first inset: Android closes the keyboard as it makes the activity again.
-- `keyboardInset`, `KeyboardMoved` and the subscription `keyboard` leave both pages, and `insets` and `insetsAs` leave
-  the `Keyboard` service, which keeps `dismiss`, on React Native's `Keyboard.dismiss`. The library goes.
-- A press the date takes always puts the keyboard down, since no program knows any more whether it is up. So a digit
-  also takes the focus from a name whose keyboard the back button had closed: today it stays. Every scenario of the
-  root that types a digit then leaves a `DismissKeyboard` pending, which `user.test_support.ts` treats as a vibration.
-- The report's tests of the adapter are dropped, with the adapter. `firstDraw` (`view.test_support.ts`) takes
-  `useContext`. Nothing under the emulator checks any more that the dock follows the keyboard: the cases below go into
-  the `android-release` skill ("An activity recreated", "The emulator") and `docs/testing.md`.
-- The licenses, npm's and Android's, are generated again. `docs/search-products.md` ("The keyboard"),
-  `docs/add-products.md`, `docs/edit-product.md`, the `views`, `add-program` and `add-service` skills, `README.md`,
-  `src/README.md` and the comments of the entrypoint and of the manifest follow. The manifest's `adjustResize` stays:
-  before API 30, the keyboard's inset is read only under it.
-
-A scratch build without the library was tried on the emulator, API 37: the keyboard up, the theme changed away and in
-front, a digit pressed with the keyboard up.
-
-**Done when**, on API 37 and on API 29 (a native module changed), the dock follows the keyboard on both pages: up; down
-by the back button, a digit and "Add"; resized by its emoji; after a change of the theme and of the font size, in front
-and away; on a page opened as the keyboard leaves; and turned, on the tablet.
 
 ### Read from left to right in every language
 

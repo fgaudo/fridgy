@@ -26,8 +26,8 @@ app, and it forbids neither:
   in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
   `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
 - **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus, a top app bar
-  whether its content is scrolled under it (`scrolledUnder`), and an extended FAB whether it is extended
-  (`fabOverScroll`). It is a component of
+  whether its content is scrolled under it (`scrolledUnder`), an extended FAB whether it is extended
+  (`fabOverScroll`), and a page's frame how far the keyboard covers the window (`keyboardFrame`). It is a component of
   `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
   the program is to know of it reaches the handlers the view gives it.
 
@@ -78,16 +78,17 @@ when chosen). The model holds exactly what the view draws: a field no view reads
 - A page draws itself whole: a `SafeAreaView` with the surface's color, keeping clear of the system bars (the app
   is drawn edge to edge), and a frame inside it, from which an absolute position is measured (a menu, a snackbar):
   an absolute position ignores the padding of its parent.
-- A page with a field keeps clear of the keyboard itself, so that what is docked at the bottom stays in sight.
-  The window of an app drawn edge to edge is never resized, whatever `windowSoftInputMode` asks for. The page
-  observes the platform's `Keyboard` (`src/infrastructure/keyboard`, the subscription keyed `keyboard`) and holds
-  how far it covers the window (`keyboardInset`), which `keyboardFrame` (`#material/keyboard-frame.tsx`) makes the
-  `SafeAreaView`'s `paddingBottom`, on a `bottom` edge in `maximum` mode. The inset is the window's own and covers the navigation bar, so the page keeps clear of the
-  larger of the two, never of their sum. It is read from the window's insets, by
-  `react-native-keyboard-controller`: React Native's own keyboard events come from the root view's layout passes,
-  and a root view made anew, as an activity recreated gives, tells nothing of a keyboard that was up. The inset is
-  told as the keyboard starts to move, never once it has: a keyboard sliding away covers the page it leaves, and
-  one told late leaves the page's bottom in mid-air.
+- A page with a field keeps clear of the keyboard itself, so that what is docked at the bottom stays in sight: the
+  window of an app drawn edge to edge is never resized, whatever `windowSoftInputMode` asks for. It is drawn in a
+  `keyboardFrame` (`#material/keyboard-frame.tsx`), and no program knows whether the keyboard is up. The frame's
+  bottom keeps clear of the keyboard or of the navigation bar, whichever reaches further up, never of their sum: the
+  keyboard's inset covers the bar.
+- The inset is kept by one widget, `KeyboardInsetProvider`, which the entrypoint mounts around the app. A native view
+  of the app's own (`KeyboardInsetsView.kt`) reads it from the window before each frame, and tells it when it has
+  changed. So nothing is missed: an activity recreated by a change of the theme makes the view anew, and the view
+  tells the inset it finds, where the events of a library, or React Native's own, tell only what changes after.
+  Android gives the window the inset the keyboard is going to as it starts to move: a keyboard sliding away covers
+  the page it leaves, and one told once it has gone would leave the page's bottom in mid-air.
 
 ## Motion
 

@@ -10,7 +10,6 @@ import * as Layer from 'effect/Layer'
 import * as References from 'effect/References'
 import { AppRegistry, StyleSheet } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import * as AppLayer from '#app/layer.ts'
 import * as App from '#app/program.ts'
@@ -26,6 +25,7 @@ import * as ProductLookupOpenFoodFacts from '#infrastructure/product-lookup/prod
 import * as SqliteOpSqlite from '#infrastructure/storage/sqlite.op-sqlite.ts'
 import * as TimeToActReactNative from '#infrastructure/time-to-act/time-to-act.react-native.ts'
 import * as Renderer from '#libs/tea-react/renderer.ts'
+import { KeyboardInsetProvider } from '#material/keyboard-frame.tsx'
 import { detail } from './crash/detail.ts'
 import * as Crash from './crash/view.tsx'
 
@@ -79,20 +79,18 @@ const start = (): void => {
 start()
 
 // One provider measures the system bars and the other the keyboard, which the pages keep clear of. The app draws
-// under both bars (`edgeToEdgeEnabled` in `android/gradle.properties`): the keyboard's height is then the window's
-// own inset, the navigation bar it hides included, and a page keeps clear of the larger of the two. Edge to edge,
-// the keyboard's provider takes both bars as translucent and never pads the content itself, as the pages do; it
-// warns when told so again by its props. Gesture Handler's root runs every button,
-// and lets each key of the date's keypad follow its own finger (`docs/date-entry.md`).
+// under both bars (`edgeToEdgeEnabled` in `android/gradle.properties`): the keyboard's inset is then the window's
+// own, the navigation bar it hides included, and a page keeps clear of the larger of the two
+// (`#material/keyboard-frame.tsx`). Gesture Handler's root runs every button, and lets each key of the date's keypad follow its own finger (`docs/date-entry.md`).
 AppRegistry.registerComponent(
   'Fridgy',
   () => () => (
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-      <KeyboardProvider>
+      <KeyboardInsetProvider>
         <SafeAreaProvider>
           <Root />
         </SafeAreaProvider>
-      </KeyboardProvider>
+      </KeyboardInsetProvider>
     </GestureHandlerRootView>
   ),
 )

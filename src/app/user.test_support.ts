@@ -329,8 +329,8 @@ export const perform = Effect.fnUntraced(function*(user: User, choices: Readonly
  */
 export const back = (user: User) => user.send(({ back }) => back)
 
-// A keyboard that never comes up: the pages are drawn whole.
-const keyboard = Layer.succeed(Keyboard, { insets: Channel.never, dismiss: Effect.void })
+// A device whose keyboard is never up: to put it down does nothing, and answers nothing.
+const keyboard = Layer.succeed(Keyboard, { dismiss: Effect.void })
 
 // A device that never tells its delay of a long press: a press waits Gesture Handler's own.
 const longPress = Layer.succeed(LongPress, { delays: Channel.never })
@@ -344,17 +344,17 @@ const links = Layer.succeed(Links, { open: () => Effect.void })
 // A user who asks for no more time to take action than a snackbar's own.
 const timeToAct = Layer.succeed(TimeToAct, { forControls: Effect.succeed })
 
-/** Whether the command is a vibration, of any page. */
-const isVibration = (command: Command) => tagPath(command).endsWith(' › Vibrate')
+/** Whether the command only acts on the device, of any page: a vibration, or the keyboard put down. */
+const isOfDevice = (command: Command) => /› (Vibrate|DismissKeyboard)$/.test(tagPath(command))
 
-/** The commands still pending that would write or answer: what a vibration is not. */
-export const pendingWork = (user: User) => Effect.map(user.pending, Arr.filter((command) => !isVibration(command)))
+/** The commands still pending that would write or answer: what those of the device are not. */
+export const pendingWork = (user: User) => Effect.map(user.pending, Arr.filter((command) => !isOfDevice(command)))
 
-/** Runs the vibrations still pending: what a scenario leaves of them is not its concern. */
-const vibrateAll = (user: User): Effect.Effect<void, never, Deps> =>
+/** Runs the commands of the device still pending: what a scenario leaves of them is not its concern. */
+const runDevice = (user: User): Effect.Effect<void, never, Deps> =>
   Effect.flatMap(
     user.pending,
-    (pending) => Arr.some(pending, isVibration) ? Effect.andThen(user.run(isVibration), vibrateAll(user)) : Effect.void,
+    (pending) => Arr.some(pending, isOfDevice) ? Effect.andThen(user.run(isOfDevice), runDevice(user)) : Effect.void,
   )
 
 // A device that reads barcodes, whose camera reads nothing by itself: the barcodes are heard through `hear`.
@@ -377,15 +377,15 @@ const layer = Layer.mergeAll(
 )
 
 /**
- * Rehearses the app from its start; fails when a command other than a vibration is still pending at the end. The
- * device is in `zone`, UTC unless given. At `time`, a test clock stands still: a timer never ends.
+ * Rehearses the app from its start; fails when a command other than the device's (a vibration, the keyboard put
+ * down) is still pending at the end. The device is in `zone`, UTC unless given. At `time`, a test clock stands still: a timer never ends.
  */
 export const rehearsed = <A>(
   scenario: (user: User) => Effect.Effect<A, never, Deps>,
   { zone = 'UTC', maybeTime = Opt.none() }: Readonly<{ zone?: string; maybeTime?: Opt.Option<DateTime.Utc> }> = {},
 ) =>
   Effect.runPromise(
-    rehearse(program, (user) => Effect.tap(scenario(user), () => vibrateAll(user))).pipe(
+    rehearse(program, (user) => Effect.tap(scenario(user), () => runDevice(user))).pipe(
       Effect.provide(layer),
       Effect.provideService(DateTime.CurrentTimeZone, DateTime.zoneMakeNamedUnsafe(zone)),
       (rehearsal) =>

@@ -63,9 +63,9 @@ read at the top of a module) passes it, and shows on the emulator.
 
 `.github/workflows/android.yml` runs `./gradlew assembleDebug -PreactNativeArchitectures=x86_64` from a fresh
 checkout, with Gradle's cache, on a push or a pull request that changes `android/`, `package.json`, `bun.lock` or a
-`Native*.ts` spec, and from the Actions tab (`workflow_dispatch`). It compiles what no other check does: the app's
-own Kotlin (`backbutton/`, `barcodecamera/`, `circularprogress/`, `longpress/`), the interfaces the codegen makes
-from the `Native*.ts` specs, the modules the autolinking links, and `build.gradle`. It runs nothing, and builds
+spec (`Native*.ts`, `*NativeComponent.ts`), and from the Actions tab (`workflow_dispatch`). It compiles what no other check does: the app's
+own Kotlin (`backbutton/`, `barcodecamera/`, `circularprogress/`, `keyboardinsets/`, `longpress/`), the interfaces the codegen makes
+from the specs, the modules the autolinking links, and `build.gradle`. It runs nothing, and builds
 neither the release nor `storageCheck`, which the emulator pass and the storage's check build.
 
 ### The storage's check
@@ -230,3 +230,8 @@ module, and after the first release of each of those. Its result is written in t
   (`open-food-facts-lookup.md`, "Verified, and not"). The pass found two bugs, fixed the same day: the camera
   stayed closed, the frame black; and the permission's answer was lost, so the scanner never opened again until
   the app restarted. Not seen: a code read after it, which the virtual scene cannot show.
+- Verified on 2026-12-26, on the reference, in the emulator on API 37 and on API 29: the dock follows the keyboard on
+  both pages that have a field, in every case of the skill's list ("The emulator"), by the bounds of its button and of
+  the keyboard. All of it on the debug build, and a change of the theme on the release too. On the tablet, API 37, the
+  dock follows it through a turn with the keyboard up. The build before, whose inset came from a library's events,
+  left the dock in mid-screen after a change of the theme.

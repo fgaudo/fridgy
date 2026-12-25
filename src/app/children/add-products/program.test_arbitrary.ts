@@ -47,10 +47,6 @@ export const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
   fc.constant<LookupOutcome>({ _tag: 'Failed' }),
 )
 
-/** How far the keyboard covers the page: down most often, otherwise as tall as a keyboard. */
-
-export const keyboardInset = fc.oneof({ arbitrary: fc.constant(0), weight: 3 }, fc.integer({ min: 120, max: 400 }))
-
 /**
  * The date of a product to be, and the page's time, whose day it was told. Digits are typed only once the clock has
  * ticked: before, the date is as it started. Whether it takes input is the page's to tell: `stateOf` tells the date
@@ -76,7 +72,6 @@ const world: fc.Arbitrary<World> = fc.tuple(
     camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
     lookup,
     maybeCategory: maybe(category),
-    keyboardInset,
   }),
   dated,
   SnackbarArbitrary.state(fc.constantFrom<Failure>('AddFailed', 'OrderNotKept')),
@@ -143,7 +138,6 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.Started()),
   ExpirationArbitrary.message.map((message): Message => ({ _tag: 'Expiration', message })),
   zoned.map((now) => Msg.TimeChanged({ now })),
-  keyboardInset.map((inset) => Msg.KeyboardMoved({ inset })),
   fc.string().map((barcode) => Msg.Scanned({ barcode })),
   fc.tuple(barcode, outcome).map(([barcode, outcome]) => Msg.LookedUp({ barcode, outcome })),
   fc.boolean().map((succeeded) => Msg.Completed({ succeeded })),

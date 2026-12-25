@@ -120,7 +120,7 @@ sharing it would take parameters that describe the caller.
 A page of the root, started from flags: the root declares it a child that is there while it is shown
 (`Tea.childWhen`), with the flags its `Page.EditProduct` carries from Home's event. Same shape as every program; its
 children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own state is
-`{ id, original, keyboardInset, form }`, the form one union: `Loading | Editing | Saving | Gone`.
+`{ id, original, form }`, the form one union: `Loading | Editing | Saving | Gone`.
 
 - **The flags are the id and the product the row shows**, valid by construction. The page edits what the user saw,
   and never reads the product again (see "Why it is so"); the storage still has the last word when the page saves
@@ -155,8 +155,7 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   the page goes: an order not kept is not told over it.
 - **Subscriptions**, always on while the page is there, which is while it is shown: the clock every 30 seconds, as
   Products' (only today and the zone are needed, for a date typed without a year and the zone the product is
-  edited in), and the keyboard, whose inset `keyboardFrame` keeps the page clear of (the `views` skill). The
-  changes of the date order's setting and of the long press's delay are the date's own subscriptions, and the
+  edited in). The changes of the date order's setting and of the long press's delay are the date's own subscriptions, and the
   snackbar's timer the snackbar's.
 - **The back button** is the root's, which tells the page each press (`external`): the press leaves the page, or
   is held while saving, so that the platform does not leave the app.

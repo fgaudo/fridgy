@@ -9,6 +9,7 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import net.gaudo.fridgy.backbutton.BackButtonPackage
 import net.gaudo.fridgy.barcodecamera.BarcodeCameraPackage
 import net.gaudo.fridgy.circularprogress.CircularProgressPackage
+import net.gaudo.fridgy.keyboardinsets.KeyboardInsetsPackage
 import net.gaudo.fridgy.longpress.LongPressPackage
 
 class MainApplication : Application(), ReactApplication {
@@ -24,6 +25,7 @@ class MainApplication : Application(), ReactApplication {
           add(BackButtonPackage())
           add(BarcodeCameraPackage())
           add(CircularProgressPackage())
+          add(KeyboardInsetsPackage())
           add(LongPressPackage())
         },
     )

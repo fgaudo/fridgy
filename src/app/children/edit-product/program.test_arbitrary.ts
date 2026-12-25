@@ -21,10 +21,6 @@ export type Whole = Tea.StateOf<typeof program>
 
 const Msg = Data.taggedEnum<Message>()
 
-/** How far the keyboard covers the page: down most often, otherwise as tall as a keyboard. */
-
-export const keyboardInset = fc.oneof({ arbitrary: fc.constant(0), weight: 3 }, fc.integer({ min: 120, max: 400 }))
-
 /** A date that the page started from the stored product, at the time its digits were typed around. */
 type Dated = Readonly<{ original: Product.Product; now: DateTime.Zoned; expiration: Expiration.State }>
 
@@ -49,15 +45,12 @@ const failing: fc.Arbitrary<SnackbarProgram.State<Failure>> = Snackbar.state(
   fc.constantFrom<Failure>('SaveFailed', 'OrderNotKept'),
 )
 
-/** What the page keeps of its window: the keyboard. */
-const page = fc.record({ keyboardInset })
-
 // Until the clock has told the time, the date is as it started, its order read or not yet, and nothing has told the
 // snackbar.
-export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset, maybe(dateOrder)).map((
-  [id, original, keyboardInset, maybeOrder],
+export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, maybe(dateOrder)).map((
+  [id, original, maybeOrder],
 ) =>
-  stateOf(program, { id, original, keyboardInset, form: { _tag: 'Loading' } }, {
+  stateOf(program, { id, original, form: { _tag: 'Loading' } }, {
     Expiration: {
       maybeStored: Opt.some(original),
       page: { maybeToday: Opt.none(), input: 'Locked' },
@@ -69,20 +62,19 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, keyboardInset,
 )
 
 // Until the date's order is known, no field is drawn: the name is the stored one, and nothing failed yet.
-export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, page).chain((
-  [{ original, now, expiration }, id, { keyboardInset }],
+export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id).chain((
+  [{ original, now, expiration }, id],
 ) =>
   Opt.isNone(expiration.maybeOrder)
     ? fc.constant(
       stateOf(program, {
         id,
         original,
-        keyboardInset,
         form: { _tag: 'Editing', now, fields: { name: original.name } },
       }, { Expiration: expiration }),
     )
     : fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
-      stateOf(program, { id, original, keyboardInset, form: { _tag: 'Editing', now, fields } }, {
+      stateOf(program, { id, original, form: { _tag: 'Editing', now, fields } }, {
         Expiration: expiration,
         Snackbar: snackbar,
       })
@@ -92,11 +84,11 @@ export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id, page).chain((
 // The form was drawn before it was submitted: the date's order is known.
 const submitted = dated.filter(({ expiration }) => Opt.isSome(expiration.maybeOrder))
 
-export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page, product).chain((
-  [{ original, now, expiration }, id, { keyboardInset }, saved],
+export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, product).chain((
+  [{ original, now, expiration }, id, saved],
 ) =>
   fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
-    stateOf(program, { id, original, keyboardInset, form: { _tag: 'Saving', now, fields, product: saved } }, {
+    stateOf(program, { id, original, form: { _tag: 'Saving', now, fields, product: saved } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })
@@ -104,13 +96,13 @@ export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page, product
 )
 
 // Its snackbar says so until it has stood its time, which leaves the page.
-export const gone: fc.Arbitrary<Whole> = fc.tuple(submitted, id, page).chain((
-  [{ original, now, expiration }, id, { keyboardInset }],
+export const gone: fc.Arbitrary<Whole> = fc.tuple(submitted, id).chain((
+  [{ original, now, expiration }, id],
 ) =>
   fc.tuple(fieldsOf(original), Snackbar.standing(fc.constant<Failure>('ProductGone'))).map((
     [fields, snackbar],
   ) =>
-    stateOf(program, { id, original, keyboardInset, form: { _tag: 'Gone', now, fields } }, {
+    stateOf(program, { id, original, form: { _tag: 'Gone', now, fields } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })
@@ -133,6 +125,5 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.SaveStarted()),
   fc.constant(Msg.Closed()),
   zoned.map((now) => Msg.TimeChanged({ now })),
-  keyboardInset.map((inset) => Msg.KeyboardMoved({ inset })),
   outcome.map((outcome) => Msg.Saved({ outcome })),
 )

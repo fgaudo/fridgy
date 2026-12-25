@@ -48,7 +48,7 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   the parent's state annotates it (`(state: State) => …`), and exports what a concern's
   functions take and tell, read from them: `type Outputs = Tea.OutputsOf<typeof children>` and
   `type Tell = Tea.TellOf<typeof children>`, never written by hand. A concern too small to pay for a module stays
-  in it: the page's own messages of `add-products` (closing, the keyboard, the clock).
+  in it: the page's own messages of `add-products` (closing, the clock).
 - A concern's module holds its messages, its state's types, the effects of its commands, its subscriptions and
   the keys that list them, its `update`, typed with the program's `Command`, and the parts of the model it makes,
   all functions of the whole state. It makes the program's commands and events with
@@ -87,7 +87,7 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   view sends only what the model holds. A model is data and holds no function: a message for each value of a
   small set is held for each value (a keypad's digits).
 - What an element holds or reports (the text of a field, a layout's height) is a message
-  with its value (`NameTyped { value }`, `KeyboardMoved { inset }`), which the model holds without it
+  with its value (`NameTyped { value }`), which the model holds without it
   (`nameTyped: { _tag: 'NameTyped' }`) wherever the view draws the element, and the view fills
   (`dispatch({ ...model.nameTyped, value })`). `update` never rejects it by its value: one that changes nothing
   keeps the very same state (`NameTyped` with the name already typed). A state
@@ -100,9 +100,8 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   [keys]` lists those that run, and `listen: (key) => subscription` makes each, so a key carries what its
   subscription needs (the snackbar's `Standing { id, until }`). Subscriptions map a service's `Source<A, never>`
   into messages (`Channel.unwrap` to read the service, `Channel.map`); a process that ends turns its `Done` into
-  a message. A service that every program uses the same way writes that use once, beside it: the subscription
-  `insetsAs` (`keyboard.ts`), the commands `vibrate` (`haptics.ts`) and
-  `openLink` (`links.ts`).
+  a message. A service that every program uses the same way writes that use once, beside it: the commands `vibrate`
+  (`haptics.ts`), `dismiss` (`keyboard.ts`) and `openLink` (`links.ts`).
 - The back button spans the pages, so it is the root's. The platform asks at each press whether it is the app's, and
   only the current state can answer: the button is no subscription, which starts and stops after the state that
   asks for it. The root's model gives `back`, the message a press sends, while a page is over Home, or while Home's

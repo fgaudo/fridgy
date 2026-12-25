@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { type Context, isValidElement, type ReactElement, type ReactNode } from 'react'
 import type { View } from './tea-react.ts'
 
 // React reads the hooks of the component being drawn from this slot: a renderer fills it while it calls one.
@@ -12,6 +12,7 @@ const internals = (React as unknown as Readonly<{
 const firstDraw = {
   useState: (initial: unknown) => [typeof initial === 'function' ? initial() : initial, () => {}],
   useRef: (initial: unknown) => ({ current: initial }),
+  useContext: (context: Context<unknown>) => (context as unknown as { _currentValue: unknown })._currentValue,
 }
 
 type Component = (props: unknown) => ReactNode

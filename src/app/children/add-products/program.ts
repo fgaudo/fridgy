@@ -12,7 +12,7 @@ import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import type { Category } from '#domain/category.ts'
 import type * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
-import { dismiss, insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
+import { dismiss } from '#infrastructure/keyboard/keyboard.ts'
 import { openLink } from '#infrastructure/links/links.ts'
 import { every } from '#libs/timers/timers.ts'
 import * as Fridge from './children/fridge/program.ts'
@@ -56,8 +56,6 @@ export type State = Readonly<{
   maybeCategory: Opt.Option<Category>
   /** The current time, in the device's zone, once the clock has ticked: the product is created then. */
   maybeNow: Opt.Option<DateTime.Zoned>
-  /** How far the keyboard covers the page's bottom, in dp, navigation bar included: the window is never resized. */
-  keyboardInset: number
 }>
 
 /** The page's own messages. */
@@ -67,8 +65,6 @@ type Page = Data.TaggedEnum<{
   Closed: object
   // From subscriptions.
   TimeChanged: { now: DateTime.Zoned }
-  /** The keyboard has come up, changed height or gone down. */
-  KeyboardMoved: { inset: number }
 }>
 
 const Page = Data.taggedEnum<Page>()
@@ -99,15 +95,13 @@ export type External = Readonly<{ _tag: 'BackPressed' }>
 /** Whether a press of the back button leaves the page, which Android's back gesture previews. */
 export type Output = Readonly<{ backLeaves: boolean }>
 
-type Key = 'clock' | 'keyboard' | Scanner.Key | Name.Key
+type Key = 'clock' | Scanner.Key | Name.Key
 
 /** The snackbar over the page: the failure told, drawn anew for each id. */
 export type SnackbarShown = SnackbarProgram.Model<Failure>
 
 /** What every phase draws. */
 export type PageShown = Readonly<{
-  /** How far the page keeps clear of the keyboard, which covers whatever is under it. */
-  keyboardInset: number
   /** The name field's text. */
   name: string
   /** The category the product added would take, which the name field shows. */
@@ -173,9 +167,6 @@ const Snackbar = SnackbarProgram.make<Failure>()
 // The product is created at the last tick: `docs/add-products.md`, "The program", says why 30 seconds will do.
 const clock = every('30 seconds', (now) => Page.TimeChanged({ now }))
 
-// Observed as long as the page is shown.
-const keyboard: Tea.Subscription<Page, Keyboard> = insetsAs((inset) => Page.KeyboardMoved({ inset }))
-
 const { withChildren } = Tea.program<{
   state: State
   model: Model
@@ -220,8 +211,6 @@ const leaves = (state: State) =>
 const updatePage = Match.typeTags<Page, (state: State) => Transition>()({
   TimeChanged: ({ now }) => (state) => ({ state: { ...state, maybeNow: Opt.some(now) } }),
 
-  KeyboardMoved: ({ inset }) => (state) => ({ state: { ...state, keyboardInset: inset } }),
-
   // Each press asks the parent to leave, which removes the page on the first one. Leaving while the barcode is
   // looked up interrupts the lookup, with the page. The button is under the fridge's layer while it acknowledges.
   Closed: () => (state) =>
@@ -239,7 +228,6 @@ export const program = withChildren(children).make({
       lookup: { _tag: 'Idle' },
       maybeCategory: Opt.none(),
       maybeNow: Opt.none(),
-      keyboardInset: 0,
     },
     commands: [Command.CheckCamera()],
   },
@@ -248,7 +236,6 @@ export const program = withChildren(children).make({
     switch (message._tag) {
       case 'Closed':
       case 'TimeChanged':
-      case 'KeyboardMoved':
         return updatePage(message)(state)
       case 'NameTyped':
       case 'NameCleared':
@@ -282,9 +269,8 @@ export const program = withChildren(children).make({
   onEvent: {
     Expiration: (event) =>
       Match.valueTags(event, {
-        // The keyboard covers the keypad. A press on the date puts it down.
-        Pressed: () => (state: State) =>
-          state.keyboardInset > 0 ? { state, commands: [Command.DismissKeyboard()] } : { state },
+        // The keyboard covers the keypad. A press on the date puts it down, if it is up.
+        Pressed: () => (state: State) => ({ state, commands: [Command.DismissKeyboard()] }),
         OrderNotKept: () => Submission.orderNotKept,
       }),
     Fridge: () => Submission.fridgeGone,
@@ -301,14 +287,12 @@ export const program = withChildren(children).make({
 
   subscriptions: (state): ReadonlyArray<Key> => [
     'clock',
-    'keyboard',
     ...Scanner.subscriptions(state),
     ...Name.subscriptions(state),
   ],
 
   listen: Match.type<Key>().pipe(
     Match.when('clock', () => clock),
-    Match.when('keyboard', () => keyboard),
     Match.when('scanner', () => Scanner.scanner),
     Match.tag('Lookup', ({ barcode }) => Name.lookup(barcode)),
     Match.exhaustive,
@@ -317,7 +301,6 @@ export const program = withChildren(children).make({
   makeModel: (state, children): Model => {
     const { conclusion } = children.Expiration.output()
     const pageShown: PageShown = {
-      keyboardInset: state.keyboardInset,
       name: state.name,
       maybeCategory: state.maybeCategory,
       supporting: Name.supportingOf(state),

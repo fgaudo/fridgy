@@ -32,7 +32,6 @@ import {
   adding,
   barcode,
   editing,
-  keyboardInset,
   lookingUp,
   outcome as lookupOutcome,
   message,
@@ -477,14 +476,6 @@ describe('AddProducts update', () => {
     })
   })
 
-  test('KeyboardMoved keeps how far the keyboard covers the page', () => {
-    assertProperty(
-      [state, keyboardInset],
-      (before, inset) =>
-        Equal.equals(step(Msg.KeyboardMoved({ inset }), before).after.own, withOwn(before, { keyboardInset: inset })),
-    )
-  })
-
   // Under the fridge, the date already looks as it will once it has gone.
   test('the date takes input but while the page waits, when it is held', () => {
     assertProperty(
@@ -585,7 +576,7 @@ describe('AddProducts update', () => {
   })
 
   // The keyboard covers the keypad.
-  test('a press the date takes puts the keyboard down while it is up, and leaves it down otherwise', () => {
+  test('a press the date takes puts the keyboard down', () => {
     assertProperty([state, anyDay], (before, date) =>
       [
         ...digits.map((digit) => ({ _tag: 'DigitTyped', digit } as const)),
@@ -597,7 +588,7 @@ describe('AddProducts update', () => {
         return result.rejected
           || Equal.equals(
             result.commands.filter((command) => command._tag === 'DismissKeyboard'),
-            before.own.keyboardInset > 0 ? [Cmd.DismissKeyboard()] : [],
+            [Cmd.DismissKeyboard()],
           )
       }))
   })
@@ -793,7 +784,6 @@ describe('AddProducts update', () => {
         return phase._tag === 'LookingUp'
           ? Equal.equals(model, {
             _tag: 'LookingUp',
-            keyboardInset: s.own.keyboardInset,
             name: s.own.name,
             maybeCategory: s.own.maybeCategory,
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
@@ -807,11 +797,10 @@ describe('AddProducts update', () => {
       })
     })
 
-    test('every state draws how far the page keeps clear of the keyboard, the name with the category held, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
+    test('every state draws the name with the category held, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
-        return model.keyboardInset === s.own.keyboardInset
-          && model.name === s.own.name
+        return model.name === s.own.name
           && Equal.equals(model.maybeCategory, s.own.maybeCategory)
           && Equal.equals(model.date, Expiration.program.makeModel(dateOf(s)))
           && Equal.equals(model.fridge, Fridge.program.makeModel(fridgeOf(s)))
@@ -880,7 +869,7 @@ test('a step draws the date or the fridge again only when it changes the state o
 })
 
 // The back button is the root's, which tells the page each press.
-test('the page listens to the clock and the keyboard, to the camera while the scanner is open until it fails, to the lookup of the barcode it looks up, and to its children\'s', () => {
+test('the page listens to the clock, to the camera while the scanner is open until it fails, to the lookup of the barcode it looks up, and to its children\'s', () => {
   assertProperty([state], (s) => {
     const keys = program.subscriptions(s)
     const has = (key: Tea.KeyOf<typeof program>) => keys.some((listed) => Equal.equals(listed, key))
@@ -894,7 +883,7 @@ test('the page listens to the clock and the keyboard, to the camera while the sc
     const snackbar = snackbarOf(s)
     const fridge = Opt.getOrThrow(s.children.Fridge)
     const date = Opt.getOrThrow(s.children.Expiration)
-    return has('clock') && has('keyboard')
+    return has('clock')
       && has('scanner') === readsCamera(s)
       && Equal.equals(lookups, phase._tag === 'LookingUp' ? [{ _tag: 'Lookup', barcode: phase.barcode }] : [])
       && ofChild('Snackbar', snackbar, Snackbar.subscriptions(snackbar.state))

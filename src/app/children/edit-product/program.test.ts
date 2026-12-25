@@ -18,17 +18,7 @@ import type { Digit } from '#libs/dates/digit-date-entry.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
-import {
-  editing,
-  gone,
-  keyboardInset,
-  loading,
-  message,
-  outcome,
-  saving,
-  state,
-  type Whole,
-} from './program.test_arbitrary.ts'
+import { editing, gone, loading, message, outcome, saving, state, type Whole } from './program.test_arbitrary.ts'
 import {
   type Command,
   type Edited,
@@ -259,17 +249,6 @@ describe('EditProduct update', () => {
     })
   })
 
-  test('KeyboardMoved keeps how far the keyboard covers the page, in every state', () => {
-    assertProperty(
-      [state, keyboardInset],
-      (before, inset) =>
-        Equal.equals(
-          step(Msg.KeyboardMoved({ inset }), before).after,
-          withOwn(before, { ...before.own, keyboardInset: inset }),
-        ),
-    )
-  })
-
   describe('the time', () => {
     test('ends the loading with the stored name in the fields, and tells the date today, which then takes input', () => {
       assertProperty([loading, zoned], (before, now) => {
@@ -335,7 +314,7 @@ describe('EditProduct update', () => {
   })
 
   // The keyboard covers the keypad.
-  test('a press the date takes puts the keyboard down while it is up, and leaves it down otherwise', () => {
+  test('a press the date takes puts the keyboard down', () => {
     assertProperty([state, anyDay], (before, date) =>
       [
         ...digits.map((digit) => toDate(DateMsg.DigitTyped({ digit }))),
@@ -347,7 +326,7 @@ describe('EditProduct update', () => {
         return result.rejected
           || Equal.equals(
             result.commands.filter((command) => command._tag === 'DismissKeyboard'),
-            before.own.keyboardInset > 0 ? [Cmd.DismissKeyboard()] : [],
+            [Cmd.DismissKeyboard()],
           )
       }))
   })
@@ -415,14 +394,14 @@ describe('EditProduct update', () => {
 })
 
 // The root drops the page once it is left: it listens for as long as it is there. The back button is the root's.
-test('the page listens to the clock and the keyboard in every state, its date to the setting of its order and the delay of a long press, and times its snackbar', () => {
+test('the page listens to the clock in every state, its date to the setting of its order and the delay of a long press, and times its snackbar', () => {
   assertProperty([state], (s) => {
     const keys = program.subscriptions(s)
     const own = keys.filter((key) => typeof key === 'string')
     const ofDate = keys.filter((key) => typeof key !== 'string' && key._tag === 'Expiration')
     const ofSnackbar = keys.filter((key) => typeof key !== 'string' && key._tag === 'Snackbar')
     const timed = Opt.exists(snackbarOf(s).maybeStanding, ({ maybeUntil }) => Opt.isSome(maybeUntil))
-    return Equal.equals(own, ['clock', 'keyboard'])
+    return Equal.equals(own, ['clock'])
       && ofDate.length === 2
       && ofSnackbar.length === (timed ? 1 : 0)
   })
@@ -452,13 +431,9 @@ describe('the model', () => {
   test('draws the app bar alone while loading, and until the date\'s order is known', () => {
     assertProperty([state], (s) => {
       const isWaiting = s.own.form._tag === 'Loading' || Opt.isNone(dateOf(s).maybeOrder)
-      return Equal.equals(makeModel(s), { _tag: 'Loading', keyboardInset: s.own.keyboardInset, close: Msg.Closed() })
+      return Equal.equals(makeModel(s), { _tag: 'Loading', close: Msg.Closed() })
         === isWaiting
     })
-  })
-
-  test('draws in every state how far the page keeps clear of the keyboard', () => {
-    assertProperty([state], (s) => makeModel(s).keyboardInset === s.own.keyboardInset)
   })
 
   test('shows the name, the stored category, the date\'s model and the snackbar\'s', () => {
@@ -523,7 +498,6 @@ describe('the model', () => {
       stateOf(program, {
         id,
         original,
-        keyboardInset: 0,
         form: { _tag: 'Editing', now, fields: { name } },
       }, {
         Expiration: {
@@ -612,7 +586,6 @@ test('the arbitrary messages cover every message of the page', () => {
     [
       'Closed',
       'FieldsReset',
-      'KeyboardMoved',
       'NameCleared',
       'NameTyped',
       'SaveStarted',

@@ -199,7 +199,6 @@ const snackbar = (shown: FieldsShown['snackbar']) => (
 /** Material's full-screen dialog, as a page over the one that opened it. */
 export const view: View<Model, Message> = memoized((model, dispatch) =>
   keyboardFrame({
-    keyboardInset: model.keyboardInset,
     // The date's panel's color while the panel is shown.
     bottomColor: model._tag === 'Loading' ? color.surface : color.surfaceContainer,
     insideColor: color.surface,

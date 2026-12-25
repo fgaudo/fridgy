@@ -13,7 +13,7 @@ import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import type { Category } from '#domain/category.ts'
 import * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
-import { dismiss, insetsAs, type Keyboard } from '#infrastructure/keyboard/keyboard.ts'
+import { dismiss } from '#infrastructure/keyboard/keyboard.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import type * as Day from '#libs/dates/day.ts'
 import { every } from '#libs/timers/timers.ts'
@@ -53,8 +53,6 @@ export type State = Readonly<{
   id: Product.ProductId
   /** The product as it was opened: what the fields started from, and what "changed" is measured against. */
   original: Product.Product
-  /** How far the keyboard covers the page's bottom, in dp, navigation bar included: the window is never resized. */
-  keyboardInset: number
   form: Form
 }>
 
@@ -82,8 +80,6 @@ type Own = Data.TaggedEnum<{
   Closed: object
   // From subscriptions.
   TimeChanged: { now: DateTime.Zoned }
-  /** The keyboard has come up, changed height or gone down. */
-  KeyboardMoved: { inset: number }
   // From commands.
   Saved: { outcome: Outcome }
 }>
@@ -111,12 +107,9 @@ export type External = Readonly<{ _tag: 'BackPressed' }>
 /** Whether a press of the back button leaves the page, which Android's back gesture previews. */
 export type Output = Readonly<{ backLeaves: boolean }>
 
-export type Key = 'clock' | 'keyboard'
+export type Key = 'clock'
 
 const Snackbar = SnackbarProgram.make<Failure>()
-
-/** What every state draws: how far the page keeps clear of the keyboard, which covers whatever is under it. */
-type PageShown = Readonly<{ keyboardInset: number }>
 
 /** What is drawn in every state but `Loading`: the fields, and the snackbar over them. */
 export type FieldsShown = Readonly<{
@@ -131,9 +124,8 @@ export type FieldsShown = Readonly<{
 
 export type Model = Data.TaggedEnum<{
   /** The app bar alone, until the fields can be drawn: the stored date needs the order to be shown as digits. */
-  Loading: PageShown & Readonly<{ close: Own }>
+  Loading: Readonly<{ close: Own }>
   Editing:
-    & PageShown
     & FieldsShown
     & Readonly<{
       close: Own
@@ -147,9 +139,9 @@ export type Model = Data.TaggedEnum<{
       maybeReset: Opt.Option<Own>
     }>
   /** The product is being saved: the fields, their controls disabled. */
-  Saving: PageShown & FieldsShown
+  Saving: FieldsShown
   /** The product is no longer stored: the fields, their controls disabled, and the app bar's close button. */
-  Gone: PageShown & FieldsShown & Readonly<{ close: Own }>
+  Gone: FieldsShown & Readonly<{ close: Own }>
 }>
 
 const Model = Data.taggedEnum<Model>()
@@ -202,10 +194,7 @@ const isChanged = (state: State, fields: Fields, date: Expiration.Output): boole
 // the zone. The product's own dates never come from the clock.
 const clock = every('30 seconds', (now) => Own.TimeChanged({ now }))
 
-// Observed as long as the page is there: the keyboard covers the fields and the button docked under them.
-const keyboard: Tea.Subscription<Own, Keyboard> = insetsAs((inset) => Own.KeyboardMoved({ inset }))
-
-const keys: ReadonlyArray<Key> = ['clock', 'keyboard']
+const keys: ReadonlyArray<Key> = ['clock']
 
 const save = Effect.fn('SaveProduct')(
   function*({ id, product }: Readonly<{ id: Product.ProductId; product: Product.Product }>) {
@@ -268,7 +257,7 @@ const telling = (failure: Failure) => (state: State): Step => ({
 
 export const program = withChildren(children).make({
   init: ({ id, product }) => ({
-    state: { id, original: product, keyboardInset: 0, form: Form.Loading() },
+    state: { id, original: product, form: Form.Loading() },
   }),
 
   update: (message, children) => (state) =>
@@ -319,8 +308,6 @@ export const program = withChildren(children).make({
           ? { state: { ...state, form: Form.Editing({ now, fields: { name: state.original.name } }) } }
           : { state: { ...state, form: { ...state.form, now } } },
 
-      KeyboardMoved: ({ inset }): Step => ({ state: { ...state, keyboardInset: inset } }),
-
       // Once saved, the page asks to be left: Home's list shows the change. Once there is nothing to save to, the
       // page says so, and is left when its snackbar is.
       Saved: ({ outcome }): Step => {
@@ -348,8 +335,8 @@ export const program = withChildren(children).make({
   onEvent: {
     Expiration: (event) => (state) =>
       Match.valueTags(event, {
-        // The keyboard covers the keypad. A press on the date puts it down.
-        Pressed: (): Step => state.keyboardInset > 0 ? { state, commands: [Command.DismissKeyboard()] } : { state },
+        // The keyboard covers the keypad. A press on the date puts it down, if it is up.
+        Pressed: (): Step => ({ state, commands: [Command.DismissKeyboard()] }),
         // The order picked stays in use for this date either way: only the failure to keep it is told, unless the
         // product is gone, whose snackbar stands until the page goes.
         OrderNotKept: (): Step => state.form._tag === 'Gone' ? { state } : telling('OrderNotKept')(state),
@@ -368,21 +355,18 @@ export const program = withChildren(children).make({
 
   listen: Match.type<Key>().pipe(
     Match.when('clock', () => clock),
-    Match.when('keyboard', () => keyboard),
     Match.exhaustive,
   ),
 
   makeModel: (state, children) => {
-    const { keyboardInset } = state
     const expiration = children.Expiration()
     if (state.form._tag === 'Loading' || expiration.order._tag === 'Unknown') {
-      return Model.Loading({ keyboardInset, close: Own.Closed() })
+      return Model.Loading({ close: Own.Closed() })
     }
     const date = children.Expiration.output()
     const edited = state.form
     const { fields } = edited
     const shown = {
-      keyboardInset,
       name: fields.name,
       maybeCategory: state.original.maybeCategory,
       expiration,

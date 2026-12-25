@@ -63,6 +63,8 @@ stay when the column scrolls the keypad away.
 - The keyboard's key says "Done" and closes the keyboard. So does a tap on the date. On a spot that takes no tap,
   the scroll closes it (`keyboardShouldPersistTaps='handled'`). A key, a day or the order the date takes leaves it
   up in Gesture Handler's scroll, so the page closes it, on the date's `Pressed`: the keyboard covers the keypad.
+  The page does not know whether the keyboard is up, so each press asks, and the name loses the focus even when the
+  back button had closed the keyboard before.
   The name's clear button keeps it up: the name is emptied to be typed again. Seen on a Galaxy S21 on 6 December
   2026.
 - **The supporting line says how a name comes**, while there is none and the device can scan: "Type it, or scan

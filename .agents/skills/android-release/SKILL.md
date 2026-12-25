@@ -38,8 +38,9 @@ on the first build. Without Android Studio, the SDK comes from its command-line 
 (op-sqlite, the safe area, Gesture Handler) are linked from `node_modules` by React Native's CLI, which Gradle runs from the
 repository's root. The app's own, registered in `MainApplication.kt`, are the camera that reads barcodes (CameraX
 and zxing-cpp, in `android/app/src/main/java/net/gaudo/fridgy/barcodecamera`), the back button held by the app,
-which Android's predictive back is told of, with the views that preview its gesture over a page (`.../backbutton`), the system's delay of a long press (`.../longpress`)
-and Material's circular progress indicator, the ring of a product's disc (`.../circularprogress`).
+which Android's predictive back is told of, with the views that preview its gesture over a page (`.../backbutton`), the system's delay of a long press (`.../longpress`),
+Material's circular progress indicator, the ring of a product's disc (`.../circularprogress`), and the view that reads
+the keyboard's inset (`.../keyboardinsets`).
 They are written on the interfaces that React Native's codegen makes, in `net.gaudo.fridgy.specs`, from the specs
 it finds under `src`, the files named `Native*.ts` and `*NativeComponent.ts` (`codegenConfig` in `package.json`),
 on every build. After a new spec file, delete `android/app/.cxx`: CMake keeps
@@ -252,7 +253,17 @@ The pass, on both screens of "Supported screen sizes":
 - the screens: on the reference no page scrolls; on the worst case, with the keyboard open on each field, no text
   is clipped or covers another, every page reaches its main action, and the field being typed stays in sight;
 - the keyboard, on each page with a field: what is docked at the bottom sits right above it, and once it is
-  closed goes back down — after a change of the theme or of the font size too, which recreate the activity;
+  closed goes back down, before the keyboard has slid away. Nothing but this pass checks it:
+  - closed by the back button and its gesture, by a digit of the date and by "Add";
+  - made taller by its emoji (on Android 10, by their search);
+  - after a change of the theme or of the font size with the keyboard up, which recreate the activity, with the app
+    in front and away;
+  - on a page opened as the keyboard leaves: a row of Home tapped right after "Close", which `adb shell settings put
+    global animator_duration_scale 10` gives the time for.
+
+  `uiautomator dump` gives the bounds of the docked button, and `dumpsys window` the keyboard's (`type=ime`; on
+  Android 10, `contentTopInsets` in `dumpsys input_method`). Android 10 refuses `cmd uimode night`: its battery saver
+  turns the dark theme on (`dumpsys battery unplug`, then `settings put global low_power 1`);
 - each page and each state a change touched: Home's list and its colors of freshness, the selection and the
   deletion with "Undo", both steps of the page that adds products, the page that edits a product, About;
 - each failure's snackbar, on a debug build, as `docs/testing.md` ("The failure snackbars") says;

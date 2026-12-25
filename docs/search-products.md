@@ -167,9 +167,9 @@ The view is designed as the `views` skill says before it is drawn: its look in t
   or the model withholds it, is to decide; the view test's `withheld` says which. While the search is open, the
   overflow button is not drawn.
 - **The keyboard.** Home has no field, and does not keep clear of the keyboard. With the search it does, as
-  the `views` skill says: it observes `Keyboard` (`src/infrastructure/keyboard`) and holds `keyboardInset`, so that
-  the FAB and the snackbar stay above the keyboard. The window is never resized (**checked**: the manifest asks
-  for `adjustResize`, and the window is drawn edge to edge). A change of Home's state and subscriptions.
+  the `views` skill says: its view is drawn in a `keyboardFrame` (`#material/keyboard-frame.tsx`), so that the FAB
+  and the snackbar stay above the keyboard. The window is never resized (**checked**: the manifest asks for
+  `adjustResize`, and the window is drawn edge to edge). A change of Home's view alone.
 - **The rows on a keystroke** appear and vanish with no motion (decision 4), as every change of Home's rows
   does (**checked**: `frame` in `products/view.tsx`, 6 December 2026).
 - **The list and the no-matches state** replace each other at once: the empty states have no motion (**checked**:
@@ -293,7 +293,7 @@ selection):
 - `home/program.test.ts`: the view test's `askable` gains the search's messages, and `withheld` the cases the model
   hides on purpose (the search's messages while a selection exists, the rows hidden by the filter, and the menu's
   case, as decided in "The view, to be designed"). The test that the view reaches the messages `update` can reject
-  lists them. Home's keyboard is tested as the pages that keep clear of it are.
+  lists them.
 - `src/app/user.test_support.ts`: `openSearch`, `typeQuery(text)`, `clearQuery`, `closeSearch`, and a scenario in
   the root's tests: search, select a match, delete, undo, close, with each list the storage would send heard
   (`hearList`).

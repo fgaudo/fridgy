@@ -45,7 +45,7 @@ src/
 │  │  └─ open-food-facts/    that client: how a code is normalized, asked for, decoded, and what category its
 │  │                         tags give
 │  ├─ licenses/          the licenses the About page shows, and the two files they are generated in
-│  ├─ keyboard/          a platform's fact: how far the keyboard covers the window, and putting it down
+│  ├─ keyboard/          a platform's fact: putting the keyboard down
 │  ├─ links/             a platform's fact: the opening of a link
 │  ├─ haptics/           a platform's fact: the vibrations (`docs/haptics.md`)
 │  ├─ time-to-act/       a platform's fact: how long the user asks a control that leaves by itself to stay, a
@@ -71,8 +71,9 @@ src/
 │                        once"): the buttons, the dock and the icon buttons, the extended FAB, the small top app bar,
 │                        the snackbar, the outlined text field, the empty state, the product's disc, the frame of a page
 │                        that keeps clear of the keyboard, and the preview of Android's back gesture over a page. The
-│                        disc's ring and the preview's surface and scrim are views of the app's own, which Android
-│                        draws, each with the spec React Native's codegen reads (`*NativeComponent.ts`)
+│                        disc's ring, the preview's surface and scrim, and what reads the keyboard's inset are views
+│                        of the app's own, on Android's side, each with the spec React Native's codegen reads
+│                        (`*NativeComponent.ts`)
 ├─ palette.generated.ts  the names of Material 3's color roles, whose values, per theme, are Android's resources;
 │                        both written by `bun run update-palette`
 └─ styles.ts             Material's tokens, which every view and component uses (`#styles`): the color roles, as

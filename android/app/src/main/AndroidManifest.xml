@@ -27,7 +27,8 @@
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
       <!-- `adjustResize` resizes nothing: the window is drawn edge to edge, and the pages keep clear of the
-           keyboard themselves. It stays so that Android does not pan the window to the focused field instead. -->
+           keyboard themselves. It stays so that Android does not pan the window to the focused field instead, and
+           because below API 30 the window is told the keyboard's inset only under it. -->
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

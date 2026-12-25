@@ -337,9 +337,8 @@ const snackbar = (shown: SnackbarShown) => (
 )
 
 /** What the page keeps clear of, for a frame drawn over it: the snackbar's, which follows the dock. */
-const clearOf = (keyboardInset: number, content: ReactNode) =>
+const clearOf = (content: ReactNode) =>
   keyboardFrame({
-    keyboardInset,
     pointerEvents: 'box-none',
     style: styles.over,
     children: <Box pointerEvents='box-none' style={styles.frame}>{content}</Box>,
@@ -358,7 +357,6 @@ const layer = (name: string, drawn: ReactNode) => (
 export const view: View<Model, Message> = memoized((model, dispatch) => (
   <Box style={styles.window}>
     {keyboardFrame({
-      keyboardInset: model.keyboardInset,
       // The panel's color, which the dock is on.
       bottomColor: color.surfaceContainer,
       insideColor: color.surface,
@@ -377,6 +375,6 @@ export const view: View<Model, Message> = memoized((model, dispatch) => (
       ),
     })}
     {Fridge.view(model.fridge, Tea.forwardTo(dispatch, 'Fridge'))}
-    {clearOf(model.keyboardInset, snackbar(model.snackbar))}
+    {clearOf(snackbar(model.snackbar))}
   </Box>
 ))
