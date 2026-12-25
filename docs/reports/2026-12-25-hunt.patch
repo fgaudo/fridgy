@@ -1,0 +1,575 @@
+diff --git a/src/app/hunt.forms.test.ts b/src/app/hunt.forms.test.ts
+new file mode 100644
+index 00000000..56d6f586
+--- /dev/null
++++ b/src/app/hunt.forms.test.ts
+@@ -0,0 +1,139 @@
++// What a tap or a clock heard late does to the two forms.
++import { expect, test } from 'bun:test'
++import * as DateTime from 'effect/DateTime'
++import * as Effect from 'effect/Effect'
++import * as Opt from 'effect/Option'
++import * as Schema from 'effect/Schema'
++import * as TestClock from 'effect/testing/TestClock'
++import * as Day from '#libs/dates/day.ts'
++import { tagPath } from '#libs/testing/tag-path.test_support.ts'
++import type { Command, Model } from './program.ts'
++import {
++  addProduct,
++  type Choice,
++  checkCamera,
++  expirationShown,
++  fridgeGone,
++  hearList,
++  hearOrder,
++  hearTime,
++  loadEditPage,
++  openAddProducts,
++  pendingWork,
++  perform,
++  rehearsed,
++  saveProduct,
++  storedNow,
++  tapFirstProduct,
++  typeDigit,
++  typeName,
++  type User,
++} from './user.test_support.ts'
++
++const day = Schema.decodeSync(Day.Schema)
++const at = (text: string) => DateTime.makeUnsafe(text)
++const setTime = (text: string) => TestClock.setTime(DateTime.toEpochMillis(at(text)))
++
++/** The day the page shows as the product's: the toggle chosen. */
++const dayShown = (model: Model) =>
++  Opt.flatMap(expirationShown(model), ({ result }) =>
++    result._tag === 'Choosing'
++      ? Opt.map(Opt.fromUndefinedOr(result.choices.find(({ choice }) => choice._tag === 'Chosen')), ({ date }) => date)
++      : Opt.none())
++
++/** The days of the products being written. */
++const daysWritten = (commands: ReadonlyArray<Command>) =>
++  commands.flatMap((command) =>
++    (command._tag === 'AddProducts' && command.command._tag === 'Add')
++      || (command._tag === 'EditProduct' && command.command._tag === 'Save')
++      ? [command.command.product.maybeExpirationDate]
++      : []
++  )
++
++/** What `choice` sends from the frame drawn now, sent once `meanwhile` has happened. */
++const tapFromThisFrame = Effect.fnUntraced(function*<R>(
++  user: User,
++  choice: Choice,
++  meanwhile: Effect.Effect<void, never, R>,
++) {
++  const model = yield* user.model
++  const tap = Opt.getOrThrow(choice(model))
++  yield* meanwhile
++  yield* user.send(() => Opt.some(tap)).pipe(Effect.ignoreCause)
++  return dayShown(model)
++})
++
++test('forms-1: "Add" tapped on a frame drawn before midnight adds the day that frame shows, or nothing', () =>
++  rehearsed(
++    Effect.fnUntraced(function*(user) {
++      yield* perform(user, [openAddProducts, typeName('Milk')])
++      yield* checkCamera(user)
++      yield* hearTime(user, 'AddProducts › clock')
++      yield* hearOrder(user, 'DMY')
++      yield* perform(user, [typeDigit('2'), typeDigit('4')])
++      const shown = yield* tapFromThisFrame(
++        user,
++        addProduct,
++        Effect.andThen(setTime('2026-12-25T00:00:10Z'), hearTime(user, 'AddProducts › clock')),
++      )
++      expect(shown).toEqual(Opt.some(day('2026-12-24')))
++      const written = daysWritten(yield* pendingWork(user))
++      yield* user.runAll
++      expect(written.filter((maybeDay) => !Opt.contains(maybeDay, day('2026-12-24')))).toEqual([])
++    }),
++    { maybeTime: Opt.some(at('2026-12-24T23:59:40Z')) },
++  ))
++
++test('forms-1: "Save" tapped on a frame drawn before midnight saves the day that frame shows, or nothing', () =>
++  rehearsed(
++    Effect.fnUntraced(function*(user) {
++      yield* perform(user, [openAddProducts, typeName('Milk')])
++      yield* checkCamera(user)
++      yield* hearTime(user, 'AddProducts › clock')
++      yield* user.send(addProduct)
++      yield* user.run((command) => tagPath(command) === 'AddProducts › Add')
++      yield* fridgeGone(user, 0)
++      yield* user.send(({ back }) => back)
++      const [milk] = yield* storedNow
++      if (milk === undefined) throw new Error('Milk is not stored')
++      yield* hearList(user, [milk])
++      yield* user.send(tapFirstProduct)
++      yield* loadEditPage(user)
++      yield* perform(user, [typeDigit('2'), typeDigit('4')])
++      const shown = yield* tapFromThisFrame(
++        user,
++        saveProduct,
++        Effect.andThen(setTime('2026-12-25T00:00:10Z'), hearTime(user, 'EditProduct › clock')),
++      )
++      expect(shown).toEqual(Opt.some(day('2026-12-24')))
++      const written = daysWritten(yield* pendingWork(user))
++      yield* user.runAll
++      expect(written.filter((maybeDay) => !Opt.contains(maybeDay, day('2026-12-24')))).toEqual([])
++    }),
++    { maybeTime: Opt.some(at('2026-12-24T23:59:40Z')) },
++  ))
++
++// A timer of React Native on Android counts `System.nanoTime()`, which stands still while the phone sleeps
++// (`JavaTimerManager.kt`, `createTimer` and `doFrame`): the clock's sleep of 30 seconds has as much left at the
++// morning as it had at night. So the time moves here, and no tick comes.
++test('forms-2: a product added as the phone wakes, on a page left open for the night, is created now and not the day before', () =>
++  rehearsed(
++    Effect.fnUntraced(function*(user) {
++      yield* user.send(openAddProducts)
++      yield* checkCamera(user)
++      yield* hearTime(user, 'AddProducts › clock')
++      yield* hearOrder(user, 'DMY')
++      yield* setTime('2026-12-25T08:00:00Z')
++      yield* perform(user, [typeName('Milk'), typeDigit('2'), typeDigit('4'), addProduct])
++      yield* user.run((command) => tagPath(command) === 'AddProducts › Add')
++      const [milk] = yield* storedNow
++      yield* fridgeGone(user, 0)
++      const created = Opt.map(milk?.maybeCreationDate ?? Opt.none(), DateTime.formatIso)
++      // Within the 30 seconds that `docs/add-products.md` gives away ("The clock ticks every 30 seconds").
++      expect([created, Opt.flatten(milk?.maybeExpirationDate ?? Opt.none())]).toEqual([
++        Opt.some('2026-12-25T08:00:00.000Z'),
++        Opt.some(day('2027-01-24')),
++      ])
++    }),
++    { maybeTime: Opt.some(at('2026-12-24T22:00:00Z')) },
++  ))
+diff --git a/src/app/hunt.home.test.ts b/src/app/hunt.home.test.ts
+new file mode 100644
+index 00000000..70dcef25
+--- /dev/null
++++ b/src/app/hunt.home.test.ts
+@@ -0,0 +1,90 @@
++// Hunt: Home and the root. Each test fails for the bug its name tells.
++import { describe, expect, test } from 'bun:test'
++import * as Tea from '@fgaudo/effect-tea'
++import * as Effect from 'effect/Effect'
++import * as Opt from 'effect/Option'
++import * as fc from 'fast-check'
++import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
++import { tagPath } from '#libs/testing/tag-path.test_support.ts'
++import { type Command, type Message, type Model, program } from './program.ts'
++import {
++  back,
++  checkCamera,
++  deleteSelected,
++  hearList,
++  openAddProducts,
++  openMenu,
++  rehearsed,
++  type State,
++  selectFirstProduct,
++  stored,
++  undoDeletion,
++} from './user.test_support.ts'
++
++// Neither expires: the list needs no time.
++const [milk, salt] = fc.sample(product.filter(({ maybeExpirationDate }) => Opt.isNone(maybeExpirationDate)), {
++  seed: 1,
++  numRuns: 2,
++})
++if (milk === undefined || salt === undefined) throw new Error('nothing sampled')
++
++/** The model after a tap of a frame drawn before, which `update` may reject. */
++const tapped = (state: State, maybeMessage: Opt.Option<Message>): Model => {
++  const step = program.update(Opt.getOrThrow(maybeMessage))(state)
++  return program.makeModel(step === Tea.reject ? state : step.state)
++}
++
++describe('home-1: a page covers Home, and what is under it is as the user left it', () => {
++  // The finger lands on a row before the page covers it, and its long press ends under the page.
++  test('a long press that ends under a page selects nothing', () =>
++    rehearsed(Effect.fnUntraced(function*(user) {
++      yield* hearList(user, [stored(1, milk)])
++      const longPress = selectFirstProduct(yield* user.model)
++      yield* user.send(openAddProducts)
++      yield* checkCamera(user)
++      const { list } = tapped(yield* user.state, longPress).home.products
++      expect(list._tag === 'Available' ? list.deletion._tag : list._tag).toBe('NothingSelected')
++    })))
++
++  test('a tap on the menu button that arrives under a page opens no menu', () =>
++    rehearsed(Effect.fnUntraced(function*(user) {
++      const open = openMenu(yield* user.model)
++      yield* user.send(openAddProducts)
++      yield* checkCamera(user)
++      expect(tapped(yield* user.state, open).home.menu._tag).toBe('Closed')
++    })))
++
++  test('a page opened while the menu is open leaves no menu open on the way back', () =>
++    rehearsed(Effect.fnUntraced(function*(user) {
++      const add = openAddProducts(yield* user.model)
++      yield* user.send(openMenu)
++      yield* user.send(() => add)
++      yield* checkCamera(user)
++      yield* back(user)
++      expect((yield* user.model).home.menu._tag).toBe('Closed')
++    })))
++})
++
++const isDelete = (command: Command) => tagPath(command) === 'Home › Products › Delete'
++
++const isRestore = (command: Command) => tagPath(command) === 'Home › Products › Restore'
++
++test('home-2: an "Undo" tapped on a deletion\'s snackbar never undoes the deletion that came after it', () =>
++  rehearsed(Effect.fnUntraced(function*(user) {
++    yield* hearList(user, [stored(1, milk), stored(2, salt)])
++    yield* user.send(selectFirstProduct)
++    yield* user.send(deleteSelected)
++    yield* user.run(isDelete)
++    yield* hearList(user, [stored(2, salt)])
++    yield* user.send(selectFirstProduct)
++    yield* user.send(deleteSelected)
++    // The last frame drawn before the second deletion ends: its snackbar offers to put Milk back.
++    const undoMilk = undoDeletion(yield* user.model)
++    expect(Opt.isSome(undoMilk)).toBe(true)
++    yield* user.run(isDelete)
++    const step = program.update(Opt.getOrThrow(undoMilk))(yield* user.state)
++    yield* user.runAll
++    // Rejected, or Milk put back: never Salt.
++    const restores = step === Tea.reject ? [] : (step.commands ?? []).filter(isRestore)
++    expect(JSON.stringify(restores)).not.toContain(JSON.stringify(salt))
++  })))
+diff --git a/src/app/programs/expiration/hunt.forms.test.ts b/src/app/programs/expiration/hunt.forms.test.ts
+new file mode 100644
+index 00000000..d8a8d656
+--- /dev/null
++++ b/src/app/programs/expiration/hunt.forms.test.ts
+@@ -0,0 +1,38 @@
++import { expect, test } from 'bun:test'
++import * as Tea from '@fgaudo/effect-tea'
++import * as DateTime from 'effect/DateTime'
++import * as Opt from 'effect/Option'
++import { type Message, program, type State, todayOf } from './program.ts'
++
++const now = DateTime.makeZonedUnsafe('2026-12-25T10:00:00Z', { timeZone: 'UTC' })
++
++const send = (state: State, message: Message): State => {
++  const step = program.update(message)(state)
++  if (step === Tea.reject) throw new Error(`${message._tag} is rejected`)
++  return step.state
++}
++
++// The order's key pressed twice while the first write runs. The first order is kept, the second is not: the setting
++// is read again after the second write has failed, and reports the first.
++test('forms-3: an order picked that could not be kept stays in use for this date, whatever the pick before it reports', () => {
++  const told = program.external({
++    _tag: 'PageChanged',
++    maybeToday: Opt.some(todayOf(now)),
++    input: 'Taken',
++  })(program.init({ maybeStored: Opt.none() }).state).state
++  const messages: ReadonlyArray<Message> = [
++    { _tag: 'OrderChanged', order: 'DMY' },
++    { _tag: 'OrderPicked', order: 'MDY' },
++    { _tag: 'OrderPicked', order: 'YMD' },
++    { _tag: 'OrderKept', succeeded: true },
++    { _tag: 'OrderKept', succeeded: false },
++    { _tag: 'DigitTyped', digit: '2' },
++    { _tag: 'DigitTyped', digit: '7' },
++    { _tag: 'OrderChanged', order: 'MDY' },
++  ]
++  const { maybeOrder, date } = messages.reduce(send, told)
++  expect({ maybeOrder, digits: date._tag === 'Typed' ? date.entry.digits : '' }).toEqual({
++    maybeOrder: Opt.some('YMD'),
++    digits: '27',
++  })
++})
+diff --git a/src/domain/hunt.data.test.ts b/src/domain/hunt.data.test.ts
+new file mode 100644
+index 00000000..9054b65b
+--- /dev/null
++++ b/src/domain/hunt.data.test.ts
+@@ -0,0 +1,29 @@
++import { describe, expect, test } from 'bun:test'
++import * as DateTime from 'effect/DateTime'
++import * as Opt from 'effect/Option'
++import * as Schema from 'effect/Schema'
++import * as Day from '#libs/dates/day.ts'
++import * as Product from './product.ts'
++
++const now = DateTime.makeZonedUnsafe('2026-12-25T10:00:00Z', { timeZone: 'Europe/Rome' })
++
++/** A product stored with `creationDate`, as the products' store reads the column. */
++const storedCreatedAt = (creationDate: string) =>
++  Product.fromSnapshot({
++    maybeName: Opt.some('Milk'),
++    maybeCreationDate: Schema.decodeUnknownOption(Schema.DateTimeUtcFromString)(creationDate),
++    maybeExpirationDate: Opt.some(Opt.some(Day.makeUnsafe({ year: 2027, month: 6, day: 1 }))),
++    maybeCategory: Opt.none(),
++  })
++
++describe('a stored product', () => {
++  for (
++    const creationDate of ['+012026-12-25T10:00:00.000Z', '-000001-12-25T10:00:00.000Z', '9999-12-31T23:30:00.000Z']
++  ) {
++    test(`data-3: one created at ${creationDate} is shown or is no product, and never crashes the list`, () => {
++      expect(() =>
++        Opt.map(Opt.flatMap(storedCreatedAt(creationDate), Product.maybeExpiration), Product.expirationStatus(now))
++      ).not.toThrow()
++    })
++  }
++})
+diff --git a/src/infrastructure/keyboard/hunt.platform.test.ts b/src/infrastructure/keyboard/hunt.platform.test.ts
+new file mode 100644
+index 00000000..72c6bb2b
+--- /dev/null
++++ b/src/infrastructure/keyboard/hunt.platform.test.ts
+@@ -0,0 +1,83 @@
++// The adapter of the keyboard, on the library's own `KeyboardController` (its `module.ts`, as installed) over a fake
++// of its native side, which emits the events as `KeyboardAnimationCallback.kt` does.
++import { expect, mock, test } from 'bun:test'
++import * as Channel from 'effect/Channel'
++import * as Effect from 'effect/Effect'
++import * as Fiber from 'effect/Fiber'
++import { Keyboard } from './keyboard.ts'
++
++type Event = Readonly<{ height: number }>
++type Name = 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide'
++
++const listeners = new Map<Name, Set<(event: Event) => void>>()
++
++const KeyboardEvents = {
++  addListener: (name: Name, listener: (event: Event) => void) => {
++    const all = listeners.get(name) ?? new Set()
++    listeners.set(name, all.add(listener))
++    return { remove: () => all.delete(listener) }
++  },
++}
++
++const emit = (name: Name, height: number) => {
++  for (const listener of [...listeners.get(name) ?? []]) listener({ height })
++}
++
++const library = '../../../node_modules/react-native-keyboard-controller/src'
++mock.module(`${library}/bindings.ts`, () => ({ KeyboardEvents, KeyboardControllerNative: { dismiss: () => {} } }))
++const { KeyboardController } = await import(`${library}/module.ts`)
++mock.module('react-native-keyboard-controller', () => ({ KeyboardController, KeyboardEvents }))
++const { layer } = await import('./keyboard.react-native.ts')
++
++const turn = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 5)))
++
++/** The insets told to a page that observes the keyboard while `during` happens. */
++const insetsDuring = (during: () => void) =>
++  Effect.runPromise(
++    Effect.gen(function*() {
++      const { insets } = yield* Keyboard
++      const told: Array<number> = []
++      const fiber = yield* Effect.forkChild(Channel.runForEach(insets, (inset) => Effect.sync(() => told.push(inset))))
++      yield* turn
++      during()
++      yield* turn
++      yield* Fiber.interrupt(fiber)
++      return told
++    }).pipe(Effect.provide(layer)),
++  )
++
++test('a keyboard that comes and goes with its animation is told (the check of this fake)', async () => {
++  const told = await insetsDuring(() => {
++    emit('keyboardWillShow', 300)
++    emit('keyboardDidShow', 300)
++    emit('keyboardWillHide', 0)
++    emit('keyboardDidHide', 0)
++  })
++  expect(told).toEqual([0, 300, 0])
++})
++
++// `syncKeyboardPosition` in `KeyboardAnimationCallback.kt`: when Android hides the keyboard with no animation, the
++// library tells `keyboardDidHide` alone.
++test('platform-1: a keyboard hidden with no animation is told as gone', async () => {
++  const told = await insetsDuring(() => {
++    emit('keyboardWillShow', 300)
++    emit('keyboardDidShow', 300)
++    emit('keyboardDidHide', 0)
++  })
++  expect(told.at(-1)).toBe(0)
++})
++
++test('platform-1: a keyboard shown with no animation is told as up', async () => {
++  const told = await insetsDuring(() => emit('keyboardDidShow', 300))
++  emit('keyboardDidHide', 0)
++  expect(told.at(-1)).toBe(300)
++})
++
++// The library's `isVisible` says yes until `keyboardDidHide`, with the height the keyboard had.
++test('platform-2: a page that opens while the keyboard slides away ends with no inset', async () => {
++  emit('keyboardWillShow', 300)
++  emit('keyboardDidShow', 300)
++  emit('keyboardWillHide', 0)
++  const told = await insetsDuring(() => emit('keyboardDidHide', 0))
++  expect(told.at(-1)).toBe(0)
++})
+diff --git a/src/infrastructure/product-lookup/hunt.data.test.ts b/src/infrastructure/product-lookup/hunt.data.test.ts
+new file mode 100644
+index 00000000..c795fc3d
+--- /dev/null
++++ b/src/infrastructure/product-lookup/hunt.data.test.ts
+@@ -0,0 +1,49 @@
++import { describe, expect, test } from 'bun:test'
++import * as Effect from 'effect/Effect'
++import * as Layer from 'effect/Layer'
++import * as Opt from 'effect/Option'
++import * as References from 'effect/References'
++import * as TestClock from 'effect/testing/TestClock'
++import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
++import * as NormalizedString from '#libs/strings/normalized-string.ts'
++import { OpenFoodFacts, type Product } from './open-food-facts/open-food-facts.ts'
++import * as ProductLookupOpenFoodFacts from './product-lookup.open-food-facts.ts'
++import { ProductLookup } from './product-lookup.ts'
++
++const milk: Product = {
++  name: Opt.getOrThrow(NormalizedString.fromString('Milk')),
++  brands: [],
++  maybeQuantity: Opt.none(),
++  foodGroups: [],
++  categories: [],
++}
++
++describe('ProductLookup on Open Food Facts', () => {
++  test('data-2: a product unknown is asked for again after a week, though the clock was ahead at the first lookup', async () => {
++    let requests = 0
++    const client = Layer.succeed(OpenFoodFacts, {
++      fetchProduct: () => Effect.sync(() => (requests++ === 0 ? Opt.none() : Opt.some(milk))),
++      productUrl: (code: string) => code,
++    })
++    const layer = ProductLookupOpenFoodFacts.layerOnClient.pipe(
++      Layer.provide(client),
++      Layer.provide(SqliteMemory.layer),
++    )
++    const lookup = ProductLookup.use(({ lookup }) => lookup('8076800195057'))
++    const found = await Effect.runPromise(
++      Effect.gen(function*() {
++        // The phone's date is wrong, two years ahead, at the first scan.
++        yield* TestClock.setTime(Date.UTC(2028, 11, 25))
++        yield* lookup
++        // It is set right, and the product is scanned again a month later.
++        yield* TestClock.setTime(Date.UTC(2027, 0, 25))
++        return yield* lookup
++      }).pipe(
++        Effect.provide(TestClock.layer()),
++        Effect.provide(layer),
++        Effect.provideService(References.MinimumLogLevel, 'Error'),
++      ),
++    )
++    expect(Opt.map(found, ({ name }) => name)).toEqual(Opt.some('Milk'))
++  })
++})
+diff --git a/src/infrastructure/storage/hunt.data.test.ts b/src/infrastructure/storage/hunt.data.test.ts
+new file mode 100644
+index 00000000..11b888dd
+--- /dev/null
++++ b/src/infrastructure/storage/hunt.data.test.ts
+@@ -0,0 +1,87 @@
++// The app's op-sqlite client, on a stand-in for op-sqlite: Bun's own SQLite, a real engine, with op-sqlite's four
++// functions the client calls.
++import { Database } from 'bun:sqlite'
++import { describe, expect, mock, test } from 'bun:test'
++import * as Cause from 'effect/Cause'
++import * as Channel from 'effect/Channel'
++import * as DateTime from 'effect/DateTime'
++import * as Effect from 'effect/Effect'
++import * as Exit from 'effect/Exit'
++import * as Layer from 'effect/Layer'
++import * as Opt from 'effect/Option'
++import * as References from 'effect/References'
++import * as Product from '#domain/product.ts'
++import * as Day from '#libs/dates/day.ts'
++import { ProductStore } from './products.ts'
++
++let engine: Database
++
++const open = () => {
++  engine = new Database(':memory:')
++  const execute = async (sql: string, params: ReadonlyArray<string | number | null> = []) => {
++    if (params.length === 0 && sql.includes(';')) {
++      engine.run(sql)
++      return { rowsAffected: 0, rows: [] }
++    }
++    return { rowsAffected: 0, rows: engine.query(sql).all(...params) }
++  }
++  return {
++    execute,
++    executeRaw: async () => ({ rawRows: [] }),
++    updateHook: () => {},
++    close: () => engine.close(),
++  }
++}
++
++mock.module('@op-engineering/op-sqlite', () => ({ open }))
++
++const SqliteOpSqlite = await import('./sqlite.op-sqlite.ts')
++
++const expiration = Opt.some(Day.makeUnsafe({ year: 2027, month: 1, day: 1 }))
++
++const product = (name: string, maybeExpirationDate: Opt.Option<Day.Day>) =>
++  Product.toSnapshot(Opt.getOrThrow(Product.make({
++    name,
++    creationDate: DateTime.makeZonedUnsafe('2026-12-25T10:00:00Z', { timeZone: 'UTC' }),
++    maybeExpirationDate,
++    maybeCategory: Opt.none(),
++  })))
++
++const onClient = <A, E>(effect: Effect.Effect<A, E, ProductStore>) =>
++  Effect.runPromise(
++    effect.pipe(
++      Effect.provide(ProductStore.layer.pipe(Layer.provide(SqliteOpSqlite.layer))),
++      Effect.provideService(References.MinimumLogLevel, 'Error'),
++    ),
++  )
++
++/** What a write answers: its success, its expected failure, or a defect, which crashes the app. */
++const outcomeOf = <A, E extends { _tag: string }>(exit: Exit.Exit<A, E>) =>
++  Exit.isSuccess(exit) ? 'success' : Cause.hasDies(exit.cause) ? `defect: ${Cause.pretty(exit.cause)}` : 'failure'
++
++describe('the op-sqlite client', () => {
++  test('a write that breaks a rule of the schema fails with a typed error', async () => {
++    const exit = await onClient(Effect.gen(function*() {
++      const { insertAll } = yield* ProductStore
++      engine.run(`CREATE TRIGGER refuse BEFORE INSERT ON product BEGIN SELECT RAISE(ABORT, 'refused'); END`)
++      return yield* Effect.exit(insertAll([product('Milk', expiration)]))
++    }))
++    expect(outcomeOf(exit)).toBe('failure')
++  })
++
++  test('data-1: an edit that adds a date on a full storage fails with a typed error, and is no defect', async () => {
++    const [exits, listed] = await onClient(Effect.gen(function*() {
++      const { insertAll, update, changes } = yield* ProductStore
++      const ids = yield* insertAll(Array.from({ length: 1000 }, () => product('Milk', Opt.none())))
++      // The storage has no room left: SQLite answers SQLITE_FULL, as on a full disk.
++      const { page_count } = engine.query('PRAGMA page_count').get() as { page_count: number }
++      engine.run(`PRAGMA max_page_count = ${page_count}`)
++      const exits = yield* Effect.forEach(ids, (id) => Effect.exit(update(id, product('Milk', expiration))))
++      const listed = yield* Channel.runHead(changes)
++      return [exits, listed] as const
++    }))
++    expect(Opt.isSome(listed)).toBe(true)
++    // Some dates still fit in the pages there are; the ones that do not are refused.
++    expect([...new Set(exits.map(outcomeOf))]).toEqual(['success', 'failure'])
++  })
++})
+diff --git a/src/libs/strings/hunt.data.test.ts b/src/libs/strings/hunt.data.test.ts
+new file mode 100644
+index 00000000..1d59b1ba
+--- /dev/null
++++ b/src/libs/strings/hunt.data.test.ts
+@@ -0,0 +1,12 @@
++import { describe, expect, test } from 'bun:test'
++import * as Opt from 'effect/Option'
++import * as NormalizedString from './normalized-string.ts'
++
++describe('NormalizedString.fromString', () => {
++  // Each is drawn as nothing when alone.
++  for (const [name, text] of [['ZWNJ', '\u200c'], ['ZWJ', '\u200d'], ['LRM', '\u200e'], ['RLM', '\u200f']] as const) {
++    test(`data-4: a text of ${name} alone is blank`, () => {
++      expect(NormalizedString.fromString(text)).toEqual(Opt.none())
++    })
++  }
++})

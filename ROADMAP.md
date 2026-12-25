@@ -8,7 +8,36 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Nothing yet.
+### Fix what the hunt of 25 December 2026 found
+
+Waits for the owner, who says which bugs to fix. The proposal is all of them but forms-3.
+
+**Model and effort.** Opus 5.6, `high`: code that must keep invariants.
+
+**Depends on** no other step.
+
+**Why.** Eleven bugs, one High and two Medium, are in [the report](docs/reports/2026-12-25-hunt.md), each with its cause
+and, save platform-3, its tests.
+
+**How.** By cause, the ones a user meets first:
+
+1. the storage full (data-1): a `ROLLBACK` that finds no transaction is done, a workaround of Effect that a comment
+   tells;
+2. the keyboard (platform-1 and platform-2): the adapter hears the "Did" events beside the "Will" ones;
+3. the direction (platform-3): `supportsRtl="false"`, and the direction named in "What the app is checked on"
+   (`android-release` skill);
+4. a message that says what it was for: the deletion (home-2), the day shown and not the product (forms-1). Home told
+   that a page covers it (home-1);
+5. what comes from outside, checked as it comes in (data-2, data-3, data-4), and `scripts/cli.ts`, which handles the
+   files of a WAL and not the rollback journal, with its comments.
+
+forms-3 is left, unless the owner wants it: it takes two quick changes of the order and a write that fails.
+
+**Done when** the report's tests of the bugs chosen pass, moved beside the tests of their modules under names of their
+own. Those of data-1 and of the keyboard load an adapter of the platform, which the documents leave to the emulator
+(`AGENTS.md`, "Tests"; `docs/testing.md`; the `add-service` skill): keep them and change the documents, or drop them;
+data-1, platform-1 and platform-3 are seen right on the emulator; the bugs left and the suspicions still open are
+under "Known gaps" (`AGENTS.md`); the report and its patch are deleted.
 
 ## Any time
 
@@ -95,7 +124,9 @@ are. The crash screen's detail is the cause's text, and is not translated.
 - `Day.format`, which writes in English whatever the device's language (the owner chose it on 5 December 2026,
   and it keeps one formatter for each set of options, which a language read at run time could not);
 - the domain's `'Undefined name'`;
-- how a test tells that a language lacks a text.
+- how a test tells that a language lacks a text;
+- the direction of the layout, for a right-to-left language: the step that fixes the hunt of 25 December 2026 proposes
+  to turn it off (`supportsRtl`), since it mirrored the date's keypad to 3 2 1.
 
 **Done when** `docs/localization.md` holds the decisions and the facts they rely on, checked; the steps that
 implement it are written here; the owner has read it.
