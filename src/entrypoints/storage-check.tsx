@@ -13,7 +13,7 @@ Effect.runFork(
   StorageCheck.check('10 seconds').pipe(
     Effect.andThen(Effect.logInfo(StorageCheck.PASSED)),
     Effect.catchCause((cause) => Effect.logError(StorageCheck.FAILED, cause)),
-    Effect.provide(AppLayer.layer.pipe(Layer.provide(SqliteOpSqlite.layer))),
+    Effect.provide(AppLayer.layer.pipe(Layer.provideMerge(SqliteOpSqlite.layer))),
     Effect.provideService(References.MinimumLogLevel, 'Info'),
   ),
 )

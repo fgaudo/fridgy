@@ -7,13 +7,6 @@
         "name": "@babel/runtime",
         "description": "babel's modular runtime helpers"
     },
-    "@effect/sql-sqlite-react-native@4.1.6": {
-        "licenses": "MIT",
-        "repository": "https://github.com/Effect-TS/effect",
-        "copyright": "Copyright (c) 2023-present The Contributors",
-        "name": "@effect/sql-sqlite-react-native",
-        "description": "A SQLite toolkit for Effect"
-    },
     "@fgaudo/effect-tea@0.13.0": {
         "licenses": "MIT",
         "repository": "https://github.com/fgaudo/effect-tea",
@@ -79,7 +72,7 @@
         "name": "base64-js",
         "description": "Base64 encoding/decoding in pure JS"
     },
-    "effect@4.1.6": {
+    "effect@4.2.2": {
         "licenses": "MIT",
         "repository": "https://github.com/Effect-TS/effect",
         "copyright": "Copyright (c) 2023 Effectful Technologies Inc",

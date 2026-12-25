@@ -8,46 +8,11 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-The six steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
+The five steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
 tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to all of them. The order is what a user
 meets first. No step needs another, but most of them edit the same files: one at a time, never in parallel. Each moves
 the report's tests of its bugs beside the tests of their modules, under names of their own, or drops them where it says
 so, and takes its bugs out of the report. The step that leaves the report with no bug deletes it, with its patch.
-
-### Let a write that the storage refuses fail, and never crash
-
-It fixes data-1.
-
-**Model and effort.** Opus 5.6, `high`: the transaction's invariant.
-
-**Depends on** no other step.
-
-**Why.** On a full storage SQLite may end the transaction by itself. Effect then sends a `ROLLBACK` that finds none,
-and makes its failure a defect. SQLite's documentation says that this `ROLLBACK` fails and does no harm ("Transaction",
-3).
-
-**How.**
-
-- Effect goes to 4.2.2 (`effect`, `@effect/sql-sqlite-wasm`, `@effect/platform-bun`), where `SqlClient.make` takes
-  `rollback` as a function. `sqlite.op-sqlite.ts` gives it the `onCommitFailure` that `makeSqliteAcquirers` returns: a
-  `ROLLBACK` that finds no transaction is done, and any other failure still stops the connection. Tried in a copy, on
-  the report's stand-in for op-sqlite: a typed failure with it, a defect without; the 534 tests pass on 4.2.2. Should
-  4.2.2 not be taken, `executeUnprepared` does the same for the text `ROLLBACK`, seen to work on op-sqlite.
-- `@effect/sql-sqlite-react-native` goes: of it the app uses the migrator alone, one line on `effect/sql/Migrator`.
-  The client's header comment names it, and `bun run update-licenses` writes the list that CI compares.
-- The check is a step of `check.ts`, which `bun test` runs on wa-sqlite and `bun run storage-check` on op-sqlite. With
-  `PRAGMA max_page_count` at the pages there are, 400 products are given a date one by one until one is refused: after
-  206 on wa-sqlite, and none refused fails the check. The refusal is a `ProductsWriteError`, the list still reads, and
-  with the limit lifted a write goes through. Only such an edit shows the bug: a refused insert undoes its statement
-  alone. Both runners hide the `SqlClient` that the pragma needs (`Layer.provide`), and give it with `provideMerge`.
-  The report's test on the stand-in is dropped.
-- Beside it, `scripts/cli.ts` copies and removes `fridgy.sqlite-journal`, not the files of a WAL, which the app does
-  not use, and its comments say so. The comment of `ProductsReadError` says what Home does, and a test asks for: the
-  list gives way to "Could not load the products".
-
-**Done when** `bun run storage-check` passes on the emulator, and fails with the `rollback` taken out; with `/data`
-full (a file of the free space in `/data/local/tmp`, removed after), a deletion on Home says "Couldn't delete the
-products", and the app, closed, opens again.
 
 ### Keep a page clear of the keyboard in a widget, from the window's own inset
 

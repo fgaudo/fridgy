@@ -16,13 +16,13 @@ const failedStep = (engine: typeof SqliteMemory.layer, within: Duration.Input) =
       Effect.flip,
       Effect.map((failure) => failure.step),
       Effect.option,
-      Effect.provide(Layer.mergeAll(ProductStore.layer, DateOrderStore.layer).pipe(Layer.provide(engine))),
+      Effect.provide(Layer.mergeAll(ProductStore.layer, DateOrderStore.layer).pipe(Layer.provideMerge(engine))),
       Effect.provideService(References.MinimumLogLevel, 'Warn'),
     ),
   )
 
 describe('check', () => {
-  test('passes on an engine that tells the lists of every write', async () => {
+  test('passes on an engine that tells the lists of every write, and refuses one it has no room for', async () => {
     expect(await failedStep(SqliteMemory.layer, '5 seconds')).toEqual(Opt.none())
   })
 

@@ -274,8 +274,9 @@ const assetsCommand = Cli.Command.make(
 
 const appId = 'net.gaudo.fridgy'
 
-// What op-sqlite opens: `fridgy.sqlite` in the app's `databases/`, with the journal of its WAL mode beside it.
-const databaseFiles = ['fridgy.sqlite', 'fridgy.sqlite-wal', 'fridgy.sqlite-shm']
+// What op-sqlite opens: `fridgy.sqlite` in the app's `databases/`, and beside it, while a transaction is written, the
+// journal that rolls it back. The app does not use SQLite's WAL mode.
+const databaseFiles = ['fridgy.sqlite', 'fridgy.sqlite-journal']
 
 /** Runs a command in the device's shell, as its `shell` user: its redirections may write `/data/local/tmp`. */
 const adbShell = (command: string) => run('adb', ['shell', command], '.')
@@ -322,7 +323,7 @@ const editDeviceDatabase = Effect.fn('editDeviceDatabase')(function*(name: strin
   // Fails here, with its exit code, when the app is missing or is a release.
   yield* adbShell(`run-as ${appId} true`)
   yield* adbShell(`am force-stop ${appId}`)
-  // A journal is missing when the app closed the database cleanly: only the files there are copied.
+  // The journal is there only when the app was stopped in the middle of a write: only the files there are copied.
   yield* adbShell(
     [
       `rm -rf ${remote}`,
@@ -333,7 +334,8 @@ const editDeviceDatabase = Effect.fn('editDeviceDatabase')(function*(name: strin
     ].join('; '),
   )
   yield* run('adb', ['pull', remote, resolve('out')], '.')
-  // Closing the database checkpoints the journal into the file and removes it: the file alone goes back.
+  // SQLite rolls back what a journal holds as it first reads the file, and removes it: the file alone goes back, and
+  // the device's journal goes, or SQLite would roll it back into the file edited.
   yield* Effect.try({
     try: () => {
       // Never created: an app that has not opened its database yet would get an empty one.
@@ -347,7 +349,7 @@ const editDeviceDatabase = Effect.fn('editDeviceDatabase')(function*(name: strin
   yield* adbShell(
     [
       `chmod 644 ${remote}/fridgy.sqlite`,
-      `run-as ${appId} rm -f databases/fridgy.sqlite-wal databases/fridgy.sqlite-shm`,
+      `run-as ${appId} rm -f databases/fridgy.sqlite-journal`,
       `run-as ${appId} sh -c 'cat > databases/fridgy.sqlite' < ${remote}/fridgy.sqlite`,
       `rm -rf ${remote}`,
     ].join(' && '),

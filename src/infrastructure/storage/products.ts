@@ -22,7 +22,7 @@ import { ProductExpirationSchema, ProductSchema } from './schema.ts'
 /** A stored product under its id, still unvalidated: storage may contain anything, and every row has an id. */
 export type StoredProduct = Domain.UnvalidatedSnapshot & Readonly<{ id: Domain.ProductId }>
 
-/** The storage could not be read: the list stays as it was until the next change. */
+/** The storage could not be read: Home shows so in place of the list, until the next change. */
 export class ProductsReadError extends Data.TaggedError('ProductsReadError')<{ readonly cause: unknown }> {}
 
 /** The storage could not be written: nothing of the write is stored. */
@@ -224,6 +224,8 @@ export class ProductStore extends Context.Service<ProductStore>()(
           `,
       })
       // `product_id` is unique (`migrations.ts`): a product has one expiration at most.
+      // No `RETURNING`: refused on a full storage, this statement then ends the whole transaction, the case that the
+      // storage's check needs (`check.ts`).
       const upsertExpiration = SqlSchema.void({
         Request: Schema.Struct({ productId: ProductExpirationColumns.productId, date: ProductExpirationColumns.date }),
         execute: (request) => {

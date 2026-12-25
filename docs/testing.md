@@ -38,14 +38,14 @@ not here.
 
 ## The layers
 
-| Layer                                                                | When                                                                                          | Covers                                                                                                                                                                                                                                                          | Does not cover                                                                            |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The tests (`bun test`, typecheck, lint)                              | every change                                                                                  | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
-| The bundle check (`bun run bundle`)                                  | every push (CI)                                                                               | that Metro resolves every module from both entrypoints, that Hermes compiles the result, that the About page lists the bundle's packages, each under a license the app may ship with, and that the palette's files are what `scripts/palette.ts` makes          | running it                                                                                |
-| The Android build (`./gradlew assembleDebug`)                        | a change of `android/`, a dependency or a spec (CI), for x86_64                               | that the app's native modules, the codegen, the autolinking and the Gradle scripts compile, and that Gradle bundles the JavaScript                                                                                                                              | the other architectures, R8 and a release's build types; running it                       |
-| The storage's check (`bun run storage-check`)                        | before a release, and after a change of op-sqlite's client, of op-sqlite or of the migrations | on the device that `adb` reaches, that op-sqlite reads back a write and that its update hook tells every list of an insert, an update and a delete                                                                                                              | what the stores' own tests check, on wa-sqlite                                            |
-| The daily check of Open Food Facts (`bun run open-food-facts-check`) | every day (`.github/workflows/open-food-facts.yml`), and from the Actions tab                 | that the live server answers six products as the app's client reads them, each with its category, and that the taxonomy of the food groups is the one the mapping reads                                                                                         | the app, the cache, a product other than the six, the search endpoint                     |
-| The emulator, on the target image                                    | before a release, by hand                                                                     | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
+| Layer                                                                | When                                                                                                     | Covers                                                                                                                                                                                                                                                          | Does not cover                                                                            |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The tests (`bun test`, typecheck, lint)                              | every change                                                                                             | every program's transitions, commands and subscriptions; what every view sends; every store and the lookup on Open Food Facts through its own test; the domain; the root as a user, its commands over a database in memory and the whole app in a few scenarios | the entrypoint, the native modules, op-sqlite, the bundle, a screen                       |
+| The bundle check (`bun run bundle`)                                  | every push (CI)                                                                                          | that Metro resolves every module from both entrypoints, that Hermes compiles the result, that the About page lists the bundle's packages, each under a license the app may ship with, and that the palette's files are what `scripts/palette.ts` makes          | running it                                                                                |
+| The Android build (`./gradlew assembleDebug`)                        | a change of `android/`, a dependency or a spec (CI), for x86_64                                          | that the app's native modules, the codegen, the autolinking and the Gradle scripts compile, and that Gradle bundles the JavaScript                                                                                                                              | the other architectures, R8 and a release's build types; running it                       |
+| The storage's check (`bun run storage-check`)                        | before a release, and after a change of op-sqlite's client, of op-sqlite, of Effect or of the migrations | on the device that `adb` reaches, that op-sqlite reads back a write, that its update hook tells every list of an insert, an update and a delete, and that a write with no room left fails as an error                                                           | what the stores' own tests check, on wa-sqlite                                            |
+| The daily check of Open Food Facts (`bun run open-food-facts-check`) | every day (`.github/workflows/open-food-facts.yml`), and from the Actions tab                            | that the live server answers six products as the app's client reads them, each with its category, and that the taxonomy of the food groups is the one the mapping reads                                                                                         | the app, the cache, a product other than the six, the search endpoint                     |
+| The emulator, on the target image                                    | before a release, by hand                                                                                | the release build as a user runs it: what is drawn, on the reference screens and at 200%, and what only Android has (the skill's list)                                                                                                                          | the lowest Android, unless `minSdkVersion`, React Native or a native module changed since |
 
 ### The tests on every change
 
@@ -71,15 +71,18 @@ neither the release nor `storageCheck`, which the emulator pass and the storage'
 ### The storage's check
 
 Every test runs on wa-sqlite, and the phone on op-sqlite, through a client written here
-(`src/infrastructure/storage/sqlite.op-sqlite.ts`). Its update hook is what tells every list of a write: without it,
-nothing on screen would change after a write, and every test would still pass. `bun run storage-check` builds the
+(`src/infrastructure/storage/sqlite.op-sqlite.ts`). Two things of that client no test sees. Its update hook is what
+tells every list of a write: without it, nothing on screen would change after one. Its `rollback` is what makes a
+write refused by a full storage an error: without it, the app would crash. `bun run storage-check` builds the
 check (`src/infrastructure/storage/check.ts`) as an app of its own, the `storageCheck` build type, built as the
 release is and beside the app and its data. It installs the app on the device or emulator that `adb` reaches
 (`ANDROID_SERIAL` picks one when there are several) and starts it on an empty database. It fails unless every step
-happens in time: a product added with a category, edited and deleted, and a setting changed, each seen by the list open since the
-start. The same check runs in `bun test` on wa-sqlite, where it also fails on an engine whose hook is off. The
-stores' whole tests do not run on the device: they need `bun:test`, and what they check beyond the hook is SQLite's,
-the same on both engines.
+happens in time: a product added with a category, edited and deleted, and a setting changed, each seen by the list
+open since the start. Then the database is held at the pages it has (`PRAGMA max_page_count`), and two writes are
+refused: one that ends the transaction by itself and one that leaves it open. Nothing of either may stay, and with
+room again a write goes through. The same check runs in `bun test` on wa-sqlite, where it also fails on an engine
+whose hook is off. The stores' whole tests do not run on the device: they need `bun:test`, and what they check beyond
+the hook and the rollback is SQLite's, the same on both engines.
 
 ### The daily check of Open Food Facts
 
@@ -212,6 +215,12 @@ module, and after the first release of each of those. Its result is written in t
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
 - Verified on 2026-12-05, in the emulator on API 37, with `bun run storage-check`: the check passes with the
   column `category` in the first migration, its product written and read back with a category.
+- Verified on 2026-12-25, in the emulator on API 37: the storage's check passes. With `rollback` removed from
+  `sqlite.op-sqlite.ts` it fails at the edit with no room left, and with one that does nothing at the list read after
+  the refusals. The same day, with the debug build and `/data` full
+  (files made by `fallocate` in `/data/local/tmp`, in a loop, since Android frees some space by itself), a product
+  deleted on Home says `Couldn't delete the products`, where without `rollback` the app crashes; closed and opened
+  again on the full storage, the app lists every product, and with space again the deletion goes through.
 - Verified on 2026-12-05, with `bun run open-food-facts-check` from a development machine: it passes against the
   live server; with Nutella expected as `drinks` it fails as changed and names it; with
   `--base-url http://127.0.0.1:9` it fails as unreachable after two minutes. The same day, the workflow run from

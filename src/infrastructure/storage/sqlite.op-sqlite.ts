@@ -1,14 +1,13 @@
-// The database engine on React Native: op-sqlite, with the migrations run. Effect's own driver
-// (`@effect/sql-sqlite-react-native`) installs no update hook, so `sql.reactive` would never hear a write: this
-// client is that driver's, with the hook, and with every statement asynchronous (op-sqlite runs them off the JS
-// thread).
-import * as SqliteRN from '@effect/sql-sqlite-react-native'
+// The database engine on React Native: op-sqlite, with the migrations run. It is written here because Effect's own
+// driver (`@effect/sql-sqlite-react-native`) installs no update hook, so `sql.reactive` would never hear a write.
+// Every statement is asynchronous: op-sqlite runs it off the JS thread.
 import * as Sqlite from '@op-engineering/op-sqlite'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Reactivity from 'effect/reactivity/Reactivity'
 import * as Semaphore from 'effect/Semaphore'
 import * as Stream from 'effect/Stream'
+import * as Migrator from 'effect/sql/Migrator'
 import * as Client from 'effect/sql/SqlClient'
 import type * as Connection from 'effect/sql/SqlConnection'
 import { classifySqliteError, SqlError } from 'effect/sql/SqlError'
@@ -61,6 +60,9 @@ const make = Effect.gen(function*() {
     compiler: Statement.makeCompilerSqlite(),
     transactionAcquirer,
     onCommitFailure,
+    // On a full storage SQLite may end the transaction by itself, and a `ROLLBACK` then fails, harmlessly. As a text it
+    // would be a defect; this one takes a transaction that is gone as rolled back.
+    rollback: onCommitFailure,
     releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
     spanAttributes: [['db.system.name', 'sqlite']],
   })
@@ -68,9 +70,7 @@ const make = Effect.gen(function*() {
 
 const client = Layer.effect(Client.SqlClient, make).pipe(Layer.provide(Reactivity.layer))
 
-export const layer = SqliteRN.SqliteMigrator.layer({
-  loader: SqliteRN.SqliteMigrator.fromRecord(migrations),
-}).pipe(
+export const layer = Layer.effectDiscard(Migrator.make({})({ loader: Migrator.fromRecord(migrations) })).pipe(
   Layer.provideMerge(client),
   Layer.tap(() => Effect.logInfo('Storage ready: op-sqlite, migrated', Object.keys(migrations))),
   Layer.orDie,
