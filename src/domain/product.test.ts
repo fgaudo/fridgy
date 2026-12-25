@@ -230,20 +230,20 @@ describe('Product expiration', () => {
       })))
   })
 
-  /** A product's expiration, and a time from 400 days before its expiration day to 400 days after. */
-  const nearItsDay = fc.tuple(product, fc.integer({ min: -400, max: 400 }), fc.nat({ max: DAY - 1 }), zone).chain((
-    [p, days, millis, timeZone],
-  ) =>
+  /**
+   * A product's expiration, and a time from 400 days before its expiration day to 400 days after: any instant of the
+   * day, which lasts 23 or 25 hours where the clock changes.
+   */
+  const nearItsDay = fc.tuple(product, fc.integer({ min: -400, max: 400 }), zone).chain(([p, days, timeZone]) =>
     Opt.match(Product.maybeExpiration(p), {
       onNone: () => fc.constant(Opt.none()),
-      onSome: (expiration) =>
-        fc.constant(Opt.some({
-          expiration,
-          days,
-          now: Day.startIn(Day.addDays(expiration.expirationDate, -days), timeZone).pipe(
-            DateTime.add({ milliseconds: millis }),
-          ),
-        })),
+      onSome: (expiration) => {
+        const today = Day.addDays(expiration.expirationDate, -days)
+        return fc.integer({
+          min: DateTime.toEpochMillis(Day.startIn(today, timeZone)),
+          max: DateTime.toEpochMillis(Day.startOfNextIn(today, timeZone)) - 1,
+        }).map((millis) => Opt.some({ expiration, days, now: DateTime.setZone(DateTime.makeUnsafe(millis), timeZone) }))
+      },
     })
   )
 

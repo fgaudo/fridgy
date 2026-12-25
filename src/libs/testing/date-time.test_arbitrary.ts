@@ -6,7 +6,8 @@ export const utc = fc.integer({ min: 0, max: 4_102_444_800_000 }).map((millis) =
 
 /**
  * A zone of the device: UTC, the farthest from it either way, offsets of half and three quarters of an hour, and
- * zones whose clocks change, one of them at midnight.
+ * zones whose clocks change, one of them at midnight. The farthest east is not `Pacific/Kiritimati`, which had no
+ * 31 December 1994: a day that a zone skips has no instant to test at.
  */
 export const zone = fc.constantFrom(
   'UTC',
@@ -17,7 +18,7 @@ export const zone = fc.constantFrom(
   'Asia/Kolkata',
   'Asia/Tokyo',
   'Pacific/Chatham',
-  'Pacific/Kiritimati',
+  'Etc/GMT-14',
 ).map((name) => DateTime.zoneMakeNamedUnsafe(name))
 
 /** Any instant from 1970 to 2100, in a zone of the device. */
