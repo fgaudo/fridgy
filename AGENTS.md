@@ -126,9 +126,9 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   in the `android-release` skill ("What the app is checked on"): the Android version (`minSdkVersion`, the target
   SDK), the screen (the reference, 320dp wide, 640dp between the system bars, which every page fits without
   scrolling), the font, how many products, an activity recreated while a native resource is open, a screen
-  reader, a screen wider than a phone. A value moves only as the skill says, checked in the emulator first, with
-  the docs. What a user can reach and no check covers is not supported: it is a known gap until it is checked, or
-  the app is kept from it.
+  reader, a screen wider than a phone, the direction of the layout. A value moves only as the skill
+  says, checked in the emulator first, with the docs. What a user can reach and no check covers is not supported: it
+  is a known gap until it is checked, or the app is kept from it.
 
 ## Tests
 

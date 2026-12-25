@@ -71,6 +71,7 @@ checked at. One that a user can reach and nothing checks is under "Known gaps" i
 | How many products           | 200, by `bun run fill-storage`, on a phone: a page leaving, the opening and a draw of Home hold; a fast fling, recorded, never leaves the list without its rows (`docs/motion.md`, "A fast fling, recycled")                                                                                | `docs/testing.md`, "Many products" |
 | An activity recreated       | a change of the theme with a page open; a change of the theme with Home or About scrolled, which comes back at its top, its bar on the surface; the keyboard and the scanner, after a change of the theme or of the font size; the scanner's permission, asked across a change of the theme | "The emulator"                     |
 | A screen reader             | TalkBack, on the target's image, on the reference                                                                                                                                                                                                                                           | "The emulator"                     |
+| The direction of the layout | from left to right in every language, with the app in Arabic                                                                                                                                                                                                                                | "The emulator"                     |
 | A screen wider than a phone | the target's tablet and foldable, upright and turned, folded and unfolded; a window at least 320dp wide                                                                                                                                                                                     | "Supported screen sizes"           |
 
 ## Supported Android versions
@@ -285,6 +286,9 @@ The pass, on both screens of "Supported screen sizes":
   the digits as they are typed, the product added, the snackbar's text and "Undo" as it appears, nothing under
   Home's open menu and its item reached, each link of About and the 48dp of a card's repository (the `views` skill,
   "Screen readers");
+- with the app in Arabic (`adb shell cmd locale set-app-locales net.gaudo.fridgy --locales ar`; `--locales ""` gives
+  the phone's language back), nothing is mirrored: the date's keypad reads 1 2 3, and the help under the name reads in
+  its order. A product named in Arabic or Hebrew is drawn whole, its letters from right to left, at the left of its row;
 - on the tablet and the foldable, the turns, the fold and the narrow window of "Supported screen sizes".
 
 TalkBack is driven from `adb` as a finger, through the emulator's console. Seen on API 37's image, TalkBack 17, on

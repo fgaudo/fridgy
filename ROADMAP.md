@@ -8,28 +8,11 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-The four steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
+The three steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
 tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to all of them. The order is what a user
 meets first. No step needs another, but most of them edit the same files: one at a time, never in parallel. Each moves
 the report's tests of its bugs beside the tests of their modules, under names of their own, or drops them where it says
 so, and takes its bugs out of the report. The step that leaves the report with no bug deletes it, with its patch.
-
-### Read from left to right in every language
-
-It fixes platform-3.
-
-**Model and effort.** Opus 5.6, `medium`: one attribute, and what the documents say of it.
-
-**Depends on** no other step.
-
-**Why.** `supportsRtl="true"` mirrors every row in a right-to-left language, while the texts are English.
-
-**How.** `supportsRtl="false"` in the manifest: without it React Native mirrors nothing (`I18nUtil.kt`). Seen on Home
-alone, in Arabic, in a scratch build. The direction gets its row in "What the app is checked on" (`android-release`
-skill). The parked design of the languages already says that it takes it back.
-
-**Done when**, with the app in Arabic (`adb shell cmd locale set-app-locales net.gaudo.fridgy --locales ar`), the
-keypad reads 1 2 3, the help under the name reads in its order, and a product named in Arabic or Hebrew is drawn whole.
 
 ### Let "Add", "Save" and "Undo" do what their screen said, or nothing
 
@@ -203,8 +186,9 @@ are. The crash screen's detail is the cause's text, and is not translated.
   and it keeps one formatter for each set of options, which a language read at run time could not);
 - the domain's `'Undefined name'`;
 - how a test tells that a language lacks a text;
-- the direction of the layout, for a right-to-left language: the step that fixes the hunt of 25 December 2026 proposes
-  to turn it off (`supportsRtl`), since it mirrored the date's keypad to 3 2 1.
+- the direction of the layout, for a right-to-left language: the manifest turns the mirroring off (`supportsRtl`),
+  since the texts are English and it mirrored the date's keypad to 3 2 1. A language read from the right takes it back,
+  with the keypad kept in its order.
 
 **Done when** `docs/localization.md` holds the decisions and the facts they rely on, checked; the steps that
 implement it are written here; the owner has read it.

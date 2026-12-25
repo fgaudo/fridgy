@@ -235,3 +235,7 @@ module, and after the first release of each of those. Its result is written in t
   the keyboard. All of it on the debug build, and a change of the theme on the release too. On the tablet, API 37, the
   dock follows it through a turn with the keyboard up. The build before, whose inset came from a library's events,
   left the dock in mid-screen after a change of the theme.
+- Verified on 2026-12-26, in the emulator on API 37, on the reference, with the release build and the app in Arabic:
+  Home, its menu and its selection, the page that adds products, the page that edits a product and About read from left
+  to right, the keypad 1 2 3, and products named in Arabic and Hebrew are drawn whole, or end in an ellipsis on a row too
+  narrow. The build before, with `supportsRtl="true"`, mirrored them.
