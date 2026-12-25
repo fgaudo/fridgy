@@ -55,8 +55,8 @@ when chosen). The model holds exactly what the view draws: a field no view reads
 - What a callback carries (a field's text, a layout's height) fills a message the model holds without its value:
   `onChangeText={(value) => dispatch({ ...model.nameTyped, value })}`. The view
   copies the value as the element gives it: it combines none, compares none and converts none.
-- A text field the user types into is controlled, as the guide draws one ("A controlled element", in "Writing a
-  bridge"): its `value` is the model's text, and `onChangeText` fills the model's `nameTyped`. The program clears
+- A text field the user types into is controlled, as the guide draws one ("A controlled element", in "Bridges"):
+  its `value` is the model's text, and `onChangeText` fills the model's `nameTyped`. The program clears
   or replaces the text (a clearing, a scan) in its state alone: the field keeps its focus, and the keyboard stays
   up. React Native's field tells the program of a key after it has shown it, and effect-tea's bridge promises
   nothing of what a controlled `TextInput` shows until its native view takes the model's value: a key the state

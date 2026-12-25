@@ -942,14 +942,12 @@ describe('Products model', () => {
       ))
   })
 
-  // Two equal states built apart, by the same seed drawn twice: a function in a model would break it.
+  // Two equal states built apart: a function in a model would break it.
   test('is data: equal states, built apart, have equal models', () => {
-    assertProperty([fc.integer()], (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      return one !== undefined && other !== undefined && one !== other
-        && Equal.equals(program.makeModel(one), program.makeModel(other))
-    })
+    assertProperty(
+      [fc.clone(state, 2)],
+      ([one, other]) => one !== other && Equal.equals(program.makeModel(one), program.makeModel(other)),
+    )
   })
 })
 

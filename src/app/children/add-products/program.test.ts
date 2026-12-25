@@ -847,10 +847,7 @@ describe('AddProducts update', () => {
     })
 
     test('is data: equal states, built apart, have equal models', () => {
-      fc.assert(fc.property(fc.integer(), (seed) => {
-        const [one] = fc.sample(state, { seed, numRuns: 1 })
-        const [other] = fc.sample(state, { seed, numRuns: 1 })
-        if (one === undefined || other === undefined) throw new Error('nothing sampled')
+      fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
         expect(one).not.toBe(other)
         expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
       }))

@@ -61,7 +61,7 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   (`Effect.tryPromise`, `Effect.try`; no `try/catch`, no bare Promises), and a subscription's failure is a
   message of its own. A violated invariant is a defect (`Effect.die`, or `Tea.defect(reason)` where the guide
   throws), never silenced, retried or turned into a message; crash reporting goes around `run`
-  (`Effect.tapCause`) and never recovers from it. An invariant is the state's, kept by the run, never the
+  (`Effect.onErrorIf`) and never recovers from it. An invariant is the state's, kept by the run, never the
   view's: what a view draws, the motion and the hit-testing included, rules no message out, so a tap and an
   event raised for one are rejected, never a defect.
 - **One global state, no local view state, no mutable singletons.** Effects only in commands and subscriptions:

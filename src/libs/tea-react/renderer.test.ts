@@ -1,17 +1,19 @@
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as React from 'react'
+import * as Renderer from './renderer.ts'
+import { callComponent } from './view.test_support.ts'
 
-// Bun renders nothing: a hook reads its store at once, so that `Root` and effect-tea's `Draw` can be called as
-// functions.
-mock.module('react', () => ({
-  ...React,
+// Bun renders nothing: `Root` and effect-tea's `Draw` are called as functions. A store is read at once, and what
+// `Draw` does once mounted, to be told of a message before the first paint, is left out.
+const hooks = {
   useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
-}))
-const Renderer = await import('./renderer.ts')
+  useState: (initial: unknown) => [initial, () => {}],
+  useLayoutEffect: () => {},
+}
 
 type Element = React.ReactElement<{ children?: React.ReactNode }>
 
@@ -38,7 +40,9 @@ const textsOf = (node: React.ReactNode): ReadonlyArray<string> => {
       return textsOf(instance.render())
     }
   }
-  if (typeof type === 'function') return textsOf((type as (props: unknown) => React.ReactNode)(props))
+  if (typeof type === 'function') {
+    return textsOf(callComponent(type as (props: unknown) => React.ReactNode, props, hooks))
+  }
   return textsOf(props.children)
 }
 

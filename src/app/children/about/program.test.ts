@@ -141,10 +141,8 @@ describe('About update', () => {
 
     test('is data: two equal states built apart make equal models', () => {
       fc.assert(
-        fc.property(fc.integer(), (seed) => {
-          const [one] = fc.sample(state, { seed, numRuns: 1 })
-          const [other] = fc.sample(state, { seed, numRuns: 1 })
-          if (one === undefined || other === undefined) throw new Error('nothing sampled')
+        fc.property(fc.clone(state, 2), ([one, other]) => {
+          expect(one).not.toBe(other)
           expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
         }),
         { numRuns: 20 },

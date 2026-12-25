@@ -22,9 +22,14 @@ type Memo = Readonly<{ $$typeof: symbol; type: Component }>
 const isMemo = (type: unknown): type is Memo =>
   typeof type === 'object' && type !== null && '$$typeof' in type && type.$$typeof === Symbol.for('react.memo')
 
-const callComponent = (component: Component, props: unknown): ReactNode => {
+/** What `component` draws for `props`, its hooks being `hooks`: those of a widget's first draw unless given. */
+export const callComponent = (
+  component: Component,
+  props: unknown,
+  hooks: Readonly<Record<string, unknown>> = firstDraw,
+): ReactNode => {
   const previous = internals.H
-  internals.H = firstDraw
+  internals.H = hooks
   try {
     return component(props)
   } finally {

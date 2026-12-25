@@ -65,12 +65,12 @@ const start = (): void => {
       Effect.andThen(run),
       Effect.scoped,
       Effect.provide(layer),
-      Effect.tapCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? Effect.void
-          : Effect.logError('The app crashed', cause).pipe(
+      Effect.onErrorIf(
+        (cause) => !Cause.hasInterruptsOnly(cause),
+        (cause) =>
+          Effect.logError('The app crashed', cause).pipe(
             Effect.andThen(Effect.sync(() => show(Crash.view(detail(cause), restart)))),
-          )
+          ),
       ),
     ),
   )
