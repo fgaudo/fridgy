@@ -232,7 +232,7 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   keyboard up, or the FAB. With the animations on, it stays partly transparent, or short of its
   place, if a draw comes just as its motion ends
   ([#12053](https://github.com/software-mansion/react-native-reanimated/issues/12053)). The scanner, opened so, was
-  whole 10 times out of 10 in the `dev` build; the FAB's case and #12053 were not tried.
+  whole 10 times out of 10 in the `dev` build; the FAB's case and #12053 were not tried ("Any time" in `ROADMAP.md`).
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

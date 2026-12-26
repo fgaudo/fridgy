@@ -137,6 +137,29 @@ of `src/app/` passed. The `add-program` skill says that other flags start a chil
 
 **Done when** the version is the one published, and the skill says what is so.
 
+### Reanimated, once two of its faults are fixed
+
+**Model and effort.** Opus 5.6, `medium`: an upgrade of a native module, checked on the emulator.
+
+**Depends on** a release of Reanimated that fixes both
+[#12021](https://github.com/software-mansion/react-native-reanimated/issues/12021) and
+[#12053](https://github.com/software-mansion/react-native-reanimated/issues/12053). On 26 December 2026 their fixes
+were proposed and not merged (its pull requests 12051 and 12055), and 4.9.0, the latest release, had neither.
+
+**Why.** A view that enters could stay unseen, or partly transparent (`AGENTS.md`, "Known gaps").
+
+**How.**
+
+- Its changelog is read first, and its peers: 4.8 asks for `react-native-worklets` 0.14, and 4.9 for 0.15.
+- With "Remove animations" on, in the `dev` build, whose slower JavaScript shows such a fault best: ten products whose
+  add fails, and the scanner opened ten times with the keyboard up. `bun run failing-storage` edits the debug build's
+  database alone: the triggers it makes are copied into the `dev` build's, through `run-as net.gaudo.fridgy.dev`.
+- With the animations on: every entrance, and a release started on both Android versions (the `android-release` skill,
+  "The emulator").
+
+**Done when** the version is one that holds both fixes, the checks above show every view whole, and the known gap in
+`AGENTS.md` is gone.
+
 ## Parked
 
 Set aside by the owner, for now, each on the day it says. A parked step waits for the owner to take it up, and
