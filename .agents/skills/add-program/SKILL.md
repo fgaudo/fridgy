@@ -6,8 +6,9 @@ description: How to add a program to Fridgy's tree of Elm-style programs in src/
 # Add a program
 
 Read the runtime's guide first, which the package holds: `node_modules/@fgaudo/effect-tea/skills/effect-tea/SKILL.md`
-says which of its pages to read for what, and its rules are this app's. The programs to copy are `src/app/children/about` (a page in one module) and `src/app/children/home` (a page with a
-child of its own, declared like the root declares its pages).
+says which of its pages to read for what, and its rules are this app's. The programs to copy are
+`src/app/children/about` (a page in one module) and `src/app/children/home` (a page split by concern, with a child of
+its own, declared like the root declares its pages).
 
 ## The folder
 
@@ -18,6 +19,7 @@ Every program is a folder of the same shape, at any depth:
 ├─ program.ts               State, Message, Event, Command, Model, program
 ├─ <concern>.ts             once the program is split: a concern's messages, update and model (see "Splitting")
 ├─ view.tsx                 the view (see the `views` skill); none where the parent draws the model (the snackbar)
+├─ <part>.tsx               once the view is split: a part of it (Home's `rows.tsx`), under the view's rules
 ├─ program.test.ts          property tests of update, the view and the subscriptions
 ├─ program.test_arbitrary.ts  generators of its states and messages, valid values only
 └─ children/<child>/        its own children, of this same shape
@@ -26,7 +28,7 @@ Every program is a folder of the same shape, at any depth:
 The root alone also has `programs/<program>/`, for a program two programs use (see "A program two programs use").
 
 A program splits only when it is too large (300–400 lines), by concern, never by kind: never into
-`messages`/`state`/`update` files, which spread each concern over three. What spans the children (the menu, the
+`messages`/`state`/`update` files, which spread each concern over three. What spans the children (the
 back button, the page's one snackbar) stays in the parent; what concerns one child stays in the child. Parts
 that read each other's state are one program, and the size yields to that: a candidate child whose
 controls the parent would have to enable from its state, or whose state the parent would have to copy down and
@@ -40,7 +42,7 @@ children.
 
 Such a program is split into modules of its own folder, one per concern, as the guide's "Splitting a program"
 says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanner.ts`; `submission.ts`) and
-`home/children/products` (`list.ts`, `selection.ts`, `clock.ts`, `status.ts`) are the examples.
+`home` (`list.ts`, `selection.ts`, `clock.ts`, `status.ts`) are the examples.
 
 - `program.ts` keeps the types the program is made from (`State`, `Command`, `Event`, `Model`, the type of a
   step), its declaration, and an `update` whose `switch` gives each message to the one concern that owns it. A
@@ -48,7 +50,8 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   the parent's state annotates it (`(state: State) => …`), and exports what a concern's
   functions take and tell, read from them: `type Outputs = Tea.OutputsOf<typeof children>` and
   `type Tell = Tea.TellOf<typeof children>`, never written by hand. A concern too small to pay for a module stays
-  in it: the page's own messages of `add-products` (closing, the clock).
+  in it: the page's own messages of `add-products` (closing, the clock) and of `home` (the menu, the ways to other
+  pages).
 - A concern's module holds its messages, its state's types, the effects of its commands, its subscriptions and
   the keys that list them, its `update`, typed with the program's `Command`, and the parts of the model it makes,
   all functions of the whole state. It makes the program's commands and events with
@@ -56,7 +59,7 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   (`Scanner.canScan`), and what it asks of another is that one's function returning a step, combined with
   `Tea.andThen` (`Name.lookingUp`, `Selection.listChanged`).
 - A concern imports `program.ts` with `import type` alone, and the concerns import each other's values one way
-  only (`products`: the list asks the selection and the clock; `add-products`: the scanner asks the name). A
+  only (`home`: the list asks the selection and the clock; `add-products`: the scanner asks the name). A
   cycle of values leaves a module's exports undefined while the other loads. Where two concerns would write each
   other, they are one (the name and the lookup); a concern that only reads another's field reads it from the
   state.
@@ -114,34 +117,34 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   closes what it has open, asks to be left, or holds the press during a write. It says in its `output` whether a
   press leaves it (`backLeaves`), by the predicate `external` answers by, and its test holds the two together; the
   root's model gives it with the page's case, for Android's back gesture to preview (`docs/motion.md`, decision 6).
-  Home, and a child that holds what a
-  press closes (`Products`, its selection), say so in their `output`, which the parent reads in its own `output`
-  and in `external`, where it passes the press on: what is on top closes first (Home's menu, then the selection).
+  Home says in its `output` that it has
+  something to close, its menu or its selection. A child that held what a press closes would say so in its own, which
+  the parent would read in its `output` and in `external`, to pass the press on.
   No program but the root subscribes to the button.
 - Effects only in commands and subscriptions: `update`, `makeModel` and the view are pure.
 
 ## Declaring a child
 
 A parent declares its children with `withChildren`, and the library keeps them: it starts and drops each, and
-routes its messages (`{ _tag: '<Child>', message }`), commands, subscriptions and models. `Home` declares one
-child; the root declares Home and the pages that come and go over it; `add-products` declares a child told from
+routes its messages (`{ _tag: '<Child>', message }`), commands, subscriptions and models. `Home` declares its
+snackbar; the root declares Home and the pages that come and go over it; `add-products` declares a child told from
 its state.
 
 ```ts
 const { withChildren } = Tea.program<{ state: State; model: Model; message: Own; event: Event }>()
 
 export const program = withChildren({
-  Products: Tea.child(Products.program), // always there
+  Fridge: Tea.child(Fridge.program), // always there
   Expiration: Tea.childWhen(Expiration.program, {
     there: (state) => showsDate(state) ? Opt.some(newDate) : Opt.none(), // there while `Some`, started from it
     tell: (state) => ({ _tag: 'PageChanged', … }), // what it was last told, from the parent's state
   }),
 }).make({
   init: { state: { … } }, // the parent's own state alone: the library starts the children
-  onEvent: { Products: (event) => (state) => ({ state, events: [event] }) }, // the child's events, handled here
+  onEvent: { Fridge: (event) => (state) => … }, // the child's events, handled here
   update: (message, children) => (state) => …, // `children.Expiration.output()`: what the child concludes
   subscriptions: (state, children) => …, // the parent's own keys, from its state and its children's outputs
-  makeModel: (state, children) => ({ …, products: children.Products() }),
+  makeModel: (state, children) => ({ …, fridge: children.Fridge() }),
 })
 ```
 
@@ -151,7 +154,7 @@ export const program = withChildren({
   root's pages, `add-products`' date) or `key` (another value starts it again) for a child alone, `ids` or `flags`
   by id for children by id (`Tea.childById`, with `ids` or `flags` written before a `listening` that takes the id); never
   by rejecting its messages. `listening` says when its subscriptions run (Home's, only while it is shown).
-- A child that is always there is read as it is (`children.Products()`), one that may not be as an `Option`. Where
+- A child that is always there is read as it is (`children.Fridge()`), one that may not be as an `Option`. Where
   the parent's state says that it is there, make the model from the `Option`, as the root does of its pages
   (`makeModel` gives the page that is there, and Home's tag otherwise), so that no state needs a defect; where the model
   is decided by the state first, the `None` no state reaches is a `Tea.defect`.
@@ -169,9 +172,8 @@ export const program = withChildren({
   through the parent: an event up, an external message or the child's flags down; a parent that grows logic
   there is a sign that the siblings are one child.
 - An event the parent only passes up, it raises as its own:
-  `onEvent: { Products: (event) => (state) => ({ state, events: [event] }) }`. Home does more on the way: it closes
-  its menu, as every request of a page does (`asking`). Steps are combined with `Tea.andThen`, which keeps the
-  commands, the events and what each tells.
+  `onEvent: { <Child>: (event) => (state) => ({ state, events: [event] }) }`. Steps are combined with `Tea.andThen`,
+  which keeps the commands, the events and what each tells.
 - The view gives each child's view `Tea.forwardTo(dispatch, '<Child>')` (with its id for a child by id), or,
   for a child that comes and goes, `Tea.forwardTo(dispatch, { _tag: '<Child>', instance })` under an element keyed
   by the instance; the same function in every draw, and hands it the child's model whole: it never reads a child model's fields,
@@ -215,8 +217,8 @@ state, so an arbitrary never keeps what a child was told in step by hand. `progr
   instance has;
 - the arbitraries cover every variant of the state.
 
-A child whose view only draws pieces the parent places (Products) has its `update` tested in its own
-`program.test.ts`, and its pieces checked by its parent's view test.
+A child whose view only draws pieces the parent places (the date) has them drawn together in its own
+`program.test.ts`, which checks them as a view.
 
 ## A program two programs use
 
@@ -230,9 +232,9 @@ it has one, it moves up as it is: into the root's `programs/<program>/`, whateve
 shape above, and each of them declares it as a child, through the modules at its root, as in "Declaring a
 child". It belongs to no parent: it knows nothing of who contains it, and a change made for one user that the
 other cannot take is a sign that they share less than a program. The root's are `snackbar` (generic in its
-notice, `make<Notice>()`, a child of `Products`, `AddProducts` and `EditProduct`) and `expiration` (the date typed on the keypad, with its
-view and the setting of its order, a child of `AddProducts` and `EditProduct`). Its place does not depend on
-who uses it, so a third user elsewhere moves nothing. `biome.json` lets a program import it by
+notice, `make<Notice>()`, a child of `Home`, `AddProducts` and `EditProduct`) and `expiration` (the date typed on the
+keypad, with its view and the setting of its order, a child of `AddProducts` and `EditProduct`). Its place does not
+depend on who uses it, so a third user elsewhere moves nothing. `biome.json` lets a program import it by
 `#app/programs/<program>/`, the modules at the program's root only, as for a child, its arbitraries from tests
 included.
 

@@ -1,4 +1,4 @@
-// The clock of `Products`: the current time, which the statuses of the products that expire derive from. It runs
+// Home's clock: the current time, which the statuses of the products that expire derive from. It runs
 // while a product listed expires, and the time is known exactly then: a list that comes to hold the first one brings
 // the time it was read at.
 import * as Tea from '@fgaudo/effect-tea'

@@ -74,7 +74,7 @@ const day = Schema.decodeSync(Day.Schema)
 
 const isAdd = (command: Command) => tagPath(command) === 'AddProducts › Add'
 
-const isDelete = (command: Command) => tagPath(command) === 'Home › Products › Delete'
+const isDelete = (command: Command) => tagPath(command) === 'Home › Delete'
 
 const isSave = (command: Command) => tagPath(command) === 'EditProduct › Save'
 
@@ -120,7 +120,7 @@ const backLeavesShown = ({ page }: Model): Opt.Option<boolean> =>
 
 /** Home's list, while Home is shown: each valid product's id, name and whether it expires, in order. */
 const rowsOf = (model: Model) =>
-  Opt.map(homeShown(model), ({ products: { list } }) =>
+  Opt.map(homeShown(model), ({ list }) =>
     list._tag === 'Available'
       ? list.rows.flatMap((
         row,
@@ -141,7 +141,7 @@ const listedNames = (user: User) => Effect.map(listed(user), Opt.map(Arr.map(({ 
 const deletionShown = (model: Model) =>
   Opt.flatMap(
     homeShown(model),
-    ({ products: { list } }) => list._tag === 'Available' ? Opt.some(list.deletion._tag) : Opt.none(),
+    ({ list }) => list._tag === 'Available' ? Opt.some(list.deletion._tag) : Opt.none(),
   )
 
 /** The days the date's digits name, as the toggles under them offer them. */
@@ -184,7 +184,7 @@ const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
   yield* back(user)
   yield* hearList(user, [stored(2, milk), stored(1, salt)])
   // The list is drawn once the time is known: Milk expires.
-  yield* hearTime(user, 'Home › Products › clock')
+  yield* hearTime(user, 'Home › clock')
 })
 
 describe('Navigation', () => {
@@ -655,7 +655,7 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addMilk(user)
       yield* perform(user, [selectFirstProduct, deleteSelected])
-      yield* user.run((command) => tagPath(command) === 'Home › Products › Delete')
+      yield* user.run((command) => tagPath(command) === 'Home › Delete')
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
       yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
@@ -678,7 +678,7 @@ describe('Navigation', () => {
       })
       expect(yield* shown(user)).toBe('Home')
       // The deletion's own notice, told while the page was opened.
-      yield* user.run((command) => tagPath(command) === 'Home › Products › Snackbar › Stamp')
+      yield* user.run((command) => tagPath(command) === 'Home › Snackbar › Stamp')
     })))
 
   test('a tap on a product while it is selected deselects it, and opens nothing', () =>
@@ -703,7 +703,7 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       const standing = Effect.map(
         user.state,
-        (state) => listenedIn(state).includes('Home › Products › Snackbar › Standing'),
+        (state) => listenedIn(state).includes('Home › Snackbar › Standing'),
       )
       const milk = yield* addMilk(user)
       yield* perform(user, [selectFirstProduct, deleteSelected])
@@ -712,12 +712,12 @@ describe('Navigation', () => {
       expect(yield* listedNames(user)).toEqual(Opt.some([]))
       // The snackbar's timer runs once the time it was told at has been read.
       expect(yield* standing).toBe(false)
-      yield* user.run((command) => tagPath(command) === 'Home › Products › Snackbar › Stamp')
+      yield* user.run((command) => tagPath(command) === 'Home › Snackbar › Stamp')
       expect(yield* standing).toBe(true)
       yield* user.send(undoDeletion)
       expect(yield* standing).toBe(false)
-      expect(yield* user.run((command) => tagPath(command) === 'Home › Products › Restore')).toMatchObject({
-        command: { command: { products: [milk] } },
+      expect(yield* user.run((command) => tagPath(command) === 'Home › Restore')).toMatchObject({
+        command: { products: [milk] },
       })
     })))
 })
@@ -938,7 +938,7 @@ describe('Days, in a zone far from UTC', () => {
   const statuses = (model: Model) =>
     Opt.match(homeShown(model), {
       onNone: () => [],
-      onSome: ({ products: { list } }) =>
+      onSome: ({ list }) =>
         list._tag === 'Available'
           ? list.rows.flatMap((row) => row._tag === 'Header' ? [] : [row._tag === 'Valid' ? row.status._tag : row._tag])
           : [],
@@ -958,7 +958,7 @@ describe('Days, in a zone far from UTC', () => {
           const milk = productAdded(yield* user.run(isAdd))
           yield* back(user)
           yield* hearList(user, [stored(1, milk)])
-          yield* hearTime(user, 'Home › Products › clock')
+          yield* hearTime(user, 'Home › clock')
           expect(statuses(yield* user.model)).toEqual(['ExpiringToday'])
         }),
         { zone, maybeTime: Opt.some(time) },

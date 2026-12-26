@@ -2,7 +2,7 @@
 
 Decided on 2026-10-30; the row drawn around the category's icon on 5 December 2026
 ([`product-category.md`](product-category.md), "Home's row"), its time left in a pill on 6 December 2026. A row of
-Home's list (`src/app/children/home/children/products/`) is Material's two-line list item, 72dp at least. Read from
+Home's list (`src/app/children/home/`) is Material's two-line list item, 72dp at least. Read from
 its start:
 
 - **the disc**, 40dp, with its ring, in a slot of 50dp: the product's category, 24dp, or the generic icon for a
@@ -100,7 +100,7 @@ expiration:
    a count.
 
 The storage gives the products in the order of their days (`ORDER BY` in `src/infrastructure/storage/products.ts`),
-and Home's `Products` puts them in their groups (`list.ts`): a group depends on the time, which the storage does not
+and Home puts them in their groups (`list.ts`): a group depends on the time, which the storage does not
 know. The list comes with the time it was read at, so it is shown at once with every status, and never reorders under
 the eye as the app opens. The clock then ticks every 30 seconds while a product listed expires, and not otherwise: a
 tick draws Home and its rows on the screen again.

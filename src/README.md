@@ -26,9 +26,9 @@ src/
 │  ├─ children/<child>/  a child Program (of the root: a page), of the same shape as the root, at any depth; of
 │  │  │                  app/, it imports only its own folder, and the infrastructure's services
 │  │  ├─ program.ts · view.tsx   its public API: the only modules its parent imports
-│  │  ├─ <concern>.ts          a module of a program split by concern (`add-products/`, `home/children/products/`),
+│  │  ├─ <concern>.ts · .tsx   a module of a program, or of its view, split by concern (`add-products/`, `home/`),
 │  │  │                        private to its folder
-│  │  └─ children/<child>/     its own children (`home/children/products/`, `add-products/children/fridge/`)
+│  │  └─ children/<child>/     its own children (`add-products/children/fridge/`)
 │  └─ programs/<program>/  a program two programs use, at any depth, of the same shape as a child and used like
 │                          one (see "Visibility"): `snackbar/` (Material's snackbar, whose model its parents
 │                          draw: no view) and `expiration/` (the expiration date typed on a keypad, with the
@@ -94,8 +94,8 @@ through a ligature. Tabler's outline icons draw a product's category (`docs/prod
 
 1. `app/program.ts` and `app/view.tsx` — what the app is.
 2. `app/children/about/program.ts` — a page in one module: state, messages, `update`, commands, `makeModel`.
-3. `app/children/home/program.ts` and its `children/` — a page with a child, declared like the pages in the
-   root.
+3. `app/children/home/program.ts` and the modules beside it — a page split by concern, with a child, declared like
+   the pages in the root.
 4. `infrastructure/` — what a program needs from the outside world, which it asks as it is:
    `storage/products.ts`, the products' store, and `barcode-camera/`, a fact of the platform with an adapter of
    React Native's; `domain/` — the entities and their rules.
@@ -109,8 +109,8 @@ the app. Within `app/`, visibility follows the role a file's name gives it. Biom
 (`biome.json`) enforces all of it, in a test as in any other file; a test may also import test-only code, the
 adapters, and the test code of a child it reaches (`program.test_*.ts`):
 
-- `styles.ts` is imported only by `app/`, `material/` and the entrypoints, and `material/` only by a `view.tsx`
-  and by the entrypoints: a program's other modules draw nothing;
+- `styles.ts` is imported only by `app/`, `material/` and the entrypoints, and `material/` only by a program's `.tsx`
+  and by the entrypoints: its `.ts` modules draw nothing;
 
 - inside `app/`, imports go downwards only: a program uses its own children, never a parent or a sibling, and a
   child only through its `program.ts` and `view.tsx`, at every depth, never through the modules of its concerns; and the infrastructure's services, which it

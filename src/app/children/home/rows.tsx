@@ -1,23 +1,20 @@
-import type { Dispatch } from '@fgaudo/effect-tea'
+// The rows of Home's list, drawn from its model: the products and the groups' headers (`docs/motion.md`, "Home's
+// rows").
 import type { ListRenderItem } from '@shopify/flash-list'
 import type * as Data from 'effect/Data'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import * as Day from '#libs/dates/day.ts'
-import { takesOrOff } from '#libs/tea-react/control.ts'
-import { type Handlers, handlers, memoized, memoizedValue, type View } from '#libs/tea-react/tea-react.ts'
+import type { Handlers } from '#libs/tea-react/tea-react.ts'
 import { type CategoryIcon, categoryNames } from '#material/category-icon.tsx'
-import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
 import { holdable } from '#material/holdable.tsx'
-import { iconButton as drawIconButton } from '#material/icon-button.tsx'
 import { listSubheader } from '#material/list-subheader.tsx'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
-import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { color, pressed, shape, type } from '#styles'
 import type { Group, HeaderModel, ListModel, ProductModel, RowModel } from './list.ts'
-import type { Message, Model } from './program.ts'
-import type { ItemSelection, NoticeModel } from './selection.ts'
+import type { Message } from './program.ts'
+import type { ItemSelection } from './selection.ts'
 import type { DateShown, ProductStatus, Span } from './status.ts'
 
 /** The role a text of the row is drawn in, unless the row is selected. */
@@ -50,8 +47,6 @@ const styles = StyleSheet.create({
   supporting: { ...type.bodyMedium },
   // The plain sign keeps the pill's padding, so that every sign ends at the same edge.
   sign: { ...type.labelSmall, paddingHorizontal: 8, paddingVertical: 2, borderRadius: shape.full, overflow: 'hidden' },
-  snackbar: { width: '100%', maxWidth: 480 },
-  emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
 })
 
 const tones: Readonly<Record<Tone, ColorValue>> = {
@@ -319,103 +314,7 @@ const validItem = (
     events,
   )
 
-const iconButton = (name: string, label: string, maybeMessage: Opt.Option<Message>, { on }: Handlers<Message>) =>
-  drawIconButton({
-    icon: name,
-    label,
-    tint: 'onSecondaryContainer',
-    press: takesOrOff(Opt.map(maybeMessage, on)),
-  })
-
-/** The pieces of the contextual top app bar: its leading and trailing icon buttons, and its title. */
-type SelectionBar = Readonly<{ leading: ReactNode; title: string; trailing: ReactNode }>
-
-/** Material's contextual top app bar, as pieces Home draws in its bar's shape. Nothing while no product is selected. */
-export const selectionBar = (model: Model, dispatch: Dispatch<Message>): SelectionBar | undefined => {
-  if (model.list._tag !== 'Available' || model.list.deletion._tag === 'NothingSelected') {
-    return undefined
-  }
-  const events = handlers(dispatch)
-  const { deletion } = model.list
-  return {
-    leading: iconButton(
-      'close',
-      'Clear selection',
-      deletion._tag === 'Possible' ? Opt.some(deletion.clearSelection) : Opt.none(),
-      events,
-    ),
-    title: deletion._tag === 'Possible' ? `${deletion.count} selected` : 'Deleting…',
-    trailing: iconButton(
-      'delete',
-      'Delete',
-      deletion._tag === 'Possible' ? Opt.some(deletion.deleteSelected) : Opt.none(),
-      events,
-    ),
-  }
-}
-
-const noticeText = (notice: NoticeModel) => {
-  switch (notice._tag) {
-    case 'Deleted':
-      return notice.count === 1 ? 'Product deleted' : `${notice.count} products deleted`
-    case 'DeleteFailed':
-      return 'Couldn\'t delete the products'
-    case 'RestoreFailed':
-      return 'Couldn\'t put the products back'
-  }
-}
-
-/** Material's snackbar, with its undo while the products deleted can be put back. */
-export const snackbar: View<Model, Message> = memoized((model, dispatch) =>
-  Opt.match(model.snackbar, {
-    onNone: () => undefined,
-    onSome: ({ id, notice, entrance }) => {
-      const { on } = handlers(dispatch)
-      const maybeUndo = notice._tag === 'Deleted' ? notice.maybeUndo : Opt.none()
-      return drawSnackbar({
-        id,
-        text: noticeText(notice),
-        entrance,
-        action: Opt.getOrUndefined(Opt.map(maybeUndo, (undo) => ({ label: 'Undo', onPress: on(undo) }))),
-        style: styles.snackbar,
-      })
-    },
-  })
-)
-
-/** Material's empty state, in the list's place. */
-const emptyStateOf = (kind: Kind, icon: string, title: string, text: string) => (
-  <Box style={styles.emptyState}>{drawEmptyState({ kind, icon, title, text })}</Box>
-)
-
-const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
-  list.total === 1 ? '1 item' : `${list.total} items`
-
-/** The top app bar's subtitle, in the bar so that it stays in view while the list scrolls. Nothing without a list. */
-export const subtitle = (model: Model): string | undefined =>
-  model.list._tag === 'Available' ? subtitleOf(model.list) : undefined
-
-const missing = (list: ListModel) => {
-  switch (list._tag) {
-    case 'Initial':
-    case 'Available':
-      return null
-    case 'Error':
-      return emptyStateOf('Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
-    case 'Empty':
-      return emptyStateOf(
-        'Missing',
-        'kitchen',
-        'Nothing in the fridge',
-        'Add what you buy with the button below.',
-      )
-  }
-}
-
-/** Why there is no list, in a layer under it. */
-export const emptyState: View<Model, Message> = memoized((model) => missing(model.list))
-
-/** What Home's list is given of the rows: the products and the headers, the key and the kind of each, and what draws one. */
+/** What the list is given: the products and the headers, the key and the kind of each, and what draws one. */
 type Rows = Readonly<{
   data: ReadonlyArray<RowModel>
   keyExtractor: (row: RowModel) => string
@@ -431,28 +330,21 @@ const kindOf = (row: RowModel) => row._tag === 'Header' ? 'header' : 'product'
 const noRows: ReadonlyArray<RowModel> = []
 
 /**
- * The rows, the very same object while the model is the same one: the list draws a row again only for a new item or
- * a new function.
+ * The rows. FlashList draws a cell again for a new item or a new function: made once for each draw of the page, outside
+ * what a scroll draws again.
  */
-export const rows = memoizedValue<Model, Message, Rows>((model, dispatch): Rows => {
-  const { list } = model
-  if (list._tag !== 'Available') {
-    return { data: noRows, keyExtractor: keyOf, getItemType: kindOf, renderItem: () => null }
-  }
-  const events = handlers(dispatch)
-  return {
-    data: list.rows,
-    keyExtractor: keyOf,
-    getItemType: kindOf,
-    renderItem: ({ item: row }) => {
-      switch (row._tag) {
-        case 'Valid':
-          return validItem(row, events)
-        case 'Invalid':
-          return invalidItem(row, events)
-        case 'Header':
-          return header(row)
-      }
-    },
-  }
+export const rows = (list: ListModel, events: Handlers<Message>): Rows => ({
+  data: list._tag === 'Available' ? list.rows : noRows,
+  keyExtractor: keyOf,
+  getItemType: kindOf,
+  renderItem: ({ item: row }) => {
+    switch (row._tag) {
+      case 'Valid':
+        return validItem(row, events)
+      case 'Invalid':
+        return invalidItem(row, events)
+      case 'Header':
+        return header(row)
+    }
+  },
 })

@@ -1,30 +1,31 @@
 ---
 name: views
-description: How Fridgy's views are written - TSX drawn by React Native as a pure function of the model, messages attached from the model, Material 3 through the tokens of src/styles.ts (color roles, type scale, shapes, elevation, icons) and the components of src/material/. Use when creating or editing a view.tsx, src/styles.ts, a component of src/material/ or the palette, or how a page keeps clear of the keyboard.
+description: How Fridgy's views are written - TSX drawn by React Native as a pure function of the model, messages attached from the model, Material 3 through the tokens of src/styles.ts (color roles, type scale, shapes, elevation, icons) and the components of src/material/. Use when creating or editing a program's .tsx, src/styles.ts, a component of src/material/ or the palette, or how a page keeps clear of the keyboard.
 ---
 
 # Views
 
-TSX is held by the `view.tsx` files, by `src/material/` ("What is drawn once") and by the entrypoint that mounts
-React; React Native draws the views through effect-tea's bridge to React (`@fgaudo/effect-tea/react`). A view is a
-pure function of the model: no state, no hooks, no effects, no reading of the clock or of the platform. `Root`,
-which `#libs/tea-react/renderer.ts` makes, draws the app with the bridge's `Draw`, inside an error boundary that
-gives what a view throws to `app.die`, or the screen a crash leaves in its place.
+TSX is held by a program's `view.tsx`, and the modules it is split into (Home's `rows.tsx`), by `src/material/` ("What
+is drawn once") and by the entrypoint that mounts React; React Native draws the views through effect-tea's bridge to
+React (`@fgaudo/effect-tea/react`). A view is a pure function of the model: no state, no hooks, no effects, no reading
+of the clock or of the platform. `Root`, which `#libs/tea-react/renderer.ts` makes, draws the app with the bridge's
+`Draw`, inside an error boundary that gives what a view throws to `app.die`, or the screen a crash leaves in its
+place.
 
-Nothing in a `view.tsx` is a React component, and nothing in it calls a hook: every view is a function that
-returns elements. That is the rule of a `view.tsx`, not of everything React draws. Two things are no state of the
+Nothing in a program's `.tsx` is a React component, and nothing in it calls a hook: every view is a function that
+returns elements. That is the rule of a program's views, not of everything React draws. Two things are no state of the
 app, and it forbids neither:
 
 - **a view drawn again only when its model is a new one.** The guide foresees a view memoized on its model and
   its dispatch ("Children's views", in "Composition"): a child's model is the same object while the child keeps
   its state, and `Tea.forwardTo` gives the same dispatch in every draw. Every view a parent draws with a child's
   model is declared through `memoized` (`#libs/tea-react/tea-react.ts`), which draws it in a `React.memo`: a
-  page's view, `Products.emptyState` and `Products.snackbar`, the fridge's, the date's `result` and `keypad`. What a
-  parent reads of a child as values, as Products' `selectionBar` and `subtitle`, is computed at each draw of the
-  parent. What it gives a widget that compares it by identity, as Home's list its rows and the function that draws
-  one (Products' `rows`), is made through `memoizedValue`: the same value while the model and the dispatch are. A parent gives the child's view the dispatch of `Tea.forwardTo`, never a lambda, which is a new function
-  in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
-  `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
+  page's view, the fridge's, the date's `result` and `keypad`. Home makes its list's rows, and the function
+  that draws one (`rows`), at the top of its draw, not in what `scrolledUnder` and `fabOverScroll` draw again as the
+  content scrolls: FlashList compares them by identity. A parent gives the child's view the
+  dispatch of `Tea.forwardTo`, never a lambda, which is a new function in every draw. A memoized view takes no ref:
+  where one is asked of a child (Reanimated's `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the
+  child is a view of the parent's;
 - **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus, a top app bar
   whether its content is scrolled under it (`scrolledUnder`), an extended FAB whether it is extended
   (`fabOverScroll`), a page's frame how far the keyboard covers the window (`keyboardFrame`), and what takes a
@@ -50,8 +51,7 @@ disabled. The model holds a `Control<Message>` for each button that is drawn whi
 gives it whole. A button that takes whenever it is drawn is its message (About's back button, the lookup's cancel). An
 `Option` is for what is not drawn at all (a snackbar's "Undo"; the name's clear button, an `Option` of a `Control`),
 and for a row's gestures, which draw nothing. The date's keys are an `Option` as a whole: none while the date is
-locked, which its view draws disabled. Home's buttons are the exception, until step 5 of `ROADMAP.md`: the
-menu's, its item, and the two of the selection's bar are still an `Option`, or a case of the menu's.
+locked, which its view draws disabled.
 
 What stays in the view: texts, formatting (`formatDay`; a month's name, drawn in the tone the model gives),
 styles and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and filled
@@ -79,9 +79,9 @@ when chosen). The model holds exactly what the view draws: a field no view reads
   `Text`.
 - A parent's view hands each child's view its own dispatch, `Tea.forwardTo(dispatch, '<Child>')` (with its id
   for a child by id), and the child's model whole; it never reads the model's fields. The child draws its pieces
-  where the parent leaves room (Products' list in Home, its subtitle and selection bar in Home's top app bar; the
-  date's result and its keypad, in each page that types a date), or its whole screen (the root draws Home, and the page over it). A child without
-  a view (the snackbar) is drawn by its parent's view from its model, which the parent's model holds.
+  where the parent leaves room (the date's result and its keypad, in each page that types a date), or its whole screen
+  (the root draws Home, and the page over it). A child without a view (the snackbar) is drawn by its parent's view
+  from its model, which the parent's model holds.
 - An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each
   page by its name and its instance, which each visit has anew: React reuses an element of the same type in the
   same place, and a page drawn in another's, or in an earlier visit's, would keep its native views, and their
@@ -132,7 +132,7 @@ takes two choices, in this order:
 
 A control is the Material component that does its job, built to that component's spec (colors, size, shape,
 elevation): a list of things is a list, not cards, where a tap opens an item, a long press selects it, and once
-something is selected a tap selects too (Products' `maybeTap`); an action of the page is a FAB or a top app bar's
+something is selected a tap selects too (Home's `maybeTap`); an action of the page is a FAB or a top app bar's
 icon button; a secondary action is an item of the bar's overflow menu (a navigation drawer is for five or more
 destinations); selected things turn the top app bar into a contextual one with their actions; something undone in
 a few seconds (a deletion) gets a snackbar with its action, never a dialog; what only informs (a failure) is a
@@ -290,6 +290,7 @@ from.
 The program's `program.test.ts` draws the real view for arbitrary states and checks, with `dispatchViolations` and
 `messagesSentBy` (`#libs/tea-react/view.test_support.ts`), that every message it sends is accepted and that nothing
 the user could ask for is missing (see the `add-program` skill). A parent's checks, with `viewsDrawnAgain`, that a
-step draws a child's views again only when it changes that child's state: Home's and AddProducts' do. What it looks like is seen in the emulator (the
-`android-release` skill): build, install, and look at each state the change touches on the reference screen, where the
-app is developed, and, when the change touches layout or text, on the worst case, at 200%.
+step draws a child's views again only when it changes that child's state: the root's and AddProducts' do. What it
+looks like is seen in the emulator (the `android-release` skill): build, install, and look at each state the change
+touches on the reference screen, where the app is developed, and, when the change touches layout or text, on the worst
+case, at 200%.

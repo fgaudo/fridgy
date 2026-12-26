@@ -1,19 +1,23 @@
-import * as Tea from '@fgaudo/effect-tea'
 import { FlashList } from '@shopify/flash-list'
+import type * as Data from 'effect/Data'
 import * as Opt from 'effect/Option'
+import type { ReactNode } from 'react'
 import { View as Box, StyleSheet, Text } from 'react-native'
 import { ScrollView, Touchable } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, Keyframe, LayoutAnimationConfig } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { held, takes, takesOrOff } from '#libs/tea-react/control.ts'
+import type { Control } from '#libs/tea-react/control.ts'
 import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
+import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
 import { extendedFab, fabOverScroll } from '#material/fab.tsx'
 import { iconButton } from '#material/icon-button.tsx'
+import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { scrolledUnder, topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
-import { touchableOf } from '#material/touchable.ts'
 import { color, duration, easing, elevation, icon, pressed, shape, type } from '#styles'
-import * as Products from './children/products/view.tsx'
+import type { ListModel } from './list.ts'
 import type { Message, Model } from './program.ts'
+import { rows } from './rows.tsx'
+import type { NoticeModel } from './selection.ts'
 
 // A menu of one 48dp item, between its 8dp paddings: no font size changes it.
 const menuHeight = 64
@@ -32,6 +36,7 @@ const styles = StyleSheet.create({
   // The list's frame, under the bar: the empty state is a layer under the list, at the top of its frame.
   list: { flex: 1 },
   emptyLayer: { position: 'absolute', top: 0, right: 0, left: 0 },
+  emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingTop: 128 },
   // Clear of the FAB, below the last row.
   listContent: { paddingBottom: 96 },
   scrim: { ...StyleSheet.absoluteFill, zIndex: 1 },
@@ -61,6 +66,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
   },
+  snackbar: { width: '100%', maxWidth: 480 },
   // As wide as the page, so that the FAB's width changes and not its parent's: its right edge stays as it moves.
   fabSlot: { position: 'absolute', right: 0, bottom: 16, left: 0, alignItems: 'flex-end', paddingRight: 16 },
 })
@@ -87,28 +93,99 @@ const scrim = (menu: Model['menu'], { on }: Handlers<Message>) =>
     : null
 
 /** Material's menu, under the bar's trailing icon button: drawn in the bar, whose height it follows. */
-const menu = (menu: Model['menu'], { on }: Handlers<Message>) => {
-  if (menu._tag !== 'Open') {
-    return null
+const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
+  menu._tag === 'Open'
+    ? (
+      <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
+        <Touchable
+          accessibilityRole='menuitem'
+          accessibilityLabel='About'
+          androidRipple={{ color: pressed.onSurface }}
+          style={styles.menuItem}
+          onPress={on(menu.requestInfo)}
+        >
+          {icon('info', color.onSurfaceVariant)}
+          <Text style={styles.menuItemText}>About</Text>
+        </Touchable>
+      </Animated.View>
+    )
+    : null
+
+/** The bar's overflow button, which opens the menu: nothing in the selection's bar. */
+const menuButton = (menu: Model['menu'], { press }: Handlers<Message>) =>
+  menu._tag === 'Hidden'
+    ? null
+    : iconButton({ icon: 'more_vert', label: 'More options', tint: 'onSurface', press: press(menu.open) })
+
+/** The pieces of the contextual top app bar: its leading and trailing icon buttons, and its title. */
+type SelectionBar = Readonly<{ leading: ReactNode; title: string; trailing: ReactNode }>
+
+/** Material's contextual top app bar, as pieces of the page's bar. Nothing while no product is selected. */
+const selectionBar = (list: ListModel, { press }: Handlers<Message>): SelectionBar | undefined => {
+  if (list._tag !== 'Available' || list.deletion._tag === 'NothingSelected') {
+    return undefined
   }
-  // Disabled over a selection that started while the menu was open.
-  const press = takesOrOff(Opt.map(menu.maybeRequestInfo, on))
-  const isOff = press._tag === 'Off'
-  return (
-    <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
-      <Touchable
-        accessibilityRole='menuitem'
-        accessibilityLabel='About'
-        accessibilityState={{ disabled: isOff }}
-        androidRipple={{ color: pressed.onSurface }}
-        style={styles.menuItem}
-        {...touchableOf(press)}
-      >
-        {icon('info', isOff ? color.disabledContent : color.onSurfaceVariant)}
-        <Text style={[styles.menuItemText, isOff ? { color: color.disabledContent } : undefined]}>About</Text>
-      </Touchable>
-    </Animated.View>
-  )
+  const { deletion } = list
+  const button = (icon: string, label: string, control: Control<Message>) =>
+    iconButton({ icon, label, tint: 'onSecondaryContainer', press: press(control) })
+  return {
+    leading: button('close', 'Clear selection', deletion.clearSelection),
+    title: deletion._tag === 'Possible' ? `${deletion.count} selected` : 'Deleting…',
+    trailing: button('delete', 'Delete', deletion.deleteSelected),
+  }
+}
+
+const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
+  list.total === 1 ? '1 item' : `${list.total} items`
+
+const noticeText = (notice: NoticeModel) => {
+  switch (notice._tag) {
+    case 'Deleted':
+      return notice.count === 1 ? 'Product deleted' : `${notice.count} products deleted`
+    case 'DeleteFailed':
+      return 'Couldn\'t delete the products'
+    case 'RestoreFailed':
+      return 'Couldn\'t put the products back'
+  }
+}
+
+/** Material's snackbar, with its undo while the products deleted can be put back. */
+const snackbar = (snackbar: Model['snackbar'], { on }: Handlers<Message>) =>
+  Opt.match(snackbar, {
+    onNone: () => null,
+    onSome: ({ id, notice, entrance }) => {
+      const maybeUndo = notice._tag === 'Deleted' ? notice.maybeUndo : Opt.none()
+      return drawSnackbar({
+        id,
+        text: noticeText(notice),
+        entrance,
+        action: Opt.getOrUndefined(Opt.map(maybeUndo, (undo) => ({ label: 'Undo', onPress: on(undo) }))),
+        style: styles.snackbar,
+      })
+    },
+  })
+
+/** Material's empty state, in the list's place. */
+const emptyStateOf = (kind: Kind, icon: string, title: string, text: string) => (
+  <Box style={styles.emptyState}>{drawEmptyState({ kind, icon, title, text })}</Box>
+)
+
+/** Why there is no list, in a layer under it. */
+const emptyState = (list: ListModel) => {
+  switch (list._tag) {
+    case 'Initial':
+    case 'Available':
+      return null
+    case 'Error':
+      return emptyStateOf('Failed', 'error', 'Could not load the products', 'Try opening Fridgy again.')
+    case 'Empty':
+      return emptyStateOf(
+        'Missing',
+        'kitchen',
+        'Nothing in the fridge',
+        'Add what you buy with the button below.',
+      )
+  }
 }
 
 /**
@@ -120,10 +197,10 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) => {
 export const view: View<Model, Message> = memoized((model, dispatch) => {
   const events = handlers(dispatch)
   const { on } = events
-  const toProducts = Tea.forwardTo(dispatch, 'Products')
-  const selection = Products.selectionBar(model.products, toProducts)
-  const subtitle = Products.subtitle(model.products)
-  const snackbar = Products.snackbar(model.products, toProducts)
+  const selection = selectionBar(model.list, events)
+  // Made here, not where the list is drawn: a scroll that changes the bar or the FAB draws the list again, and not its
+  // rows.
+  const listed = rows(model.list, events)
   const title = selection === undefined ? 'Fridgy' : selection.title
   const onBar = selection === undefined ? color.onSurface : color.onSecondaryContainer
   const onBarVariant = selection === undefined ? color.onSurfaceVariant : onBar
@@ -139,15 +216,13 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
               <Box importantForAccessibility={under}>
                 {topAppBar({
                   leading: selection?.leading,
-                  title: topAppBarTitles({ title, subtitle, tint: onBar, subtint: onBarVariant }),
-                  trailing: selection === undefined
-                    ? iconButton({
-                      icon: 'more_vert',
-                      label: 'More options',
-                      tint: 'onSurface',
-                      press: model.menu._tag === 'Closed' ? takes(on(model.menu.open)) : held,
-                    })
-                    : selection.trailing,
+                  title: topAppBarTitles({
+                    title,
+                    subtitle: model.list._tag === 'Available' ? subtitleOf(model.list) : undefined,
+                    tint: onBar,
+                    subtint: onBarVariant,
+                  }),
+                  trailing: selection === undefined ? menuButton(model.menu, events) : selection.trailing,
                   containerColor: selection === undefined ? containerColor : color.secondaryContainer,
                 })}
               </Box>
@@ -165,10 +240,10 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                       pointerEvents='box-none'
                       style={styles.emptyLayer}
                     >
-                      {Products.emptyState(model.products, toProducts)}
+                      {emptyState(model.list)}
                     </Box>
                     <FlashList
-                      {...Products.rows(model.products, toProducts)}
+                      {...listed}
                       // Gesture Handler's, so that a drag it takes cancels the row's tap (`docs/motion.md`, "Home's
                       // rows", decision 2).
                       renderScrollComponent={ScrollView}
@@ -191,7 +266,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                     pointerEvents='box-none'
                     style={styles.snackbarLayer}
                   >
-                    {snackbar}
+                    {snackbar(model.snackbar, events)}
                   </Box>
                 </>
               ),

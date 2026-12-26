@@ -2,7 +2,7 @@
 
 The code is the page `src/app/children/edit-product/`, the date entry's program `src/app/programs/expiration/` and
 its rules in `src/libs/dates/`, the snackbar's program `src/app/programs/snackbar/`, the tap on a row in
-`src/app/children/home/children/products/`, `ProductStore.update` and `DateOrderStore` in
+`src/app/children/home/`, `ProductStore.update` and `DateOrderStore` in
 `src/infrastructure/storage/`. Read [`AGENTS.md`](../AGENTS.md), the `add-program`, `add-service` and `views` skills
 and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing them. How the date is
 laid out and drawn, on this page as on the page that adds products, is [`date-entry.md`](date-entry.md); how the
@@ -159,7 +159,7 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   then asks to be left with `LeaveRequested`, as the close and back buttons do at once. Its snackbar stands until
   the page goes: an order not kept is not told over it.
 - **Subscriptions**, always on while the page is there, which is while it is shown: the clock every 30 seconds, as
-  Products' (only today and the zone are needed, for a date typed without a year and the zone the product is
+  Home's (only today and the zone are needed, for a date typed without a year and the zone the product is
   edited in). The changes of the date order's setting are the date's own subscription, and the snackbar's timer
   the snackbar's.
 - **The back button** is the root's, which tells the page each press (`external`): the press leaves the page, or
@@ -172,10 +172,10 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   it takes nothing, and is drawn disabled but for the order's key, which keeps its look. The root keys the page by its
   name and its instance. No acknowledgement: the page leaves, and the list shows the change.
 
-## Home and its child
+## Home
 
-`Products` raises the event `EditRequested { id, product }`, the product taken from the item in `update`, so that
-no parent reads the child's state; `Home` closes its menu and forwards it, and the root shows the page (it honours
+Home closes its menu and raises the event `EditRequested { id, product }`, the product taken from the item in
+`update`, so that the root reads nothing of Home's state; the root shows the page (it honours
 Home's requests only while Home is shown, so a double tap opens it once). The model decides what a tap does
 (`maybeTap`, made by `itemSelectionOf` in `selection.ts`): opening a `Valid` row while nothing is selected, the row's
 toggle while selecting, nothing while deleting. The view gives it to the row's `onPress`, and the long press's toggle
@@ -264,7 +264,7 @@ the report, a moment after the press, the date is still in the old order:
 
 ## Verified, and not
 
-The rules, the page, `Products`, the products' store (the update, and the list seeing an update) and the root's
+The rules, the page, Home, the products' store (the update, and the list seeing an update) and the root's
 scenarios are tested (`bun test`). On Android, the page is part of the `android-release` skill's pass; each pass
 run, with its day and what it found, is in `docs/testing.md` ("Verified, and not"), and the date's layout on this
 page in `date-entry.md` ("Seen").

@@ -1,4 +1,4 @@
-// The list of `Products`: the stored products, as of the latest change of the storage, `Loading` until the first
+// Home's list: the stored products, as of the latest change of the storage, `Loading` until the first
 // and `Failed` when it could not be read. The rows are shown in groups, by their status at the clock's time.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'

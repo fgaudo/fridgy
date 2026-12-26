@@ -154,7 +154,7 @@
                     "group": [
                       "#material/**"
                     ],
-                    "message": "Only a view.tsx and the entrypoints draw Material's components: a program's other modules draw nothing."
+                    "message": "Only a program's .tsx modules and the entrypoints draw Material's components: its .ts modules draw nothing."
                   },
                   {
                     "group": [
@@ -179,7 +179,7 @@
     },
     {
       "includes": [
-        "src/app/**/view.tsx"
+        "src/app/**/*.tsx"
       ],
       "linter": {
         "rules": {
@@ -286,7 +286,7 @@
                     "group": [
                       "#material/**"
                     ],
-                    "message": "Only a view.tsx and the entrypoints draw Material's components: a program's other modules draw nothing."
+                    "message": "Only a program's .tsx modules and the entrypoints draw Material's components: its .ts modules draw nothing."
                   },
                   {
                     "group": [

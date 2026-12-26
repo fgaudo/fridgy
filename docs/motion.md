@@ -85,7 +85,7 @@ animates, for a look the platform already decides.
 Designed on 2026-10-30, after the pages and the menu, with the same decisions: the platform drives them, as
 Reanimated's layout animations on `transform` and `opacity`, with Material's tokens, instant under "Remove
 animations". Implemented in `src/app/children/add-products/view.tsx`; the snackbars in `src/material/snackbar.tsx`,
-which AddProducts, EditProduct and Home (drawn by `Products`) place, each from the model of its page's child
+which AddProducts, EditProduct and Home place, each from the model of its page's child
 `Snackbar` (`src/app/programs/snackbar/`).
 
 ### Decisions
@@ -135,13 +135,13 @@ Its tokens, Material's:
 
 ## Home's rows
 
-Drawn in a list on 4 December 2026, and recycled with no motion on 6 December 2026. The rows and the empty state are
-in `src/app/children/home/children/products/view.tsx`; the list, in `src/app/children/home/view.tsx`.
+Drawn in a list on 4 December 2026, and recycled with no motion on 6 December 2026. The rows are in
+`src/app/children/home/rows.tsx`; the list and the empty state, in `src/app/children/home/view.tsx`.
 
 ### Decisions
 
 1. **The rows have no motion.** A product deleted leaves the list's data at once, and one added, or put back by
-   "Undo", is in it at once: the rows under it take their new place in the same frame. Products' state holds the
+   "Undo", is in it at once: the rows under it take their new place in the same frame. Home's state holds the
    items alone. The owner decided on 6 December 2026, before a release, that Home's list scrolls as Android scrolls
    it, and gave up the rows opening and closing their place: a row's entering animation needed the row keyed by
    its product (decision 3).
@@ -154,11 +154,11 @@ in `src/app/children/home/children/products/view.tsx`; the list, in `src/app/chi
 2. **The list is a FlashList, which Home's view draws.** It mounts the rows within 250dp of the screen: 17 of 200
    on the phone. So the app's opening and a draw of Home cost the same at any count. The scroll is Android's, and
    Home's program knows nothing of it: the list sends no scroll or layout event to the program.
-   Products gives its rows as the list's data (`rows`): the products and the groups' headers, the key and the kind
+   The rows are given as the list's data (`rows`): the products and the groups' headers, the key and the kind
    of each (FlashList recycles a cell for a row of its kind, and estimates their heights apart), and the function
-   that draws one. They are the same object while Products' model is the same one (`memoizedValue`, in
-   `#libs/tea-react/tea-react.ts`). FlashList draws a cell again only for a new item or a new function, so a draw of
-   Home that changes nothing of Products draws no row.
+   that draws one. FlashList draws a cell again only for a new item or a new function. Each draw of Home makes them
+   anew: a change of Home's state, its menu's too, draws the rows mounted ("The menu over the rows", below). They are
+   made outside what the bar's and the FAB's widgets draw again as the list scrolls, which draws no row.
    Its scroll view is Gesture Handler's (`renderScrollComponent`), so that a drag it takes cancels the row's tap.
    Android's own scroll view takes a touch that lands while its edge still stretches, and tells no parent: React
    Native's, under a row's `Touchable`, let a fling started at the list's end press the row it began on. Seen on a
@@ -209,8 +209,7 @@ in `src/app/children/home/children/products/view.tsx`; the list, in `src/app/chi
 ## Home's top app bar and its FAB
 
 Drawn on 6 December 2026, in `src/app/children/home/view.tsx`. The owner decided that day that Home's list scrolls
-as Android scrolls it, and that Home's program knows nothing of the scroll: its own state is whether its menu is
-open.
+as Android scrolls it, and that Home's program knows nothing of the scroll.
 
 ### Decisions
 
@@ -228,8 +227,10 @@ open.
 6. **The FAB fades away while a selection stands**, and fades back once it is cleared or deleted. Asked for by the
    owner on 8 December 2026: the selection's actions are the bar's, and adding is not one of them. Its model is
    `Hidden` then, and `update` rejects a tap sent from a frame drawn before. The FAB keeps whether it is extended,
-   which its scroll view holds. The bar's menu is hidden too: the selection's bar has no overflow button. A menu
-   already open when a selection starts stays until closed, its item disabled.
+   which its scroll view holds. The bar's menu is hidden too: the selection's bar has no overflow button. A selection
+   that starts with the menu open, by a second finger, takes the menu away. While products are deleted and the list
+   shows none, emptied or not read, the bar is Home's own, and its overflow button is held: it opens nothing until the
+   deletion ends.
 
 | What    | Enters                                        | Leaves                                      |
 | ------- | --------------------------------------------- | ------------------------------------------- |
@@ -302,7 +303,7 @@ Drawn on 6 December 2026, in `src/material/fab.tsx` (`fabOverScroll`, `extendedF
 
 ## The selection's color
 
-Asked for by the owner on 3 December 2026, in Home's view and Products' view.
+Asked for by the owner on 3 December 2026, in Home's view.
 
 A row selected, and the bar that turns contextual, take `secondaryContainer`, and lose it when deselected, at once,
 on the row and on the bar together. A row's views are recycled ("Home's rows", decision 3): a transition of the
@@ -362,8 +363,8 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
    key typed over it, Home with every row mounted cost 140 to 160 ms of JavaScript with 200 products, where the key
    alone takes 5 to 17.
 4. **A message that changes nothing keeps the very same state.** As Home is shown again, its subscriptions start
-   over: the storage sends the list as it was. That changes nothing of Products' state, and Home is not drawn. The clock's first tick is a new time: while a product expires, it draws
-   the rows mounted ("The rows in a list", below).
+   over: the storage sends the list as it was. That changes nothing of Home's state, and Home is not drawn. The
+   clock's first tick is a new time: while a product expires, it draws the rows mounted ("The rows in a list", below).
 5. **Home costs by the rows near the screen, not by the products.** The list mounts and draws only those ("Home's
    rows", decision 5). With every row mounted, the app's opening and a draw of Home grew with the products ("The
    app's opening", "A draw of Home", below). The product's disc is half of what a row costs, and is cut on its own.
@@ -721,7 +722,7 @@ effect of a component around what it returned, which is React's render and Fabri
   | 100      | 315 to 320 ms | 160 to 200 ms |
   | 200      | 510 to 530 ms | 345 to 415 ms |
 
-- **A draw of Home (measured).** Products' rows were a memoized view: a draw of Home whose list did not change
+- **A draw of Home (measured).** Home's rows were a memoized view: a draw of Home whose list did not change
   drew no row. Such a draw took 2 to 12 ms of JavaScript with 26 products, and 2 to 11 ms with 200. A draw whose
   list changed drew every row: 150 to 195 ms with 200 products. The list changes
   at each tick of its clock, every 30 seconds while a product expires (a ring's freshness moves with the time), and
@@ -755,6 +756,14 @@ of releases signed with the debug key, with 200 products, the JavaScript timed a
   over 34 ms. Every row in a `ScrollView` took 510 to 530 ms, then a frame of 345 to 415 ms. A tick of the clock,
   which draws the mounted rows: 15 to 17 ms, for 150 to 195 ms with every row mounted. A draw of Home with no row
   drawn: 2 to 8 ms. AddProducts leaving: 1 to 6 ms, then the clock's first tick, 15 to 16 ms.
+- **The menu over the rows (measured).** The menu is Home's state, so it draws the rows mounted. On 26 December 2026, on
+  the emulator (API 37, the reference screen, Vulkan), in releases signed with the debug key, with 200 products and the
+  JavaScript timed as above, eight openings and closings of the menu, then six of About from it. The median to the
+  layout effect, beside that of a build whose menu drew no row: 5.5 and 3.3 ms as the menu opens, 4.8 and 2.5 as it
+  closes, 7.7 and 5.6 as About opens over it. Neither missed a vsync, and the 99th percentile of their frames was
+  16 ms. Not measured on a phone. Should the menu or About be seen to open late, the list's model is to be kept while
+  the list is the same (the guide's "Keep the model of a row while the row is the same"), and so are the rows made of
+  it (`rows`), whose function is a new one otherwise: `memoizedValue`, in git at `1f059257`, kept them.
 - **A fling (measured).** Four fast flings down from the top, then four up
   (`adb shell input swipe 540 1900 540 500 100`, and back, 1.2 s apart), three runs of each build, with
   `dumpsys gfxinfo` reset before each. The frames it counts late, and the 99th percentile:

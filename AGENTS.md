@@ -7,13 +7,13 @@ Read "Known gaps" before working.
 Procedures live in skills, plain Markdown that any agent or person reads, under `.agents/skills/`, and the design
 of a feature in `docs/`. Read the one for the task before starting it:
 
-| Before…                                                                                                                       | read                                                         |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| adding a page or a child, changing how a parent declares one, or who hears the back button                                    | [`add-program`](.agents/skills/add-program/SKILL.md)         |
-| adding a service, an adapter or a migration                                                                                   | [`add-service`](.agents/skills/add-service/SKILL.md)         |
-| editing a `view.tsx`, `src/styles.ts`, a component of `src/material/`, the palette, or how a page keeps clear of the keyboard | [`views`](.agents/skills/views/SKILL.md)                     |
-| building for Android, upgrading React Native, releasing                                                                       | [`android-release`](.agents/skills/android-release/SKILL.md) |
-| touching a date, a day or the clock                                                                                           | [`docs/dates.md`](docs/dates.md)                             |
+| Before…                                                                                                                                      | read                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| adding a page or a child, changing how a parent declares one, or who hears the back button                                                   | [`add-program`](.agents/skills/add-program/SKILL.md)         |
+| adding a service, an adapter or a migration                                                                                                  | [`add-service`](.agents/skills/add-service/SKILL.md)         |
+| editing a view (a program's `.tsx`), `src/styles.ts`, a component of `src/material/`, the palette, or how a page keeps clear of the keyboard | [`views`](.agents/skills/views/SKILL.md)                     |
+| building for Android, upgrading React Native, releasing                                                                                      | [`android-release`](.agents/skills/android-release/SKILL.md) |
+| touching a date, a day or the clock                                                                                                          | [`docs/dates.md`](docs/dates.md)                             |
 
 Before changing a program, read the runtime's guide, which the package holds at the version installed:
 `node_modules/@fgaudo/effect-tea/skills/effect-tea/SKILL.md` says where each thing is, and the guide itself,
@@ -51,11 +51,11 @@ tool checks is a review's, and says so where it is written.
 ## Architecture rules
 
 Every program has the same shape, whatever its depth: a folder holding `program.ts` and its tests, `view.tsx`
-unless its parent draws its model (the snackbar's), a module for each of its concerns once it is split,
-and `children/`. The root (`src/app`), a page (a child of the root: Home, or the one page shown over it) and a
-child of a page are all such folders; "page" names a role in the UI, kept by the root's state, not a kind of
-program. The root alone also has `programs/`, for a program two programs use. The programs to copy are
-`src/app/children/home` and `src/app/children/about`.
+unless its parent draws its model (the snackbar's), a module for each of its concerns once it is split (a `.ts`, or a
+`.tsx` for a part of the view, as Home's `rows.tsx`), and `children/`. The root (`src/app`), a page (a child of the
+root: Home, or the one page shown over it) and a child of a page are all such folders; "page" names a role in the UI,
+kept by the root's state, not a kind of program. The root alone also has `programs/`, for a program two programs use.
+The programs to copy are `src/app/children/home` and `src/app/children/about`.
 
 - **Expected errors are typed, bugs crash.** Expected failures go through Effect's error channel
   (`Effect.tryPromise`, `Effect.try`; no `try/catch`, no bare Promises), and a subscription's failure is a
@@ -65,9 +65,9 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   view's: what a view draws, the motion and the hit-testing included, rules no message out, so a tap and an
   event raised for one are rejected, never a defect.
 - **One global state, no local view state, no mutable singletons.** Effects only in commands and subscriptions:
-  `update`, `makeModel` and views are pure. A view is a function of its model: a `view.tsx` holds no React
+  `update`, `makeModel` and views are pure. A view is a function of its model: a program's `.tsx` holds no React
   component and calls no hook. What the platform keeps by itself (a list's scroll, a field's focus, a motion the
-  program does not decide by) is left to it, and is no state of the app. So the rule of a `view.tsx` forbids
+  program does not decide by) is left to it, and is no state of the app. So the rule of a view forbids
   neither a view drawn again only when its model is a new one, nor a widget of `src/material/` that keeps what a
   widget of the platform keeps (the `views` skill, "Views").
 - **A service says in its type how its data ends.** One value is an `Effect<A, E>`; values over time are a
@@ -75,9 +75,9 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   is a `Source`; a one-off read is an `Effect`.
 - **Parts that read each other's state stay one program, however long**, split into modules by concern once it
   is large, as the guide's "Splitting a program" says: `add-products` (the name with its lookup, the scanner, the
-  submission) and `products` (the list, the selection, the clock). A part with a state of its own, which the page reads only as a value
-  it declares, if at all, is a child: the date (`programs/expiration`, whose `output` the page makes a product
-  of) and the fridge (`add-products/children/fridge`, told each product added).
+  submission) and `home` (the list, the selection with the menu, the clock). A part with a state of its own, which the
+  page reads only as a value it declares, if at all, is a child: the date (`programs/expiration`, whose `output` the
+  page makes a product of) and the fridge (`add-products/children/fridge`, told each product added).
 - **What a program needs from outside is the infrastructure's, and it asks for it as it is.** `src/app/` holds no
   service, adapter or layer but the root's. A store (`ProductStore`, `DateOrderStore`, in
   `src/infrastructure/storage/`) has one implementation, on `SqlClient`. What has alternatives is a service with an

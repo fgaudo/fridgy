@@ -86,7 +86,7 @@ export const instanceShown = (user: User) =>
       page._tag === 'Home' ? Effect.die(new Error('Home is shown: no page is visited')) : Effect.succeed(page.instance),
   )
 
-/** A key by what it is, without its data: its tag, then those of what it wraps (`Home › Products › changes`). */
+/** A key by what it is, without its data: its tag, then those of what it wraps (`Home › changes`). */
 const keyPath = (key: unknown): string =>
   typeof key === 'string'
     ? key
@@ -112,7 +112,7 @@ const hearAs = Effect.fnUntraced(function*(user: User, path: string, wrap: Choic
 const clocks = {
   'AddProducts › clock': (now: DateTime.Zoned) => onAddProducts(() => Opt.some({ _tag: 'TimeChanged', now })),
   'EditProduct › clock': (now: DateTime.Zoned) => onEditProduct(() => Opt.some({ _tag: 'TimeChanged', now })),
-  'Home › Products › clock': (now: DateTime.Zoned) => onProducts(() => Opt.some({ _tag: 'TimeChanged', now })),
+  'Home › clock': (now: DateTime.Zoned) => onHome(() => Opt.some({ _tag: 'TimeChanged', now })),
 }
 
 /** The time now, in the device's zone, as the clock that `path` names sends it. */
@@ -165,14 +165,15 @@ export const hearList = Effect.fnUntraced(function*(user: User, products: Readon
   const now = yield* DateTime.nowInCurrentZone
   yield* hearAs(
     user,
-    'Home › Products › changes',
-    onProducts(() => Opt.some({ _tag: 'ListChanged', result: Result.succeed(products), now })),
+    'Home › changes',
+    onHome(() => Opt.some({ _tag: 'ListChanged', result: Result.succeed(products), now })),
   )
 })
 
-export const openMenu = onHome(({ menu }) => menu._tag === 'Closed' ? Opt.some(menu.open) : Opt.none())
+/** The top app bar's overflow button, while it takes a press. */
+export const openMenu = onHome(({ menu }) => menu._tag === 'Closed' ? taken(menu.open) : Opt.none())
 
-export const requestInfo = onHome(({ menu }) => menu._tag === 'Open' ? menu.maybeRequestInfo : Opt.none())
+export const requestInfo = onHome(({ menu }) => menu._tag === 'Open' ? Opt.some(menu.requestInfo) : Opt.none())
 
 /** About is reached from Home's menu. */
 export const openAbout = [openMenu, requestInfo]
@@ -189,15 +190,9 @@ export const closeAddProducts = onAddProducts(({ close }) => taken(close))
 /** The answer to the page that adds products, which asks when it opens whether the device can read barcodes. */
 export const checkCamera = (user: User) => user.run((command) => tagPath(command) === 'AddProducts › CheckCamera')
 
-// Home's child draws its pieces in Home: its messages are wrapped twice.
-type ProductsMessage = Extract<Home.Message, { _tag: 'Products' }>['message']
-
-const onProducts = (pick: (model: Home.Model['products']) => Opt.Option<ProductsMessage>): Choice =>
-  onHome(({ products }) => Opt.map(pick(products), (message) => ({ _tag: 'Products', message })))
-
 /** What the first product of the list, under the headers, sends for a gesture. */
 const onFirstProduct = (gesture: 'maybeToggle' | 'maybeTap') =>
-  onProducts(({ list }) =>
+  onHome(({ list }) =>
     list._tag === 'Available'
       ? Arr.findFirst(list.rows, (row) => row._tag === 'Header' ? Opt.none() : row.selection[gesture])
       : Opt.none()
@@ -210,12 +205,12 @@ export const selectFirstProduct = onFirstProduct('maybeToggle')
 export const tapFirstProduct = onFirstProduct('maybeTap')
 
 /** The contextual top app bar's delete button. */
-export const deleteSelected = onProducts(({ list }) =>
-  list._tag === 'Available' && list.deletion._tag === 'Possible' ? Opt.some(list.deletion.deleteSelected) : Opt.none()
+export const deleteSelected = onHome(({ list }) =>
+  list._tag === 'Available' && list.deletion._tag === 'Possible' ? taken(list.deletion.deleteSelected) : Opt.none()
 )
 
 /** The snackbar's "Undo", while the last deletion can be undone. */
-export const undoDeletion = onProducts(({ snackbar }) =>
+export const undoDeletion = onHome(({ snackbar }) =>
   Opt.flatMap(snackbar, ({ notice }) => notice._tag === 'Deleted' ? notice.maybeUndo : Opt.none())
 )
 

@@ -1,6 +1,5 @@
-// The selection of `Products`: some of the listed products, `Idle` while there are none, and their deletion, which
-// only its completion leaves. The snackbar tells of the last deletion, offering to undo it for a few seconds, or of a
-// failure.
+// Home's selection: some of the listed products, `Idle` while there are none, and their deletion, which only its
+// completion leaves. The snackbar tells of the last deletion, offering to undo it for a few seconds, or of a failure.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
@@ -13,6 +12,7 @@ import * as Domain from '#domain/product.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
+import { type Control, off, takes } from '#libs/tea-react/control.ts'
 import type { Item } from './list.ts'
 import type { Command, Event, Outputs, State, Step, Tell, Transition } from './program.ts'
 
@@ -23,7 +23,9 @@ import type { Command, Event, Outputs, State, Step, Tell, Transition } from './p
 type Restorable = Opt.Option<Arr.NonEmptyReadonlyArray<Domain.Product>>
 
 export type Selection = Data.TaggedEnum<{
-  Idle: object
+  /** The page's menu is open only here: a selection that starts takes it away. */
+  Idle: Readonly<{ isMenuOpen: boolean }>
+  /** Listed products only: a list that could not be read leaves none selected. */
   Selecting: Readonly<{ ids: NonEmptyHashSet.NonEmptyHashSet<Domain.ProductId> }>
   // Left only by its completion: with commands that cannot be cancelled, a
   // completion always belongs to the deletion in progress, so it needs no id.
@@ -31,6 +33,8 @@ export type Selection = Data.TaggedEnum<{
 }>
 
 const Selection = Data.taggedEnum<Selection>()
+
+export const idle = Selection.Idle
 
 /** What the snackbar tells. */
 export type Notice = Data.TaggedEnum<{
@@ -80,15 +84,18 @@ export type ItemSelection = Readonly<{
   maybeTap: Opt.Option<Message>
 }>
 
-/** What the list offers to do with the selection. */
+/** What the list offers to do with the selection, and the buttons of its bar: off while the products are deleted. */
 export type Deletion = Data.TaggedEnum<{
   NothingSelected: object
   Possible: {
     count: PositiveInteger.PositiveInteger
-    deleteSelected: Message
-    clearSelection: Message
+    deleteSelected: Control<Message>
+    clearSelection: Control<Message>
   }
-  InProgress: object
+  InProgress: {
+    deleteSelected: Control<never>
+    clearSelection: Control<never>
+  }
 }>
 
 /** What the snackbar standing tells: `maybeUndo` only while the products deleted can come back. */
@@ -119,20 +126,22 @@ const tell = (notice: Notice): Tell => ({
   message: { _tag: 'Told', notice, lasting: Opt.isSome(restorableOf(notice)) ? 'Long' : 'Short' },
 })
 
-const isListed = (items: ReadonlyArray<Item>, id: Domain.ProductId) => Arr.some(items, (item) => item.id === id)
+/** The products listed: none until the list is loaded, nor once it could not be read. */
+const itemsOf = ({ list }: State): ReadonlyArray<Item> => list._tag === 'Loaded' ? list.items : []
 
-/** Whether a product can be selected: one of the loaded products, while nothing is being deleted. */
-const isSelectable = (state: State, id: Domain.ProductId) =>
-  state.list._tag === 'Loaded' && state.selection._tag !== 'Deleting' && isListed(state.list.items, id)
+const isListed = (state: State, id: Domain.ProductId) => Arr.some(itemsOf(state), (item) => item.id === id)
+
+/** Whether a product can be selected: one of the products listed, while nothing is being deleted. */
+const isSelectable = (state: State, id: Domain.ProductId) => state.selection._tag !== 'Deleting' && isListed(state, id)
 
 /** The selection, as ids: empty when there is none. */
 const selectedIds = (selection: Selection): HashSet.HashSet<Domain.ProductId> =>
   selection._tag === 'Idle' ? HashSet.empty() : selection.ids
 
-/** The selection of exactly those ids: none when there are none. */
+/** The selection of exactly those ids: none when there are none, with the menu closed. */
 const selectionOf = (ids: HashSet.HashSet<Domain.ProductId>): Selection =>
   Opt.match(NonEmptyHashSet.make(ids), {
-    onNone: () => Selection.Idle(),
+    onNone: () => idle({ isMenuOpen: false }),
     onSome: (ids) => Selection.Selecting({ ids }),
   })
 
@@ -150,8 +159,16 @@ export const productsOf = (items: ReadonlyArray<Item>, ids: HashSet.HashSet<Doma
  * Whether the list shows a selection, with its bar: while it lists products and some are selected. A deletion whose
  * products the storage has already taken away leaves the list empty, and shows none.
  */
-export const showsSelection = (state: State) =>
-  state.list._tag === 'Loaded' && state.list.items.length > 0 && state.selection._tag !== 'Idle'
+export const showsSelection = (state: State) => itemsOf(state).length > 0 && state.selection._tag !== 'Idle'
+
+/**
+ * The state with the menu closed: the very same one when no menu is open, so that Home is not drawn again as a page
+ * opens over it.
+ */
+export const menuClosed = (state: State): State =>
+  state.selection._tag === 'Idle' && state.selection.isMenuOpen
+    ? { ...state, selection: idle({ isMenuOpen: false }) }
+    : state
 
 export const deleteProducts = Effect.fn('DeleteProducts')(
   function*({ ids }: Readonly<{ ids: NonEmptyHashSet.NonEmptyHashSet<Domain.ProductId> }>) {
@@ -183,7 +200,8 @@ export const restoreProducts = Effect.fn('RestoreProducts')(
 )
 
 export const update = Match.typeTags<Message, (state: State, children: Outputs) => Transition>()({
-  // Only a product of the list can be selected: a tap on a row the storage has meanwhile removed does nothing.
+  // Only a product of the list can be selected: a tap on a row the storage has meanwhile removed does nothing. A
+  // menu open as the selection starts goes with `Idle`.
   ItemSelected: ({ id, by }) => (state) =>
     isSelectable(state, id) && !HashSet.has(selectedIds(state.selection), id)
       ? {
@@ -193,7 +211,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.reject,
 
   ItemDeselected: ({ id, by }) => (state) =>
-    state.list._tag === 'Loaded' && state.selection._tag === 'Selecting' && HashSet.has(state.selection.ids, id)
+    state.selection._tag === 'Selecting' && HashSet.has(state.selection.ids, id)
       ? {
         state: { ...state, selection: selectionOf(HashSet.remove(state.selection.ids, id)) },
         commands: feedbackOf(by),
@@ -201,37 +219,37 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.reject,
 
   // Only a product of the list, while nothing is selected or deleted. The product goes with the event, as the
-  // row shows it, so that no parent reads the list.
+  // row shows it, so that no parent reads the list. A menu that was opening is closed as the user comes back.
   EditRequested: ({ id }) => (state) =>
-    state.list._tag === 'Loaded' && state.selection._tag === 'Idle'
+    state.selection._tag === 'Idle'
       ? Opt.match(
         Arr.findFirst(
-          state.list.items,
+          itemsOf(state),
           (item): item is Data.TaggedEnum.Value<Item, 'Valid'> => item._tag === 'Valid' && item.id === id,
         ),
         {
           onNone: () => Tea.reject,
-          onSome: ({ product }) => ({ state, events: [Event.EditRequested({ id, product })] }),
+          onSome: ({ product }) => ({ state: menuClosed(state), events: [Event.EditRequested({ id, product })] }),
         },
       )
       : Tea.reject,
 
   SelectionCleared: () => (state) =>
-    state.list._tag === 'Loaded' && state.selection._tag === 'Selecting'
-      ? { state: { ...state, selection: Selection.Idle() } }
+    state.selection._tag === 'Selecting'
+      ? { state: { ...state, selection: idle({ isMenuOpen: false }) } }
       : Tea.reject,
 
   // The products are kept from the list as it is now: the storage's change may reach the page before the
   // deletion's completion, and then they are gone from it. The selection too is taken as it is now: a row toggled in
   // the frame of the tap goes with the others, or stays, and "Undo" gives them back.
   DeleteStarted: () => (state) =>
-    state.list._tag === 'Loaded' && state.selection._tag === 'Selecting'
+    state.selection._tag === 'Selecting'
       ? {
         state: {
           ...state,
           selection: Selection.Deleting({
             ids: state.selection.ids,
-            maybeProducts: productsOf(state.list.items, state.selection.ids),
+            maybeProducts: productsOf(itemsOf(state), state.selection.ids),
           }),
         },
         commands: [Command.Delete({ ids: state.selection.ids })],
@@ -243,7 +261,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
   Deleted: () => (state) =>
     state.selection._tag === 'Deleting'
       ? {
-        state: { ...state, selection: Selection.Idle() },
+        state: { ...state, selection: idle({ isMenuOpen: false }) },
         commands: [Command.Vibrate({ feedback: 'Confirm' })],
         tell: [
           tell(Notice.Deleted({
@@ -255,7 +273,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.defect('Deleted while no deletion is in progress: only a completion leaves Deleting'),
 
   // Its snackbar replaces the one standing, and the offer to undo with it. The selection given back keeps only what
-  // is still listed: the list may have changed while the deletion ran.
+  // is still listed: the list may have changed while the deletion ran, or failed to be read.
   DeleteFailed: () => (state) =>
     state.selection._tag === 'Deleting'
       ? Tea.andThen(
@@ -299,28 +317,24 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
 })
 
 /**
- * The back button, as Material's contextual action bar takes it: the press clears the selection. It is held while
- * the selection is being deleted, so that the app is not left in the middle of a write.
+ * The back button with no menu open, as Material's contextual action bar takes it: the press clears the selection. It
+ * is held while the selection is being deleted, so that the app is not left in the middle of a write.
  */
 export const backPressed = (state: State): Step =>
   !showsSelection(state)
-    ? Tea.defect('BackPressed while no selection is shown: Home tells the press only while the output says so')
+    ? Tea.defect('BackPressed with nothing to close: the root tells the press only while the output says so')
     : state.selection._tag === 'Selecting'
-    ? { state: { ...state, selection: Selection.Idle() } }
+    ? { state: { ...state, selection: idle({ isMenuOpen: false }) } }
     : { state }
 
-/** The selection keeps the products that still exist; a deletion in progress is left alone. */
-export const listChanged = (state: State): Step => {
-  const { list, selection } = state
-  return list._tag === 'Loaded' && selection._tag !== 'Deleting'
-    ? {
-      state: {
-        ...state,
-        selection: selectionOf(HashSet.filter(selectedIds(selection), (id) => isListed(list.items, id))),
-      },
-    }
+/**
+ * The selection keeps the products still listed: none of a list that could not be read. A deletion in progress is left
+ * alone, and so is the menu.
+ */
+export const listChanged = (state: State): Step =>
+  state.selection._tag === 'Selecting'
+    ? { state: { ...state, selection: selectionOf(HashSet.filter(state.selection.ids, (id) => isListed(state, id))) } }
     : { state }
-}
 
 /** How a row looks, and what it takes. */
 export const itemSelectionOf = (selection: Selection, id: Domain.ProductId, isProduct: boolean): ItemSelection => {
@@ -346,10 +360,10 @@ export const deletionOf = (selection: Selection): Deletion =>
     Selecting: ({ ids }): Deletion => ({
       _tag: 'Possible',
       count: PositiveInteger.makeUnsafe(HashSet.size(ids)),
-      deleteSelected: Message.DeleteStarted(),
-      clearSelection: Message.SelectionCleared(),
+      deleteSelected: takes(Message.DeleteStarted()),
+      clearSelection: takes(Message.SelectionCleared()),
     }),
-    Deleting: (): Deletion => ({ _tag: 'InProgress' }),
+    Deleting: (): Deletion => ({ _tag: 'InProgress', deleteSelected: off, clearSelection: off }),
   })
 
 /** The snackbar standing, as its child draws it, with the way to undo where it applies. */

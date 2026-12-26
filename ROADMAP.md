@@ -8,53 +8,13 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in step 5 were left to the
-agent. None holds a release up.
-
-### 5. Home and its list, one program
-
-**Model and effort.** Opus 5.6, `high`: two state machines made one.
-
-**Depends on** no other step.
-
-**Why.** Home's own state is whether its menu is open. Every control of its own reads whether the list shows a
-selection, and its view draws the list in five pieces. Two machines allow a menu open over a selection, a case that the
-model, the view and their tests carry. The search would add another piece to pass across.
-
-**How.**
-
-- The modules of `src/app/children/home/children/products/` move to `src/app/children/home/`. `program.ts` holds the
-  page (the menu, the ways to the other pages, the back button) beside `list.ts`, `selection.ts`, `clock.ts` and
-  `status.ts`. The snackbar is Home's child. To the root, Home's events and its `takesBack` stay as they are.
-- `Idle` holds `isMenuOpen`, so no state has both. A selection that starts takes the menu away; a list that changes
-  leaves it open.
-- A selection stands only over a list that was read. One that fails drops it, and a deletion that fails under it gives
-  none back. Today the selection is kept, hidden, the menu opens, and the selection comes back under it with the list.
-- While products are deleted and the list shows none, emptied or failed, Home shows its own bar, as now. The menu cannot
-  open then: its button is `Held` until the deletion ends.
-- Home's buttons are controls (the `views` skill, "The model decides, the view draws"): the menu's, its
-  item, and the two of the selection's bar. The `views` skill loses its exception.
-- The rows are drawn in `rows.tsx`, beside `view.tsx`, under the same rules. Biome's override for `view.tsx` takes every
-  `.tsx` of `src/app/`: seen to fail on a breach before the documents say so.
-- **What it costs.** The library keeps a child's model while its state is the same, so today the menu draws no row. Then
-  it draws the rows mounted, as a tick of the clock does: 15 to 17 ms of JavaScript, against 2 to 8 (`docs/motion.md`,
-  "The rows in a list"). It is accepted, unless the menu or About is seen to open late on a release: then the list's
-  model is kept by its list, as the guide's "Keep the model of a row while the row is the same". The test of what a step
-  draws again says what is so.
-- The tests of the two programs become one file. `docs/search-products.md` gives the query to `Products`: its decision 2
-  follows, and the section of its program goes. The `add-program` skill takes its example of a child always there from
-  another page.
-
-**Done when** `src/app/children/home/children/` is gone; the root's tests check what they did, with only the paths of
-messages, commands and keys changed, and what `user.test_support.ts` reads of Home's model; a long press with the menu
-open, and a list that fails with a selection and with a deletion under way, are tested; on the emulator, on a release,
-the menu, a selection, a deletion with its undo and the way to About are as before.
+Asked for by the owner on 26 December 2026, after a reading of the whole app. None holds a release up.
 
 ### 6. The documents of what is drawn, halved
 
 **Model and effort.** Opus 5.6, `medium`: prose, checked against the code.
 
-**Depends on** step 5, which changes what they say.
+**Depends on** no other step.
 
 **Why.** The documents hold about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
 brings them along, and what matters is hard to find: `docs/motion.md` alone has 12,000.
@@ -172,7 +132,7 @@ written here; the owner has read it.
 Designed in `docs/search-products.md`, and on no list until 26 December 2026. Nothing of it is built. It waits for the
 owner to take it up; its steps are then written from the design, whose facts are checked again.
 
-**Depends on** step 5 of "Next", which makes Home and its list one program.
+**Depends on** no other step.
 
 ### Design: Home's medium top app bar
 

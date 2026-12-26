@@ -1,11 +1,10 @@
 # Design: searching the list
 
 Not implemented yet: this document is the plan, to be turned into code and then pruned to the design, the facts
-verified and the decisions, as `edit-product.md` was. The code it touches is Home's child
-`src/app/children/home/children/products/` (the query, the rows shown, the selection), Home
-(`src/app/children/home/`: the top app bar in its search mode, and the keyboard) and a new module of
-`src/libs/strings/` (the matching rule). Read [`AGENTS.md`](../AGENTS.md), the `add-program` and `views` skills and
-the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing them. The facts about the
+verified and the decisions, as `edit-product.md` was. The code it touches is Home
+(`src/app/children/home/`: the query, the rows shown, the selection, the top app bar in its search mode, and the
+keyboard) and a new module of `src/libs/strings/` (the matching rule). Read [`AGENTS.md`](../AGENTS.md),
+the `add-program` and `views` skills and the guide of the runtime, `node_modules/@fgaudo/effect-tea/site/guide/`, before changing them. The facts about the
 code marked **checked** were checked against the tree on 2026-12-04; check them again before relying on them.
 
 ## What it does
@@ -26,10 +25,14 @@ was decided".
 
 1. **The filter is pure and in memory.** The list is a fridge's, tens of rows. The rows shown are computed from
    the stored list and the query in `makeModel`, as derived data is. No service, no command, no subscription
-   searches. There is no request that a deletion could overlap with, and nothing to debounce or cancel.
-2. **The query belongs to `Products`**, Home's child, not to Home. Which rows are shown, how many, which can be
-   selected and what "nothing here" means are the list's concerns. Home only draws, in its bar, the pieces the
-   child gives it, as it draws the selection's bar and the subtitle.
+   searches. There is no request that a deletion could overlap with, and nothing to debounce or cancel. Each name is
+   folded at each step, for tens of rows: should a fridge of hundreds stutter while typing, they are folded as the list
+   changes instead.
+2. **The query is a concern of Home**, in a module of its own beside the list, the selection and the clock
+   (`search.ts`), which read each other's state. The state keeps the text as typed: what it filters by is derived. The search is
+   `Closed`, or `Open` with its query. The model tells it `Closed` with the button that opens it (`maybeOpen`), `Open`
+   with the field, or `Covered` by the contextual bar; and the list as `NoMatches`, or with the count of the items that
+   match (`maybeMatching`).
 3. **The selection locks the search.** While products are selected or being deleted, the contextual bar takes
    the top app bar's place, and the search field with it. The query cannot change, and the search cannot open or
    close, until the selection is cleared or the deletion is over. This is the only concurrency rule needed: every
@@ -75,85 +78,13 @@ was decided".
    back at once. The clear button empties the field and keeps the search open, the field focused. The keyboard's
    search key submits nothing: the list already shows the matches (see "Open points").
 
-## The program: `Products` (`src/app/children/home/children/products/`)
-
-The search is one more state machine, beside the list, the selection and the clock, in a module of its own,
-`search.ts`, beside `list.ts`, `selection.ts` and `clock.ts`:
-
-```ts
-type Search = Data.TaggedEnum<{
-  Closed: object
-  Open: Readonly<{ query: string }>
-}>
-```
-
-- **The query is the text as typed**, never trimmed or folded in the state. The field is controlled (the `views`
-  skill, "Messages"): its value is the query, and `update` accepts any text (the guide: a message is never rejected
-  by its value). What it filters by is derived: `TextSearch.fromString(query)`, `None` for a blank query, which
-  filters nothing.
-- **Messages**, from the view unless said otherwise: `SearchOpened`, `SearchClosed`, `QueryCleared`, and
-  `QueryTyped { value }`, which the model holds without its value (`queryTyped`) and the field fills. The back
-  button is the external message `BackPressed`, which Home tells while `Products`' output says that a press is its
-  own (**checked**: Home's `external`).
-- **`update`:**
-  - `SearchOpened`: accepted while the search is `Closed`, the list is `Loaded` with at least one item and the
-    selection is `Idle`; otherwise rejected (the icon is withheld). Opens with an empty query.
-  - `QueryTyped`: stored while `Open` and `Idle`, whatever the text; rejected while a selection exists (see
-    "Concurrency": the field is not on screen).
-  - `QueryCleared`: accepted while `Open`, `Idle` and the query has text (the clear button is withheld on an empty
-    field). Empties the query. The field keeps its focus, as a controlled field does.
-  - `SearchClosed`: accepted while `Open` and `Idle`, to `Closed`.
-  - `BackPressed`: goes to the selection while one is shown, as it does now (**checked**: `backPressed` in
-    `selection.ts` clears a selection and holds the press while it is being deleted). Otherwise, while the search
-    is `Open`, it closes it. Otherwise it is a defect, since Home tells the press only while the output says so.
-  - `ItemSelected` and `EditRequested` take only an id among the **rows shown**: a listed item whose name matches
-    the filter. Both already reject an id the storage has removed (**checked**: `ItemSelected` by `isSelectable`,
-    `EditRequested` by looking the id up among the valid listed items, both in `selection.ts`). A tap on a row that
-    a keystroke has since hidden becomes one more such case.
-  - `ListChanged` keeps in the selection the ids that still exist **and are still shown**, in place of "still
-    exist" (**checked**: `listChanged` in `selection.ts` keeps the ids still listed, and leaves a deletion in
-    progress alone). Nothing writes a name while Home is shown, so no change can hide a selected row. The rule makes
-    the invariant hold whatever a future writer does.
-  - Nothing else changes: the selection, the deletion and the undo are computed on the whole stored list.
-- **`makeModel`:** the rows are the whole list in its groups (`sectionsOf`, `list.ts`), filtered by the query on
-  each row's name (`Valid`: `product.name`; `Invalid`: `maybeName`).
-  The list's model gains a case: `NoMatches` when a filter is on and no **item** matches. `Empty` stays the
-  storage's, and wins (**checked**: `List.model` gives `Empty` as soon as no item is stored). `Available` gains `maybeMatching: Option<PositiveInteger>`,
-  the count of items matching while a filter is on, for the subtitle "2 of 7 items"; `total` stays the stored
-  count. The model gains:
-
-  ```ts
-  search: Data.TaggedEnum<{
-    /** `maybeOpen` while there are products to search and nothing is selected. */
-    Closed: { maybeOpen: Opt.Option<Message> }
-    Open: {
-      query: string
-      /** Filled by the field with its text. */
-      queryTyped: Readonly<{ _tag: 'QueryTyped' }>
-      maybeClear: Opt.Option<Message>
-      close: Message
-    }
-    /** Open, under the contextual bar: nothing of it is drawn, nothing of it can be sent. */
-    Covered: object
-  }>
-  ```
-
-- **The back button** is the root's, told down as `BackPressed` (the `add-program` skill).
-  `Products`' output, `showsSelection`, holds while the list shows a selection. It holds
-  also while the search is `Open`: the press goes to the selection while there is one, then to the search.
-- **Performance:** the names are folded by every `makeModel`, once per row: a normalization and a regular
-  expression per name, for tens of rows. Keeping the folded names in the state would be derived data, and is not
-  worth an exception to the rule at this size. Should a fridge of hundreds stutter while typing, fold them in
-  `ListChanged`, as part of the item: when the list changes, not the query.
-
 ## The view, to be designed
 
 The view is designed as the `views` skill says before it is drawn: its look in this document, its motion in
 [`motion.md`](motion.md), with the facts each relies on and the day each was seen. What that design must decide:
 
-- **The bar's search mode.** `Products` gives Home two more pieces, as it gives `selectionBar` and `subtitle`
-  (**checked**: both in `products/view.tsx`, drawn by Home's view): the button that opens the search, or nothing,
-  and the search bar's row, or nothing. Home picks the shape in this order: the selection's bar, the search bar,
+- **The bar's search mode.** The bar gains the button that opens the search, or nothing, and the search bar's row,
+  or nothing. Home's view picks the shape in this order: the selection's bar, the search bar,
   its own. Home's bar is Material's small one, pinned, its title and the count under it, and Home's program knows
   nothing of the scroll (**checked**: Home's `view.tsx` and `program.ts`; `motion.md`, "Home's top app bar and its
   FAB"). Where the search bar stands, in the bar's place or under it, is to decide.
@@ -162,18 +93,17 @@ The view is designed as the `views` skill says before it is drawn: its look in t
   it, on the surface: a search bar's field is Material's search bar, not an outlined field. Its name for TalkBack is
   its hint (the `views` skill, "Screen readers"). It takes the focus when it is drawn.
 - **The menu.** The bar is drawn above the menu's scrim (**checked**: `zIndex` 2 and 1 in Home's `view.tsx`), so an
-  icon button in the bar is pressed while the menu is open: the overflow button is drawn held then. The search
-  button must not open the search under an open menu. Whether the view holds it, as it holds the overflow button,
-  or the model withholds it, is to decide; the view test's `withheld` says which. While the search is open, the
+  icon button in the bar is pressed while the menu is open: the model holds the overflow button then. The search
+  button must not open the search under an open menu: the model holds it too. While the search is open, the
   overflow button is not drawn.
 - **The keyboard.** Home has no field, and does not keep clear of the keyboard. With the search it does, as
   the `views` skill says: its view is drawn in a `keyboardFrame` (`#material/keyboard-frame.tsx`), so that the FAB
   and the snackbar stay above the keyboard. The window is never resized (**checked**: the manifest asks for
   `adjustResize`, and the window is drawn edge to edge). A change of Home's view alone.
 - **The rows on a keystroke** appear and vanish with no motion (decision 4), as every change of Home's rows
-  does (**checked**: `frame` in `products/view.tsx`, 6 December 2026).
+  does (**checked**: `frame` in `rows.tsx`, 26 December 2026).
 - **The list and the no-matches state** replace each other at once: the empty states have no motion (**checked**:
-  `missing` in `products/view.tsx`, 6 December 2026).
+  `emptyState` in Home's `view.tsx`, 26 December 2026).
 - **The bar's change of shape**, opening and closing the search: a motion that decides nothing, the platform's
   (the `views` skill, "Motion"), designed in `motion.md` with Material's tokens.
 - **What to check**, on a release, on the reference screen and at 200%, and with TalkBack: that Android's back
@@ -236,12 +166,6 @@ selection):
 
 ## Open points, and what was decided
 
-- **Where the query lives.** In Home, the bar's owner, or in `Products`, the list's. In Home, every keystroke would
-  go down to `Products` as an external message, and `Products` would keep the query too, to filter: the same state
-  in two programs, which the `add-program` skill names as the mark of a wrong boundary. Home would also have to
-  read the child's selection to hide the field, which a parent never does. **Decided: `Products`**, which gives
-  Home the pieces, as it does for the selection, and already takes the back button for its selection through its
-  output.
 - **Live filtering against a search request.** A list in the store that took the query (`WHERE name LIKE`) would
   restart its subscription on every keystroke (the key would hold the query), reload the list each time, match case-insensitively for ASCII only and know nothing of accents.
   In memory, the filter is pure and instant, and the whole concurrency of a request (an answer older than the
@@ -276,11 +200,11 @@ selection):
 
 - `src/libs/strings/text-search.test.ts`: the properties in "The matching rule", with an arbitrary of queries in
   `text-search.test_arbitrary.ts`.
-- `products/program.test_arbitrary.ts`: `search` (`Closed`, `Open` with any string) in `state`, the new messages in
+- `home/program.test_arbitrary.ts`: `search` (`Closed`, `Open` with any string) in `state`, the new messages in
   `message`, and helpers for the rows shown. The test that the arbitraries cover every variant of the state lists
   the new ones.
-- `products/program.test.ts`: one test per new message, as the existing ones. `SearchOpened` opens only while
-  closed, loaded with items and idle. `QueryTyped` is stored, whatever the text, while open and idle, and is
+- `home/program.test.ts`: one test per new message, as the existing ones. `SearchOpened` opens only while
+  closed, loaded with items and idle, with the menu closed. `QueryTyped` is stored, whatever the text, while open and idle, and is
   rejected otherwise. `QueryCleared` empties the query only while there is text. `SearchClosed` closes while open
   and idle. The back button closes the search while no selection is shown, and is a defect when neither is.
   `ItemSelected` and `EditRequested` are rejected on an id hidden by the filter. `ListChanged` keeps exactly the
@@ -290,10 +214,9 @@ selection):
   exists and the search is open, and has `maybeOpen` exactly when the list has items and nothing is selected. The
   output's test gains the open search. The invariant "every selected id is shown" is a property over `applyAll` of
   arbitrary message sequences from any valid state.
-- `home/program.test.ts`: the view test's `askable` gains the search's messages, and `withheld` the cases the model
-  hides on purpose (the search's messages while a selection exists, the rows hidden by the filter, and the menu's
-  case, as decided in "The view, to be designed"). The test that the view reaches the messages `update` can reject
-  lists them.
+- The view test's `askable`, in the same file, gains the search's messages, and `withheld` the cases the model
+  hides on purpose (the search's messages while a selection exists, and the rows hidden by the filter). The test that
+  the view reaches the messages `update` can reject lists them.
 - `src/app/user.test_support.ts`: `openSearch`, `typeQuery(text)`, `clearQuery`, `closeSearch`, and a scenario in
   the root's tests: search, select a match, delete, undo, close, with each list the storage would send heard
   (`hearList`).
@@ -301,8 +224,7 @@ selection):
 ## Documentation
 
 With the change: `README.md`, the status paragraph (searching the list); `src/README.md`, `libs/` (the text search)
-and the concerns of Products' folder (the query); the `views` skill, where it lists the pieces `Products` gives
-Home (the search button and the search bar); `docs/motion.md`, the bar's search mode. This document is then pruned
+and the concerns of Home's folder (the query); `docs/motion.md`, the bar's search mode. This document is then pruned
 to what was built.
 
 ## Later, not in this change
