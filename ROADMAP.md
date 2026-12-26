@@ -8,21 +8,7 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-### A snackbar never stands longer than its time
-
-Waiting for the owner's yes: found on 26 December 2026 by the review of the clock's step.
-
-**Model and effort.** Opus 5.6, `medium`: one timer, in one program.
-
-**Depends on** no other step.
-
-**Why.** `stand` (`src/app/programs/snackbar/program.ts`) sleeps from now to `until`, a time of the clock, each time
-its subscription starts, and it starts again as the page under another comes back. With the clock put back meanwhile,
-the snackbar stands for as long as the clock went back, until it is dismissed or replaced. Reasoned, not tried.
-
-**How.** Keep the time it was given beside `until`, and never sleep longer than that.
-
-**Done when** a test puts the clock back while the snackbar's page is hidden, and the snackbar leaves in its time.
+Nothing yet.
 
 ## Any time
 

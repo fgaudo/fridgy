@@ -26,13 +26,16 @@ const DURATIONS: Readonly<Record<Lasting, Duration.Duration>> = {
   Long: Duration.millis(snackbarDuration.long),
 }
 
+/** The time a snackbar has: it leaves at `until`, and at most `atMost` after its timer starts, wherever the clock is. */
+export type Time = Readonly<{ until: DateTime.Utc; atMost: Duration.Duration }>
+
 export type Standing<Notice> = Readonly<{
   /** Tells one snackbar from the next: never used again. */
   id: number
   notice: Notice
   entrance: Entrance
-  /** When it leaves: `None` until the clock has said when it was told. */
-  maybeUntil: Opt.Option<DateTime.Utc>
+  /** `None` until the clock has said when it was told. */
+  maybeTime: Opt.Option<Time>
 }>
 
 export type State<Notice> = Readonly<{
@@ -51,7 +54,7 @@ export type External<Notice> = Data.TaggedEnum<{
 
 export type Message = Data.TaggedEnum<{
   // From commands.
-  Stamped: { id: number; until: DateTime.Utc }
+  Stamped: { id: number; time: Time }
   // From subscriptions.
   /** The snackbar has stood its time. */
   Expired: { id: number }
@@ -71,8 +74,8 @@ export type Event<Notice> = Data.TaggedEnum<{
   Expired: { notice: Notice }
 }>
 
-/** The snackbar's timer: it starts anew with each snackbar, and ends at `until` wherever it starts from. */
-export type Key = Data.TaggedEnum<{ Standing: { id: number; until: DateTime.Utc } }>
+/** The snackbar's timer: it starts anew with each snackbar, and as its page is back from under another. */
+export type Key = Data.TaggedEnum<{ Standing: { id: number; time: Time } }>
 
 const Key = Data.taggedEnum<Key>()
 
@@ -86,14 +89,16 @@ const stamp = Effect.fn('StampSnackbar')(function*({ id, lasting }: Readonly<{ i
   const now = yield* DateTime.now
   const { forControls } = yield* TimeToAct
   const stands = lasting === 'Long' ? yield* forControls(DURATIONS.Long) : DURATIONS.Short
-  return Opt.some(Message.Stamped({ id, until: DateTime.addDuration(now, stands) }))
+  return Opt.some(Message.Stamped({ id, time: { until: DateTime.addDuration(now, stands), atMost: stands } }))
 })
 
 // A snackbar stands from when it was told, not from when its page is shown: hidden under another page past its
-// end, it leaves as soon as the page is back.
-const stand = Effect.fn('StandSnackbar')(function*({ id, until }: Readonly<{ id: number; until: DateTime.Utc }>) {
+// end, it leaves as soon as the page is back. The clock may have been put back meanwhile, which puts `until` far off:
+// it then stands its whole time again, and no longer.
+const stand = Effect.fn('StandSnackbar')(function*({ id, time }: Readonly<{ id: number; time: Time }>) {
   const now = yield* DateTime.now
-  yield* Effect.sleep(Duration.millis(Math.max(0, DateTime.toEpochMillis(until) - DateTime.toEpochMillis(now))))
+  const left = Duration.millis(Math.max(0, DateTime.toEpochMillis(time.until) - DateTime.toEpochMillis(now)))
+  yield* Effect.sleep(Duration.min(left, time.atMost))
   return Message.Expired({ id })
 })
 
@@ -122,7 +127,7 @@ export const make = <Notice>() =>
               id: state.told,
               notice,
               entrance: Opt.isSome(state.maybeStanding) ? 'AfterAnother' : 'Alone',
-              maybeUntil: Opt.none(),
+              maybeTime: Opt.none(),
             }),
           },
           commands: [Command.Stamp({ id: state.told, lasting })],
@@ -135,12 +140,12 @@ export const make = <Notice>() =>
     update: (message) => (state) =>
       Match.valueTags(message, {
         // A command cannot be cancelled: the stamp of a snackbar replaced or dismissed since arrives late.
-        Stamped: ({ id, until }): Step<Notice> =>
+        Stamped: ({ id, time }): Step<Notice> =>
           Opt.match(state.maybeStanding, {
             onNone: () => Tea.reject,
             onSome: (standing) =>
               standing.id === id
-                ? { state: { ...state, maybeStanding: Opt.some({ ...standing, maybeUntil: Opt.some(until) }) } }
+                ? { state: { ...state, maybeStanding: Opt.some({ ...standing, maybeTime: Opt.some(time) }) } }
                 : Tea.reject,
           }),
         Expired: ({ id }): Step<Notice> =>
@@ -157,7 +162,7 @@ export const make = <Notice>() =>
 
     subscriptions: (state) =>
       Opt.match(
-        Opt.flatMap(state.maybeStanding, ({ id, maybeUntil }) => Opt.map(maybeUntil, (until) => ({ id, until }))),
+        Opt.flatMap(state.maybeStanding, ({ id, maybeTime }) => Opt.map(maybeTime, (time) => ({ id, time }))),
         {
           onNone: () => [],
           onSome: (timed) => [Key.Standing(timed)],

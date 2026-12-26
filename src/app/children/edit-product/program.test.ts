@@ -417,7 +417,7 @@ test('the page listens to the clock in every state, its date to the setting of i
     const own = keys.filter((key) => typeof key === 'string')
     const ofDate = keys.filter((key) => typeof key !== 'string' && key._tag === 'Expiration')
     const ofSnackbar = keys.filter((key) => typeof key !== 'string' && key._tag === 'Snackbar')
-    const timed = Opt.exists(snackbarOf(s).maybeStanding, ({ maybeUntil }) => Opt.isSome(maybeUntil))
+    const timed = Opt.exists(snackbarOf(s).maybeStanding, ({ maybeTime }) => Opt.isSome(maybeTime))
     return Equal.equals(own, ['clock'])
       && ofDate.length === 2
       && ofSnackbar.length === (timed ? 1 : 0)

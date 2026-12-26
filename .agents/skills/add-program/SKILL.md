@@ -98,7 +98,7 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   `Effect.asSome`, as the last steps of their `Effect.fn`, and carry `Effect.withLogSpan`.
 - A subscription is made from its key alone: `key` names the keys among the types, `subscriptions: (state) =>
   [keys]` lists those that run, and `listen: (key) => subscription` makes each, so a key carries what its
-  subscription needs (the snackbar's `Standing { id, until }`). Subscriptions map a service's `Source<A, never>`
+  subscription needs (the snackbar's `Standing { id, time }`). Subscriptions map a service's `Source<A, never>`
   into messages (`Channel.unwrap` to read the service, `Channel.map`); a process that ends turns its `Done` into
   a message. A service that every program uses the same way writes that use once, beside it: the commands `vibrate`
   (`haptics.ts`), `dismiss` (`keyboard.ts`) and `openLink` (`links.ts`).
