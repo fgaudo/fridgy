@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   // The outline's padding is the input's: a tap anywhere under the label focuses it.
-  input: { ...type.bodyLarge, paddingTop: 9, paddingBottom: 16, paddingHorizontal: 16 },
+  input: { ...type.bodyLarge, paddingTop: 8, paddingBottom: 16, paddingHorizontal: 16 },
   // Each icon 12dp from its edge, the text 16dp from the icon, as Material's spec has them. The trailing icon is
   // the center of a button 48dp wide. The input starts after the leading icon, not under it: Android orders siblings
   // for a screen reader by where they stand, and a finger exploring finds the topmost.

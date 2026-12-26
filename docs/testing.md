@@ -135,10 +135,12 @@ The last whole pass, or the last time each was seen, and what was not:
 
 - **The target, API 37**: the release's pass on 29 October 2026, the font at 200% with the keyboard on 31 October, and
   the pages as they are now, on one screen, on 3 December, on the debug build and, for the sizes, on a release and on
-  the owner's phone.
+  the owner's phone. On 26 December, on the release, part of the pass: the flow of adding, editing and deleting, the two
+  themes, 200%, the scanner refused and allowed, a turn, a fold and a narrow window.
 - **The lowest, API 29**: the release's pass on 30 October 2026, with the scanner's permission, which API 29 asks as
   "allow" or "deny" alone. Since then, only what a change touched, last on 26 December.
-- **The failure snackbars**: 31 October 2026, and a failed add on 3 December.
+- **The failure snackbars**: 26 December 2026, a failed add, save and deletion. The date order's and the failed "Undo"'s:
+  31 October.
 - **The storage's check**: 26 December 2026. With `/data` full (files made by `fallocate` in `/data/local/tmp`, in a
   loop, since Android frees some space by itself), a deletion says `Couldn't delete the products` and the app opened
   again lists every product (25 December).
