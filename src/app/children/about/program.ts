@@ -1,5 +1,6 @@
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
+import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
@@ -20,7 +21,7 @@ type Own = Data.TaggedEnum<{
   Closed: object
   /** A link of the page, which opens `url` on every press. */
   LinkPressed: { url: string }
-  // From commands.
+  // From subscriptions.
   LicensesLoaded: { licenses: ReadonlyArray<Licenses.License> }
 }>
 
@@ -32,7 +33,7 @@ export type Event = Data.TaggedEnum<{
 
 const Event = Data.taggedEnum<Event>()
 
-export type Command = Data.TaggedEnum<{ LoadLicenses: object; OpenLink: { url: string } }>
+export type Command = Data.TaggedEnum<{ OpenLink: { url: string } }>
 
 const Command = Data.taggedEnum<Command>()
 
@@ -42,11 +43,13 @@ export type External = Readonly<{ _tag: 'BackPressed' }>
 /** Whether a press of the back button leaves the page, which Android's back gesture previews. */
 export type Output = Readonly<{ backLeaves: boolean }>
 
-const loadLicenses = Effect.fn('LoadLicenses')(
-  function*() {
-    return Opt.some(Own.LicensesLoaded({ licenses: yield* Licenses.all }))
-  },
-  Effect.withLogSpan('LoadLicenses'),
+export type Key = 'licenses'
+
+const loadLicenses: Tea.Subscription<Own> = Channel.fromEffectDone(
+  Licenses.all.pipe(
+    Effect.map((licenses) => Own.LicensesLoaded({ licenses })),
+    Effect.withLogSpan('LoadLicenses'),
+  ),
 )
 
 /** The links of the page's own card, in the order it draws them. */
@@ -107,16 +110,14 @@ const { make } = Tea.program<{
   event: Event
   external: External
   output: Output
+  key: Key
 }>()
 
 export const program = make({
-  init: {
-    state: { licenses: { _tag: 'Loading' } },
-    commands: [Command.LoadLicenses()],
-  },
+  init: { state: { licenses: { _tag: 'Loading' } } },
 
   update: Match.typeTags<Own, (state: State) => Tea.Transition<State, Command, Event>>()({
-    // Only the load leaves `Loading`, and each visit of the page loads once.
+    // The licenses load only while the state is `Loading`, which only their answer leaves.
     LicensesLoaded: ({ licenses }) => (state) =>
       state.licenses._tag === 'Loading'
         ? { state: { ...state, licenses: { _tag: 'Loaded', items: licenses } } }
@@ -128,10 +129,14 @@ export const program = make({
     LinkPressed: ({ url }) => (state) => ({ state, commands: [Command.OpenLink({ url })] }),
   }),
 
-  runCommand: Match.typeTags<Command>()({
-    LoadLicenses: loadLicenses,
-    OpenLink: openLink,
-  }),
+  runCommand: Match.typeTags<Command>()({ OpenLink: openLink }),
+
+  subscriptions: (state) => state.licenses._tag === 'Loading' ? ['licenses'] : [],
+
+  listen: Match.type<Key>().pipe(
+    Match.when('licenses', () => loadLicenses),
+    Match.exhaustive,
+  ),
 
   external: () => (state) => ({ state, events: [Event.LeaveRequested()] }),
 

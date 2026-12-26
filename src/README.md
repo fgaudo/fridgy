@@ -93,7 +93,8 @@ through a ligature. Tabler's outline icons draw a product's category (`docs/prod
 ## Reading order
 
 1. `app/program.ts` and `app/view.tsx` — what the app is.
-2. `app/children/about/program.ts` — a page in one module: state, messages, `update`, commands, `makeViewModel`.
+2. `app/children/about/program.ts` — a page in one module: state, messages, `update`, a command, a subscription,
+   `makeViewModel`.
 3. `app/children/home/program.ts` and the modules beside it — a page split by concern, with a child, declared like
    the pages in the root.
 4. `infrastructure/` — what a program needs from the outside world, which it asks as it is:

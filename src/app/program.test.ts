@@ -28,7 +28,6 @@ import {
   addProduct,
   back,
   cancelLookup,
-  checkCamera,
   clearDate,
   clearName,
   closeAbout,
@@ -38,6 +37,8 @@ import {
   expirationShown,
   fridgeGone,
   hear,
+  hearCamera,
+  hearLicenses,
   hearList,
   hearOrder,
   hearTime,
@@ -155,7 +156,6 @@ const daysNamed = (viewModel: ViewModel) =>
 /** Adds Milk, which never expires, with no digits, and leaves the page: Home lists it, under the first id. */
 const addMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Milk')])
-  yield* checkCamera(user)
   // The page adds a product only once it knows the time.
   yield* hearTime(user, 'AddProducts › clock')
   yield* user.send(addProduct)
@@ -171,7 +171,6 @@ const addMilk = Effect.fnUntraced(function*(user: User) {
  */
 const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
   yield* perform(user, [openAddProducts, typeName('Salt')])
-  yield* checkCamera(user)
   yield* hearTime(user, 'AddProducts › clock')
   yield* user.send(addProduct)
   const salt = productAdded(yield* user.run(isAdd))
@@ -200,12 +199,14 @@ describe('Navigation', () => {
     expect(Home.program.init.commands ?? []).toEqual([])
   })
 
-  test('Home opens About over it, which loads its data', () =>
+  test('Home opens About over it, which listens to the load of its licenses until it answers', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, openAbout)
       expect(yield* shown(user)).toBe('About')
-      expect((yield* user.pending).map(tagPath)).toEqual(['About › LoadLicenses'])
-      yield* user.runAll
+      expect(yield* user.pending).toEqual([])
+      expect(listenedIn(yield* user.state)).toEqual(['About › licenses'])
+      yield* hearLicenses(user)
+      expect(listenedIn(yield* user.state)).toEqual([])
     })))
 
   // The menu's item tapped twice from the same frame: the second tap reaches a
@@ -220,7 +221,6 @@ describe('Navigation', () => {
       // Home, and About once.
       expect(state.starts).toBe(2)
       expect(Opt.map(entry, (message) => program.update(message)(state) === Tea.reject)).toEqual(Opt.some(true))
-      yield* user.runAll
     })))
 
   // React reuses an element of the same type in the same place: a page drawn in another's, or in an earlier visit's
@@ -248,7 +248,6 @@ describe('Navigation', () => {
       const second = yield* instanceShown(user)
       expect(second).not.toBe(first)
       expect(yield* drawn).toEqual(['Home', `About-${second}`])
-      yield* user.runAll
     })))
 
   test('under a page, Home is hidden from a screen reader and takes no touch, and on Home it is neither', () =>
@@ -268,12 +267,10 @@ describe('Navigation', () => {
       expect(yield* homeLayer).toEqual(shownLayer)
       yield* user.send(openAddProducts)
       expect(yield* homeLayer).toEqual(coveredLayer)
-      yield* checkCamera(user)
       yield* back(user)
       expect(yield* homeLayer).toEqual(shownLayer)
       yield* perform(user, openAbout)
       expect(yield* homeLayer).toEqual(coveredLayer)
-      yield* user.runAll
       yield* back(user)
       yield* addMilk(user)
       expect(yield* homeLayer).toEqual(shownLayer)
@@ -306,7 +303,7 @@ describe('Navigation', () => {
       })
       const milk = yield* addMilk(user)
       yield* step(user.send(openAddProducts))
-      yield* step(checkCamera(user))
+      yield* step(hearCamera(user))
       yield* step(user.send(typeName('Salt')))
       yield* step(hearTime(user, 'AddProducts › clock'))
       yield* step(hearOrder(user, 'DMY'))
@@ -316,7 +313,7 @@ describe('Navigation', () => {
       yield* step(back(user))
       yield* user.send(openMenu)
       yield* step(user.send(requestInfo))
-      yield* step(user.runAll)
+      yield* step(hearLicenses(user))
       yield* step(back(user))
       yield* step(hearList(user, [stored(1, milk)]))
       yield* step(user.send(tapFirstProduct))
@@ -337,7 +334,6 @@ describe('Navigation', () => {
   test('back from About returns to Home, as it was', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, openAbout)
-      yield* user.runAll
       yield* back(user)
       expect(yield* shown(user)).toBe('Home')
       expect(yield* user.pending).toEqual([])
@@ -363,8 +359,7 @@ describe('Navigation', () => {
       yield* user.send(() => add)
       expect((yield* user.state).own).toBe(opened)
       expect(yield* shown(user)).toBe('AddProducts')
-      expect((yield* user.pending).map(tagPath)).toEqual(['AddProducts › CheckCamera'])
-      yield* checkCamera(user)
+      expect(yield* user.pending).toEqual([])
     })))
 
   test('the page adds the product named, which never expires, and Home lists what the storage sends once it is left', () =>
@@ -380,7 +375,7 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openAddProducts)
       // The scanner is offered once the page knows that the device can read barcodes.
-      yield* checkCamera(user)
+      yield* hearCamera(user)
       yield* scan(user, '4006381333931')
       yield* hear(user, 'AddProducts › Lookup', {
         _tag: 'AddProducts',
@@ -409,7 +404,7 @@ describe('Navigation', () => {
         ({ page }) => page._tag === 'AddProducts' ? page.viewModel.maybeCategory : Opt.none(),
       )
       yield* user.send(openAddProducts)
-      yield* checkCamera(user)
+      yield* hearCamera(user)
       yield* scan(user, '8000430133035')
       yield* hear(user, 'AddProducts › Lookup', {
         _tag: 'AddProducts',
@@ -440,7 +435,7 @@ describe('Navigation', () => {
   test('a barcode unknown to Open Food Facts leaves the name to type before the product can be added', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Bread')])
-      yield* checkCamera(user)
+      yield* hearCamera(user)
       yield* scan(user, '4006381333931')
       yield* hear(user, 'AddProducts › Lookup', {
         _tag: 'AddProducts',
@@ -458,7 +453,7 @@ describe('Navigation', () => {
     rehearsed(Effect.fnUntraced(function*(user) {
       const looksUp = Effect.map(user.state, (state) => listenedIn(state).includes('AddProducts › Lookup'))
       yield* user.send(openAddProducts)
-      yield* checkCamera(user)
+      yield* hearCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
       yield* scan(user, '4006381333931')
       expect(yield* looksUp).toBe(true)
@@ -475,7 +470,6 @@ describe('Navigation', () => {
     rehearsed(
       Effect.fnUntraced(function*(user) {
         yield* perform(user, [openAddProducts, typeName('Milk')])
-        yield* checkCamera(user)
         yield* hearTime(user, 'AddProducts › clock')
         yield* hearOrder(user, 'DMY')
         yield* typeDay(user, day('2026-11-02'))
@@ -505,7 +499,6 @@ describe('Navigation', () => {
   test('the order the date\'s key changes to is kept, and the digits are read in it once the storage reports it', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
-      yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
       yield* hearOrder(user, 'DMY')
       yield* user.send(nextOrder)
@@ -522,7 +515,6 @@ describe('Navigation', () => {
   test('an order that could not be kept leaves the one in use and the digits typed, and a snackbar says so', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openAddProducts)
-      yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
       yield* hearOrder(user, 'DMY')
       yield* perform(user, [typeDigit('2'), typeDigit('7')])
@@ -540,7 +532,6 @@ describe('Navigation', () => {
   test('a product named anew, once the name is cleared, is added under its new name', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
-      yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
       yield* perform(user, [clearName, typeName('Bread'), addProduct])
       expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Bread')
@@ -563,7 +554,7 @@ describe('Navigation', () => {
     })))
 
   // Two fingers in the same frame, on a product's row and on "Add products": the second tap asks from a Home the
-  // first one covered, and the page it would open is never started (nothing of it is left pending).
+  // first one covered, and the page it would open is never started.
   test('two taps of one frame, on different controls, open the first page only', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
@@ -571,11 +562,12 @@ describe('Navigation', () => {
       const tapProduct = tapFirstProduct(drawn)
       const tapAdd = openAddProducts(drawn)
       yield* user.send(() => tapProduct)
-      const opened = (yield* user.state).own
+      const opened = yield* user.state
       yield* user.send(() => tapAdd)
-      expect((yield* user.state).own).toBe(opened)
+      const after = yield* user.state
+      expect(after.own).toBe(opened.own)
+      expect(after.starts).toBe(opened.starts)
       expect(yield* shown(user)).toBe('EditProduct')
-      expect((yield* pendingWork(user)).map(tagPath).filter((path) => path.startsWith('AddProducts'))).toEqual([])
       yield* loadEditPage(user)
     })))
 
@@ -619,14 +611,14 @@ describe('Navigation', () => {
       expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.none())
       yield* perform(user, openAbout)
       expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
-      yield* user.runAll
+      yield* hearLicenses(user)
       expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
     })))
 
   test('the view model says that back leaves the page that adds products, but not while its scanner is open or a product is being added', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openAddProducts)
-      yield* checkCamera(user)
+      yield* hearCamera(user)
       expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
       yield* user.send(openScanner)
       expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(false))
@@ -748,27 +740,24 @@ describe('Visits', () => {
       expect(yield* user.viewModel).toEqual(started)
     })))
 
-  test('About opened again while its first loads were pending is loaded by its own', () =>
+  test('About left while its licenses load stops the load, and opened again is loaded by its own', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, openAbout)
       yield* back(user)
-      expect((yield* user.pending).map(tagPath)).toEqual(['About › LoadLicenses'])
+      expect(listenedIn(yield* user.state)).not.toContain('About › licenses')
       yield* perform(user, openAbout)
-      expect((yield* user.pending).length).toBe(2)
-      yield* user.runAll
-      expect((yield* user.ignored).map(tagPath)).toEqual(['About › LicensesLoaded'])
+      yield* hearLicenses(user)
       const { page } = yield* user.viewModel
       expect(page._tag === 'About' && page.viewModel.licenses._tag).toBe('Loaded')
     })))
 
-  test('the page that adds products, opened again before its camera check answered, knows its camera by its own', () =>
+  test('the page that adds products, left before its camera check answered, stops it, and opened again knows its camera by its own', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openAddProducts)
       yield* back(user)
+      expect(listenedIn(yield* user.state)).not.toContain('AddProducts › camera-check')
       yield* user.send(openAddProducts)
-      expect((yield* user.pending).map(tagPath)).toEqual(['AddProducts › CheckCamera', 'AddProducts › CheckCamera'])
-      yield* user.runAll
-      expect((yield* user.ignored).map(tagPath)).toEqual(['AddProducts › CameraChecked'])
+      yield* hearCamera(user)
       const { page } = yield* user.viewModel
       expect(page._tag === 'AddProducts' && page.viewModel.scan._tag).toBe('Takes')
     })))
@@ -804,7 +793,6 @@ describe('Visits', () => {
       const state = yield* user.state
       expect(Opt.map(first, (message) => program.update(message)(state) === Tea.reject)).toEqual(Opt.some(true))
       expect(Opt.map(second, (message) => program.update(message)(state) === Tea.reject)).toEqual(Opt.some(false))
-      yield* user.runAll
     })))
 
   // The close button tapped twice from the same frame: the first tap leaves the page, and the second is for a
@@ -817,8 +805,6 @@ describe('Visits', () => {
       const left = yield* user.state
       expect(left.own).toEqual({ maybePage: Opt.none() })
       expect(Opt.map(close, (message) => program.update(message)(left) === Tea.reject)).toEqual(Opt.some(true))
-      yield* user.runAll
-      expect((yield* user.ignored).map(tagPath)).toEqual(['AddProducts › CameraChecked'])
     })))
 })
 
@@ -840,7 +826,6 @@ describe('Taps that arrive late', () => {
     rehearsed(
       Effect.fnUntraced(function*(user) {
         yield* perform(user, [openAddProducts, typeName('Milk')])
-        yield* checkCamera(user)
         yield* hearTime(user, 'AddProducts › clock')
         yield* hearOrder(user, 'DMY')
         yield* perform(user, [typeDigit('2'), typeDigit('4')])
@@ -880,7 +865,6 @@ describe('Taps that arrive late', () => {
     rehearsed(
       Effect.fnUntraced(function*(user) {
         yield* perform(user, [openAddProducts, typeName('Milk')])
-        yield* checkCamera(user)
         yield* hearTime(user, 'AddProducts › clock')
         const before = yield* user.viewModel
         yield* passMidnight(user, 'AddProducts › clock')
@@ -914,7 +898,6 @@ describe('Taps that arrive late', () => {
       const add = openAddProducts(yield* user.viewModel)
       yield* user.send(openMenu)
       yield* user.send(() => add)
-      yield* checkCamera(user)
       yield* back(user)
       expect(Opt.map(homeShown(yield* user.viewModel), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
     })))
@@ -954,7 +937,6 @@ describe('Days, in a zone far from UTC', () => {
       rehearsed(
         Effect.fnUntraced(function*(user) {
           yield* perform(user, [openAddProducts, typeName('Milk')])
-          yield* checkCamera(user)
           yield* hearTime(user, 'AddProducts › clock')
           yield* hearOrder(user, 'DMY')
           yield* typeDay(user, october30)
@@ -987,12 +969,10 @@ describe('Subscriptions', () => {
       const listening = (page: ViewModel['page']['_tag']) => Effect.map(user.state, (state) => listensTo(state, page))
       yield* user.send(openAddProducts)
       expect(yield* listening('AddProducts')).toBe(true)
-      yield* checkCamera(user)
       yield* back(user)
       expect(yield* listening('Home')).toBe(true)
       yield* perform(user, openAbout)
       expect(yield* listening('About')).toBe(true)
-      yield* user.runAll
       yield* back(user)
       expect(yield* listening('Home')).toBe(true)
       yield* addMilk(user)
@@ -1010,7 +990,6 @@ describe('Subscriptions', () => {
       const before = yield* user.viewModel
       const keys = listenedIn(yield* user.state)
       yield* user.send(openAddProducts)
-      yield* checkCamera(user)
       yield* back(user)
       expect(yield* user.viewModel).toEqual(before)
       expect(listenedIn(yield* user.state)).toEqual(keys)
@@ -1032,12 +1011,10 @@ describe('The back button', () => {
       expect(yield* isTaken).toBe(false)
       yield* perform(user, openAbout)
       expect(yield* isTaken).toBe(true)
-      yield* user.runAll
       yield* back(user)
       expect(yield* isTaken).toBe(false)
       yield* user.send(openAddProducts)
       expect(yield* isTaken).toBe(true)
-      yield* checkCamera(user)
     })))
 
   test('a press while nothing takes it is a defect: the view model gives none then', () => {

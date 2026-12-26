@@ -15,6 +15,7 @@ import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import { arbitrary as category } from '#domain/category.test_arbitrary.ts'
 import type { Category } from '#domain/category.ts'
 import * as Product from '#domain/product.ts'
+import { BarcodeCamera } from '#infrastructure/barcode-camera/barcode-camera.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from '#infrastructure/product-lookup/product-lookup.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
@@ -452,8 +453,7 @@ describe('AddProducts update', () => {
     })
   })
 
-  // The root starts each visit of the page anew, and the library rejects an answer for a visit gone: only the check
-  // of this visit answers, once.
+  // The check is listened to only until it answers.
   describe('CameraChecked', () => {
     test('says whether the device can read barcodes, in any phase, while the camera is being checked', () => {
       assertProperty([state, fc.boolean()], (before, isAvailable) => {
@@ -934,7 +934,7 @@ test('a step draws the date or the fridge again only when it changes the state o
 })
 
 // The back button is the root's, which tells the page each press.
-test('the page listens to the clock, to the camera while the scanner is open until it fails, to the lookup of the barcode it looks up, and to its children\'s', () => {
+test('the page listens to the clock, to the camera\'s check until it answers, to the camera while the scanner is open until it fails, to the lookup of the barcode it looks up, and to its children\'s', () => {
   assertProperty([state], (s) => {
     const keys = program.subscriptions(s)
     const has = (key: Tea.KeyOf<typeof program>) => keys.some((listed) => Equal.equals(listed, key))
@@ -949,12 +949,28 @@ test('the page listens to the clock, to the camera while the scanner is open unt
     const fridge = Opt.getOrThrow(s.children.Fridge)
     const date = Opt.getOrThrow(s.children.Expiration)
     return has('clock')
+      && has('camera-check') === (s.own.camera === 'Checking')
       && has('scanner') === readsCamera(s)
       && Equal.equals(lookups, phase._tag === 'LookingUp' ? [{ _tag: 'Lookup', barcode: phase.barcode }] : [])
       && ofChild('Snackbar', snackbar, Snackbar.subscriptions(snackbar.state))
       && ofChild('Fridge', fridge, Fridge.program.subscriptions(fridge.state))
       && ofChild('Expiration', date, Expiration.program.subscriptions(date.state, readOf(s)))
   })
+})
+
+test('the camera\'s check ends with whether the device can read barcodes, and sends nothing before', async () => {
+  // Typed with every service of the page, of which it reads the camera's only.
+  const check = program.listen('camera-check') as Tea.Subscription<Message, BarcodeCamera>
+  for (const isAvailable of [true, false]) {
+    const [sent, done] = await Effect.runPromise(
+      Effect.zip(Channel.runCollect(check), Channel.runDrain(check)).pipe(
+        Effect.provideService(BarcodeCamera, { isAvailable: Effect.succeed(isAvailable), barcodes: Channel.never }),
+        Effect.provideService(References.MinimumLogLevel, 'None'),
+      ),
+    )
+    expect(sent).toEqual([])
+    expect(done).toEqual(Msg.CameraChecked({ isAvailable }))
+  }
 })
 
 describe('the lookup', () => {

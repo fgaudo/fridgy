@@ -20,17 +20,16 @@ export type Message = Data.TaggedEnum<{
   /** The scanner's close button. */
   ScanClosed: object
   // From subscriptions.
+  CameraChecked: { isAvailable: boolean }
   Scanned: { barcode: string }
   CameraFailed: object
-  // From commands.
-  CameraChecked: { isAvailable: boolean }
 }>
 
 const Message = Data.taggedEnum<Message>()
 
 const Command = Data.taggedEnum<Command>()
 
-export type Key = 'scanner'
+export type Key = 'camera-check' | 'scanner'
 
 /** The scanner's dialog, over the page. */
 export type Dialog = Data.TaggedEnum<{
@@ -55,19 +54,20 @@ export const scanner: Tea.Subscription<Message, BarcodeCamera> = Channel.unwrap(
     )),
 )
 
-// The camera starts anew with each opening of the scanner: the scanner reports a barcode once, so this is what
-// lets the same product be read again.
-export const subscriptions = (state: State): ReadonlyArray<Key> => isScanning(state) ? ['scanner'] : []
-
-export const checkCamera = Effect.fn('CheckCamera')(
-  function*() {
+/** Asks whether the device can read barcodes. */
+export const cameraCheck: Tea.Subscription<Message, BarcodeCamera> = Channel.fromEffectDone(
+  Effect.gen(function*() {
     const { isAvailable } = yield* BarcodeCamera
     const isAvailableNow = yield* isAvailable
     yield* Effect.logInfo(isAvailableNow ? 'The device can read barcodes' : 'The device cannot read barcodes')
-    return Opt.some(Message.CameraChecked({ isAvailable: isAvailableNow }))
-  },
-  Effect.withLogSpan('CheckCamera'),
+    return Message.CameraChecked({ isAvailable: isAvailableNow })
+  }).pipe(Effect.withLogSpan('CheckCamera')),
 )
+
+// The camera starts anew with each opening of the scanner: the scanner reports a barcode once, so this is what
+// lets the same product be read again.
+export const subscriptions = (state: State): ReadonlyArray<Key> =>
+  state.camera === 'Checking' ? ['camera-check'] : isScanning(state) ? ['scanner'] : []
 
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
   ScanRequested: () => (state) =>
@@ -95,8 +95,7 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
       ? { state: { ...state, camera: 'Unavailable' }, commands: [Command.Vibrate({ feedback: 'Reject' })] }
       : Tea.defect('CameraFailed while the camera is off: only the scanner reads it, until it fails'),
 
-  // The root starts each visit of the page anew, and the library rejects an answer for a visit that is gone:
-  // the check answers once, and only it leaves `Checking`.
+  // The check is listened to only while the state is `Checking`, which only its answer leaves.
   CameraChecked: ({ isAvailable }) => (state) =>
     state.camera === 'Checking'
       ? { state: { ...state, camera: isAvailable ? 'Available' : 'Unavailable' } }

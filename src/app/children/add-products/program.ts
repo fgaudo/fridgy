@@ -73,8 +73,6 @@ const Page = Data.taggedEnum<Page>()
 type Own = Page | Name.Message | Scanner.Message | Submission.Message
 
 export type Command = Data.TaggedEnum<{
-  /** Asks whether the device can read barcodes. */
-  CheckCamera: object
   /** Adds a product that `update` has already validated. */
   Add: { product: Product.Product }
   Vibrate: { feedback: Feedback }
@@ -193,7 +191,6 @@ export const program = withChildren(children).make({
       maybeCategory: Opt.none(),
       maybeNow: Opt.none(),
     },
-    commands: [Command.CheckCamera()],
   },
 
   update: (message, children) => (state) => {
@@ -242,7 +239,6 @@ export const program = withChildren(children).make({
   },
 
   runCommand: Match.typeTags<Command>()({
-    CheckCamera: Scanner.checkCamera,
     Add: Submission.add,
     Vibrate: vibrate,
     OpenLink: openLink,
@@ -257,6 +253,7 @@ export const program = withChildren(children).make({
 
   listen: Match.type<Key>().pipe(
     Match.when('clock', () => clock),
+    Match.when('camera-check', () => Scanner.cameraCheck),
     Match.when('scanner', () => Scanner.scanner),
     Match.tag('Lookup', ({ barcode }) => Name.lookup(barcode)),
     Match.exhaustive,

@@ -189,8 +189,17 @@ export const openAddProducts = onHome(({ add }) => add._tag === 'Shown' ? Opt.so
 /** The close button of the page that adds products, while it takes it. */
 export const closeAddProducts = onAddProducts(({ close }) => taken(close))
 
-/** The answer to the page that adds products, which asks when it opens whether the device can read barcodes. */
-export const checkCamera = (user: User) => user.run((command) => tagPath(command) === 'AddProducts › CheckCamera')
+/** The licenses, none, as their load sends them to About. */
+export const hearLicenses = (user: User) =>
+  hearAs(user, 'About › licenses', onAbout(() => Opt.some({ _tag: 'LicensesLoaded', licenses: [] })))
+
+/** That the device can read barcodes, as the check sends it to the page that adds products. */
+export const hearCamera = (user: User) =>
+  hearAs(
+    user,
+    'AddProducts › camera-check',
+    onAddProducts(() => Opt.some({ _tag: 'CameraChecked', isAvailable: true })),
+  )
 
 /** What the first product of the list, under the headers, sends for a gesture. */
 const onFirstProduct = (gesture: 'maybeToggle' | 'maybeTap') =>

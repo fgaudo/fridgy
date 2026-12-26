@@ -42,24 +42,6 @@ platform and no check that is asked for lost.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-### What a page loads, by a subscription
-
-**Waits for the owner's answer**: proposed on 26 December 2026, after the move to effect-tea 0.14.
-
-**Model and effort.** Opus 5.6, `medium`: a change across two programs, their tests and the root's.
-
-**Depends on** no other step.
-
-**Why.** The guide of effect-tea 0.14 says to load with a subscription and save with a command ("Structuring a program").
-A load by a subscription stops when the page is left, and starts by itself in a program started from a state that waits
-for it. Two loads are commands of an `init`: the licenses of `About` (`LoadLicenses`), and whether the device can read
-barcodes, in `AddProducts` (`CheckCamera`). Nothing is wrong on the screen: the answer for a page that was left is
-rejected.
-
-**How.** Each becomes a key listed while the state waits (`Loading`, `Checking`), whose subscription ends with the answer.
-
-**Done when** neither `init` has a command, and the tests of both pages and of the root say so.
-
 ### Reanimated, once two of its faults are fixed
 
 **Model and effort.** Opus 5.6, `medium`: an upgrade of a native module, checked on the emulator.

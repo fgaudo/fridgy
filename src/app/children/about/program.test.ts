@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
 import { applyAll, dispatchViolations } from '@fgaudo/effect-tea/testing'
+import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
+import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
-import type { License } from '#infrastructure/licenses/licenses.ts'
+import * as Licenses from '#infrastructure/licenses/licenses.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { license, licenses, state } from './program.test_arbitrary.ts'
@@ -83,7 +85,7 @@ describe('About update', () => {
     })
   })
 
-  // An answer reaches only the visit that asked, which asks once.
+  // The load is listened to only until it answers.
   test('LicensesLoaded once the licenses are loaded is a defect', () => {
     fc.assert(fc.property(loadedLicenses, licenses, (before, items) => {
       expect(() => program.update(Msg.LicensesLoaded({ licenses: items }))(before)).toThrow(Tea.InvariantDefect)
@@ -123,7 +125,7 @@ describe('About update', () => {
     const blank = fc.string({ unit: fc.constantFrom(' ', '\t', '\n'), maxLength: 3 })
     const visible = (text: string) => text.trim().length > 0
     /** The card of one loaded license. */
-    const cardOf = (l: License) => {
+    const cardOf = (l: Licenses.License) => {
       const { licenses } = makeViewModel({ licenses: { _tag: 'Loaded', items: [l] } })
       return licenses._tag === 'Loaded' && licenses.cards[0] !== undefined
         ? licenses.cards[0]
@@ -175,8 +177,21 @@ describe('About update', () => {
   })
 })
 
-test('the page listens to nothing', () => {
-  assertProperty([state], (s) => program.subscriptions(s).length === 0)
+test('the page listens to the load of the licenses exactly while they load', () => {
+  assertProperty(
+    [state],
+    (s) => Equal.equals(program.subscriptions(s), s.licenses._tag === 'Loading' ? ['licenses'] : []),
+  )
+})
+
+test('the load of the licenses ends with every license, and sends nothing before', async () => {
+  const load = program.listen('licenses')
+  const [sent, done, all] = await Effect.runPromise(
+    Effect.all([Channel.runCollect(load), Channel.runDrain(load), Licenses.all]),
+  )
+  expect(all.length).toBeGreaterThan(0)
+  expect(sent).toEqual([])
+  expect(Equal.equals(done, Msg.LicensesLoaded({ licenses: all }))).toBe(true)
 })
 
 test('arbitraries cover every variant of the state', () => {
