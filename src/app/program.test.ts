@@ -1,14 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import * as Tea from '@fgaudo/effect-tea'
-import type { Driver } from '@fgaudo/effect-tea/testing'
+import { type Driver, dispatchViolations } from '@fgaudo/effect-tea/testing'
 import * as Arr from 'effect/Array'
 import * as DateTime from 'effect/DateTime'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
+import * as Equal from 'effect/Equal'
 import * as Opt from 'effect/Option'
 import * as References from 'effect/References'
 import * as Schema from 'effect/Schema'
 import * as TestClock from 'effect/testing/TestClock'
+import * as fc from 'fast-check'
 import { isValidElement, type ReactNode } from 'react'
 import { nthId } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
@@ -22,6 +24,7 @@ import * as AddProductsView from './children/add-products/view.tsx'
 import * as EditProductView from './children/edit-product/view.tsx'
 import * as Home from './children/home/program.ts'
 import * as HomeView from './children/home/view.tsx'
+import { state, type Whole } from './program.test_arbitrary.ts'
 import { type Command, type Message, program, type ViewModel } from './program.ts'
 import type * as Expiration from './programs/expiration/program.ts'
 import {
@@ -1017,9 +1020,9 @@ describe('The back button', () => {
       expect(yield* isTaken).toBe(true)
     })))
 
-  test('a press while nothing takes it is a defect: the view model gives none then', () => {
+  test('a press while nothing takes it is rejected, and the view model gives none then', () => {
     expect(program.makeViewModel(program.init.state).back).toEqual(Opt.none())
-    expect(() => program.update({ _tag: 'BackPressed' })(program.init.state)).toThrow(Tea.InvariantDefect)
+    expect(program.update({ _tag: 'BackPressed' })(program.init.state)).toBe(Tea.reject)
   })
 
   test('back on Home closes the menu, or clears the selection, and then is the platform\'s', () =>
@@ -1044,6 +1047,62 @@ describe('The back button', () => {
       )
       expect(yield* isTaken).toBe(false)
     })))
+})
+
+describe('The view model of any state', () => {
+  /** Whether the page shown is in the middle of a write, and holds the press. */
+  const writes = ({ own, children: { Home, AddProducts, EditProduct } }: Whole) =>
+    (Opt.isNone(own.maybePage) && Opt.exists(Home, ({ state }) => state.own.selection._tag === 'Deleting'))
+    || Opt.exists(AddProducts, ({ state }) => state.own.phase._tag === 'Adding')
+    || Opt.exists(EditProduct, ({ state }) => state.own.form._tag === 'Saving')
+
+  const isScanning = ({ children: { AddProducts } }: Whole) =>
+    Opt.exists(AddProducts, ({ state }) => state.own.phase._tag === 'Scanning')
+
+  // The root's own message alone: each page's test checks the page's.
+  test('gives the press of the back button that update accepts, wherever it does, and sent twice it acts once, but under the scanner, or not at all during a write', () => {
+    fc.assert(fc.property(state, (before) => {
+      expect(dispatchViolations(program.update, {
+        state: before,
+        held: Opt.toArray(program.makeViewModel(before).back),
+        candidates: [{ _tag: 'BackPressed' }],
+        // That the page holds the press then is its own test's to check.
+        inert: (_, s) => writes(s),
+        // The first press closes the scanner, and the second leaves its page.
+        repeatable: (_, s) => isScanning(s),
+      })).toEqual([])
+    }))
+  })
+
+  // A function in a view model, made anew by each `makeViewModel`, would tell the two apart.
+  test('is data: equal states, built apart, have equal view models', () => {
+    fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
+      expect(one).not.toBe(other)
+      expect(Equal.equals(program.makeViewModel(one), program.makeViewModel(other))).toBe(true)
+    }))
+  })
+
+  // Guards against the properties above passing on some cases only.
+  test('the arbitrary state covers every page, a write on each that writes, the scanner, and Home with and without something to close', () => {
+    const cases = new Set(
+      fc.sample(state, 1_000).map((s) => {
+        const { back, page } = program.makeViewModel(s)
+        return [page._tag, back._tag, ...(writes(s) ? ['writing'] : []), ...(isScanning(s) ? ['scanning'] : [])]
+          .join(' ')
+      }),
+    )
+    expect([...cases]).toEqual(expect.arrayContaining([
+      'Home None',
+      'Home Some',
+      'Home Some writing',
+      'AddProducts Some',
+      'AddProducts Some writing',
+      'AddProducts Some scanning',
+      'EditProduct Some',
+      'EditProduct Some writing',
+      'About Some',
+    ]))
+  })
 })
 
 // The rest of this file hears what each subscription would send. Here the app runs whole, as on the device: its

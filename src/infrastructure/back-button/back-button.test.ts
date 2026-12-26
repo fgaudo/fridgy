@@ -21,7 +21,7 @@ const program = Tea.program<{ state: State; viewModel: ViewModel; message: Messa
       ? { state: { ...state, isTaken: false } }
       : state.isTaken
       ? { state: { ...state, presses: state.presses + 1 } }
-      : Tea.defect('BackPressed while the button is not taken'),
+      : Tea.reject,
   makeViewModel: (state) => ({ back: state.isTaken ? Opt.some('BackPressed') : Opt.none(), presses: state.presses }),
 })
 

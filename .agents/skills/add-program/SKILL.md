@@ -80,8 +80,9 @@ The examples are `add-products` (`name.ts`, with the lookup that replaces the na
 - **The back button is the root's**, and no other program subscribes to it. The platform asks at each press whether it
   is the app's, and only the current state can answer, so it is no subscription. The root's view model gives `back`, the
   message a press sends, while a page is over Home or Home's `output` says that it has something to close (`takesBack`);
-  with none, the platform leaves the app. The entrypoint binds the button to it (`src/infrastructure/back-button`), and
-  a test sends it (`user.test_support.ts`).
+  with none, the platform leaves the app. A press that comes when nothing takes it, sent from a view model the state has
+  moved past, is rejected. The entrypoint binds the button to it (`src/infrastructure/back-button`), and a test sends it
+  (`user.test_support.ts`).
   - The root tells each press to the page shown, as the external message `BackPressed`. A page over Home answers it in
     every state: it closes what it has open, asks to be left, or holds the press during a write.
   - The page says in its `output` whether a press leaves it (`backLeaves`), by the predicate `external` answers by, and
@@ -179,6 +180,8 @@ To add one:
 2. In `src/app/view.tsx`: its view, keyed and sent to by its instance.
 3. In `src/app/user.test_support.ts`: how a user reaches it, and what each of its subscriptions would send (`hearTime`,
    `hearOrder`).
+4. In `src/app/program.test_arbitrary.ts`: the root's states with the page shown. The root's test checks the back button
+   in them.
 
 A page is shown from Home's event, as `show(page)`. What it starts from comes in that event (`EditProduct`: the product
 tapped, and its id), never from another program's state. A page asks to be left with its event.

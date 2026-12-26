@@ -8,41 +8,9 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14. Steps 1 and 2
-right two rules of the guide that the app breaks; steps 3 and 4 follow advice of it. No user is known to have met a
-fault, and none holds a release up.
-
-### 1. A late press of the back button, ignored
-
-**Model and effort.** Opus 5.6, `medium`: one line of the program, and a check the root lacks.
-
-**Depends on** no other step.
-
-**Why.** The root answers `BackPressed` with a defect when nothing takes it (`src/app/program.ts`), on the ground that
-its view model gives the press only while something does. The guide says that the view model never makes that promise
-("Rejections and defects", "What the view draws never rules a message out"), and so do `AGENTS.md` and the `add-program`
-skill. Two presses sent from one view model end the run: the second finds the menu closed, or the page left. On the
-phone the binding reads the current state at each press (`src/infrastructure/back-button`), so it is not known to
-happen. The root is the only program whose view model no test holds against its `update`, which is how it went unseen.
-
-**How.**
-
-- The root rejects the press, as the library's own example does (`examples/react-native/notes.ts`). Home's `external`
-  keeps its defect: the root reads Home's `output` and tells Home in the same step, which the guide allows ("What
-  'cannot arrive' rests on").
-- The root gets generators of its whole state, from those of its pages, and the two checks the pages have: that the view
-  model is data (`fc.clone`), and `dispatchViolations`, whose `held` is `back` alone, since each page's test checks the
-  page's messages, and whose candidate is `BackPressed`.
-- Tried on 26 December 2026, with the rejection in place, the second check asks for two exemptions and no other. The
-  press is `inert` where it is held: while a product is added, saved or deleted. It is `repeatable` under the scanner,
-  which the first press closes, and whose page the second leaves.
-- Home under a page is drawn as one that takes no press. One with a selection there is the known gap of `AGENTS.md`, and
-  a second press would clear it.
-- The root's test "a press while nothing takes it is a defect" becomes a rejection, asserted as `Tea.reject` itself. The
-  program that `back-button.test.ts` binds rejects the press too, as the one to copy.
-
-**Done when** the new check passes with those two exemptions alone, and fails with the defect put back, or with either
-exemption taken out.
+Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14. Step 2 rights a
+rule of the guide that the app breaks; steps 3 and 4 follow advice of it. No user is known to have met a fault, and none
+holds a release up.
 
 ### 2. A name locked, whatever is typed
 

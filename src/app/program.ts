@@ -82,16 +82,15 @@ export const program = withChildren({
 }).make({
   init: { state: { maybePage: Opt.none() } },
   // A press goes to the page shown over Home, which closes what it has open, asks to be left or holds the press. On
-  // Home it goes to Home, which says while it takes one.
+  // Home it goes to Home while it takes one, and is rejected otherwise: a press may come from a view model that the
+  // state has moved past, as the second of two sent from one.
   update: (_, children) => (state) =>
     Opt.match(state.maybePage, {
       onSome: (page) => ({ state, tell: [{ _tag: page._tag, message: { _tag: 'BackPressed' } }] }),
       onNone: () =>
         children.Home.output().takesBack
           ? { state, tell: [{ _tag: 'Home', message: { _tag: 'BackPressed' } }] }
-          : Tea.defect(
-            'BackPressed with nothing to close: the view model gives the press only while something takes it',
-          ),
+          : Tea.reject,
     }),
   onEvent: {
     // Home's requests are honoured only while it is shown. Its view asks on every tap, so two taps of one frame,

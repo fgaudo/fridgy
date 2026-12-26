@@ -97,7 +97,9 @@ The ones to copy are `src/app/children/home` and `src/app/children/about`.
   constructors.
 - A program's `program.test.ts` tests it as the guide's "Testing" says (the `add-program` skill, "Tests"). The root's
   tests act like a user (`src/app/user.test_support.ts`). Most use `rehearse`: the commands run over a database in
-  memory, and the test writes what each subscription would send. A few use `drive`, which runs the whole app.
+  memory, and the test writes what each subscription would send. A few use `drive`, which runs the whole app. Two
+  things are checked in any state, which `src/app/program.test_arbitrary.ts` makes: the back button, and that the view
+  model is data.
 - Each store, and each adapter `bun test` can load, has its own test. An adapter of the platform is seen on the
   emulator. Reads and writes that only tests need go in the storage's test support, never into a service.
 
