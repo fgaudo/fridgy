@@ -11,40 +11,6 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 4 and 5 were left to
 the agent. None holds a release up.
 
-### 3. A notice that does not show with "Remove animations"
-
-**Model and effort.** Opus 5.6, `high`: a fault whose cause is suspected, not proven.
-
-**Depends on** no other step. The owner chose it before step 4 on 26 December 2026.
-
-**Why.** With Android's "Remove animations" on, a failure's snackbar is told and at times never drawn: 5 times out of
-10 on the page that adds products, against none out of 10 with the animations on. The fridge was missing once too, and
-the scanner never. Seen on 26 December 2026, on a development build, API 37's image, Reanimated 4.7.1; not tried on a
-release, nor on a phone. The user is then not told that a product was not added, or not saved.
-
-**What is suspected**, from reading Reanimated 4.7.1 alone (`Common/cpp/reanimated/LayoutAnimations/`):
-
-- a view with an `entering` animation is inserted at opacity 0, and the animation's frames bring it back. Reduced motion
-  leaves one frame, the last;
-- `addOngoingAnimations` (`LayoutAnimationsProxy.cpp`) skips a frame whose view is not mounted yet, then clears the
-  frames that wait (`updateMap_`): a lone frame that comes too early is lost;
-- `cleanupCompletedAnimations` (`LayoutAnimationsProxyCommon.cpp`) gives the opacity back at the end only to an
-  animation that does not set it, and the snackbar's and the fridge's do (`progressLayoutAnimation`).
-
-**How.**
-
-- Seen first on the debug build, which carries its bundle: the three `*_scale` settings at 0, the app restarted,
-  `bun run failing-storage writes`, and ten products added, a screenshot 1.2 s after each. Then on a release signed with
-  the debug key, installed over it, which should keep the database that refuses the writes (`docs/testing.md`, "Many
-  products"; not tried).
-- The suspicion is tried before anything is built on it: an `entering` that leaves the opacity alone should never fail.
-- A workaround takes every `entering` of the app, not the snackbar's alone: `src/material/snackbar.tsx`, the fridge,
-  Home's menu and FAB, the scanner's cover. No program hears of the setting (`docs/motion.md`, "Reduced motion").
-- The `upstream-report` skill, from its first point: whether Reanimated accepts reports written by an AI, and whether a
-  later version has it fixed, are not known yet.
-
-**Done when** ten failures out of ten show their snackbar with the setting on, and the known gap in `AGENTS.md` is gone.
-
 ### 4. The form of a product, drawn once
 
 **Model and effort.** Opus 5.6, `medium`: one drawing in place of two.

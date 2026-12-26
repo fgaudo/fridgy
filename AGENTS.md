@@ -226,8 +226,13 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   frame. Only the long press was tried on the emulator, by `adb`, whose taps may have come too late: it was not seen.
   Ruling it out would tell Home and its list that a page covers them, and draw them again as every page opens and
   closes.
-- With Android's "Remove animations" on, a failure's snackbar is at times not drawn, and once the fridge was not:
-  seen on a development build, on the emulator, on 26 December 2026 (step 3 of `ROADMAP.md`).
+- A view that enters could still stay unseen, by two faults of Reanimated open on 26 December 2026. With "Remove
+  animations" on, it stays at opacity 0 if its layout changes just as it enters
+  ([#12021](https://github.com/software-mansion/react-native-reanimated/issues/12021)): the scanner opened with the
+  keyboard up, or the FAB. With the animations on, it stays partly transparent, or short of its
+  place, if a draw comes just as its motion ends
+  ([#12053](https://github.com/software-mansion/react-native-reanimated/issues/12053)). The scanner, opened so, was
+  whole 10 times out of 10 in the `dev` build; the FAB's case and #12053 were not tried.
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

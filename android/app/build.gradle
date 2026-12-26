@@ -95,6 +95,21 @@ androidComponents {
     }
 }
 
+// React Native's plugin bundles the JavaScript again only when a `.js` or `.ts` file of ours changes. The bundle also
+// comes from the libraries installed, the JSON the app imports, and Babel's and Metro's configuration. Without them, a
+// library upgraded alone ships its new native code with its old JavaScript, and the app crashes as it starts.
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+    inputs.files(
+        "../../bun.lock",
+        "../../package.json",
+        "../../babel.config.cjs",
+        "../../metro.config.cjs",
+        fileTree("../../src") { include "**/*.json" },
+        // What is installed, which the lock file alone does not say between a pull and `bun install`.
+        fileTree("../../node_modules") { include "*/package.json", "@*/*/package.json" },
+    ).withPropertyName("bundledFromElsewhere")
+}
+
 // Fresco depends on Bolts' tasks 1.4.0, under BSD with Facebook's PATENTS: the same code, under MIT, replaces it
 // (`../bolts-tasks/build.gradle`).
 configurations.configureEach {

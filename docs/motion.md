@@ -23,8 +23,8 @@ a page rises over it and sinks back to it. What enters decelerates, over `medium
    (`entering`, `exiting`), which a pure view can give. The exiting animation keeps a removed element on screen
    until it ends. React Native's own `Animated` holds its values
    in mutable objects, and `LayoutAnimation` is a global call. Neither fits a view that is a function of its model.
-   Reanimated 4.7.1, with `react-native-worklets` 0.13.1, is the release whose peers include React Native 0.88
-   (checked on npm on 2026-10-30). The release builds compile a native module. That needs the emulator pass of
+   Reanimated 4.7, with `react-native-worklets` 0.13, has React Native 0.88 in its peers (checked on npm on
+   26 December 2026). The release builds compile a native module. That needs the emulator pass of
    the `android-release` skill, on `minSdkVersion`'s image too.
 3. **The root animates the pages; a page draws itself whole.** The root wraps each page over Home in an
    `Animated.View` that fills the screen and carries the page's entering and exiting animations. Which page plays
@@ -73,6 +73,10 @@ Home has no motion: the page's own leaving uncovers it.
 
 Decided with the owner on 2026-10-30: **instant, as Android's own transitions are.** Android's "Remove animations"
 sets the animator's duration scale to 0. Reanimated's `ReduceMotion.System`, its default, then skips to the end.
+It needs Reanimated 4.7.2 or later: before it, a view that enters could stay at opacity 0
+([#11174](https://github.com/software-mansion/react-native-reanimated/issues/11174)). A view whose layout changes just
+as it enters still could ("Known gaps" in `AGENTS.md`). The `dev` build shows such a fault best: its JavaScript is
+slower, and the fault is one of timing.
 Nothing is in the model. Fades in their place would need the setting as a source of the platform, observed by the root, and a tag in every model that
 animates, for a look the platform already decides.
 
@@ -614,7 +618,9 @@ build with every token ×10, then at the real speed):
   sinks where it stood, and a second tap on "Undo" while it left sent nothing. A second deletion's snackbar waits
   for the first to leave, then rises in its place.
 - **"Remove animations" (verified).** With Android's three scales at 0, the scanner was in place, its cover gone,
-  a quarter of a second after the tap.
+  a quarter of a second after the tap. On 26 December 2026, in the `dev` build on API 37, every other entrance stood
+  whole too, each time: the pages, the menu, the FAB and its label, the fridge, and the snackbars, one after another
+  included.
 - **The frames (measured).** `dumpsys gfxinfo`, three times each, at the real speed. The scanner's closing: under 40 ms, most frames
   under 12 ms. Its opening: most frames under 12 ms, and one to three of 100 to 400 ms as the camera starts,
   which is the emulator's webcam: on a phone (Galaxy S21, Android 15, 2026-10-30) the rise loses nothing. Home's
@@ -830,7 +836,6 @@ Not yet seen:
 
 - **The feel at the real speed.** Each motion was seen in frames of the slowed builds. At 400 ms and 200 ms the
   screenshots catch only the end: whether they feel right is the owner's to judge, on the emulator or a phone.
-- **"Remove animations" on every motion but the scanner**, which alone was seen under it (above).
 - **The frames of the motions on `minSdkVersion`'s image.** The release ran on API 29 on 2026-10-30
   (`docs/testing.md`): the pages opened and left, the selection's bar took its color and the
   snackbar came, with nothing in logcat. Only the frames were not caught there, as they were on API 37.

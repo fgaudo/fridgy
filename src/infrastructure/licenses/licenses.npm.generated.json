@@ -144,7 +144,7 @@
         "name": "react-native-is-edge-to-edge",
         "description": "Detect react-native-edge-to-edge package install"
     },
-    "react-native-reanimated@4.7.1": {
+    "react-native-reanimated@4.7.2": {
         "licenses": "MIT",
         "repository": "https://github.com/software-mansion/react-native-reanimated",
         "publisher": "Krzysztof Magiera",
