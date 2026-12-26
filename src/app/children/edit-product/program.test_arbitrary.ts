@@ -25,11 +25,11 @@ const Msg = Data.taggedEnum<Message>()
 /** A date that the page started from the stored product, at the time its digits were typed around. */
 type Dated = Readonly<{ original: Product.Product; now: DateTime.Zoned; expiration: Expiration.State }>
 
-// The date's own arbitrary draws the stored product and the time, and digits typed around them. Whether the form is
-// locked is the page's to tell: `stateOf` tells the date what the page's state gives.
+// The date's own arbitrary draws the stored product and the time, and digits typed around them. What the date reads is
+// left out: in the page's whole state, the page gives it.
 const dated: fc.Arbitrary<Dated> = timed
-  .filter(([maybeNow, s]) => Opt.isSome(s.maybeStored) && Opt.isSome(maybeNow))
-  .map(([maybeNow, expiration]) => ({
+  .filter(([maybeNow, { state }]) => Opt.isSome(state.maybeStored) && Opt.isSome(maybeNow))
+  .map(([maybeNow, { state: expiration }]) => ({
     original: Opt.getOrThrow(expiration.maybeStored),
     now: Opt.getOrThrow(maybeNow),
     expiration,
@@ -54,7 +54,6 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, maybe(dateOrde
   stateOf(program, { id, original, form: { _tag: 'Loading' } }, {
     Expiration: {
       maybeStored: Opt.some(original),
-      page: { maybeToday: Opt.none(), input: 'Locked' },
       maybeOrder,
       date: { _tag: 'Kept' },
     },

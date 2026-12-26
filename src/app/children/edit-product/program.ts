@@ -123,7 +123,7 @@ type Field = Data.TaggedEnum<{
   Disabled: object
 }>
 
-export type Model = Data.TaggedEnum<{
+export type ViewModel = Data.TaggedEnum<{
   /** The app bar alone, until the fields can be drawn: the stored date needs the order to be shown as digits. */
   Loading: Readonly<{ close: Own }>
   /** The fields and their controls. None takes during a save; once the product is gone, only the close button takes. */
@@ -135,7 +135,7 @@ export type Model = Data.TaggedEnum<{
     maybeCategory: Opt.Option<Category>
     field: Field
     /** The date's toggles, digits and keypad. */
-    expiration: Expiration.Model
+    expiration: Expiration.ViewModel
     /** Takes once the fields describe a product other than the stored one. Held while the product is being saved. */
     save: Control.Control<Own>
     /** Whether the product is being saved, which "Save" shows. */
@@ -143,14 +143,14 @@ export type Model = Data.TaggedEnum<{
     /** Gives the fields back as the page opened them, once they differ from it. */
     reset: Control.Control<Own>
     /** Over the fields. */
-    snackbar: SnackbarProgram.Model<Failure>
+    snackbar: SnackbarProgram.ViewModel<Failure>
   }>
 }>
 
-const Model = Data.taggedEnum<Model>()
+const ViewModel = Data.taggedEnum<ViewModel>()
 
 /** What the form's state decides of its controls. */
-type FormControls = Pick<Model & { _tag: 'Form' }, 'close' | 'field' | 'save' | 'reset'>
+type FormControls = Pick<ViewModel & { _tag: 'Form' }, 'close' | 'field' | 'save' | 'reset'>
 
 /** The form with its fields changed, in the case it is in. */
 const withFields = (
@@ -213,7 +213,7 @@ const save = Effect.fn('SaveProduct')(
 
 const { withChildren } = Tea.program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Own
   command: Command
   event: Event
@@ -228,10 +228,10 @@ const children = {
   // only while the form is edited: the stored date is edited in the zone, and its days are offered from today.
   Expiration: Tea.child(Expiration.program, {
     flags: (state: State) => ({ maybeStored: Opt.some(state.original) }),
-    tell: (state: State) => ({
-      _tag: 'PageChanged',
+    key: (state: State) => state.id,
+    input: (state: State) => ({
       maybeToday: state.form._tag === 'Loading' ? Opt.none() : Opt.some(Expiration.todayOf(state.form.now)),
-      input: state.form._tag === 'Editing' ? 'Taken' : 'Locked',
+      lock: state.form._tag === 'Editing' ? 'Open' : 'Locked',
     }),
   }),
   Snackbar: Tea.child(Snackbar),
@@ -360,10 +360,10 @@ export const program = withChildren(children).make({
     Match.exhaustive,
   ),
 
-  makeModel: (state, children) => {
+  makeViewModel: (state, children) => {
     const expiration = children.Expiration()
     if (state.form._tag === 'Loading' || expiration.order._tag === 'Unknown') {
-      return Model.Loading({ close: Own.Closed() })
+      return ViewModel.Loading({ close: Own.Closed() })
     }
     const date = children.Expiration.output()
     const { fields } = state.form
@@ -395,7 +395,7 @@ export const program = withChildren(children).make({
         reset: Control.off,
       }),
     })
-    return Model.Form({
+    return ViewModel.Form({
       ...controls,
       name: fields.name,
       maybeCategory: state.original.maybeCategory,

@@ -1,4 +1,4 @@
-// The root's tests act like a user: each message is one the shown page's model holds, never one built by hand.
+// The root's tests act like a user: each message is one the shown page's view model holds, never one built by hand.
 // Nothing runs by itself. A command runs when the test says so, on the app's layer over a database in memory. A
 // subscription never runs: the test writes what it sends, which its store's or its program's tests check.
 // `driven` runs the whole app instead, subscriptions included.
@@ -33,7 +33,7 @@ import type * as AddProducts from './children/add-products/program.ts'
 import type * as EditProduct from './children/edit-product/program.ts'
 import type * as Home from './children/home/program.ts'
 import * as App from './layer.ts'
-import { type Command, type Message, type Model, program } from './program.ts'
+import { type Command, type Message, program, type ViewModel } from './program.ts'
 import type * as Expiration from './programs/expiration/program.ts'
 
 /** The whole state of the app: the root's own, and the pages the library keeps. */
@@ -44,34 +44,36 @@ type Deps = Tea.CommandServicesOf<typeof program> | Tea.SubscriptionServicesOf<t
 
 export type User = Rehearsal<
   State,
-  Model,
+  ViewModel,
   Message,
   Command,
   never,
   Tea.CommandServicesOf<typeof program>
 >
 
-/** A message of the shown page, when its model holds it, as the root receives it. */
-export type Choice = (model: Model) => Opt.Option<Message>
+/** A message of the shown page, when its view model holds it, as the root receives it. */
+export type Choice = (viewModel: ViewModel) => Opt.Option<Message>
 
-// The models hold each program's own messages: wrapped here as the view's `forwardTo` wraps them, a page over Home
+// The view models hold each program's own messages: wrapped here as the view's `forwardTo` wraps them, a page over Home
 // by the number of its instance.
-const onHome = (pick: (model: Home.Model) => Opt.Option<Home.Message>): Choice => ({ home, page }) =>
+const onHome = (pick: (viewModel: Home.ViewModel) => Opt.Option<Home.Message>): Choice => ({ home, page }) =>
   page._tag === 'Home' ? Opt.map(pick(home), (message) => ({ _tag: 'Home', message })) : Opt.none()
 
-const onAddProducts = (pick: (model: AddProducts.Model) => Opt.Option<AddProducts.Message>): Choice => ({ page }) =>
-  page._tag === 'AddProducts'
-    ? Opt.map(pick(page.model), (message) => ({ _tag: 'AddProducts', instance: page.instance, message }))
-    : Opt.none()
+const onAddProducts =
+  (pick: (viewModel: AddProducts.ViewModel) => Opt.Option<AddProducts.Message>): Choice => ({ page }) =>
+    page._tag === 'AddProducts'
+      ? Opt.map(pick(page.viewModel), (message) => ({ _tag: 'AddProducts', instance: page.instance, message }))
+      : Opt.none()
 
-const onEditProduct = (pick: (model: EditProduct.Model) => Opt.Option<EditProduct.Message>): Choice => ({ page }) =>
-  page._tag === 'EditProduct'
-    ? Opt.map(pick(page.model), (message) => ({ _tag: 'EditProduct', instance: page.instance, message }))
-    : Opt.none()
+const onEditProduct =
+  (pick: (viewModel: EditProduct.ViewModel) => Opt.Option<EditProduct.Message>): Choice => ({ page }) =>
+    page._tag === 'EditProduct'
+      ? Opt.map(pick(page.viewModel), (message) => ({ _tag: 'EditProduct', instance: page.instance, message }))
+      : Opt.none()
 
-const onAbout = (pick: (model: About.Model) => Opt.Option<About.Message>): Choice => ({ page }) =>
+const onAbout = (pick: (viewModel: About.ViewModel) => Opt.Option<About.Message>): Choice => ({ page }) =>
   page._tag === 'About'
-    ? Opt.map(pick(page.model), (message) => ({ _tag: 'About', instance: page.instance, message }))
+    ? Opt.map(pick(page.viewModel), (message) => ({ _tag: 'About', instance: page.instance, message }))
     : Opt.none()
 
 /** What a control sends, while it takes. */
@@ -81,7 +83,7 @@ const taken = <A>(control: Control<A>): Opt.Option<A> =>
 /** The number of the instance of the page shown over Home, which each visit has anew: the test fails on Home. */
 export const instanceShown = (user: User) =>
   Effect.flatMap(
-    user.model,
+    user.viewModel,
     ({ page }) =>
       page._tag === 'Home' ? Effect.die(new Error('Home is shown: no page is visited')) : Effect.succeed(page.instance),
   )
@@ -102,9 +104,9 @@ export const listenedIn = (state: State) => Arr.map(program.subscriptions(state)
 /** `message`, as the subscription that `path` names would send it: the subscription does not run. */
 export const hear = (user: User, path: string, message: Message) => user.hear((key) => keyPath(key) === path, message)
 
-/** What `wrap` makes of the current model, as the subscription that `path` names would send it. */
+/** What `wrap` makes of the current view model, as the subscription that `path` names would send it. */
 const hearAs = Effect.fnUntraced(function*(user: User, path: string, wrap: Choice) {
-  const message = Opt.getOrThrowWith(wrap(yield* user.model), () => new Error(`${path} is not the shown page's`))
+  const message = Opt.getOrThrowWith(wrap(yield* user.viewModel), () => new Error(`${path} is not the shown page's`))
   yield* user.hear((key) => keyPath(key) === path, message)
 })
 
@@ -133,7 +135,7 @@ const toExpiration = (message: Expiration.Message): Choice => ({ page }) =>
 
 /** `order`, as the storage sends it to the date of the page shown. */
 export const hearOrder = Effect.fnUntraced(function*(user: User, order: DateOrder) {
-  const { page } = yield* user.model
+  const { page } = yield* user.viewModel
   yield* hearAs(user, `${page._tag} › Expiration › date-order`, toExpiration({ _tag: 'OrderChanged', order }))
 })
 
@@ -256,14 +258,15 @@ export const fridgeGone = Effect.fnUntraced(function*(user: User, id: number) {
 })
 
 /** The expiration date's controls, on either page that shows them: the page's child, wrapped as its view wraps it. */
-const onExpiration = (pick: (model: Expiration.Model) => Opt.Option<Expiration.Message>): Choice => (model) =>
-  model.page._tag === 'AddProducts'
-    ? onAddProducts((form) => Opt.map(pick(form.date), (message) => ({ _tag: 'Expiration', message })))(model)
-    : onEditProduct((form) =>
-      form._tag === 'Form'
-        ? Opt.map(pick(form.expiration), (message) => ({ _tag: 'Expiration', message }))
-        : Opt.none()
-    )(model)
+const onExpiration =
+  (pick: (viewModel: Expiration.ViewModel) => Opt.Option<Expiration.Message>): Choice => (viewModel) =>
+    viewModel.page._tag === 'AddProducts'
+      ? onAddProducts((form) => Opt.map(pick(form.date), (message) => ({ _tag: 'Expiration', message })))(viewModel)
+      : onEditProduct((form) =>
+        form._tag === 'Form'
+          ? Opt.map(pick(form.expiration), (message) => ({ _tag: 'Expiration', message }))
+          : Opt.none()
+      )(viewModel)
 
 /** The keypad's key of a digit, while it can be typed. */
 export const typeDigit = (digit: Expiration.Digit) =>
@@ -275,21 +278,21 @@ export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, 
 /** The order's key, which asks to keep the next order, once the order is known. */
 export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? taken(order.next) : Opt.none())
 
-/** The expiration's model, on either page that shows it. */
-export const expirationShown = ({ page }: Model): Opt.Option<Expiration.Model> =>
+/** The expiration's view model, on either page that shows it. */
+export const expirationShown = ({ page }: ViewModel): Opt.Option<Expiration.ViewModel> =>
   page._tag === 'AddProducts'
-    ? Opt.some(page.model.date)
-    : page._tag === 'EditProduct' && page.model._tag !== 'Loading'
-    ? Opt.some(page.model.expiration)
+    ? Opt.some(page.viewModel.date)
+    : page._tag === 'EditProduct' && page.viewModel._tag !== 'Loading'
+    ? Opt.some(page.viewModel.expiration)
     : Opt.none()
 
 /** The order the date's digits are read in, once the page shows it. */
-export const orderShown = (model: Model): Opt.Option<DateOrder> =>
-  Opt.flatMap(expirationShown(model), ({ order }) => order._tag === 'Known' ? Opt.some(order.order) : Opt.none())
+export const orderShown = (viewModel: ViewModel): Opt.Option<DateOrder> =>
+  Opt.flatMap(expirationShown(viewModel), ({ order }) => order._tag === 'Known' ? Opt.some(order.order) : Opt.none())
 
 /** Types `day` on the keypad, in the order the page shows. */
 export const typeDay = Effect.fnUntraced(function*(user: User, day: Day.Day) {
-  const order = Opt.getOrThrowWith(orderShown(yield* user.model), () => new Error('The order is not shown'))
+  const order = Opt.getOrThrowWith(orderShown(yield* user.viewModel), () => new Error('The order is not shown'))
   yield* perform(user, Arr.map([...DigitDates.digitsOf(day, order)], (digit) => typeDigit(digit as Expiration.Digit)))
 })
 
@@ -301,16 +304,16 @@ export const loadEditPage = Effect.fnUntraced(function*(user: User, order: DateO
 
 /** What the name field gives as the user types `name`, while it takes input. */
 export const typeEditedName = (name: string) =>
-  onEditProduct((model) =>
-    model._tag === 'Form' && model.field._tag === 'Editable'
-      ? Opt.some({ ...model.field.typed, value: name })
+  onEditProduct((viewModel) =>
+    viewModel._tag === 'Form' && viewModel.field._tag === 'Editable'
+      ? Opt.some({ ...viewModel.field.typed, value: name })
       : Opt.none()
   )
 
 /** "Save", on the page that edits a product, once the fields describe a product other than the stored one. */
-export const saveProduct = onEditProduct((model) => model._tag === 'Form' ? taken(model.save) : Opt.none())
+export const saveProduct = onEditProduct((viewModel) => viewModel._tag === 'Form' ? taken(viewModel.save) : Opt.none())
 
-/** Sends each message in turn, each from the model the previous one left. */
+/** Sends each message in turn, each from the view model the previous one left. */
 export const perform = Effect.fnUntraced(function*(user: User, choices: ReadonlyArray<Choice>) {
   for (const choice of choices) {
     yield* user.send(choice)
@@ -318,8 +321,8 @@ export const perform = Effect.fnUntraced(function*(user: User, choices: Readonly
 })
 
 /**
- * A press of the back button, as the entrypoint sends it from the root's model: the test fails when the model gives
- * none, as while no program takes the press and the platform leaves the app.
+ * A press of the back button, as the entrypoint sends it from the root's view model: the test fails when the view model
+ * gives none, as while no program takes the press and the platform leaves the app.
  */
 export const back = (user: User) => user.send(({ back }) => back)
 
@@ -392,7 +395,7 @@ export const rehearsed = <A>(
   )
 
 /** Runs the whole app from its start, its subscriptions included, on the same device, in UTC. */
-export const driven = <A>(scenario: (driver: Driver<Model, Message>) => Effect.Effect<A, never, Deps>) =>
+export const driven = <A>(scenario: (driver: Driver<ViewModel, Message>) => Effect.Effect<A, never, Deps>) =>
   Effect.runPromise(
     drive(program, scenario).pipe(
       Effect.provide(layer),

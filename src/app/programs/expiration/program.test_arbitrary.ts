@@ -1,3 +1,4 @@
+import * as Tea from '@fgaudo/effect-tea'
 import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
 import * as Opt from 'effect/Option'
@@ -13,11 +14,17 @@ import * as DigitDateEntry from '#libs/dates/digit-date-entry.ts'
 import * as DigitDates from '#libs/dates/digit-dates.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
-import { type DateForm, type External, type Input, type Message, program, type State, todayOf } from './program.ts'
+import { type DateForm, type Lock, type Message, program, todayOf } from './program.ts'
 
 const Msg = Data.taggedEnum<Message>()
 
 export { digit }
+
+/** The date with no page: what it reads is held beside its state, and told by a message. */
+export const alone = Tea.standalone(program)
+
+/** The date's state, and what it reads. */
+export type Whole = Tea.StateOf<typeof alone>
 
 /**
  * The stored product, or none, and the time. For a stored one, today is often after its creation, as it is on a
@@ -101,50 +108,42 @@ const typed = (
     return { _tag: 'Typed', entry: { digits, maybeChosenDate } }
   })
 
-/** Whether the date takes input, as a page tells it. */
-const input = fc.constantFrom<Input>('Taken', 'Held', 'Locked')
+/** Whether the date takes input, as a page gives it. */
+const lock = fc.constantFrom<Lock>('Open', 'Held', 'Locked')
 
 /**
- * Any state the date can be in, with the time its page read today from: none until the page has told it. A key is
- * taken only once the order is known, and the order, once known, stays known: digits are typed only with an order.
+ * Any state the date can be in, and what it reads, with the time its page has today from: none until its clock ticks. A
+ * key is taken only once the order is known, and the order, once known, stays known: digits are typed only with an
+ * order.
  */
-export const timed: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, State]> = fc.tuple(
+export const timed: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, Whole]> = fc.tuple(
   opened,
   fc.nat({ max: 3 }),
-  input,
+  lock,
   maybe(order),
-).chain(([{ maybeStored, now }, told, input, maybeOrder]) => {
-  // Most often, the page has told today.
-  const maybeNow = told === 0 ? Opt.none() : Opt.some(now)
-  const page = { maybeToday: Opt.map(maybeNow, todayOf), input }
+).chain(([{ maybeStored, now }, ticked, lock, maybeOrder]) => {
+  // Most often, the page's clock has ticked.
+  const maybeNow = ticked === 0 ? Opt.none() : Opt.some(now)
+  const input = { maybeToday: Opt.map(maybeNow, todayOf), lock }
   const kept = fc.constant<DateForm>({ _tag: 'Kept' })
   const date = Opt.match(maybeOrder, {
     onNone: () => kept,
     onSome: (order) => fc.oneof(kept, typed(maybeStored, now, order)),
   })
-  return date.map((date) => [maybeNow, { maybeStored, page, maybeOrder, date }] as const)
+  return date.map((date) => [maybeNow, { input, state: { maybeStored, maybeOrder, date } }] as const)
 })
 
-/** Any state the date can be in. */
-export const state: fc.Arbitrary<State> = timed.map(([, s]) => s)
+/** Any state the date can be in, and what it reads. */
+export const state: fc.Arbitrary<Whole> = timed.map(([, s]) => s)
 
 /** A state whose date concludes on a day. */
-export const concludingOn = state.filter((s) => program.output(s).conclusion._tag === 'On')
+export const concludingOn = state.filter((s) => alone.output(s).conclusion._tag === 'On')
 
 /** A state whose date concludes nothing yet. */
-export const undecided = state.filter((s) => program.output(s).conclusion._tag === 'Undecided')
+export const undecided = state.filter((s) => alone.output(s).conclusion._tag === 'Undecided')
 
 /** A state whose date says the product never expires. */
-export const concludingNever = state.filter((s) => program.output(s).conclusion._tag === 'Never')
-
-/** What a page tells: at times today, and whether the date takes input; or that it starts anew. */
-export const external: fc.Arbitrary<External> = fc.oneof(
-  fc.record({ maybeToday: maybe(zoned.map(todayOf)), input }).map((page): External => ({
-    _tag: 'PageChanged',
-    ...page,
-  })),
-  fc.constant<External>({ _tag: 'Restarted' }),
-)
+export const concludingNever = state.filter((s) => alone.output(s).conclusion._tag === 'Never')
 
 export const message: fc.Arbitrary<Message> = fc.oneof(
   digit.map((digit) => Msg.DigitTyped({ digit })),

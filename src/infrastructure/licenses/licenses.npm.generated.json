@@ -7,7 +7,7 @@
         "name": "@babel/runtime",
         "description": "babel's modular runtime helpers"
     },
-    "@fgaudo/effect-tea@0.13.1": {
+    "@fgaudo/effect-tea@0.14.0": {
         "licenses": "MIT",
         "repository": "https://github.com/fgaudo/effect-tea",
         "publisher": "Francesco Gaudenzi",

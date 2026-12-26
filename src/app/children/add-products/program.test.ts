@@ -40,7 +40,7 @@ import {
   state,
   type Whole,
 } from './program.test_arbitrary.ts'
-import { type Command, type Event, type Failure, type Message, type Model, program, type State } from './program.ts'
+import { type Command, type Event, type Failure, type Message, program, type State, type ViewModel } from './program.ts'
 import { view } from './view.tsx'
 
 const Msg = Data.taggedEnum<Message>()
@@ -50,7 +50,7 @@ const Snackbar = SnackbarProgram.make<Failure>()
 
 const { outcome, rejects, step } = outcomesOf(program.update)
 
-const { makeModel } = program
+const { makeViewModel } = program
 
 const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
@@ -75,12 +75,22 @@ const fridgeOf = (s: Whole) => Opt.getOrThrow(s.children.Fridge).state
 /** Whether the page waits: for a product's write, or for its acknowledgement. */
 const isWaiting = ({ own: { phase } }: Whole) => phase._tag === 'Adding' || phase._tag === 'Acknowledging'
 
+/** What the date reads of the page in a state: its clock's day and zone, and that it is held while it waits. */
+const readOf = (s: Whole): Expiration.Input => ({
+  maybeToday: Opt.map(s.own.maybeNow, Expiration.todayOf),
+  lock: isWaiting(s) ? 'Held' : 'Open',
+})
+
+/** Whether the page draws its date as the date is when it reads `input`. */
+const drawsDate = (s: Whole, input: Expiration.Input) =>
+  Equal.equals(makeViewModel(s).date, Expiration.program.makeViewModel(dateOf(s), input))
+
 /**
  * The product the page describes, created at the clock's time: the name with the category held, never expiring with
  * no digits, or expiring on the day the date concludes.
  */
 const describedOf = (s: Whole) => {
-  const concluded = Expiration.program.output(dateOf(s)).conclusion
+  const concluded = Expiration.program.output(dateOf(s), readOf(s)).conclusion
   const maybeExpiration = concluded._tag === 'Never'
     ? Opt.some(Opt.none<Day.Day>())
     : concluded._tag === 'On'
@@ -204,10 +214,12 @@ describe('AddProducts update', () => {
   // there means nothing. And what the user could ask for and `update` accepts is in the view.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string(), anyDay, (before, inputValue, date) => {
-      const model = makeModel(before)
-      const named = model.date.result._tag === 'Choosing' ? model.date.result.choices.map((choice) => choice.date) : []
+      const viewModel = makeViewModel(before)
+      const named = viewModel.date.result._tag === 'Choosing'
+        ? viewModel.date.result.choices.map((choice) => choice.date)
+        : []
       // The order's key asks for the next order, and no other.
-      const next = model.date.order._tag === 'Known' ? [DateOrder.next(model.date.order.order)] : []
+      const next = viewModel.date.order._tag === 'Known' ? [DateOrder.next(viewModel.date.order.order)] : []
       const askable = [
         Msg.NameCleared(),
         Msg.ScanRequested(),
@@ -228,7 +240,7 @@ describe('AddProducts update', () => {
       ]
       expect(dispatchViolations(program.update, {
         state: before,
-        held: messagesSentBy<Model, Message>(view, model, inputValue),
+        held: messagesSentBy<ViewModel, Message>(view, viewModel, inputValue),
         candidates: askable,
         repeatable: (msg) =>
           msg._tag === 'Closed' || msg._tag === 'LinkPressed'
@@ -246,24 +258,24 @@ describe('AddProducts update', () => {
   // drawn sends: withheld there.
   test('draws the name to type into exactly where what is typed over it is stored, once', () => {
     fc.assert(fc.property(state, (before) => {
-      const model = makeModel(before)
-      const over = typed(`${model.name}1`)
+      const viewModel = makeViewModel(before)
+      const over = typed(`${viewModel.name}1`)
       expect(dispatchViolations(program.update, {
         state: before,
-        held: model.field._tag === 'Editable' ? [over] : [],
+        held: viewModel.field._tag === 'Editable' ? [over] : [],
         candidates: [over],
         withheld: (_, s) => s.own.phase._tag === 'Scanning' || s.own.phase._tag === 'Adding',
       })).toEqual([])
     }))
   })
 
-  test('the view fills NameTyped with what the name field gives, exactly where the model draws it to type into', () => {
+  test('the view fills NameTyped with what the name field gives, exactly where the view model draws it to type into', () => {
     fc.assert(fc.property(state, fc.string(), (before, inputValue) => {
-      const model = makeModel(before)
-      const sent: ReadonlyArray<Message> = messagesSentBy<Model, Message>(view, model, inputValue).filter((msg) =>
-        msg._tag === 'NameTyped'
-      )
-      expect(sent).toEqual(model.field._tag === 'Editable' ? [typed(inputValue)] : [])
+      const viewModel = makeViewModel(before)
+      const sent: ReadonlyArray<Message> = messagesSentBy<ViewModel, Message>(view, viewModel, inputValue).filter((
+        msg,
+      ) => msg._tag === 'NameTyped')
+      expect(sent).toEqual(viewModel.field._tag === 'Editable' ? [typed(inputValue)] : [])
     }))
   })
 
@@ -465,16 +477,17 @@ describe('AddProducts update', () => {
   })
 
   // The date reads its days from the page's clock.
-  test('TimeChanged keeps the time, and tells the date its day and zone', () => {
+  test('TimeChanged keeps the time, whose day and zone the date reads', () => {
     assertProperty([state, zoned], (before, now) => {
       const { after } = step(Msg.TimeChanged({ now }), before)
       return Equal.equals(after.own, withOwn(before, { maybeNow: Opt.some(now) }))
-        && Equal.equals(dateOf(after).page.maybeToday, Opt.some(Expiration.todayOf(now)))
+        && dateOf(after) === dateOf(before)
+        && drawsDate(after, { ...readOf(before), maybeToday: Opt.some(Expiration.todayOf(now)) })
     })
   })
 
-  // The date is made anew only when the day or the zone has changed since the last tick.
-  test('a tick leaves the very same date while its day and zone are those told last', () => {
+  // The date is drawn anew only when the day or the zone has changed since the last tick.
+  test('a tick leaves the very same view model of the date while its day and zone are those of the last', () => {
     assertProperty([state, zoned, zone, fc.integer({ min: 0, max: 7_200 }), fc.boolean()], (
       before,
       other,
@@ -486,9 +499,11 @@ describe('AddProducts update', () => {
         onNone: () => other,
         onSome: (last) => DateTime.setZone(DateTime.add(last, { seconds }), isSameZone ? last.zone : otherZone),
       })
+      const drawn = makeViewModel(before).date
       const { after } = step(Msg.TimeChanged({ now }), before)
-      return Opt.contains(Opt.map(before.own.maybeNow, Expiration.todayOf), Expiration.todayOf(now))
-        === (dateOf(after) === dateOf(before))
+      const { date } = makeViewModel(after)
+      const isSameToday = Opt.contains(Opt.map(before.own.maybeNow, Expiration.todayOf), Expiration.todayOf(now))
+      return !isSameToday || date === drawn
     })
   })
 
@@ -497,9 +512,9 @@ describe('AddProducts update', () => {
     assertProperty(
       [state],
       (s) =>
-        Equal.equals(dateOf(s).page, {
+        drawsDate(s, {
           maybeToday: Opt.map(s.own.maybeNow, Expiration.todayOf),
-          input: isWaiting(s) ? 'Held' : 'Taken',
+          lock: isWaiting(s) ? 'Held' : 'Open',
         }),
     )
   })
@@ -512,7 +527,7 @@ describe('AddProducts update', () => {
           onNone: () => rejects(Msg.Started({ maybeExpirationDate }), before),
           onSome: (product) => {
             const { after, commands } = step(addShowing(product), before)
-            const concluded = Expiration.program.output(dateOf(before)).conclusion
+            const concluded = Expiration.program.output(dateOf(before), readOf(before)).conclusion
             return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Adding', product } }))
               && Equal.equals(commands, [Cmd.Add({ product })])
               && Equal.equals(product.maybeCategory, before.own.maybeCategory)
@@ -538,7 +553,7 @@ describe('AddProducts update', () => {
         const maybeProduct = describedOf(before)
         fc.pre(Opt.isSome(maybeProduct))
         const { after } = step(addShowing(Opt.getOrThrow(maybeProduct)), before)
-        return dateOf(after).page.input === 'Held' && Equal.equals(dateOf(after).date, dateOf(before).date)
+        return dateOf(after) === dateOf(before) && drawsDate(after, { ...readOf(before), lock: 'Held' })
       })
     })
 
@@ -571,10 +586,11 @@ describe('AddProducts update', () => {
             maybeCategory: Opt.none(),
           }),
         )
-          && Equal.equals(dateOf(after), {
-            ...Expiration.program.external({ _tag: 'Restarted' })(dateOf(before)).state,
-            page: { maybeToday: Opt.map(before.own.maybeNow, Expiration.todayOf), input: 'Held' },
-          })
+          && Equal.equals(
+            dateOf(after),
+            Expiration.program.external({ _tag: 'Restarted' }, readOf(before))(dateOf(before)).state,
+          )
+          && drawsDate(after, readOf(before))
           && Equal.equals(
             fridgeOf(after),
             Fridge.program.external({ _tag: 'Admitted', product })(fridgeOf(before)).state,
@@ -588,7 +604,7 @@ describe('AddProducts update', () => {
         const { after, commands } = step(Msg.Completed({ succeeded: false }), before)
         const { instance, state: snackbar } = snackbarOf(before)
         return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
-          && Equal.equals(dateOf(after), { ...dateOf(before), page: { ...dateOf(before).page, input: 'Taken' } })
+          && dateOf(after) === dateOf(before) && drawsDate(after, { ...readOf(before), lock: 'Open' })
           && Equal.equals(
             Snackbar.output(snackbarOf(after).state),
             Opt.some({ id: snackbar.told, notice: 'AddFailed' }),
@@ -607,7 +623,7 @@ describe('AddProducts update', () => {
       const { state: after, commands, events } = applyAll(program.update, fridgeEnds(before), before)
       return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
         && fridgeOf(after).fridge._tag === 'Away'
-        && Equal.equals(dateOf(after), { ...dateOf(before), page: { ...dateOf(before).page, input: 'Taken' } })
+        && dateOf(after) === dateOf(before) && drawsDate(after, { ...readOf(before), lock: 'Open' })
         && commands.length === 0 && events.length === 0
     })
   })
@@ -765,9 +781,9 @@ describe('AddProducts update', () => {
 
   // Guards against the properties above passing only on rejections.
   test('the arbitrary states describe a product at times, and at times not', () => {
-    const models = fc.sample(editing, 1_000).map(makeModel)
-    expect(models.some((model) => model.add._tag === 'Takes')).toBe(true)
-    expect(models.some((model) => model.add._tag === 'Off')).toBe(true)
+    const viewModels = fc.sample(editing, 1_000).map(makeViewModel)
+    expect(viewModels.some((viewModel) => viewModel.add._tag === 'Takes')).toBe(true)
+    expect(viewModels.some((viewModel) => viewModel.add._tag === 'Off')).toBe(true)
     const dated = fc.sample(editing, 1_000).filter((s) =>
       Opt.exists(describedOf(s), (p) => Opt.isSome(p.maybeExpirationDate))
     )
@@ -775,18 +791,18 @@ describe('AddProducts update', () => {
   })
 
   // What the view draws is decided here, so that it is checked for any state.
-  describe('the model', () => {
+  describe('the view model', () => {
     test('offers to add exactly while the page describes a product, with its expiration, and the scanner once the device can read barcodes', () => {
       assertProperty([editing], (s) => {
-        const model = makeModel(s)
-        return Equal.equals(model.add, takesOrOff(Opt.map(describedOf(s), addShowing)))
-          && Equal.equals(model.scan, s.own.camera === 'Available' ? takes(Msg.ScanRequested()) : off)
+        const viewModel = makeViewModel(s)
+        return Equal.equals(viewModel.add, takesOrOff(Opt.map(describedOf(s), addShowing)))
+          && Equal.equals(viewModel.scan, s.own.camera === 'Available' ? takes(Msg.ScanRequested()) : off)
       })
     })
 
     test('offers to clear the name exactly while update accepts it', () => {
       assertProperty([editing], (s) => {
-        return Equal.equals(makeModel(s).field, {
+        return Equal.equals(makeViewModel(s).field, {
           _tag: 'Editable',
           typed: { _tag: 'NameTyped' },
           maybeClear: rejects(Msg.NameCleared(), s) ? Opt.none() : Opt.some(takes(Msg.NameCleared())),
@@ -797,54 +813,54 @@ describe('AddProducts update', () => {
     // Drawn on where they were, or where they will be once the page takes input again: nothing changes meanwhile.
     test('under the scanner and while the page waits, holds each of its controls that is on, and turns off the others', () => {
       assertProperty([fc.oneof(scanning, adding, acknowledging)], (s) => {
-        const model = makeModel(s)
-        return Equal.equals(model.close, held)
-          && Equal.equals(model.field, {
+        const viewModel = makeViewModel(s)
+        return Equal.equals(viewModel.close, held)
+          && Equal.equals(viewModel.field, {
             _tag: 'ReadOnly',
             maybeClear: s.own.name !== '' ? Opt.some(held) : Opt.none(),
           })
-          && Equal.equals(model.scan, s.own.camera === 'Available' ? held : off)
-          && Equal.equals(model.add, Opt.isSome(describedOf(s)) ? held : off)
+          && Equal.equals(viewModel.scan, s.own.camera === 'Available' ? held : off)
+          && Equal.equals(viewModel.add, Opt.isSome(describedOf(s)) ? held : off)
       })
     })
 
     test('waits for the lookup exactly while it goes on, offering only to cancel it and to close', () => {
       assertProperty([state], (s) => {
-        const model = makeModel(s)
+        const viewModel = makeViewModel(s)
         const { phase } = s.own
         return phase._tag === 'LookingUp'
-          ? Equal.equals(model, {
+          ? Equal.equals(viewModel, {
             close: takes(Msg.Closed()),
             name: s.own.name,
             maybeCategory: s.own.maybeCategory,
             field: { _tag: 'LookingUp', cancel: Msg.LookupCancelled() },
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
-            date: Expiration.program.makeModel(dateOf(s)),
+            date: Expiration.program.makeViewModel(dateOf(s), readOf(s)),
             add: off,
             scan: off,
             scanner: { _tag: 'Closed' },
             fridge: { _tag: 'Away' },
-            snackbar: Snackbar.makeModel(snackbarOf(s).state),
+            snackbar: Snackbar.makeViewModel(snackbarOf(s).state),
           })
-          : model.field._tag !== 'LookingUp'
+          : viewModel.field._tag !== 'LookingUp'
       })
     })
 
     test('every state draws the name with the category held, the date, the fridge and the snackbar as they stand', () => {
       assertProperty([state], (s) => {
-        const model = makeModel(s)
-        return model.name === s.own.name
-          && Equal.equals(model.maybeCategory, s.own.maybeCategory)
-          && Equal.equals(model.date, Expiration.program.makeModel(dateOf(s)))
-          && Equal.equals(model.fridge, Fridge.program.makeModel(fridgeOf(s)))
-          && Equal.equals(model.snackbar, Snackbar.makeModel(snackbarOf(s).state))
+        const viewModel = makeViewModel(s)
+        return viewModel.name === s.own.name
+          && Equal.equals(viewModel.maybeCategory, s.own.maybeCategory)
+          && Equal.equals(viewModel.date, Expiration.program.makeViewModel(dateOf(s), readOf(s)))
+          && Equal.equals(viewModel.fridge, Fridge.program.makeViewModel(fridgeOf(s)))
+          && Equal.equals(viewModel.snackbar, Snackbar.makeViewModel(snackbarOf(s).state))
       })
     })
 
     test('opens the scanner\'s dialog exactly while scanning, with the camera and its close button', () => {
       assertProperty([state], (s) =>
         Equal.equals(
-          makeModel(s).scanner,
+          makeViewModel(s).scanner,
           s.own.phase._tag === 'Scanning'
             ? { _tag: 'Open', camera: s.own.camera, close: Msg.ScanClosed() }
             : { _tag: 'Closed' },
@@ -853,7 +869,10 @@ describe('AddProducts update', () => {
 
     // The fridge comes with a product added, and goes before the page takes input again.
     test('shows the fridge exactly while a product added is acknowledged', () => {
-      assertProperty([state], (s) => (makeModel(s).fridge._tag !== 'Away') === (s.own.phase._tag === 'Acknowledging'))
+      assertProperty(
+        [state],
+        (s) => (makeViewModel(s).fridge._tag !== 'Away') === (s.own.phase._tag === 'Acknowledging'),
+      )
     })
 
     // A lookup's text comes from a scan, which needs the camera: it wins when the camera failed on a later opening.
@@ -873,31 +892,35 @@ describe('AddProducts update', () => {
           : camera === 'Available' && s.own.name === ''
           ? { _tag: 'TypeOrScan' }
           : { _tag: 'Nothing' }
-        return Equal.equals(makeModel(s).supporting, expected)
+        return Equal.equals(makeViewModel(s).supporting, expected)
       })
     })
 
-    test('is data: equal states, built apart, have equal models', () => {
+    test('is data: equal states, built apart, have equal view models', () => {
       fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
         expect(one).not.toBe(other)
-        expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
+        expect(Equal.equals(makeViewModel(one), makeViewModel(other))).toBe(true)
       }))
     })
   })
 })
 
-// The library keeps a child's model while the child keeps its very same state: a key of the keypad draws nothing of
-// the fridge, and a name typed nothing of the date.
-test('a step draws the date or the fridge again only when it changes the state of that child', () => {
+// The library keeps a child's view model while the child keeps its very same state and reads an equal
+// value: a key of the keypad draws nothing of the fridge, and a name typed nothing of the date.
+test('a step draws the date or the fridge again only when it changes the state of that child, or what the date reads', () => {
   assertProperty([state, message], (before, msg) => {
     fc.pre(!cannotArrive(msg, before))
     const result = outcome(msg, before)
     fc.pre(!result.rejected)
     if (result.rejected) return false
     const { children } = result.after
-    const isDateChanged = Opt.getOrThrow(children.Expiration) !== Opt.getOrThrow(before.children.Expiration)
+    const [shownBefore, shownAfter] = [makeViewModel(before), makeViewModel(result.after)]
+    const isDateChanged = shownAfter.date !== shownBefore.date
+    const mayDateChange = Opt.getOrThrow(children.Expiration) !== Opt.getOrThrow(before.children.Expiration)
+      || !Equal.equals(readOf(result.after), readOf(before))
+    expect(isDateChanged && !mayDateChange).toBe(false)
     const isFridgeChanged = Opt.getOrThrow(children.Fridge) !== Opt.getOrThrow(before.children.Fridge)
-    const drawn = viewsDrawnAgain(view, makeModel(before), makeModel(result.after), {
+    const drawn = viewsDrawnAgain(view, shownBefore, shownAfter, {
       result: ExpirationView.result,
       keypad: ExpirationView.keypad,
       fridge: FridgeView.view,
@@ -930,7 +953,7 @@ test('the page listens to the clock, to the camera while the scanner is open unt
       && Equal.equals(lookups, phase._tag === 'LookingUp' ? [{ _tag: 'Lookup', barcode: phase.barcode }] : [])
       && ofChild('Snackbar', snackbar, Snackbar.subscriptions(snackbar.state))
       && ofChild('Fridge', fridge, Fridge.program.subscriptions(fridge.state))
-      && ofChild('Expiration', date, Expiration.program.subscriptions(date.state))
+      && ofChild('Expiration', date, Expiration.program.subscriptions(date.state, readOf(s)))
   })
 })
 

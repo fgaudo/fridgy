@@ -17,8 +17,8 @@ enters decelerates, over `medium4`; what leaves accelerates, over `short4`.
 2. **Reanimated's layout animations draw them.** An element takes them as props (`entering`, `exiting`), which a pure
    view can give, and the exiting one keeps a removed element on screen until it ends. React Native's `Animated` holds
    its values in mutable objects, and its `LayoutAnimation` is a global call: neither fits a view that is a function of
-   its model. Reanimated 4.7, with `react-native-worklets` 0.13, has React Native 0.88 in its peers (npm, 26 December
-   2026). It is a native module: an upgrade needs the emulator pass of the `android-release` skill, on
+   its view model. Reanimated 4.7, with `react-native-worklets` 0.13, has React Native 0.88 in its peers (npm, 26
+   December 2026). It is a native module: an upgrade needs the emulator pass of the `android-release` skill, on
    `minSdkVersion`'s image too.
 3. **The root animates the pages; a page draws itself whole**, unaware of the motion: which page is shown is the
    root's state. The root wraps each page over Home in an `Animated.View` that fills the screen, keyed by the page's
@@ -74,8 +74,8 @@ needs Reanimated 4.7.2 or later: before it, a view that enters could stay at opa
 it enters still could ("Known gaps" in `AGENTS.md`). The `dev` build shows such a fault best: its JavaScript is slower,
 and the fault is one of timing.
 
-Nothing is in the model. Fades in the motions' place would need a tag in every model that animates, for a look the platform
-already decides.
+Nothing is in the view model. Fades in the motions' place would need a tag in every view model that animates, for a look
+the platform already decides.
 
 ## AddProducts' scanner, and the snackbars
 
@@ -148,7 +148,7 @@ The owner decided on 6 December 2026 that Home's program knows nothing of the sc
    it.
 5. **The FAB is its icon alone while the list moves down** ("An extended FAB over what scrolls").
 6. **The FAB fades away while a selection stands**, asked for by the owner on 8 December 2026: the selection's actions
-   are the bar's, and adding is not one of them. Its model is `Hidden` then, and `update` rejects a tap sent from a
+   are the bar's, and adding is not one of them. Its view model is `Hidden` then, and `update` rejects a tap sent from a
    frame drawn before. It keeps whether it is extended, which its scroll view holds.
 7. **The selection's bar has no overflow button.** A selection that starts with the menu open, by a second finger, takes
    the menu away. While products are deleted and the list shows none, emptied or not read, the bar is Home's own, and
@@ -231,14 +231,14 @@ chosen toggle's shape moves: what a key or a tap changes is drawn at once, typin
 
 ## Home under the page over it
 
-1. **Home stays mounted under the page over it.** The root's model always holds Home's. A page that leaves uncovers a
-   Home that is there: nothing is mounted, and the page sinks in the frame after the tap. Android's predictive back
+1. **Home stays mounted under the page over it.** The root's view model always holds Home's. A page that leaves uncovers
+   a Home that is there: nothing is mounted, and the page sinks in the frame after the tap. Android's predictive back
    needs the same.
 2. **Under a page, Home is there and nothing else.** It listens to nothing, and the root honours none of its requests.
    Its layer takes no touch (`pointerEvents` `none`) and is hidden from a screen reader (`no-hide-descendants`).
-3. **A Home that is not shown is not drawn again.** Its view is memoized (the `views` skill, "Views"), and its model is
-   the same object while Home keeps its state. Drawn at every key typed over it, with every row mounted, it cost 140 to
-   160 ms of JavaScript with 200 products, where the key alone takes 5 to 17.
+3. **A Home that is not shown is not drawn again.** Its view is memoized (the `views` skill, "Views"), and its view
+   model is the same object while Home keeps its state. Drawn at every key typed over it, with every row mounted, it
+   cost 140 to 160 ms of JavaScript with 200 products, where the key alone takes 5 to 17.
 4. **A message that changes nothing keeps the very same state.** As Home is shown again its subscriptions start over,
    and the storage sends the list as it was: Home is not drawn. The clock's first tick is a new time: while a product
    expires, it draws the rows mounted.
@@ -259,8 +259,8 @@ an app, the app draws it: here a widget, `src/material/back-preview.tsx`, whose 
    called, so the app's callback (decision 4) would be the press's only way.
 2. **Out of the app, Android's own preview.** Android previews the way out only for a window with no callback of its own
    (fact 3), and has to know before the gesture starts. So holding and releasing the button reach the platform in the call
-   that makes the state (`src/infrastructure/back-button`), and it is held only while the root's model gives the message a
-   press sends: the native module's `hold` registers the app's callback, and its `release` takes it away.
+   that makes the state (`src/infrastructure/back-button`), and it is held only while the root's view model gives the
+   message a press sends: the native module's `hold` registers the app's callback, and its `release` takes it away.
 3. **React Native's callback is removed, by reflection, until React Native lets it be disabled.** It is always enabled,
    in a private field of `ReactActivity` (fact 2). `MainActivity` finds the field by its type, since R8 renames it, and
    removes the callback from the dispatcher (fact 4). Anything but one field of that type is a defect as the app starts,
@@ -273,13 +273,13 @@ an app, the app draws it: here a widget, `src/material/back-preview.tsx`, whose 
    and registers it again (fact 9). The keyboard takes the gesture before the app (fact 8).
 5. **The platform drives the preview**: where the gesture stands changes nothing of what `update` does. A widget keeps it:
    native views that draw from the gesture's progress, with no JavaScript run while the finger moves, as Material's own.
-   Rejected: the progress in the model, a message at each frame; a Reanimated shared value, a component with a hook over
-   the same native source.
+   Rejected: the progress in the view model, a message at each frame; a Reanimated shared value, a component with a hook
+   over the same native source.
 6. **A gesture previews only what its press does.** A page over Home says in its `output` whether a press leaves it
-   (`backLeaves`), by the predicate its `external` answers the press by, and the root's model gives it to the page's
-   layer. While it is false (AddProducts' scanner open, a write under way) the gesture shows nothing, and its release is
-   a plain press. Home previews nothing: its menu and its selection close at the release. A test of each page holds the
-   two together: a press asks to leave exactly while the output says so.
+   (`backLeaves`), by the predicate its `external` answers the press by, and the root's view model gives it to the
+   page's layer. While it is false (AddProducts' scanner open, a write under way) the gesture shows nothing, and its
+   release is a plain press. Home previews nothing: its menu and its selection close at the release. A test of each page
+   holds the two together: a press asks to leave exactly while the output says so.
 7. **The page shrinks as a surface, over a scrim**: Android's pattern for a surface that detaches (fact 11), and what
    Android draws of the whole app on the way out. Every page over Home previews so. The page's surface is Home's color:
    the scrim tells the two apart.
@@ -397,9 +397,9 @@ timed, and a trace taken, is in `docs/testing.md`, "Many products".
 - **The menu over the rows.** The menu is Home's state, so it draws the rows mounted. On the emulator (API 37, Vulkan),
   on 26 December 2026, the median beside that of a build whose menu drew no row: 5.5 and 3.3 ms as the menu opens, 4.8
   and 2.5 as it closes, 7.7 and 5.6 as About opens over it, with no vsync missed. Not measured on a phone. Should the
-  menu or About be seen to open late, the list's model is to be kept while the list is the same (the guide's "Keep the
-  model of a row while the row is the same"), and so are the rows made of it (`rows`): `memoizedValue`, in git at
-  `1f059257`, kept them.
+  menu or About be seen to open late, the list's view model is to be kept while the list is the same (the guide's "Keep
+  the view model of a row while the row is the same"), and so are the rows made of it (`rows`): `memoizedValue`, in git
+  at `1f059257`, kept them.
 - **The disc on the phone.** The flings of "A fling", on 4 December 2026:
 
   | The disc                                            | Late       | 99th percentile |

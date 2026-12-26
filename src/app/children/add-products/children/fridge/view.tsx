@@ -13,7 +13,7 @@ import { memoized, type View } from '#libs/tea-react/tea-react.ts'
 import type { CategoryIcon } from '#material/category-icon.tsx'
 import { productDisc } from '#material/product-disc.tsx'
 import { color, duration, easing, shape } from '#styles'
-import type { Message, Model } from './program.ts'
+import type { Message, ViewModel } from './program.ts'
 
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -142,9 +142,9 @@ const flight = (values: EntryAnimationsValues): LayoutAnimation => {
 }
 
 /** The product added, heard by a screen reader from a live region, which is announced when its text changes. */
-const announcement = (model: Model) => (
+const announcement = (viewModel: ViewModel) => (
   <Text accessibilityLiveRegion='polite' style={styles.announcement}>
-    {model._tag === 'Away' ? '' : announced(model.product)}
+    {viewModel._tag === 'Away' ? '' : announced(viewModel.product)}
   </Text>
 )
 
@@ -168,9 +168,9 @@ const disc = ({ maybeCategory }: Product) => (
  * middle of the window. The product's disc flies into its compartment, between the inside and the door. The door is
  * drawn anew as the fridge starts closing, which plays its closing.
  */
-const layer = (model: Model) =>
-  model._tag === 'Away' ? null : (
-    <Animated.View key={`layer-${model.visit}`} exiting={layerLeaving} style={styles.layer}>
+const layer = (viewModel: ViewModel) =>
+  viewModel._tag === 'Away' ? null : (
+    <Animated.View key={`layer-${viewModel.visit}`} exiting={layerLeaving} style={styles.layer}>
       <Animated.View entering={scrimAppearing} style={styles.scrim} />
       <Box
         pointerEvents='none'
@@ -183,13 +183,13 @@ const layer = (model: Model) =>
             <Box style={styles.handle} />
           </Box>
           <Box style={styles.compartment}>
-            {model._tag === 'Open'
-              ? <Box key='product' style={styles.slot}>{disc(model.product)}</Box>
+            {viewModel._tag === 'Open'
+              ? <Box key='product' style={styles.slot}>{disc(viewModel.product)}</Box>
               : null}
             <Animated.View
-              key={model._tag}
-              entering={model._tag === 'Open' ? doorOpening : doorClosing}
-              style={[styles.door, { transform: model._tag === 'Open' ? doorOpen : doorClosed }]}
+              key={viewModel._tag}
+              entering={viewModel._tag === 'Open' ? doorOpening : doorClosing}
+              style={[styles.door, { transform: viewModel._tag === 'Open' ? doorOpen : doorClosed }]}
             >
               <Box style={[styles.handle, styles.doorHandle]} />
             </Animated.View>
@@ -203,9 +203,9 @@ const layer = (model: Model) =>
  * The announcement of the product added, and the layer, as siblings for the page to place over the whole window, which
  * they fill. It sends nothing.
  */
-export const view: View<Model, Message> = memoized((model) => (
+export const view: View<ViewModel, Message> = memoized((viewModel) => (
   <>
-    {announcement(model)}
-    {layer(model)}
+    {announcement(viewModel)}
+    {layer(viewModel)}
   </>
 ))

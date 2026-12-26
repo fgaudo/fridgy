@@ -8,7 +8,7 @@ import { type Handlers, handlers, memoized, type View } from '#libs/tea-react/te
 import { iconButton } from '#material/icon-button.tsx'
 import { scrolledUnder, topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
 import { color, icon, shape, type } from '#styles'
-import type { LicenseCard, Message, Model } from './program.ts'
+import type { LicenseCard, Message, ViewModel } from './program.ts'
 
 const styles = StyleSheet.create({
   // Edge to edge: the page keeps clear of the system bars, and draws its surface under them.
@@ -101,7 +101,7 @@ const card = (on: On, card: LicenseCard): ReactNode => (
  * The page: Material's small top app bar over a scrolling column, the bar filled once the page scrolls under it.
  * The cards are a list that recycles the views of the cards that leave the screen (`docs/motion.md`, "About's list").
  */
-export const view: View<Model, Message> = memoized((model, dispatch) => {
+export const view: View<ViewModel, Message> = memoized((viewModel, dispatch) => {
   const { on } = handlers(dispatch)
   return (
     <SafeAreaView style={styles.page}>
@@ -113,7 +113,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                 icon: 'arrow_back',
                 label: 'Back',
                 tint: 'onSurface',
-                press: takes(on(model.back)),
+                press: takes(on(viewModel.back)),
               }),
               title: topAppBarTitle('About'),
               containerColor,
@@ -124,10 +124,10 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
               contentContainerStyle={styles.content}
               scrollEventThrottle={16}
               onScroll={onScroll}
-              data={model.licenses._tag === 'Loading' ? [] : model.licenses.cards}
+              data={viewModel.licenses._tag === 'Loading' ? [] : viewModel.licenses.cards}
               keyExtractor={(licenseCard) => licenseCard.key}
               renderItem={({ item }) => <Box style={styles.card}>{card(on, item)}</Box>}
-              ListHeaderComponent={intro(model, on)}
+              ListHeaderComponent={intro(viewModel, on)}
             />
           ),
         })}
@@ -137,37 +137,37 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
 })
 
 /** What comes before the cards: the app, the project's card, and the heading of the cards. */
-const intro = (model: Model, on: On): ReactElement => (
+const intro = (viewModel: ViewModel, on: On): ReactElement => (
   <Box style={styles.intro}>
     <Box style={styles.header}>
       <Text style={styles.appName}>Fridgy</Text>
-      <Text style={styles.version}>Version {model.version}</Text>
+      <Text style={styles.version}>Version {viewModel.version}</Text>
       <Text style={styles.tagline}>Keep track of what is in your fridge and when it expires.</Text>
     </Box>
     {/* Material's filled card, holding a list. */}
     <Box style={styles.filledCard}>
       {row('balance', [
         'Free software, released under the ',
-        link(on, model.links.license, 'AGPL-3.0-or-later'),
+        link(on, viewModel.links.license, 'AGPL-3.0-or-later'),
         ' license.',
       ], true)}
-      {row('code', ['The source code is on ', link(on, model.links.source, 'GitHub'), '.'])}
+      {row('code', ['The source code is on ', link(on, viewModel.links.source, 'GitHub'), '.'])}
       {/* The attribution Open Food Facts' licence asks for: the licenses below come from npm and cannot carry it. */}
       {row('barcode', [
         'Product names and categories from ',
-        link(on, model.links.openFoodFacts, 'Open Food Facts'),
+        link(on, viewModel.links.openFoodFacts, 'Open Food Facts'),
         ', under the ',
-        link(on, model.links.openDatabaseLicense, 'Open Database License'),
+        link(on, viewModel.links.openDatabaseLicense, 'Open Database License'),
         '.',
       ])}
       {row('privacy_tip', [
         'Your products stay on your phone: read the ',
-        link(on, model.links.privacyPolicy, 'privacy policy'),
+        link(on, viewModel.links.privacyPolicy, 'privacy policy'),
         '.',
       ])}
       {row('bug_report', [
         'Found a bug, or have an idea? ',
-        link(on, model.links.issues, 'Open an issue'),
+        link(on, viewModel.links.issues, 'Open an issue'),
         '.',
       ])}
     </Box>

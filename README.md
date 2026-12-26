@@ -125,7 +125,7 @@ The whole app is one Elm-style program:
 - **effects as data**: `update` returns _commands_ (data that the program's `runCommand` turns into Effects
   that may produce a message), and _subscriptions_ turn the outside world (database changes, the scanner, a
   clock) into messages;
-- a **pure view**: `makeModel` projects the state onto what the view needs, and the view turns that model
+- a **pure view**: `makeViewModel` projects the state onto what the view needs, and the view turns that view model
   into React Native elements, with no state and no hooks of its own.
 
 The runtime is [`@fgaudo/effect-tea`](https://github.com/fgaudo/effect-tea), a library of its own. On top of
@@ -159,8 +159,8 @@ How the code is organized:
   expiration date typed on a keypad).
 - **The entrypoint** (`src/entrypoints/native.tsx`) picks what has alternatives: the database's engine, the HTTP
   client, the lookup on Open Food Facts, and the platform's camera, vibrator, keyboard and links. The
-  tests pick their own. It binds the back button to the root's model: a press is the app's while the model gives
-  the message it sends.
+  tests pick their own. It binds the back button to the root's view model: a press is the app's while the view model
+  gives the message it sends.
 - **Views** are TSX, following Material 3, drawn by the runtime's bridge to React (`@fgaudo/effect-tea/react`);
   `src/libs/tea-react/` adds the views' handlers and what shows the app, or the crash screen in its place. A view
   is a function and never a component; a component is only a widget of `src/material/` that keeps what the

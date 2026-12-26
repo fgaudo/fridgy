@@ -18,14 +18,14 @@ remembering the last search across launches, and a search on the pages that add 
 
 ## Decisions
 
-1. **The filter is pure and in memory.** The list is a fridge's, tens of rows: the rows shown are derived in `makeModel`
-   from the stored list and the query. Nothing is requested, so there is nothing to debounce or cancel, and no answer can
-   come late. A list in the store that took the query (`WHERE name LIKE`) would start over at every key, ignore the case of
-   ASCII only and know nothing of accents. Should a fridge of hundreds stutter while typing, the names are folded as the
-   list changes instead of at each step.
+1. **The filter is pure and in memory.** The list is a fridge's, tens of rows: the rows shown are derived in
+   `makeViewModel` from the stored list and the query. Nothing is requested, so there is nothing to debounce or cancel,
+   and no answer can come late. A list in the store that took the query (`WHERE name LIKE`) would start over at every
+   key, ignore the case of ASCII only and know nothing of accents. Should a fridge of hundreds stutter while typing, the
+   names are folded as the list changes instead of at each step.
 2. **The query is a concern of Home**, in a module of its own beside the list, the selection and the clock, which read each
-   other's state. The state keeps the text as typed. The search is `Closed`, or `Open` with its query. The model tells it
-   `Closed` with the button that opens it, `Open` with the field, or `Covered` by the contextual bar.
+   other's state. The state keeps the text as typed. The search is `Closed`, or `Open` with its query. The view model
+   tells it `Closed` with the button that opens it, `Open` with the field, or `Covered` by the contextual bar.
 3. **The selection locks the search.** While products are selected or being deleted, the contextual bar takes the search
    bar's place: the query cannot change, and the search cannot open or close. So every selected row is a row shown
    ("Concurrency"). Letting the query change would either deselect what it hides, and silently change what "Delete"
@@ -76,9 +76,9 @@ Material's tokens, with the facts each relies on and the day each was seen. What
 - **The field** is controlled, drawn by a component of `src/material/`, which keeps its focus and takes it when it is
   drawn. It is Material's search bar, not the outlined field there is (`text-field.tsx`). Its name for TalkBack is its hint
   (the `views` skill, "Screen readers").
-- **The menu.** The bar is drawn above the menu's scrim, so its buttons can be pressed while the menu is open: the model
-  holds the search button then, as it holds the overflow button. While the search is open, the overflow button is not
-  drawn.
+- **The menu.** The bar is drawn above the menu's scrim, so its buttons can be pressed while the menu is open: the view
+  model holds the search button then, as it holds the overflow button. While the search is open, the overflow button is
+  not drawn.
 - **The keyboard.** Home has no field today. With one, its view is drawn in a `keyboardFrame`
   (`#material/keyboard-frame.tsx`), so that the FAB and the snackbar stay above the keyboard.
 - **What to check**, on a release, on the reference screen and at 200%, and with TalkBack: that Android's back button, with
@@ -114,7 +114,7 @@ both:
 - **The lock is the states that exist.** `Selecting` and `Deleting` are left only by their own messages, and the search's
   are rejected in them. `Deleting` is left only by its completion, so the lock lasts as long as the deletion.
 - **A key on the frame of a long press**, typed before the bar is replaced, is rejected. The field may show it until its
-  native view takes the model's value (the `views` skill, "Messages"): bounded to a frame.
+  native view takes the view model's value (the `views` skill, "Messages"): bounded to a frame.
 - **The storage changing while filtering.** The filter applies to the new items.
 - **An undo after the query changed.** The products are back in the storage, hidden by the filter: the snackbar is honest,
   and closing the search shows them. Locking the search while the snackbar stands was judged worse.

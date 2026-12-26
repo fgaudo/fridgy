@@ -99,15 +99,15 @@ export type Deletion = Data.TaggedEnum<{
 }>
 
 /** What the snackbar standing tells: `maybeUndo` only while the products deleted can come back. */
-export type NoticeModel = Data.TaggedEnum<{
+export type NoticeViewModel = Data.TaggedEnum<{
   Deleted: Readonly<{ count: PositiveInteger.PositiveInteger; maybeUndo: Opt.Option<Message> }>
   DeleteFailed: object
   RestoreFailed: object
 }>
 
 /** The snackbar standing. `id` tells one snackbar from the next. */
-export type SnackbarModel = Opt.Option<
-  Readonly<{ id: number; entrance: SnackbarProgram.Entrance; notice: NoticeModel }>
+export type SnackbarViewModel = Opt.Option<
+  Readonly<{ id: number; entrance: SnackbarProgram.Entrance; notice: NoticeViewModel }>
 >
 
 /** Only a long press vibrates, as Android's do: a tap is feedback enough. */
@@ -115,8 +115,8 @@ const feedbackOf = (by: Gesture): ReadonlyArray<Command> =>
   by === 'LongPress' ? [Command.Vibrate({ feedback: 'LongPress' })] : []
 
 /**
- * The products a notice offers to store again: those of a deletion that can be undone. `update` and `makeModel` both
- * ask this.
+ * The products a notice offers to store again: those of a deletion that can be undone. `update` and `makeViewModel`
+ * both ask this.
  */
 const restorableOf = (notice: Notice): Restorable => notice._tag === 'Deleted' ? notice.maybeProducts : Opt.none()
 
@@ -367,7 +367,7 @@ export const deletionOf = (selection: Selection): Deletion =>
   })
 
 /** The snackbar standing, as its child draws it, with the way to undo where it applies. */
-export const snackbarModel = (snackbar: SnackbarProgram.Model<Notice>): SnackbarModel =>
+export const snackbarViewModel = (snackbar: SnackbarProgram.ViewModel<Notice>): SnackbarViewModel =>
   Opt.map(snackbar, ({ id, entrance, notice }) => ({
     id,
     entrance,

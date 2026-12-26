@@ -103,19 +103,19 @@ sharing it would take parameters that describe the caller.
   today whose window holds the date's year (**verified** on `datesOf`: of the four ways to cut six digits, only two
   digits of day and two of month leave the year 0 or 2 digits, so six digits name one day at most). A year is two
   digits, read from 50 years before today's to 49 after (`date-entry.md`). In the date's program, a rule answering
-  `None` is `reject` in `update` and a key withheld in the model, so that the model agrees with `update` by
+  `None` is `reject` in `update` and a key withheld in the view model, so that the view model agrees with `update` by
   construction; `dispatchViolations` checks it on the real view.
-- **The date's state machine, its model and its view** (the date as stored or typed, the order and its setting,
+- **The date's state machine, its view model and its view** (the date as stored or typed, the order and its setting,
   the toggles, the digits and the keypad) are one program, `src/app/programs/expiration/`, a child of both pages.
-  Its page starts it from the stored product or none (its flags), tells it today and the zone, which are all it
-  reads of the clock, and whether the form takes input (`PageChanged`, by its declaration's `tell`): a tick that
-  changes neither tells it nothing. The page reads as its `output` what it concludes (`conclusion`:
+  Its page starts it from the stored product or none (its flags). It reads of its page (its `input`) today and the
+  zone, which are all it reads of the clock, and whether the form takes input (`lock`): a tick that
+  changes none of them changes nothing of it. The page reads as its `output` what it concludes (`conclusion`:
   `Undecided`, `Never` or `On { day }`) and whether the date is as it started (`isKept`). "Reset" tells it
   `Restarted`, which makes it `Kept` again. An order that could not be kept is its event, `OrderNotKept`, which the
   page tells in its snackbar. Its view gives two pieces, the result and the keypad, which the form places.
 - **The form** (which pieces, in what order, and where the snackbar stands over the dock) is drawn once
-  (`#material/form-page.tsx`). The name's field, the dock's buttons and what they read, and the model that holds the
-  page's own messages are each page's. A program for the name was left out: on the page that adds, the name is the
+  (`#material/form-page.tsx`). The name's field, the dock's buttons and what they read, and the view model that holds
+  the page's own messages are each page's. A program for the name was left out: on the page that adds, the name is the
   lookup's for a while, and the page that edits has none of it.
 
 ## The program (`src/app/children/edit-product/`)
@@ -129,12 +129,12 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   and never reads the product again (see "Why it is so"); the storage still has the last word when the page saves
   (see "The write").
 - **The date's child is there from the start**, so that it reads the order of a date's digits while the page waits
-  for the clock. It is told no time and `Locked` until the first tick, and `Taken` only while the form is `Editing`.
-- **`Loading` waits for the clock, and the model stays `Loading` until the date's order is known.** Without today,
-  no day is offered, so the stored date would show "Not an upcoming date" and "Save" would be withheld for a frame;
-  the first tick makes the form `Editing`. The order comes from the child's setting, and the keypad takes no key
-  without it: until the child's model shows the order known, the page's model is `Loading`, the app bar alone. The
-  page that adds products draws the date with the order unknown, since it starts with no digits.
+  for the clock. It reads no day and `Locked` until the first tick, and `Open` only while the form is `Editing`.
+- **`Loading` waits for the clock, and the view model stays `Loading` until the date's order is known.** Without today,
+  no day is offered, so the stored date would show "Not an upcoming date" and "Save" would be withheld for a frame; the
+  first tick makes the form `Editing`. The order comes from the child's setting, and the keypad takes no key without it:
+  until the child's view model shows the order known, the page's view model is `Loading`, the app bar alone. The page
+  that adds products draws the date with the order unknown, since it starts with no digits.
 - **`Kept` is a state of the child's date, not digits computed once.** The untouched date is shown spelled out,
   whatever the order, and holds no digits: digits on their own read two ways (`03/02/2027`). A digit on `Kept`
   starts a new entry; the backspace, pressed or held, removes a stored date whole, to `Typed` with no digits, and
@@ -143,7 +143,7 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   allows it even when it falls before the creation's day in the zone the phone is in now (`docs/dates.md`).
   "Changed" compares the made product, not the typed text: `Product.edit` normalizes the name, so a name retyped
   with other spacing is not a change. The page makes it from the name and the child's `output`, in `update` and in
-  `makeModel`, never from a copy of the date.
+  `makeViewModel`, never from a copy of the date.
 - **"Reset" is measured on the fields, "Save" on the product.** `FieldsReset` is accepted exactly where it changes
   the state: the name differs from the stored one as typed, or the date's `isKept` is false. It sets the name back
   and tells the date `Restarted`, in one step.
@@ -166,17 +166,18 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   is held while saving, so that the platform does not leave the app.
 - **The view** (`view.tsx`) is the form that AddProducts draws too (`formPage`, `#material/form-page.tsx`): the app
   bar, which takes `surfaceContainer` once the column scrolls under it; in a `ScrollView`, the name field and the
-  date's result, then the date's keypad; and the dock with "Save" and "Reset". The snackbar is over it. Its model is `Loading`, the app bar alone, or `Form`, the fields with
-  their controls. While `Saving` and `Gone`, the page's own are off, but two: the close button takes in `Gone`, and
-  "Save" is held while `Saving`, under the circular indicator that `isSaving` draws in it. The date is then `Locked`:
-  it takes nothing, and is drawn disabled but for the order's key, which keeps its look. The root keys the page by its
-  name and its instance. No acknowledgement: the page leaves, and the list shows the change.
+  date's result, then the date's keypad; and the dock with "Save" and "Reset". The snackbar is over it. Its view model
+  is `Loading`, the app bar alone, or `Form`, the fields with their controls. While `Saving` and `Gone`, the page's own
+  are off, but two: the close button takes in `Gone`, and "Save" is held while `Saving`, under the circular indicator
+  that `isSaving` draws in it. The date is then `Locked`: it takes nothing, and is drawn disabled but for the order's
+  key, which keeps its look. The root keys the page by its name and its instance. No acknowledgement: the page leaves,
+  and the list shows the change.
 
 ## Home
 
 Home closes its menu and raises the event `EditRequested { id, product }`, the product taken from the item in
 `update`, so that the root reads nothing of Home's state; the root shows the page (it honours
-Home's requests only while Home is shown, so a double tap opens it once). The model decides what a tap does
+Home's requests only while Home is shown, so a double tap opens it once). The view model decides what a tap does
 (`maybeTap`, made by `itemSelectionOf` in `selection.ts`): opening a `Valid` row while nothing is selected, the row's
 toggle while selecting, nothing while deleting. The view gives it to the row's `onPress`, and the long press's toggle
 to its `onLongPress`, on a `holdable` (`#material/holdable.tsx`).
@@ -221,11 +222,11 @@ the report, a moment after the press, the date is still in the old order:
 
 ## Why it is so
 
-- **A shared child for the date.** The date's state, `update` handlers, model and view are what both pages need
-  nearly as they are. Writing all but the rules twice would copy a state machine; a module of model fragments and
-  view pieces generic in the page's message is what `AGENTS.md` rules out ("never as fragments of model or view").
+- **A shared child for the date.** The date's state, `update` handlers, view model and view are what both pages need
+  nearly as they are. Writing all but the rules twice would copy a state machine; a module of view model fragments and
+  view pieces generic in the page's message is what `AGENTS.md` rules out ("never as fragments of view model or view").
   A child program is not a copy of state down and back up: its `output` gives the page the day the date concludes
-  on, read in the page's `update`, and its declaration's `tell` hands down the clock and the lock from the page's
+  on, read in the page's `update`, and its declaration's `input` gives it the day and the lock from the page's
   state. The order and its setting are the child's own, and the lower bound of the days follows from its flags,
   the stored product or none.
 - **A tap to open, a long press to select.** Material's lists open an item on a tap, select on a long press, and

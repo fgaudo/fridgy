@@ -9,7 +9,7 @@ import type { License } from '#infrastructure/licenses/licenses.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { license, licenses, state } from './program.test_arbitrary.ts'
-import { type Command, type Event, type Message, type Model, program, type State } from './program.ts'
+import { type Command, type Event, type Message, program, type State, type ViewModel } from './program.ts'
 import { view } from './view.tsx'
 
 const Msg = Data.taggedEnum<Message>()
@@ -18,19 +18,19 @@ const Cmd = Data.taggedEnum<Command>()
 
 const { outcome, step } = outcomesOf(program.update)
 
-const { makeModel } = program
+const { makeViewModel } = program
 
-/** The messages that `model` holds, in the order the view draws them. */
-const messagesOf = (model: Model): ReadonlyArray<Message> => [
-  model.back,
-  model.links.license,
-  model.links.source,
-  model.links.openFoodFacts,
-  model.links.openDatabaseLicense,
-  model.links.privacyPolicy,
-  model.links.issues,
-  ...(model.licenses._tag === 'Loaded'
-    ? model.licenses.cards.flatMap((card) => Opt.toArray(Opt.map(card.maybeRepository, ({ open }) => open)))
+/** The messages that `viewModel` holds, in the order the view draws them. */
+const messagesOf = (viewModel: ViewModel): ReadonlyArray<Message> => [
+  viewModel.back,
+  viewModel.links.license,
+  viewModel.links.source,
+  viewModel.links.openFoodFacts,
+  viewModel.links.openDatabaseLicense,
+  viewModel.links.privacyPolicy,
+  viewModel.links.issues,
+  ...(viewModel.licenses._tag === 'Loaded'
+    ? viewModel.licenses.cards.flatMap((card) => Opt.toArray(Opt.map(card.maybeRepository, ({ open }) => open)))
     : []),
 ]
 
@@ -58,21 +58,21 @@ describe('About update', () => {
 
   // Going back asks the parent to leave on every tap: the parent removes the page on the first one, so a second
   // tap from the same frame goes to a visit that is over, and the library drops it. A link opens on every press.
-  test('the model holds what update accepts, all of it, and acts once when sent twice', () => {
+  test('the view model holds what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(program.update, {
         state: before,
-        held: messagesOf(makeModel(before)),
+        held: messagesOf(makeViewModel(before)),
         candidates: [Msg.Closed()],
         repeatable: (msg) => msg._tag === 'Closed' || msg._tag === 'LinkPressed',
       })).toEqual([])
     }))
   })
 
-  test('the view sends what its model holds', () => {
+  test('the view sends what its view model holds', () => {
     assertProperty([state], (before) => {
-      const model = makeModel(before)
-      return Equal.equals(messagesSentBy<Model, Message>(view, model), messagesOf(model))
+      const viewModel = makeViewModel(before)
+      return Equal.equals(messagesSentBy<ViewModel, Message>(view, viewModel), messagesOf(viewModel))
     })
   })
 
@@ -119,12 +119,12 @@ describe('About update', () => {
     })
   })
 
-  describe('the model', () => {
+  describe('the view model', () => {
     const blank = fc.string({ unit: fc.constantFrom(' ', '\t', '\n'), maxLength: 3 })
     const visible = (text: string) => text.trim().length > 0
     /** The card of one loaded license. */
     const cardOf = (l: License) => {
-      const { licenses } = makeModel({ licenses: { _tag: 'Loaded', items: [l] } })
+      const { licenses } = makeViewModel({ licenses: { _tag: 'Loaded', items: [l] } })
       return licenses._tag === 'Loaded' && licenses.cards[0] !== undefined
         ? licenses.cards[0]
         : Tea.defect('one license makes one card')
@@ -132,18 +132,18 @@ describe('About update', () => {
 
     test('shows the licenses once they are loaded, and nothing before', () => {
       assertProperty([state], (s) => {
-        const model = makeModel(s)
-        return model.licenses._tag === s.licenses._tag
-          && (model.licenses._tag !== 'Loaded' || s.licenses._tag !== 'Loaded'
-            || model.licenses.cards.length === s.licenses.items.length)
+        const viewModel = makeViewModel(s)
+        return viewModel.licenses._tag === s.licenses._tag
+          && (viewModel.licenses._tag !== 'Loaded' || s.licenses._tag !== 'Loaded'
+            || viewModel.licenses.cards.length === s.licenses.items.length)
       })
     })
 
-    test('is data: two equal states built apart make equal models', () => {
+    test('is data: two equal states built apart make equal view models', () => {
       fc.assert(
         fc.property(fc.clone(state, 2), ([one, other]) => {
           expect(one).not.toBe(other)
-          expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
+          expect(Equal.equals(makeViewModel(one), makeViewModel(other))).toBe(true)
         }),
         { numRuns: 20 },
       )

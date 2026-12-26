@@ -1,7 +1,7 @@
 // The expiration date of a product, typed as digits on a keypad and read in the order the user writes dates in
 // (`docs/edit-product.md`, `docs/date-entry.md`): of a product to be, or of a stored one, whose date is kept until a
-// key is pressed. Its page tells it today and whether it takes input, and starts it anew. It reads, as the output,
-// the day the date concludes and whether the date is still as it started.
+// key is pressed. It reads from its page today and whether it takes input, and its page starts it anew. The page reads,
+// as the output, the day the date concludes and whether the date is still as it started.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
@@ -30,7 +30,7 @@ export type Flags = Readonly<{ maybeStored: Opt.Option<Product.Product> }>
  * waits a moment, and nothing should change as it ends. `Locked` takes none, and is drawn disabled,
  * but for the order's key.
  */
-export type Input = 'Taken' | 'Held' | 'Locked'
+export type Lock = 'Open' | 'Held' | 'Locked'
 
 /**
  * All a date reads of the time: today in the device's zone, and the zone, which a stored product's creation day
@@ -41,14 +41,11 @@ export type Today = Readonly<{ day: Day.Day; zone: DateTime.TimeZone }>
 /** Today, as of `now`. */
 export const todayOf = (now: DateTime.Zoned): Today => ({ day: Day.fromDateTime(now), zone: now.zone })
 
-/**
- * What the page tells: today, once its clock has ticked, and whether the date takes input; or that the date starts
- * anew, as it started, for the page's next product.
- */
-export type External = Data.TaggedEnum<{
-  PageChanged: Readonly<{ maybeToday: Opt.Option<Today>; input: Input }>
-  Restarted: object
-}>
+/** What the date reads of its page: today, once the page's clock has ticked, and whether the date takes a key. */
+export type Input = Readonly<{ maybeToday: Opt.Option<Today>; lock: Lock }>
+
+/** What the page tells: that the date starts anew, as it started, for the page's next product. */
+export type External = Readonly<{ _tag: 'Restarted' }>
 
 /** The date, as stored until a key is pressed, then as typed. */
 export type DateForm = Data.TaggedEnum<{
@@ -59,8 +56,6 @@ export type DateForm = Data.TaggedEnum<{
 
 export type State = Readonly<{
   maybeStored: Opt.Option<Product.Product>
-  /** What the page told last: no day and a locked date, until it tells. */
-  page: Readonly<{ maybeToday: Opt.Option<Today>; input: Input }>
   /** The order the digits of a date are read in, once the setting has been read. */
   maybeOrder: Opt.Option<DateOrder.DateOrder>
   date: DateForm
@@ -161,7 +156,7 @@ export type Keys = Readonly<{
   clearDate: Control.Control<Message>
 }>
 
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   /**
    * The order's key: `Unknown` until the setting has been read, a moment after the date is first shown; then the
    * order in use, and the next one, which it asks the setting to keep, while the date takes input.
@@ -217,31 +212,32 @@ const isAllowed = (state: State, today: Today): (date: Day.Day) => boolean =>
     onSome: (stored) => Product.canBeEditedToExpireOn(stored, today.zone),
   })
 
-/** What reading the digits needs: none until the page has told today and the setting the order. */
-const maybeReading = (state: State) => Opt.all({ today: state.page.maybeToday, order: state.maybeOrder })
+/** What reading the digits needs: none until the page knows today and the setting has told the order. */
+const maybeReading = (state: State, { maybeToday }: Input) => Opt.all({ today: maybeToday, order: state.maybeOrder })
 
 /** The days offered, read in the order in use, among those the product may expire on. */
-const offeredOf = (state: State): DigitDateEntry.Offered =>
-  Opt.match(maybeReading(state), {
+const offeredOf = (state: State, input: Input): DigitDateEntry.Offered =>
+  Opt.match(maybeReading(state, input), {
     onNone: () => ({ _tag: 'Nothing' }),
     onSome: ({ today, order }) => DigitDateEntry.offered(entryOf(state), today.day, order, isAllowed(state, today)),
   })
 
 /** Whether the digits, or more typed after them, name a day the product may expire on. */
-const canCompleteDate = (state: State): boolean =>
-  Opt.match(maybeReading(state), {
+const canCompleteDate = (state: State, input: Input): boolean =>
+  Opt.match(maybeReading(state, input), {
     onNone: () => false,
     onSome: ({ today, order }) => DigitDateEntry.canComplete(entryOf(state), today.day, order, isAllowed(state, today)),
   })
 
 /** The day the typed digits name: the one picked, while they still name it, or else the one offered named. */
-const maybeNamedDate = (state: State): Opt.Option<Day.Day> => DigitDateEntry.named(entryOf(state), offeredOf(state))
+const maybeNamedDate = (state: State, input: Input): Opt.Option<Day.Day> =>
+  DigitDateEntry.named(entryOf(state), offeredOf(state, input))
 
 /**
  * Whether the keypad takes a key: while the page says so, once the order is known. The stored date cannot be shown
  * as digits before, nor a key applied to them.
  */
-const takesInput = (state: State) => state.page.input === 'Taken' && Opt.isSome(state.maybeOrder)
+const takesInput = (state: State, { lock }: Input) => lock === 'Open' && Opt.isSome(state.maybeOrder)
 
 /**
  * The state in another order. Typed digits are cleared: read in another order, they could name another day
@@ -260,9 +256,10 @@ const removing = (key: (entry: DigitDateEntry.Entry) => Opt.Option<DigitDateEntr
 /** The date changed by a key of the keypad, or rejected when the key does not apply. */
 const keyed = (
   state: State,
+  input: Input,
   key: (state: State) => Opt.Option<DigitDateEntry.Entry>,
 ): Tea.Transition<State, Command, Event> =>
-  takesInput(state)
+  takesInput(state, input)
     ? Opt.match(key(state), {
       onNone: () => Tea.reject,
       onSome: (entry) => ({ state: { ...state, date: { _tag: 'Typed', entry } }, events: [Event.Pressed()] }),
@@ -273,12 +270,12 @@ const keyed = (
  * The entry with `digit` typed, while it, or more digits typed after it, can name a day the product may expire on:
  * a digit that leads to no date is not taken.
  */
-const typingDigit = (digit: Digit) => (state: State): Opt.Option<DigitDateEntry.Entry> =>
+const typingDigit = (digit: Digit, input: Input) => (state: State): Opt.Option<DigitDateEntry.Entry> =>
   Opt.filter(
     DigitDateEntry.typeDigit(digit)(entryOf(state)),
     (entry) =>
       Opt.exists(
-        maybeReading(state),
+        maybeReading(state, input),
         ({ today, order }) => DigitDateEntry.canComplete(entry, today.day, order, isAllowed(state, today)),
       ),
   )
@@ -349,13 +346,39 @@ const byDigit = <A>(of: (digit: Digit) => A): Readonly<Record<Digit, A>> => ({
   '9': of('9'),
 })
 
+const updateWith = Match.typeTags<Message, (state: State, input: Input) => Tea.Transition<State, Command, Event>>()({
+  // On the untouched stored date, a digit starts a new date.
+  DigitTyped: ({ digit }) => (state, input) => keyed(state, input, typingDigit(digit, input)),
+
+  DigitErased: () => (state, input) => keyed(state, input, erasing),
+
+  DateCleared: () => (state, input) => keyed(state, input, clearing),
+
+  DateChosen: ({ date }) => (state, input) =>
+    keyed(state, input, onEntry(DigitDateEntry.choose(date, offeredOf(state, input)))),
+
+  // Only another order than the one in use, which stays until the setting reports the new one: pressed again before
+  // that, the key asks for the same order.
+  OrderPicked: ({ order }) => (state, input) =>
+    takesInput(state, input) && !Opt.contains(state.maybeOrder, order)
+      ? { state, commands: [Command.KeepOrder({ order })], events: [Event.Pressed()] }
+      : Tea.reject,
+
+  OrderChanged: ({ order }) => (state) => ({
+    state: Opt.contains(state.maybeOrder, order) ? state : readIn(state, order),
+  }),
+
+  OrderNotKept: () => (state) => ({ state, events: [Event.OrderNotKept()] }),
+})
+
 const { make } = Tea.program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Message
   command: Command
   event: Event
   external: External
+  input: Input
   flags: Flags
   output: Output
   key: Key
@@ -365,42 +388,15 @@ export const program = make({
   init: ({ maybeStored }) => ({
     state: {
       maybeStored,
-      page: { maybeToday: Opt.none(), input: 'Locked' },
       maybeOrder: Opt.none(),
       date: { _tag: 'Kept' },
     },
   }),
 
-  external: Match.typeTags<External, (state: State) => Tea.Step<State, Command, Event>>()({
-    // Told only what is new: the library tells again where the page's state gives another value.
-    PageChanged: ({ maybeToday, input }) => (state) => ({ state: { ...state, page: { maybeToday, input } } }),
-    // The order is the setting's, and stays.
-    Restarted: () => (state) => ({ state: { ...state, date: { _tag: 'Kept' } } }),
-  }),
+  // The order is the setting's, and stays.
+  external: () => (state) => ({ state: { ...state, date: { _tag: 'Kept' } } }),
 
-  update: Match.typeTags<Message, (state: State) => Tea.Transition<State, Command, Event>>()({
-    // On the untouched stored date, a digit starts a new date.
-    DigitTyped: ({ digit }) => (state) => keyed(state, typingDigit(digit)),
-
-    DigitErased: () => (state) => keyed(state, erasing),
-
-    DateCleared: () => (state) => keyed(state, clearing),
-
-    DateChosen: ({ date }) => (state) => keyed(state, onEntry(DigitDateEntry.choose(date, offeredOf(state)))),
-
-    // Only another order than the one in use, which stays until the setting reports the new one: pressed again before
-    // that, the key asks for the same order.
-    OrderPicked: ({ order }) => (state) =>
-      takesInput(state) && !Opt.contains(state.maybeOrder, order)
-        ? { state, commands: [Command.KeepOrder({ order })], events: [Event.Pressed()] }
-        : Tea.reject,
-
-    OrderChanged: ({ order }) => (state) => ({
-      state: Opt.contains(state.maybeOrder, order) ? state : readIn(state, order),
-    }),
-
-    OrderNotKept: () => (state) => ({ state, events: [Event.OrderNotKept()] }),
-  }),
+  update: (message, input) => (state) => updateWith(message)(state, input),
 
   runCommand: Match.typeTags<Command>()({ KeepOrder: keepOrder }),
 
@@ -412,7 +408,7 @@ export const program = make({
   ),
 
   // The stored date stands until a key is pressed, whatever the order.
-  output: (state) => ({
+  output: (state, input) => ({
     conclusion: state.date._tag === 'Kept'
       ? Opt.match(Opt.flatMap(state.maybeStored, (stored) => stored.maybeExpirationDate), {
         onNone: () => Conclusion.Never(),
@@ -420,21 +416,21 @@ export const program = make({
       })
       : state.date.entry.digits === ''
       ? Conclusion.Never()
-      : Opt.match(maybeNamedDate(state), {
+      : Opt.match(maybeNamedDate(state, input), {
         onNone: () => Conclusion.Undecided(),
         onSome: (day) => Conclusion.On({ day }),
       }),
     isKept: state.date._tag === 'Kept',
   }),
 
-  makeModel: (state) => {
+  makeViewModel: (state, input) => {
     const entry = entryOf(state)
-    const offered = offeredOf(state)
+    const offered = offeredOf(state, input)
     const maybeNamed = DigitDateEntry.named(entry, offered)
     // A control is on where its rule applies, once the order is known: held, unless the date takes input.
     const control = (maybeMessage: Opt.Option<Message>): Control.Control<Message> => {
       const taking = Opt.isNone(state.maybeOrder) ? Control.off : Control.takesOrOff(maybeMessage)
-      return state.page.input === 'Taken' ? taking : Control.holding(taking)
+      return input.lock === 'Open' ? taking : Control.holding(taking)
     }
     const maybeChoosing = Opt.flatMap(state.maybeOrder, (order) =>
       Opt.map(
@@ -448,13 +444,13 @@ export const program = make({
           })),
           { onEmpty: Opt.none, onNonEmpty: Opt.some },
         ),
-        (choices): Model['result'] => ({ _tag: 'Choosing', order, choices }),
+        (choices): ViewModel['result'] => ({ _tag: 'Choosing', order, choices }),
       ))
     const isKept = state.date._tag === 'Kept' && Opt.isSome(state.maybeStored)
     return {
       order: Opt.match(state.maybeOrder, {
-        onNone: (): Model['order'] => ({ _tag: 'Unknown' }),
-        onSome: (order): Model['order'] => ({
+        onNone: (): ViewModel['order'] => ({ _tag: 'Unknown' }),
+        onSome: (order): ViewModel['order'] => ({
           _tag: 'Known',
           order,
           next: control(Opt.some(Message.OrderPicked({ order: DateOrder.next(order) }))),
@@ -463,15 +459,15 @@ export const program = make({
       typing: isKept
         ? { _tag: 'TypeToChange' }
         : Opt.match(state.maybeOrder, {
-          onNone: (): Model['typing'] => ({ _tag: 'Blank' }),
-          onSome: (order): Model['typing'] =>
+          onNone: (): ViewModel['typing'] => ({ _tag: 'Blank' }),
+          onSome: (order): ViewModel['typing'] =>
             entry.digits === '' ? { _tag: 'Hint', order } : { _tag: 'Digits', digits: entry.digits },
         }),
       // The stored date is spelled out: its digits would read two ways, and it needs no order.
       result: isKept
         ? Opt.match(maybeKeptDate(state), {
-          onNone: (): Model['result'] => ({ _tag: 'NoExpiration' }),
-          onSome: (date): Model['result'] => ({ _tag: 'Stored', date }),
+          onNone: (): ViewModel['result'] => ({ _tag: 'NoExpiration' }),
+          onSome: (date): ViewModel['result'] => ({ _tag: 'Stored', date }),
         })
         : Opt.isSome(maybeChoosing)
         ? maybeChoosing.value
@@ -479,19 +475,21 @@ export const program = make({
         : entry.digits === '' && Opt.isSome(state.maybeStored)
         ? { _tag: 'NoExpiration' }
         : Opt.match(state.maybeOrder, {
-          onNone: (): Model['result'] => ({ _tag: 'Blank' }),
+          onNone: (): ViewModel['result'] => ({ _tag: 'Blank' }),
           // A product to be with no digits never expires, as it is added.
-          onSome: (order): Model['result'] =>
+          onSome: (order): ViewModel['result'] =>
             entry.digits === ''
               ? { _tag: 'NoExpiration' }
-              : canCompleteDate(state)
+              : canCompleteDate(state, input)
               ? { _tag: 'Placeholder', order }
               : { _tag: 'NamingNothing' },
         }),
       // A key is on exactly where its rule applies. None is on until the order is known, a moment after the date is
-      // first shown, nor a digit until the page has told today.
-      maybeKeys: state.page.input === 'Locked' ? Opt.none() : Opt.some({
-        typeDigit: byDigit((digit) => control(Opt.map(typingDigit(digit)(state), () => Message.DigitTyped({ digit })))),
+      // first shown, nor a digit until the page knows today.
+      maybeKeys: input.lock === 'Locked' ? Opt.none() : Opt.some({
+        typeDigit: byDigit((digit) =>
+          control(Opt.map(typingDigit(digit, input)(state), () => Message.DigitTyped({ digit })))
+        ),
         eraseDigit: control(Opt.map(erasing(state), () => Message.DigitErased())),
         clearDate: control(Opt.map(clearing(state), () => Message.DateCleared())),
       }),

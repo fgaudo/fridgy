@@ -26,7 +26,16 @@ import type { Control } from '#libs/tea-react/control.ts'
 import type { View } from '#libs/tea-react/tea-react.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
-import { concludingNever, concludingOn, digit, external, message, state, undecided } from './program.test_arbitrary.ts'
+import {
+  alone,
+  concludingNever,
+  concludingOn,
+  digit,
+  message,
+  state,
+  undecided,
+  type Whole,
+} from './program.test_arbitrary.ts'
 import {
   type Command,
   type Conclusion,
@@ -35,12 +44,11 @@ import {
   type Digit,
   type Event,
   type Message,
-  type Model,
   program,
-  type State,
   type Today,
   type Tone,
   todayOf,
+  type ViewModel,
 } from './program.ts'
 import { keypad, result } from './view.tsx'
 
@@ -58,85 +66,89 @@ const monthPart = (tone: Tone): DatePart => ({ _tag: 'Month', tone })
 /** A year in four digits: the century, then the digits typed and those the day adds. */
 const yearPart = (century: string, typed: string, added: string): DatePart => ({ _tag: 'Year', century, typed, added })
 
-const { outcome, rejects, step } = outcomesOf(program.update)
+const { outcome, rejects, step } = outcomesOf(alone.update)
 
-const { makeModel } = program
+const { makeViewModel } = alone
 
 /** The date's pieces, which its pages place apart. */
-const view: View<Model, Message> = (model, dispatch) => [
-  result(model, dispatch),
-  keypad(model, dispatch),
+const view: View<ViewModel, Message> = (viewModel, dispatch) => [
+  result(viewModel, dispatch),
+  keypad(viewModel, dispatch),
 ]
 
 const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
-const storedDate = (s: State) => Opt.flatMap(s.maybeStored, (stored) => stored.maybeExpirationDate)
+const storedDate = (s: Whole) => Opt.flatMap(s.state.maybeStored, (stored) => stored.maybeExpirationDate)
 
 /** The digits typed: none while the stored date is kept. */
-const entryShown = (s: State): DigitDateEntry.Entry => s.date._tag === 'Typed' ? s.date.entry : DigitDateEntry.empty
+const entryShown = (s: Whole): DigitDateEntry.Entry =>
+  s.state.date._tag === 'Typed' ? s.state.date.entry : DigitDateEntry.empty
 
 /** The stored date, kept untouched. */
-const keptDate = (s: State) => s.date._tag === 'Kept' ? storedDate(s) : Opt.none()
+const keptDate = (s: Whole) => s.state.date._tag === 'Kept' ? storedDate(s) : Opt.none()
 
 /** Whether the date shows the stored product's own, untouched. */
-const isKept = (s: State) => s.date._tag === 'Kept' && Opt.isSome(s.maybeStored)
+const isKept = (s: Whole) => s.state.date._tag === 'Kept' && Opt.isSome(s.state.maybeStored)
 
 /** The days a product may expire on: one to be, from today; a stored one, as the domain lets it be edited. */
-const allows = (s: State, today: Today) =>
-  Opt.match(s.maybeStored, {
+const allows = (s: Whole, today: Today) =>
+  Opt.match(s.state.maybeStored, {
     onNone: () => Product.canExpireOn(today.day),
     onSome: (stored) => Product.canBeEditedToExpireOn(stored, today.zone),
   })
 
-/** The days the digits name, read in the order in use from the day the page told, that the product may expire on. */
-const offeredOf = (s: State): DigitDateEntry.Offered =>
-  Opt.match(Opt.all([s.page.maybeToday, s.maybeOrder]), {
+/** The days the digits name, read in the order in use from the page's today, that the product may expire on. */
+const offeredOf = (s: Whole): DigitDateEntry.Offered =>
+  Opt.match(Opt.all([s.input.maybeToday, s.state.maybeOrder]), {
     onNone: () => ({ _tag: 'Nothing' }),
     onSome: ([today, order]) => DigitDateEntry.offered(entryShown(s), today.day, order, allows(s, today)),
   })
 
 /** The days offered, in the order shown. */
-const offeredDates = (s: State): ReadonlyArray<Day.Day> =>
+const offeredDates = (s: Whole): ReadonlyArray<Day.Day> =>
   DigitDateEntry.readingsOf(offeredOf(s)).map(({ date }) => date)
 
 /** Whether more digits typed after those shown can name a day the product may expire on. */
-const canCompleteDate = (s: State) =>
-  Opt.match(Opt.all([s.page.maybeToday, s.maybeOrder]), {
+const canCompleteDate = (s: Whole) =>
+  Opt.match(Opt.all([s.input.maybeToday, s.state.maybeOrder]), {
     onNone: () => false,
     onSome: ([today, order]) => DigitDateEntry.canComplete(entryShown(s), today.day, order, allows(s, today)),
   })
 
-/** Whether `digits`, or more typed after them, name a day the product may expire on, from the day the page told. */
-const leadsToADay = (s: State, digits: string) =>
-  Opt.match(Opt.all([s.page.maybeToday, s.maybeOrder]), {
+/** Whether `digits`, or more typed after them, name a day the product may expire on, from the page's today. */
+const leadsToADay = (s: Whole, digits: string) =>
+  Opt.match(Opt.all([s.input.maybeToday, s.state.maybeOrder]), {
     onNone: () => false,
     onSome: ([today, order]) =>
       DigitDateEntry.canComplete({ ...DigitDateEntry.empty, digits }, today.day, order, allows(s, today)),
   })
 
-const namedDate = (s: State) => DigitDateEntry.named(entryShown(s), offeredOf(s))
+const namedDate = (s: Whole) => DigitDateEntry.named(entryShown(s), offeredOf(s))
 
 /** Whether the keypad and the days offered take a press: the page says so, and the order is known. */
-const takesInput = (s: State) => s.page.input === 'Taken' && Opt.isSome(s.maybeOrder)
+const takesInput = (s: Whole) => s.input.lock === 'Open' && Opt.isSome(s.state.maybeOrder)
 
 /**
  * A control where its rule gives `maybeMessage`: off where it gives none or the order is not known, held unless the
  * date takes input.
  */
-const controlOf = (s: State, maybeMessage: Opt.Option<Message>): Control<Message> =>
-  Opt.isNone(s.maybeOrder) || Opt.isNone(maybeMessage)
+const controlOf = (s: Whole, maybeMessage: Opt.Option<Message>): Control<Message> =>
+  Opt.isNone(s.state.maybeOrder) || Opt.isNone(maybeMessage)
     ? { _tag: 'Off' }
-    : s.page.input === 'Taken'
+    : s.input.lock === 'Open'
     ? { _tag: 'Takes', action: maybeMessage.value }
     : { _tag: 'Held' }
 
-const withEntry = (s: State, entry: DigitDateEntry.Entry): State => ({ ...s, date: { _tag: 'Typed', entry } })
+const withEntry = (s: Whole, entry: DigitDateEntry.Entry): Whole => ({
+  ...s,
+  state: { ...s.state, date: { _tag: 'Typed', entry } },
+})
 
 const taking = state.filter(takesInput)
 
 const notTaking = state.filter((s) => !takesInput(s))
 
-const notTold = state.filter((s) => s.page.input !== 'Taken')
+const heldOrLocked = state.filter((s) => s.input.lock !== 'Open')
 
 /** The messages of the view, any day among them. */
 const ofTheView = (date: Day.Day, picked: DateOrder.DateOrder): ReadonlyArray<Message> => [
@@ -163,23 +175,22 @@ describe('Expiration update', () => {
         Msg.DateCleared(),
         ...[date, ...offeredDates(before)].map((day) => Msg.DateChosen({ date: day })),
         // The order's key asks for the next order, and no other.
-        ...Opt.toArray(Opt.map(before.maybeOrder, (order) => Msg.OrderPicked({ order: DateOrder.next(order) }))),
+        ...Opt.toArray(Opt.map(before.state.maybeOrder, (order) => Msg.OrderPicked({ order: DateOrder.next(order) }))),
       ]
-      expect(dispatchViolations(program.update, {
+      expect(dispatchViolations(alone.update, {
         state: before,
-        held: messagesSentBy<Model, Message>(view, makeModel(before)),
+        held: messagesSentBy<ViewModel, Message>(view, makeViewModel(before)),
         candidates,
         repeatable: (msg) => msg._tag === 'DigitTyped' || msg._tag === 'DigitErased' || msg._tag === 'OrderPicked',
       })).toEqual([])
     }))
   })
 
-  test('starts locked, with no day and no order, the stored date kept', () => {
+  test('starts with no order, the stored date kept', () => {
     assertProperty([maybe(product)], (maybeStored) =>
       Equal.equals(program.init({ maybeStored }), {
         state: {
           maybeStored,
-          page: { maybeToday: Opt.none(), input: 'Locked' },
           maybeOrder: Opt.none(),
           date: { _tag: 'Kept' },
         },
@@ -271,15 +282,18 @@ describe('Expiration update', () => {
   })
 
   test('OrderPicked asks to keep another order than the one in use, and changes nothing by itself, while the date takes input, and is rejected otherwise', () => {
-    assertProperty([state, order], (before, picked) =>
-      takesInput(before) && !Opt.contains(before.maybeOrder, picked)
-        ? Equal.equals(step(Msg.OrderPicked({ order: picked }), before), {
-          rejected: false,
-          after: before,
-          commands: [Cmd.KeepOrder({ order: picked })],
-          events: [Ev.Pressed()],
-        })
-        : rejects(Msg.OrderPicked({ order: picked }), before))
+    assertProperty(
+      [state, order],
+      (before, picked) =>
+        takesInput(before) && !Opt.contains(before.state.maybeOrder, picked)
+          ? Equal.equals(step(Msg.OrderPicked({ order: picked }), before), {
+            rejected: false,
+            after: before,
+            commands: [Cmd.KeepOrder({ order: picked })],
+            events: [Ev.Pressed()],
+          })
+          : rejects(Msg.OrderPicked({ order: picked }), before),
+    )
   })
 
   // The page puts the keyboard down when the date is pressed: it covers the keypad.
@@ -301,14 +315,19 @@ describe('Expiration update', () => {
   test('OrderChanged puts another order in use in any state, clearing the typed digits, and leaves the very same state on the order in use', () => {
     assertProperty([state, order], (before, changed) => {
       const result = step(Msg.OrderChanged({ order: changed }), before)
-      return Opt.contains(before.maybeOrder, changed)
-        ? result.after === before
+      return Opt.contains(before.state.maybeOrder, changed)
+        ? result.after.state === before.state
         : Equal.equals(result, {
           rejected: false,
           after: {
             ...before,
-            maybeOrder: Opt.some(changed),
-            date: before.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : before.date,
+            state: {
+              ...before.state,
+              maybeOrder: Opt.some(changed),
+              date: before.state.date._tag === 'Typed'
+                ? { _tag: 'Typed', entry: DigitDateEntry.empty }
+                : before.state.date,
+            },
           },
           commands: [],
           events: [],
@@ -327,27 +346,18 @@ describe('Expiration update', () => {
   })
 })
 
-describe('what the page tells', () => {
-  test('PageChanged keeps the day, the zone and the input it is told, in any state', () => {
-    assertProperty([state, external], (before, told) => {
-      fc.pre(told._tag === 'PageChanged')
-      return Equal.equals(program.external(told)(before), {
-        state: { ...before, page: { maybeToday: told.maybeToday, input: told.input } },
-      })
-    })
-  })
-
+describe('what the page tells and gives', () => {
   // The order is the setting's.
-  test('Restarted starts the date anew as it started, the stored date kept and the digits forgotten, the order and what the page told kept, in any state', () => {
+  test('Restarted starts the date anew as it started, the stored date kept and the digits forgotten, the order kept, in any state', () => {
     assertProperty([state], (before) =>
-      Equal.equals(program.external({ _tag: 'Restarted' })(before), {
-        state: { ...before, date: { _tag: 'Kept' } },
+      Equal.equals(alone.external({ _tag: 'Restarted' })(before), {
+        state: { ...before, state: { ...before.state, date: { _tag: 'Kept' } } },
       }))
   })
 
   test('a date held or locked rejects every message of the view, and still takes the order reported and the failure to keep one', () => {
     assertProperty(
-      [notTold, anyDay, order],
+      [heldOrLocked, anyDay, order],
       (before, date, picked) =>
         ofTheView(date, picked).every((msg) => rejects(msg, before))
         && !rejects(Msg.OrderChanged({ order: picked }), before)
@@ -360,9 +370,9 @@ describe('the output', () => {
   // It is not read from the digits: the order may not be known yet, and the stored date need not be allowed.
   test('the stored date stands while kept, whatever the order, and a product with none never expires', () => {
     assertProperty([state], (s) => {
-      fc.pre(s.date._tag === 'Kept')
+      fc.pre(s.state.date._tag === 'Kept')
       return Equal.equals(
-        program.output(s).conclusion,
+        alone.output(s).conclusion,
         Opt.match(storedDate(s), { onNone: () => Out.Never(), onSome: (day) => Out.On({ day }) }),
       )
     })
@@ -370,9 +380,9 @@ describe('the output', () => {
 
   test('typed, no digits never expire, digits that name one allowed day or a picked one are on it, and the others are undecided', () => {
     assertProperty([state], (s) => {
-      fc.pre(s.date._tag === 'Typed')
+      fc.pre(s.state.date._tag === 'Typed')
       return Equal.equals(
-        program.output(s).conclusion,
+        alone.output(s).conclusion,
         entryShown(s).digits === ''
           ? Out.Never()
           : Opt.match(namedDate(s), { onNone: () => Out.Undecided(), onSome: (day) => Out.On({ day }) }),
@@ -381,18 +391,18 @@ describe('the output', () => {
   })
 
   test('says the date is kept exactly while no key has been pressed since it started', () => {
-    assertProperty([state], (s) => program.output(s).isKept === (s.date._tag === 'Kept'))
+    assertProperty([state], (s) => alone.output(s).isKept === (s.state.date._tag === 'Kept'))
   })
 
   test('the arbitraries of each conclusion conclude it', () => {
-    assertProperty([concludingOn], (s) => program.output(s).conclusion._tag === 'On')
-    assertProperty([undecided], (s) => program.output(s).conclusion._tag === 'Undecided')
-    assertProperty([concludingNever], (s) => program.output(s).conclusion._tag === 'Never')
+    assertProperty([concludingOn], (s) => alone.output(s).conclusion._tag === 'On')
+    assertProperty([undecided], (s) => alone.output(s).conclusion._tag === 'Undecided')
+    assertProperty([concludingNever], (s) => alone.output(s).conclusion._tag === 'Never')
   })
 })
 
 test('listens to the date order in every state', () => {
-  assertProperty([state], (s) => Equal.equals(program.subscriptions(s), ['date-order']))
+  assertProperty([state], (s) => Equal.equals(alone.subscriptions(s), ['date-order']))
 })
 
 describe('the date order', () => {
@@ -435,21 +445,23 @@ describe('the date order', () => {
 // Guards against the properties above passing only on a few cases.
 test('the arbitrary states cover every case', () => {
   const states = fc.sample(state, 2_000)
-  const models = states.map(makeModel)
-  const choices = models.flatMap((model) => model.result._tag === 'Choosing' ? model.result.choices : [])
-  const typings = new Set(models.map((model) => model.typing._tag))
-  const results = new Set(models.map((model) => model.result._tag))
-  expect(states.some((s) => Opt.isNone(s.maybeStored))).toBe(true)
+  const viewModels = states.map(makeViewModel)
+  const choices = viewModels.flatMap((viewModel) =>
+    viewModel.result._tag === 'Choosing' ? viewModel.result.choices : []
+  )
+  const typings = new Set(viewModels.map((viewModel) => viewModel.typing._tag))
+  const results = new Set(viewModels.map((viewModel) => viewModel.result._tag))
+  expect(states.some((s) => Opt.isNone(s.state.maybeStored))).toBe(true)
   expect(states.some((s) => Opt.isSome(storedDate(s)))).toBe(true)
-  expect(states.some((s) => Opt.isSome(s.maybeStored) && Opt.isNone(storedDate(s)))).toBe(true)
-  expect(states.some((s) => Opt.isNone(s.maybeOrder))).toBe(true)
-  expect(states.some((s) => Opt.isNone(s.page.maybeToday))).toBe(true)
-  expect(states.some((s) => s.page.input === 'Held' && Opt.isSome(s.maybeOrder))).toBe(true)
-  expect(states.some((s) => s.page.input === 'Locked')).toBe(true)
+  expect(states.some((s) => Opt.isSome(s.state.maybeStored) && Opt.isNone(storedDate(s)))).toBe(true)
+  expect(states.some((s) => Opt.isNone(s.state.maybeOrder))).toBe(true)
+  expect(states.some((s) => Opt.isNone(s.input.maybeToday))).toBe(true)
+  expect(states.some((s) => s.input.lock === 'Held' && Opt.isSome(s.state.maybeOrder))).toBe(true)
+  expect(states.some((s) => s.input.lock === 'Locked')).toBe(true)
   expect(states.some((s) => takesInput(s))).toBe(true)
-  expect(states.some((s) => s.date._tag === 'Kept' && Opt.isSome(storedDate(s)) && takesInput(s))).toBe(true)
-  expect(states.some((s) => s.date._tag === 'Typed' && Opt.isSome(s.maybeStored))).toBe(true)
-  expect(states.some((s) => s.date._tag === 'Typed' && Opt.isNone(s.maybeStored))).toBe(true)
+  expect(states.some((s) => s.state.date._tag === 'Kept' && Opt.isSome(storedDate(s)) && takesInput(s))).toBe(true)
+  expect(states.some((s) => s.state.date._tag === 'Typed' && Opt.isSome(s.state.maybeStored))).toBe(true)
+  expect(states.some((s) => s.state.date._tag === 'Typed' && Opt.isNone(s.state.maybeStored))).toBe(true)
   expect([...typings].sort()).toEqual(['Blank', 'Digits', 'Hint', 'TypeToChange'])
   expect([...results].sort()).toEqual(['Blank', 'Choosing', 'NamingNothing', 'NoExpiration', 'Placeholder', 'Stored'])
   const pieces = choices.flatMap(({ parts }) => parts)
@@ -468,37 +480,39 @@ test('the arbitrary states cover every case', () => {
   expect(pieces.some((part) => part._tag === 'Year' && part.typed === '')).toBe(true)
   expect(pieces.some((part) => part._tag === 'Year' && part.typed !== '' && part.added === '')).toBe(true)
   expect(pieces.some((part) => part._tag === 'Year' && part.typed !== '' && part.added !== '')).toBe(true)
-  expect(models.some((model) => model.result._tag === 'Choosing' && model.result.order !== 'DMY')).toBe(true)
+  expect(viewModels.some((viewModel) => viewModel.result._tag === 'Choosing' && viewModel.result.order !== 'DMY')).toBe(
+    true,
+  )
   expect(choices.some((choice) => choice.choice._tag === 'Chosen')).toBe(true)
   expect(
-    models.some((model) =>
-      model.result._tag === 'Choosing' && model.result.choices.length === 2
-      && model.result.choices.some((choice) => choice.choice._tag === 'Chosen')
+    viewModels.some((viewModel) =>
+      viewModel.result._tag === 'Choosing' && viewModel.result.choices.length === 2
+      && viewModel.result.choices.some((choice) => choice.choice._tag === 'Chosen')
     ),
   ).toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Offered' && choice.choice.choose._tag === 'Takes'))
     .toBe(true)
   expect(choices.some((choice) => choice.choice._tag === 'Offered' && choice.choice.choose._tag === 'Held'))
     .toBe(true)
-  expect(states.some((s) => program.output(s).conclusion._tag === 'On')).toBe(true)
-  expect(states.some((s) => program.output(s).conclusion._tag === 'Never')).toBe(true)
-  expect(states.some((s) => program.output(s).conclusion._tag === 'Undecided')).toBe(true)
+  expect(states.some((s) => alone.output(s).conclusion._tag === 'On')).toBe(true)
+  expect(states.some((s) => alone.output(s).conclusion._tag === 'Never')).toBe(true)
+  expect(states.some((s) => alone.output(s).conclusion._tag === 'Undecided')).toBe(true)
 })
 
-describe('the model', () => {
-  // A function in a model, made anew by each `makeModel`, would tell the two apart.
-  test('is data: equal states, built apart, have equal models', () => {
+describe('the view model', () => {
+  // A function in a view model, made anew by each `makeViewModel`, would tell the two apart.
+  test('is data: equal states, built apart, have equal view models', () => {
     fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
+      expect(Equal.equals(makeViewModel(one), makeViewModel(other))).toBe(true)
     }))
   })
 
   test('shows the order unknown until it is, then the order in use and the next, held unless the date takes input', () => {
     assertProperty([state], (s) =>
       Equal.equals(
-        makeModel(s).order,
-        Opt.match(s.maybeOrder, {
+        makeViewModel(s).order,
+        Opt.match(s.state.maybeOrder, {
           onNone: () => ({ _tag: 'Unknown' }),
           onSome: (current) => {
             const next = Msg.OrderPicked({ order: DateOrder.next(current) })
@@ -512,32 +526,32 @@ describe('the model', () => {
   test('shows the untouched stored date spelled out, or that there is none, and that a new date changes it, whatever the order', () => {
     assertProperty([state], (s) => {
       fc.pre(isKept(s))
-      const model = makeModel(s)
+      const viewModel = makeViewModel(s)
       return Equal.equals(
-        model.result,
+        viewModel.result,
         Opt.match(storedDate(s), {
           onNone: () => ({ _tag: 'NoExpiration' }),
           onSome: (date) => ({ _tag: 'Stored', date }),
         }),
-      ) && model.typing._tag === 'TypeToChange'
+      ) && viewModel.typing._tag === 'TypeToChange'
     })
   })
 
   test('shows nothing until the order is known, but the untouched stored date', () => {
     assertProperty([state], (s) => {
-      fc.pre(Opt.isNone(s.maybeOrder) && !isKept(s))
-      const model = makeModel(s)
-      return model.typing._tag === 'Blank' && model.result._tag === 'Blank'
+      fc.pre(Opt.isNone(s.state.maybeOrder) && !isKept(s))
+      const viewModel = makeViewModel(s)
+      return viewModel.typing._tag === 'Blank' && viewModel.result._tag === 'Blank'
     })
   })
 
   test('shows the digits as typed, and how to type a date before the first', () => {
     assertProperty([state], (s) => {
-      fc.pre(Opt.isSome(s.maybeOrder) && !isKept(s))
+      fc.pre(Opt.isSome(s.state.maybeOrder) && !isKept(s))
       const typed = entryShown(s).digits
       return Equal.equals(
-        makeModel(s).typing,
-        typed === '' ? { _tag: 'Hint', order: Opt.getOrThrow(s.maybeOrder) } : { _tag: 'Digits', digits: typed },
+        makeViewModel(s).typing,
+        typed === '' ? { _tag: 'Hint', order: Opt.getOrThrow(s.state.maybeOrder) } : { _tag: 'Digits', digits: typed },
       )
     })
   })
@@ -546,16 +560,16 @@ describe('the model', () => {
   // saved, never expiring.
   test('shows the days the digits name, the one named chosen; with none, no expiration; the placeholders while they name none yet, or that no more digits can name one', () => {
     assertProperty([state], (s) => {
-      fc.pre(!isKept(s) && Opt.isSome(s.maybeOrder))
+      fc.pre(!isKept(s) && Opt.isSome(s.state.maybeOrder))
       const offered = offeredDates(s)
-      const { result } = makeModel(s)
+      const { result } = makeViewModel(s)
       return offered.length === 0
         ? Equal.equals(
           result,
           entryShown(s).digits === ''
             ? { _tag: 'NoExpiration' }
             : canCompleteDate(s)
-            ? { _tag: 'Placeholder', order: Opt.getOrThrow(s.maybeOrder) }
+            ? { _tag: 'Placeholder', order: Opt.getOrThrow(s.state.maybeOrder) }
             : { _tag: 'NamingNothing' },
         )
         : result._tag === 'Choosing' && Equal.equals(
@@ -573,9 +587,9 @@ describe('the model', () => {
   // A part begun keeps what was typed, the rest inferred. A month's name tells nothing of which of its digits were.
   test('spells each day offered in the order: its day as typed then added, or its number; its month typed only when typed whole; its year in four digits, the century added', () => {
     assertProperty([state], (s) => {
-      const { result } = makeModel(s)
+      const { result } = makeViewModel(s)
       fc.pre(result._tag === 'Choosing')
-      const order = Opt.getOrThrow(s.maybeOrder)
+      const order = Opt.getOrThrow(s.state.maybeOrder)
       const readings = DigitDateEntry.readingsOf(offeredOf(s))
       return result.order === order && result.choices.length === readings.length
         && result.choices.every(({ date, parts }, at) => {
@@ -606,8 +620,8 @@ describe('the model', () => {
 
   test('holds no keys while the date is locked; otherwise each key on exactly where its rule applies, once the order is known, and held unless the date takes input', () => {
     assertProperty([state, digit], (s, typed) => {
-      const { maybeKeys } = makeModel(s)
-      if (s.page.input === 'Locked') return Opt.isNone(maybeKeys)
+      const { maybeKeys } = makeViewModel(s)
+      if (s.input.lock === 'Locked') return Opt.isNone(maybeKeys)
       const entry = entryShown(s)
       const where = <A>(maybe: Opt.Option<A>, msg: Message) => controlOf(s, Opt.map(maybe, () => msg))
       // The untouched stored date is removed whole.
@@ -627,7 +641,7 @@ describe('the model', () => {
   })
 
   test('draws nothing to press while the date is held or locked', () => {
-    assertProperty([notTold], (s) => messagesSentBy<Model, Message>(view, makeModel(s)).length === 0)
+    assertProperty([heldOrLocked], (s) => messagesSentBy<ViewModel, Message>(view, makeViewModel(s)).length === 0)
   })
 
   describe('on a product', () => {
@@ -642,16 +656,18 @@ describe('the model', () => {
         maybeCategory: Opt.none(),
       }),
     )
-    const opened: State = {
-      maybeStored: Opt.some(milk),
-      page: { maybeToday: Opt.some(todayOf(now)), input: 'Taken' },
-      maybeOrder: Opt.some('DMY'),
-      date: { _tag: 'Kept' },
+    const opened: Whole = {
+      input: { maybeToday: Opt.some(todayOf(now)), lock: 'Open' },
+      state: { maybeStored: Opt.some(milk), maybeOrder: Opt.some('DMY'), date: { _tag: 'Kept' } },
     }
-    const typed = (digits: string, from: State = opened): State =>
+    const inOrder = (order: DateOrder.DateOrder, s: Whole): Whole => ({
+      ...s,
+      state: { ...s.state, maybeOrder: Opt.some(order) },
+    })
+    const typed = (digits: string, from: Whole = opened): Whole =>
       withEntry(from, { digits, maybeChosenDate: Opt.none() })
-    const toBe: State = { ...opened, maybeStored: Opt.none() }
-    const strip = (s: State) => makeModel(s).result
+    const toBe: Whole = { ...opened, state: { ...opened.state, maybeStored: Opt.none() } }
+    const strip = (s: Whole) => makeViewModel(s).result
     const choice = (date: Day.Day, parts: ReadonlyArray<DatePart>, isChosen = true): DateChoice => ({
       date,
       parts,
@@ -674,7 +690,7 @@ describe('the model', () => {
     test('offers a product to be today and the days after, and never a day before today', () => {
       expect(strip(typed('281026', toBe))._tag).toBe('Choosing')
       expect(strip(typed('271026', toBe))).toEqual({ _tag: 'NamingNothing' })
-      expect(program.output(typed('281026', toBe)).conclusion).toEqual(Out.On({ day: day('2026-10-28') }))
+      expect(alone.output(typed('281026', toBe)).conclusion).toEqual(Out.On({ day: day('2026-10-28') }))
     })
 
     // Typing a date with its year, the fifth digit names no day: a year of one digit. The sixth may name one past.
@@ -684,7 +700,7 @@ describe('the model', () => {
         order: 'DMY',
         choices: [choice(day('2026-11-06'), [dayPart('06', ''), monthPart('Typed'), yearPart('20', '2', '6')])],
       })
-      expect(program.output(typed('06112')).conclusion).toEqual(Out.On({ day: day('2026-11-06') }))
+      expect(alone.output(typed('06112')).conclusion).toEqual(Out.On({ day: day('2026-11-06') }))
       expect(strip(typed('061120'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('06111'))).toEqual({ _tag: 'NamingNothing' })
       expect(strip(typed('00'))).toEqual({ _tag: 'NamingNothing' })
@@ -700,7 +716,7 @@ describe('the model', () => {
           choice(day('2027-01-01'), [dayPart('1', ''), monthPart('Typed'), yearPart('20', '', '27')], false),
         ],
       })
-      expect(strip({ ...typed('0511'), maybeOrder: Opt.some('YMD') })).toEqual({
+      expect(strip(inOrder('YMD', typed('0511')))).toEqual({
         _tag: 'Choosing',
         order: 'YMD',
         choices: [choice(day('2027-05-11'), [yearPart('20', '', '27'), monthPart('Typed'), dayPart('11', '')])],
@@ -734,7 +750,7 @@ describe('the model', () => {
           choice(day('2026-11-12'), [dayPart('12', ''), monthPart('Added'), yearPart('20', '', '26')], false),
         ],
       })
-      expect(strip({ ...typed('012'), maybeOrder: Opt.some('MDY') })).toEqual({
+      expect(strip(inOrder('MDY', typed('012')))).toEqual({
         _tag: 'Choosing',
         order: 'MDY',
         choices: [
@@ -742,7 +758,7 @@ describe('the model', () => {
           choice(day('2027-01-20'), [monthPart('Typed'), dayPart('2', '0'), yearPart('20', '', '27')], false),
         ],
       })
-      expect(strip({ ...typed('27011'), maybeOrder: Opt.some('YMD') })).toEqual({
+      expect(strip(inOrder('YMD', typed('27011')))).toEqual({
         _tag: 'Choosing',
         order: 'YMD',
         choices: [
@@ -754,7 +770,7 @@ describe('the model', () => {
 
     // Month first, `1` alone is January, and begins October to December: this month, from today, the 28th.
     test('shows a month typed alone, month first, on its nearest day, the day not typed as its number', () => {
-      expect(strip({ ...typed('1'), maybeOrder: Opt.some('MDY') })).toEqual({
+      expect(strip(inOrder('MDY', typed('1')))).toEqual({
         _tag: 'Choosing',
         order: 'MDY',
         choices: [
@@ -762,7 +778,7 @@ describe('the model', () => {
           choice(day('2026-10-28'), [monthPart('Added'), dayPart('', '28'), yearPart('20', '', '26')], false),
         ],
       })
-      expect(strip({ ...typed('12'), maybeOrder: Opt.some('MDY') })).toEqual({
+      expect(strip(inOrder('MDY', typed('12')))).toEqual({
         _tag: 'Choosing',
         order: 'MDY',
         choices: [
@@ -773,10 +789,10 @@ describe('the model', () => {
     })
 
     test('concludes on the day the digits name until the day begun is picked, then on it', () => {
-      expect(program.output(typed('1')).conclusion).toEqual(Out.On({ day: day('2026-11-01') }))
+      expect(alone.output(typed('1')).conclusion).toEqual(Out.On({ day: day('2026-11-01') }))
       const picked = step(Msg.DateChosen({ date: day('2026-11-10') }), typed('1')).after
-      expect(program.output(picked).conclusion).toEqual(Out.On({ day: day('2026-11-10') }))
-      expect(makeModel(picked).result).toEqual({
+      expect(alone.output(picked).conclusion).toEqual(Out.On({ day: day('2026-11-10') }))
+      expect(makeViewModel(picked).result).toEqual({
         _tag: 'Choosing',
         order: 'DMY',
         choices: [
@@ -788,10 +804,10 @@ describe('the model', () => {
 
     // A year of two digits is read from 50 years before today's to 49 after: in 2099, `01` is 2101.
     test('at the turn of a century, takes the digits of a year of the next one, and not those of a year past', () => {
-      const late: State = {
+      const late: Whole = {
         ...toBe,
-        page: {
-          ...toBe.page,
+        input: {
+          ...toBe.input,
           maybeToday: Opt.some(
             todayOf(DateTime.makeZonedUnsafe('2099-12-03T12:00:00Z', { timeZone: 'Europe/Rome' })),
           ),
@@ -807,9 +823,9 @@ describe('the model', () => {
     })
 
     test('spells the untouched stored date out in any order, that a new date changes it, and no expiration with no digits', () => {
-      const shown = (s: State) => makeModel(s)
+      const shown = (s: Whole) => makeViewModel(s)
       expect(shown(opened).result).toEqual({ _tag: 'Stored', date: day('2026-11-05') })
-      expect(shown({ ...opened, maybeOrder: Opt.some('MDY') }).result).toEqual({
+      expect(shown(inOrder('MDY', opened)).result).toEqual({
         _tag: 'Stored',
         date: day('2026-11-05'),
       })
@@ -820,19 +836,19 @@ describe('the model', () => {
     })
 
     test('another order clears the digits typed, and keeps the untouched stored date', () => {
-      const changed = (s: State) => step(Msg.OrderChanged({ order: 'MDY' }), s).after
-      expect(makeModel(changed(typed('0511'))).typing).toEqual({ _tag: 'Hint', order: 'MDY' })
-      expect(program.output(changed(opened)).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
+      const changed = (s: Whole) => step(Msg.OrderChanged({ order: 'MDY' }), s).after
+      expect(makeViewModel(changed(typed('0511'))).typing).toEqual({ _tag: 'Hint', order: 'MDY' })
+      expect(alone.output(changed(opened)).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
     })
 
     test('concludes on the stored date while untouched, whatever the order, and never once its digits are cleared', () => {
-      expect(program.output(opened).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
-      expect(program.output({ ...opened, maybeOrder: Opt.none() }).conclusion).toEqual(
+      expect(alone.output(opened).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
+      expect(alone.output({ ...opened, state: { ...opened.state, maybeOrder: Opt.none() } }).conclusion).toEqual(
         Out.On({ day: day('2026-11-05') }),
       )
-      expect(program.output(typed('')).conclusion).toEqual(Out.Never())
-      expect(program.output(typed('0611')).conclusion).toEqual(Out.On({ day: day('2026-11-06') }))
-      expect(program.output(typed('061120')).conclusion).toEqual(Out.Undecided())
+      expect(alone.output(typed('')).conclusion).toEqual(Out.Never())
+      expect(alone.output(typed('0611')).conclusion).toEqual(Out.On({ day: day('2026-11-06') }))
+      expect(alone.output(typed('061120')).conclusion).toEqual(Out.Undecided())
     })
   })
 })

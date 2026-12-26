@@ -37,7 +37,7 @@ const telling = (failure: Failure): Tell => ({
 
 /**
  * The product the page describes: the name with its category, never expiring with no digits, or expiring on the day
- * the date concludes. Digits that name no day add nothing. `update` and `makeModel` both ask this.
+ * the date concludes. Digits that name no day add nothing. `update` and `makeViewModel` both ask this.
  */
 const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Product.Product> =>
   Opt.flatMap(

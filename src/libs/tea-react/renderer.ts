@@ -3,17 +3,17 @@ import { Draw } from '@fgaudo/effect-tea/react'
 import { Component, createElement, type ReactNode, useSyncExternalStore } from 'react'
 import type { View } from './tea-react.ts'
 
-type Shown<Model, Message> =
+type Shown<ViewModel, Message> =
   | Readonly<{ _tag: 'Nothing' }>
-  | Readonly<{ _tag: 'App'; app: Tea.App<Model, Message> }>
+  | Readonly<{ _tag: 'App'; app: Tea.App<ViewModel, Message> }>
   | Readonly<{ _tag: 'Screen'; screen: ReactNode }>
 
 /**
  * What the app draws: `Root` draws the app it is given with effect-tea's `Draw`, or a screen in its place. The app
  * is started by its caller and outlives `Root`, which may be mounted again.
  */
-export const make = <Model, Message>(view: View<Model, Message>) => {
-  let shown: Shown<Model, Message> = { _tag: 'Nothing' }
+export const make = <ViewModel, Message>(view: View<ViewModel, Message>) => {
+  let shown: Shown<ViewModel, Message> = { _tag: 'Nothing' }
   const listeners = new Set<() => void>()
   const subscribe = (listener: () => void) => {
     listeners.add(listener)
@@ -21,14 +21,14 @@ export const make = <Model, Message>(view: View<Model, Message>) => {
       listeners.delete(listener)
     }
   }
-  const set = (next: Shown<Model, Message>) => {
+  const set = (next: Shown<ViewModel, Message>) => {
     shown = next
     for (const listener of listeners) listener()
   }
   // React has no hook that catches what its children throw: only a class does. `Draw` throws a view's error to it
-  // alone, and the boundary ends the run with it. What `makeModel` throws, the run already holds, as one defect. The
-  // run then draws nothing more.
-  class Boundary extends Component<{ app: Tea.App<Model, Message>; children?: ReactNode }, { hasThrown: boolean }> {
+  // alone, and the boundary ends the run with it. What `makeViewModel` throws, the run already holds, as one defect.
+  // The run then draws nothing more.
+  class Boundary extends Component<{ app: Tea.App<ViewModel, Message>; children?: ReactNode }, { hasThrown: boolean }> {
     override state = { hasThrown: false }
     static getDerivedStateFromError = () => ({ hasThrown: true })
     override componentDidCatch(error: unknown) {
@@ -44,11 +44,11 @@ export const make = <Model, Message>(view: View<Model, Message>) => {
     return drawn._tag === 'Screen'
       ? drawn.screen
       : drawn._tag === 'App'
-      ? createElement(Boundary, { app: drawn.app }, createElement(Draw<Model, Message>, { app: drawn.app, view }))
+      ? createElement(Boundary, { app: drawn.app }, createElement(Draw<ViewModel, Message>, { app: drawn.app, view }))
       : null
   }
-  /** Draws the model of `app`, from now on. */
-  const draw = (app: Tea.App<Model, Message>) => set({ _tag: 'App', app })
+  /** Draws the view model of `app`, from now on. */
+  const draw = (app: Tea.App<ViewModel, Message>) => set({ _tag: 'App', app })
   /** Draws `screen` in the app's place, until an app is drawn again: what is left once a run has ended. */
   const show = (screen: ReactNode) => set({ _tag: 'Screen', screen })
   return { Root, draw, show }

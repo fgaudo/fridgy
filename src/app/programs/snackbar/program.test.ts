@@ -48,7 +48,7 @@ const told = (s: State<Notice>, message: External<Notice>) => Snackbar.external(
 const idOf = (s: State<Notice>) => Opt.map(s.maybeStanding, ({ id }) => id)
 
 describe('Snackbar', () => {
-  // It has no view: its parents draw its model. No message of the snackbar's own is the user's.
+  // It has no view: its parents draw its view model. No message of the snackbar's own is the user's.
   test('holds no message for a view, and none is missing', () => {
     assertProperty([state], (s) => dispatchViolations(Snackbar.update, { state: s, held: [] }).length === 0)
   })
@@ -176,15 +176,15 @@ describe('Snackbar', () => {
   test('draws the notice standing, with its id and how it entered', () => {
     assertProperty([state], (s) =>
       Equal.equals(
-        Snackbar.makeModel(s),
+        Snackbar.makeViewModel(s),
         Opt.map(s.maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
       ))
   })
 
-  test('is data: equal states, built apart, have equal models', () => {
+  test('is data: equal states, built apart, have equal view models', () => {
     fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(Snackbar.makeModel(one), Snackbar.makeModel(other))).toBe(true)
+      expect(Equal.equals(Snackbar.makeViewModel(one), Snackbar.makeViewModel(other))).toBe(true)
     }))
   })
 

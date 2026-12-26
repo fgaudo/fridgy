@@ -543,7 +543,7 @@
                       "#domain/**",
                       "#infrastructure/**"
                     ],
-                    "message": "src/material draws a component from its arguments: it imports only libs and styles.ts, and knows no model."
+                    "message": "src/material draws a component from its arguments: it imports only libs and styles.ts, and knows no view model."
                   },
                   {
                     "group": [
@@ -584,7 +584,7 @@
                       "#domain/**",
                       "#infrastructure/**"
                     ],
-                    "message": "src/material draws a component from its arguments: it imports only libs and styles.ts, and knows no model."
+                    "message": "src/material draws a component from its arguments: it imports only libs and styles.ts, and knows no view model."
                   },
                   {
                     "group": [

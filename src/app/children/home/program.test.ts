@@ -22,7 +22,7 @@ import { callComponent, messagesSentBy } from '#libs/tea-react/view.test_support
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
-import type { Group, Item, ProductModel, RowModel } from './list.ts'
+import type { Group, Item, ProductViewModel, RowViewModel } from './list.ts'
 import {
   clockRuns,
   gesture,
@@ -45,7 +45,7 @@ import {
   wholeOf,
   withMenu,
 } from './program.test_arbitrary.ts'
-import { type Command, type Event, type Message, type Model, program, type State } from './program.ts'
+import { type Command, type Event, type Message, program, type State, type ViewModel } from './program.ts'
 import { type Notice, productsOf, type Selection } from './selection.ts'
 import * as Status from './status.ts'
 import { view } from './view.tsx'
@@ -56,7 +56,7 @@ const Ev = Data.taggedEnum<Event>()
 
 const { outcome, rejects, step } = outcomesOf(program.update)
 
-const { makeModel } = program
+const { makeViewModel } = program
 
 const selectedIds = (selection: Selection) =>
   selection._tag === 'Idle' ? HashSet.empty<Domain.ProductId>() : selection.ids
@@ -149,8 +149,8 @@ describe('Home update', () => {
     // Each message the view sends is accepted in the state it was rendered from, or its control would do nothing.
     // Sent twice from the same frame (a double tap, or a tap on a view that has not caught up yet), it acts once.
     // The add button and a row's tap are the exception: the parent ignores the second once the page is shown.
-    // What the user could ask for and `update` accepts is in the view, but for what the model hides on purpose: a tap
-    // that selects while nothing is, as it opens the product instead.
+    // What the user could ask for and `update` accepts is in the view, but for what the view model hides on purpose: a
+    // tap that selects while nothing is, as it opens the product instead.
     test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
       // Each tap asks: the parent opens the page once.
       const repeatable = (msg: Message) => msg._tag === 'AddRequested' || msg._tag === 'EditRequested'
@@ -176,7 +176,7 @@ describe('Home update', () => {
         ]
         expect(dispatchViolations(program.update, {
           state: before,
-          held: messagesSentBy<Model, Message>(view, makeModel(before)),
+          held: messagesSentBy<ViewModel, Message>(view, makeViewModel(before)),
           candidates: askable,
           repeatable,
           withheld,
@@ -189,7 +189,7 @@ describe('Home update', () => {
     // reachable from the view.
     test('the view reaches messages that update can reject', () => {
       const sent = new Set(
-        fc.sample(state, 1_000).flatMap((s) => messagesSentBy<Model, Message>(view, makeModel(s)).map(tagPath)),
+        fc.sample(state, 1_000).flatMap((s) => messagesSentBy<ViewModel, Message>(view, makeViewModel(s)).map(tagPath)),
       )
       for (
         const expected of [
@@ -343,7 +343,7 @@ describe('Home update', () => {
           const ticked = step(Msg.TimeChanged({ now }), step(changed([milk], now), program.init.state).after).after
           const withoutExpiring = step(changed(storedWith(ids), now), ticked).after
           const { after } = step(changed(stored, now), withoutExpiring)
-          return makeModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
+          return makeViewModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
         },
       )
     })
@@ -430,7 +430,7 @@ describe('Home update', () => {
       assertProperty([withMenu({ isMenuOpen: true }), id], (before, itemId) => {
         fc.pre(HashSet.has(listedIds(before.own), itemId))
         const { after } = step(Msg.ItemSelected({ id: itemId, by: 'LongPress' }), before)
-        const { menu, add, list } = makeModel(after)
+        const { menu, add, list } = makeViewModel(after)
         return Equal.equals(after.own.selection, { _tag: 'Selecting', ids: HashSet.make(itemId) })
           && menu._tag === 'Hidden' && add._tag === 'Hidden'
           && list._tag === 'Available' && list.deletion._tag === 'Possible'
@@ -740,9 +740,9 @@ const listIn = (drawn: ReactNode): Readonly<Record<string, unknown>> => {
   return list
 }
 
-/** What Home draws for `model`: its view is memoized, and draws a component. */
-const drawnFor = (model: Model): ReactNode => {
-  const { type, props } = view(model, () => {}) as unknown as Readonly<{
+/** What Home draws for `viewModel`: its view is memoized, and draws a component. */
+const drawnFor = (viewModel: ViewModel): ReactNode => {
+  const { type, props } = view(viewModel, () => {}) as unknown as Readonly<{
     type: Readonly<{ type: (props: unknown) => ReactNode }>
     props: unknown
   }>
@@ -754,21 +754,21 @@ const drawnFor = (model: Model): ReactNode => {
 test('opening the menu draws the rows again; a scroll that changes the bar or the FAB draws none', () => {
   assertProperty([withMenu({ isMenuOpen: false })], (before) => {
     fc.pre(itemsOf(before.own).length > 0)
-    const home = drawnFor(makeModel(before))
+    const home = drawnFor(makeViewModel(before))
     // A scroll draws again what the widgets hold, and not Home's view.
     const [first, scrolled] = [listIn(home), listIn(home)]
-    const opened = listIn(drawnFor(makeModel(step(Msg.MenuOpened(), before).after)))
+    const opened = listIn(drawnFor(makeViewModel(step(Msg.MenuOpened(), before).after)))
     return first['data'] === scrolled['data'] && first['renderItem'] === scrolled['renderItem']
       && opened['data'] !== first['data'] && opened['renderItem'] !== first['renderItem']
   })
 })
 
 // A row's look and action, a product's status and the snackbar are decided here, not in the view.
-describe('Home model', () => {
+describe('Home view model', () => {
   // The selection's actions take the bar, and the FAB fades away while they stand.
   test('the menu and the FAB are hidden exactly while the list shows a selection, whose bar is drawn then', () => {
     assertProperty([state], (s) => {
-      const { menu, add, list } = makeModel(s)
+      const { menu, add, list } = makeViewModel(s)
       const shows = showsSelection(s.own)
       return (menu._tag === 'Hidden') === shows && (add._tag === 'Hidden') === shows
         && (list._tag === 'Available' && list.deletion._tag !== 'NothingSelected') === shows
@@ -777,7 +777,7 @@ describe('Home model', () => {
 
   test('the menu\'s button opens it, and is held while the menu is open, or while products of a list that shows none are deleted', () => {
     assertProperty([state], (s) => {
-      const { menu } = makeModel(s)
+      const { menu } = makeViewModel(s)
       return menu._tag === 'Hidden'
         || Equal.equals(
           menu.open,
@@ -788,7 +788,7 @@ describe('Home model', () => {
 
   test('the buttons of the selection\'s bar take a press, and are off while the products are deleted', () => {
     assertProperty([fc.oneof(whileSelecting, whileDeleting)], (s) => {
-      const { list } = makeModel(s)
+      const { list } = makeViewModel(s)
       if (list._tag !== 'Available') return true
       const { deletion } = list
       return s.own.selection._tag === 'Selecting'
@@ -803,13 +803,13 @@ describe('Home model', () => {
   })
 
   /** The rows of a loaded list at a known time, the headers with the products. */
-  const allRows = (state: Whole): ReadonlyArray<RowModel> => {
-    const { list } = makeModel(state)
+  const allRows = (state: Whole): ReadonlyArray<RowViewModel> => {
+    const { list } = makeViewModel(state)
     return list._tag === 'Available' ? list.rows : []
   }
 
   /** The rows of the products of a loaded list at a known time. */
-  const rows = (state: Whole) => allRows(state).filter((row): row is ProductModel => row._tag !== 'Header')
+  const rows = (state: Whole) => allRows(state).filter((row): row is ProductViewModel => row._tag !== 'Header')
 
   /** A loaded list of products, with a time while one expires. */
   const loaded = wholeOf(ownOver(products({ minLength: 1 }).chain(loadedOf)))
@@ -841,19 +841,19 @@ describe('Home model', () => {
   }
 
   /** The group of a product's row. */
-  const groupOfRow = (s: Whole) => (row: ProductModel): Group => {
+  const groupOfRow = (s: Whole) => (row: ProductViewModel): Group => {
     const item = itemsOf(s.own).find((item) => item.id === row.id)
     return item === undefined ? 'Due' : groupOf(s)(item)
   }
 
   test('a list of products is shown at once', () => {
-    assertProperty([loaded], (s) => makeModel(s).list._tag === 'Available')
+    assertProperty([loaded], (s) => makeViewModel(s).list._tag === 'Available')
   })
 
   // The list brings the time with it: a product without its status would be a bug, drawn as none.
   test('a product that expires listed at no known time is a defect', () => {
     assertProperty([loaded.filter((s) => hasExpiringProduct(s.own))], (s) => {
-      expect(() => makeModel({ ...s, own: { ...s.own, maybeNow: Opt.none() } })).toThrow(Tea.InvariantDefect)
+      expect(() => makeViewModel({ ...s, own: { ...s.own, maybeNow: Opt.none() } })).toThrow(Tea.InvariantDefect)
       return true
     })
   })
@@ -899,7 +899,7 @@ describe('Home model', () => {
 
   test('the top app bar counts the products listed', () => {
     assertProperty([shown], (s) => {
-      const { list } = makeModel(s)
+      const { list } = makeViewModel(s)
       return list._tag !== 'Available' || list.total === itemsOf(s.own).length
     })
   })
@@ -1149,7 +1149,7 @@ describe('Home model', () => {
   test('the snackbar is the one standing, coming as it says, with the way to undo a deletion when its products can come back', () => {
     assertProperty([state], (s) =>
       Equal.equals(
-        makeModel(s).snackbar,
+        makeViewModel(s).snackbar,
         Opt.map(standingOf(s), ({ id, notice, entrance }) => ({
           id,
           entrance,
@@ -1164,11 +1164,11 @@ describe('Home model', () => {
       ))
   })
 
-  // Two equal states built apart: a function in a model would break it.
-  test('is data: equal states, built apart, have equal models', () => {
+  // Two equal states built apart: a function in a view model would break it.
+  test('is data: equal states, built apart, have equal view models', () => {
     assertProperty(
       [fc.clone(state, 2)],
-      ([one, other]) => one !== other && Equal.equals(makeModel(one), makeModel(other)),
+      ([one, other]) => one !== other && Equal.equals(makeViewModel(one), makeViewModel(other)),
     )
   })
 })

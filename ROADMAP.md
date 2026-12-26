@@ -14,8 +14,7 @@ Asked for by the owner on 26 December 2026, after a reading of the whole app. No
 
 **Model and effort.** Opus 5.6, `medium`: prose, checked against the code.
 
-**Depends on** no other step, and comes after the move to effect-tea 0.14 ("Any time") if that is published by then: both
-rewrite how the `add-program` skill declares a child.
+**Depends on** no other step.
 
 **Why.** The documents held about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
 brings them along, and what matters is hard to find. Those of what is drawn (`docs/motion.md`, `docs/freshness.md`,
@@ -43,21 +42,23 @@ platform and no check that is asked for lost.
 
 None of these holds the steps above up. One that waits for a step says so.
 
-### effect-tea 0.14
+### What a page loads, by a subscription
 
-**Model and effort.** Opus 5.6, `medium`: an upgrade that breaks three declarations.
+**Waits for the owner's answer**: proposed on 26 December 2026, after the move to effect-tea 0.14.
 
-**Depends on** its release: on 26 December 2026 it was being written. What its changelog says then is read first.
+**Model and effort.** Opus 5.6, `medium`: a change across two programs, their tests and the root's.
 
-**Why.** Other flags no longer start a child again, and a child with flags says who it is with a `key`, which the
-compiler asks for.
+**Depends on** no other step.
 
-**How.** Three children have flags: the date of `AddProducts` and that of `EditProduct`, whose flags never change while
-they are there, so that any constant will do, and the root's `EditProduct`, whose key is the page shown. Tried that day
-on a copy of the app, against the library as it then was: three errors of types, gone with the three keys, and the tests
-of `src/app/` passed. The `add-program` skill says that other flags start a child again ("Declaring a child").
+**Why.** The guide of effect-tea 0.14 says to load with a subscription and save with a command ("Structuring a program").
+A load by a subscription stops when the page is left, and starts by itself in a program started from a state that waits
+for it. Two loads are commands of an `init`: the licenses of `About` (`LoadLicenses`), and whether the device can read
+barcodes, in `AddProducts` (`CheckCamera`). Nothing is wrong on the screen: the answer for a page that was left is
+rejected.
 
-**Done when** the version is the one published, and the skill says what is so.
+**How.** Each becomes a key listed while the state waits (`Loading`, `Checking`), whose subscription ends with the answer.
+
+**Done when** neither `init` has a command, and the tests of both pages and of the root say so.
 
 ### Reanimated, once two of its faults are fixed
 
@@ -183,7 +184,7 @@ Set aside on 2 December 2026.
 
 **Why.** The texts are English, literals in the views (about 65), in the crash screen, and one in the domain
 (`'Undefined name'`, `fromSnapshot`). The order of a date's digits and the language Open Food Facts is
-asked in follow the device. The models hold tags and values, never text, so the views are the only place the texts
+asked in follow the device. The view models hold tags and values, never text, so the views are the only place the texts
 are. The crash screen's detail is the cause's text, and is not translated.
 
 **How.** The design decides:

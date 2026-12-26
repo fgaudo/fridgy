@@ -22,7 +22,7 @@ import * as AddProductsView from './children/add-products/view.tsx'
 import * as EditProductView from './children/edit-product/view.tsx'
 import * as Home from './children/home/program.ts'
 import * as HomeView from './children/home/view.tsx'
-import { type Command, type Message, type Model, program } from './program.ts'
+import { type Command, type Message, program, type ViewModel } from './program.ts'
 import type * as Expiration from './programs/expiration/program.ts'
 import {
   addProduct,
@@ -108,19 +108,20 @@ const productSaved = (command: Command): Readonly<{ id: Product.ProductId; produ
     () => new Error(`${tagPath(command)} saves no product`),
   )
 
-/** The page the model draws. */
-const shown = (user: User) => Effect.map(user.model, ({ page }) => page._tag)
+/** The page the view model draws. */
+const shown = (user: User) => Effect.map(user.viewModel, ({ page }) => page._tag)
 
-/** Home's model, while Home is shown. */
-const homeShown = ({ home, page }: Model): Opt.Option<Home.Model> => page._tag === 'Home' ? Opt.some(home) : Opt.none()
+/** Home's view model, while Home is shown. */
+const homeShown = ({ home, page }: ViewModel): Opt.Option<Home.ViewModel> =>
+  page._tag === 'Home' ? Opt.some(home) : Opt.none()
 
-/** Whether a press of the back button leaves the page shown over Home, as the root's model gives it. */
-const backLeavesShown = ({ page }: Model): Opt.Option<boolean> =>
+/** Whether a press of the back button leaves the page shown over Home, as the root's view model gives it. */
+const backLeavesShown = ({ page }: ViewModel): Opt.Option<boolean> =>
   page._tag === 'Home' ? Opt.none() : Opt.some(page.backLeaves)
 
 /** Home's list, while Home is shown: each valid product's id, name and whether it expires, in order. */
-const rowsOf = (model: Model) =>
-  Opt.map(homeShown(model), ({ list }) =>
+const rowsOf = (viewModel: ViewModel) =>
+  Opt.map(homeShown(viewModel), ({ list }) =>
     list._tag === 'Available'
       ? list.rows.flatMap((
         row,
@@ -132,21 +133,21 @@ const rowsOf = (model: Model) =>
       : [])
 
 /** Home's list as the user sees it, while Home is shown. */
-const listed = (user: User) => Effect.map(user.model, rowsOf)
+const listed = (user: User) => Effect.map(user.viewModel, rowsOf)
 
 /** The names of the valid products in Home's list, while Home is shown. */
 const listedNames = (user: User) => Effect.map(listed(user), Opt.map(Arr.map(({ name }) => name)))
 
 /** What the contextual top app bar offers for the selection, while Home shows its list. */
-const deletionShown = (model: Model) =>
+const deletionShown = (viewModel: ViewModel) =>
   Opt.flatMap(
-    homeShown(model),
+    homeShown(viewModel),
     ({ list }) => list._tag === 'Available' ? Opt.some(list.deletion._tag) : Opt.none(),
   )
 
 /** The days the date's digits name, as the toggles under them offer them. */
-const daysNamed = (model: Model) =>
-  Opt.match(expirationShown(model), {
+const daysNamed = (viewModel: ViewModel) =>
+  Opt.match(expirationShown(viewModel), {
     onNone: () => [],
     onSome: ({ result }) => result._tag === 'Choosing' ? result.choices.map(({ date }) => date) : [],
   })
@@ -190,11 +191,11 @@ const addSaltAndMilk = Effect.fnUntraced(function*(user: User) {
 describe('Navigation', () => {
   test('starts on Home, with no page over it', () => {
     expect(program.init.state.own).toEqual({ maybePage: Opt.none() })
-    expect(program.makeModel(program.init.state).page._tag).toBe('Home')
+    expect(program.makeViewModel(program.init.state).page._tag).toBe('Home')
   })
 
   test('starts Home as Home starts, with no command', () => {
-    expect(program.makeModel(program.init.state).home).toEqual(Home.program.makeModel(Home.program.init.state))
+    expect(program.makeViewModel(program.init.state).home).toEqual(Home.program.makeViewModel(Home.program.init.state))
     expect(program.init.commands ?? []).toEqual([])
     expect(Home.program.init.commands ?? []).toEqual([])
   })
@@ -212,7 +213,7 @@ describe('Navigation', () => {
   test('About opens once on a double tap', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openMenu)
-      const entry = requestInfo(yield* user.model)
+      const entry = requestInfo(yield* user.viewModel)
       yield* user.send(() => entry)
       const state = yield* user.state
       expect(yield* shown(user)).toBe('About')
@@ -233,9 +234,9 @@ describe('Navigation', () => {
           ? [...(node.key === null ? [] : [node.key]), ...keysOf(node.props.children)]
           : []
       const drawn = Effect.map(
-        user.model,
-        (model) =>
-          keysOf(view(model, () => undefined)).filter((key) => /^(Home|AddProducts|EditProduct|About)/.test(key)),
+        user.viewModel,
+        (viewModel) =>
+          keysOf(view(viewModel, () => undefined)).filter((key) => /^(Home|AddProducts|EditProduct|About)/.test(key)),
       )
       expect(yield* drawn).toEqual(['Home'])
       yield* perform(user, openAbout)
@@ -252,8 +253,8 @@ describe('Navigation', () => {
 
   test('under a page, Home is hidden from a screen reader and takes no touch, and on Home it is neither', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      const homeLayer = Effect.map(user.model, (model) => {
-        const drawn: ReactNode = view(model, () => undefined)
+      const homeLayer = Effect.map(user.viewModel, (viewModel) => {
+        const drawn: ReactNode = view(viewModel, () => undefined)
         const layer = Arr.fromIterable(drawn as Iterable<ReactNode>).find((node) =>
           isValidElement(node) && node.key === 'Home'
         )
@@ -285,7 +286,7 @@ describe('Navigation', () => {
   // Drawn under a page at each key typed over it, Home would cost by its rows (`docs/motion.md`, "Home under the page
   // over it"). Its menu, which closes as About opens, is the one change of Home's own here. Shown again, Home hears
   // its subscriptions anew: the storage tells again what it has.
-  test('Home is drawn again only when its model is a new one: not as a page opens over it, at each step of the page, nor as the page leaves and Home hears again what it has', () =>
+  test('Home is drawn again only when its view model is a new one: not as a page opens over it, at each step of the page, nor as the page leaves and Home hears again what it has', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const views = {
         Home: HomeView.view,
@@ -295,9 +296,9 @@ describe('Navigation', () => {
       }
       const steps: Array<Readonly<{ isHomeNew: boolean; isHomeDrawn: boolean }>> = []
       const step = Effect.fnUntraced(function*<E, R>(act: Effect.Effect<unknown, E, R>) {
-        const before = yield* user.model
+        const before = yield* user.viewModel
         yield* act
-        const after = yield* user.model
+        const after = yield* user.viewModel
         steps.push({
           isHomeNew: after.home !== before.home,
           isHomeDrawn: viewsDrawnAgain(view, before, after, views).includes('Home'),
@@ -341,7 +342,7 @@ describe('Navigation', () => {
       expect(yield* shown(user)).toBe('Home')
       expect(yield* user.pending).toEqual([])
       // Opening About closed the menu: Home is otherwise untouched.
-      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(Opt.map(homeShown(yield* user.viewModel), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
     })))
 
   test('back on Home first closes what is open', () =>
@@ -349,14 +350,14 @@ describe('Navigation', () => {
       yield* user.send(openMenu)
       yield* back(user)
       expect(yield* shown(user)).toBe('Home')
-      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(Opt.map(homeShown(yield* user.viewModel), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
       expect(yield* user.pending).toEqual([])
     })))
 
   // The add button tapped twice from the same frame: the second tap asks Home again, which changes nothing.
   test('Home opens the page that adds products over it, once on a double tap', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      const add = openAddProducts(yield* user.model)
+      const add = openAddProducts(yield* user.viewModel)
       yield* user.send(() => add)
       const opened = (yield* user.state).own
       yield* user.send(() => add)
@@ -404,8 +405,8 @@ describe('Navigation', () => {
   test('a product scanned, its name edited, is added with the category its lookup gave, which the storage keeps', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       const categoryShown = Effect.map(
-        user.model,
-        ({ page }) => page._tag === 'AddProducts' ? page.model.maybeCategory : Opt.none(),
+        user.viewModel,
+        ({ page }) => page._tag === 'AddProducts' ? page.viewModel.maybeCategory : Opt.none(),
       )
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
@@ -447,7 +448,7 @@ describe('Navigation', () => {
         message: { _tag: 'LookedUp', barcode: '4006381333931', outcome: { _tag: 'NotFound' } },
       })
       yield* hearTime(user, 'AddProducts › clock')
-      expect(addProduct(yield* user.model)).toEqual(Opt.none())
+      expect(addProduct(yield* user.viewModel)).toEqual(Opt.none())
       yield* perform(user, [typeName('Milk'), addProduct])
       expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
     })))
@@ -461,10 +462,10 @@ describe('Navigation', () => {
       yield* hearTime(user, 'AddProducts › clock')
       yield* scan(user, '4006381333931')
       expect(yield* looksUp).toBe(true)
-      expect(addProduct(yield* user.model)).toEqual(Opt.none())
+      expect(addProduct(yield* user.viewModel)).toEqual(Opt.none())
       yield* user.send(cancelLookup)
       expect(yield* looksUp).toBe(false)
-      expect(addProduct(yield* user.model)).toEqual(Opt.none())
+      expect(addProduct(yield* user.viewModel)).toEqual(Opt.none())
       yield* perform(user, [typeName('Milk'), addProduct])
       expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
     })))
@@ -481,10 +482,13 @@ describe('Navigation', () => {
         yield* user.send(addProduct)
         const first = productAdded(yield* user.run(isAdd))
         expect(first.maybeExpirationDate).toEqual(Opt.some(day('2026-11-02')))
-        const { page } = yield* user.model
-        expect(page._tag === 'AddProducts' && [page.model.field._tag, page.model.name, page.model.date.result._tag])
+        const { page } = yield* user.viewModel
+        expect(
+          page._tag === 'AddProducts'
+            && [page.viewModel.field._tag, page.viewModel.name, page.viewModel.date.result._tag],
+        )
           .toEqual(['ReadOnly', '', 'NoExpiration'])
-        expect(typeName('Milk')(yield* user.model)).toEqual(Opt.none())
+        expect(typeName('Milk')(yield* user.viewModel)).toEqual(Opt.none())
         // A moment later, as the fridge goes.
         yield* TestClock.adjust(Duration.seconds(1))
         yield* fridgeGone(user, 0)
@@ -505,13 +509,13 @@ describe('Navigation', () => {
       yield* hearTime(user, 'AddProducts › clock')
       yield* hearOrder(user, 'DMY')
       yield* user.send(nextOrder)
-      expect(orderShown(yield* user.model)).toEqual(Opt.some('DMY'))
+      expect(orderShown(yield* user.viewModel)).toEqual(Opt.some('DMY'))
       expect(yield* user.run(isKeepOrder)).toMatchObject({ command: { command: { order: 'MDY' } } })
       yield* hearOrder(user, 'MDY')
-      expect(orderShown(yield* user.model)).toEqual(Opt.some('MDY'))
+      expect(orderShown(yield* user.viewModel)).toEqual(Opt.some('MDY'))
       // December 31, month first. Read day first, the digits name a 31st month.
       yield* perform(user, Arr.map([...'1231'], (digit) => typeDigit(digit as Expiration.Digit)))
-      const named = daysNamed(yield* user.model).map(Day.toParts)
+      const named = daysNamed(yield* user.viewModel).map(Day.toParts)
       expect(named.some(({ month, day }) => month === 12 && day === 31)).toBe(true)
     })))
 
@@ -522,12 +526,12 @@ describe('Navigation', () => {
       yield* hearTime(user, 'AddProducts › clock')
       yield* hearOrder(user, 'DMY')
       yield* perform(user, [typeDigit('2'), typeDigit('7')])
-      const before = expirationShown(yield* user.model)
+      const before = expirationShown(yield* user.viewModel)
       yield* user.send(nextOrder)
       yield* failToKeepOrder(user)
-      expect(expirationShown(yield* user.model)).toEqual(before)
-      const { page } = yield* user.model
-      expect(page._tag === 'AddProducts' && Opt.map(page.model.snackbar, ({ notice }) => notice)).toEqual(
+      expect(expirationShown(yield* user.viewModel)).toEqual(before)
+      const { page } = yield* user.viewModel
+      expect(page._tag === 'AddProducts' && Opt.map(page.viewModel.snackbar, ({ notice }) => notice)).toEqual(
         Opt.some('OrderNotKept'),
       )
       yield* user.run((command) => tagPath(command) === 'AddProducts › Snackbar › Stamp')
@@ -546,16 +550,16 @@ describe('Navigation', () => {
   test('a tap on a product opens the page that edits it over Home, once on a double tap, with the product once loaded', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
-      const tap = tapFirstProduct(yield* user.model)
+      const tap = tapFirstProduct(yield* user.viewModel)
       yield* user.send(() => tap)
       const opened = (yield* user.state).own
       yield* user.send(() => tap)
       expect((yield* user.state).own).toBe(opened)
-      const loading = (yield* user.model).page
-      expect(loading._tag === 'EditProduct' && loading.model._tag).toBe('Loading')
+      const loading = (yield* user.viewModel).page
+      expect(loading._tag === 'EditProduct' && loading.viewModel._tag).toBe('Loading')
       yield* loadEditPage(user)
-      const { page } = yield* user.model
-      expect(page._tag === 'EditProduct' && page.model._tag === 'Form' && page.model.name).toBe('Milk')
+      const { page } = yield* user.viewModel
+      expect(page._tag === 'EditProduct' && page.viewModel._tag === 'Form' && page.viewModel.name).toBe('Milk')
     })))
 
   // Two fingers in the same frame, on a product's row and on "Add products": the second tap asks from a Home the
@@ -563,7 +567,7 @@ describe('Navigation', () => {
   test('two taps of one frame, on different controls, open the first page only', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
-      const drawn = yield* user.model
+      const drawn = yield* user.viewModel
       const tapProduct = tapFirstProduct(drawn)
       const tapAdd = openAddProducts(drawn)
       yield* user.send(() => tapProduct)
@@ -609,44 +613,44 @@ describe('Navigation', () => {
       expect(yield* listed(user)).toEqual(before)
     })))
 
-  // What Android's back gesture previews: a page says whether a press leaves it, and the root's model carries it.
-  test('the model says that back leaves About, and not Home, where the gesture is the platform\'s', () =>
+  // What Android's back gesture previews: a page says whether a press leaves it, and the root's view model carries it.
+  test('the view model says that back leaves About, and not Home, where the gesture is the platform\'s', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.none())
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.none())
       yield* perform(user, openAbout)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
       yield* user.runAll
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
     })))
 
-  test('the model says that back leaves the page that adds products, but not while its scanner is open or a product is being added', () =>
+  test('the view model says that back leaves the page that adds products, but not while its scanner is open or a product is being added', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
       yield* user.send(openScanner)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(false))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(false))
       yield* back(user)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
       yield* user.send(typeName('Milk'))
       yield* hearTime(user, 'AddProducts › clock')
       yield* user.send(addProduct)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(false))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(false))
       // Once written, the product is acknowledged under the fridge, and the page is left as before.
       yield* user.run(isAdd)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
     })))
 
-  test('the model says that back leaves the page that edits a product, but not while it is being saved', () =>
+  test('the view model says that back leaves the page that edits a product, but not while it is being saved', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addSaltAndMilk(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(true))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(true))
       yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.some(false))
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.some(false))
       yield* user.run(isSave)
-      expect(backLeavesShown(yield* user.model)).toEqual(Opt.none())
+      expect(backLeavesShown(yield* user.viewModel)).toEqual(Opt.none())
     })))
 
   // The deletion completes before the storage's change reaches the list: the frame still shows the product, whose
@@ -660,15 +664,16 @@ describe('Navigation', () => {
       yield* loadEditPage(user)
       yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
       yield* user.run(isSave)
-      const gone = (yield* user.model).page
+      const gone = (yield* user.viewModel).page
       expect(
-        gone._tag === 'EditProduct' && gone.model._tag === 'Form' && [gone.model.field._tag, gone.model.close._tag],
+        gone._tag === 'EditProduct' && gone.viewModel._tag === 'Form'
+          && [gone.viewModel.field._tag, gone.viewModel.close._tag],
       )
         .toEqual(['Disabled', 'Takes'])
       expect((yield* user.pending).map(tagPath)).toContain('EditProduct › Vibrate')
       yield* user.run((command) => tagPath(command) === 'EditProduct › Snackbar › Stamp')
       const notice = Opt.getOrThrow(
-        gone._tag === 'EditProduct' && gone.model._tag === 'Form' ? gone.model.snackbar : Opt.none(),
+        gone._tag === 'EditProduct' && gone.viewModel._tag === 'Form' ? gone.viewModel.snackbar : Opt.none(),
       )
       expect(notice.notice).toBe('ProductGone')
       yield* hear(user, 'EditProduct › Snackbar › Standing', {
@@ -687,7 +692,7 @@ describe('Navigation', () => {
       yield* user.send(selectFirstProduct)
       yield* user.send(tapFirstProduct)
       expect(yield* shown(user)).toBe('Home')
-      expect(deletionShown(yield* user.model)).toEqual(Opt.some('NothingSelected'))
+      expect(deletionShown(yield* user.viewModel)).toEqual(Opt.some('NothingSelected'))
     })))
 
   test('back on Home clears the selection, and stays on Home', () =>
@@ -696,7 +701,7 @@ describe('Navigation', () => {
       yield* user.send(selectFirstProduct)
       yield* back(user)
       expect(yield* shown(user)).toBe('Home')
-      expect(deletionShown(yield* user.model)).toEqual(Opt.some('NothingSelected'))
+      expect(deletionShown(yield* user.viewModel)).toEqual(Opt.some('NothingSelected'))
     })))
 
   test('a product deleted from the list is restored as it was when the deletion is undone in time', () =>
@@ -737,10 +742,10 @@ describe('Visits', () => {
       // The order is asked for all the same.
       expect(yield* pendingWork(user)).toMatchObject([{ command: { command: { _tag: 'KeepOrder', order: 'MDY' } } }])
       yield* user.send(tapFirstProduct)
-      const started = yield* user.model
+      const started = yield* user.viewModel
       yield* failToKeepOrder(user)
       expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderNotKept'])
-      expect(yield* user.model).toEqual(started)
+      expect(yield* user.viewModel).toEqual(started)
     })))
 
   test('About opened again while its first loads were pending is loaded by its own', () =>
@@ -752,8 +757,8 @@ describe('Visits', () => {
       expect((yield* user.pending).length).toBe(2)
       yield* user.runAll
       expect((yield* user.ignored).map(tagPath)).toEqual(['About › LicensesLoaded'])
-      const { page } = yield* user.model
-      expect(page._tag === 'About' && page.model.licenses._tag).toBe('Loaded')
+      const { page } = yield* user.viewModel
+      expect(page._tag === 'About' && page.viewModel.licenses._tag).toBe('Loaded')
     })))
 
   test('the page that adds products, opened again before its camera check answered, knows its camera by its own', () =>
@@ -764,8 +769,8 @@ describe('Visits', () => {
       expect((yield* user.pending).map(tagPath)).toEqual(['AddProducts › CheckCamera', 'AddProducts › CheckCamera'])
       yield* user.runAll
       expect((yield* user.ignored).map(tagPath)).toEqual(['AddProducts › CameraChecked'])
-      const { page } = yield* user.model
-      expect(page._tag === 'AddProducts' && page.model.scan._tag).toBe('Takes')
+      const { page } = yield* user.viewModel
+      expect(page._tag === 'AddProducts' && page.viewModel.scan._tag).toBe('Takes')
     })))
 
   test('the page that edits a product, opened again before its order could not be kept, shows its fields by its own', () =>
@@ -779,18 +784,18 @@ describe('Visits', () => {
       yield* loadEditPage(user)
       yield* failToKeepOrder(user)
       expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderNotKept'])
-      const { page } = yield* user.model
-      expect(page._tag === 'EditProduct' && page.model._tag === 'Form' && page.model.name).toBe('Milk')
+      const { page } = yield* user.viewModel
+      expect(page._tag === 'EditProduct' && page.viewModel._tag === 'Form' && page.viewModel.name).toBe('Milk')
     })))
 
   // About's back button, drawn in the first visit's last frame and tapped once the second visit is shown.
   test('a tap of a frame of a visit that is over is rejected, and the same tap of the visit under way is taken', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, openAbout)
-      const first = closeAbout(yield* user.model)
+      const first = closeAbout(yield* user.viewModel)
       yield* back(user)
       yield* perform(user, openAbout)
-      const second = closeAbout(yield* user.model)
+      const second = closeAbout(yield* user.viewModel)
       // The same message of About, for another instance.
       expect(Opt.map(first, (tap) => ({ ...tap, instance: 0 }))).toEqual(
         Opt.map(second, (tap) => ({ ...tap, instance: 0 })),
@@ -807,7 +812,7 @@ describe('Visits', () => {
   test('a page asking to be left twice is left once', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* user.send(openAddProducts)
-      const close = closeAddProducts(yield* user.model)
+      const close = closeAddProducts(yield* user.viewModel)
       yield* user.send(() => close)
       const left = yield* user.state
       expect(left.own).toEqual({ maybePage: Opt.none() })
@@ -839,11 +844,11 @@ describe('Taps that arrive late', () => {
         yield* hearTime(user, 'AddProducts › clock')
         yield* hearOrder(user, 'DMY')
         yield* perform(user, [typeDigit('2'), typeDigit('4')])
-        const before = yield* user.model
+        const before = yield* user.viewModel
         expect(daysNamed(before)[0]).toBe(day('2026-12-24'))
         yield* passMidnight(user, 'AddProducts › clock')
         expect(yield* isRejected(user, addProduct(before))).toBe(true)
-        expect(daysNamed(yield* user.model)[0]).toBe(day('2027-01-24'))
+        expect(daysNamed(yield* user.viewModel)[0]).toBe(day('2027-01-24'))
         yield* user.send(addProduct)
         expect(productAdded(yield* user.run(isAdd)).maybeExpirationDate).toEqual(Opt.some(day('2027-01-24')))
       }),
@@ -857,11 +862,11 @@ describe('Taps that arrive late', () => {
         yield* user.send(tapFirstProduct)
         yield* loadEditPage(user)
         yield* perform(user, [typeDigit('2'), typeDigit('4')])
-        const before = yield* user.model
+        const before = yield* user.viewModel
         expect(daysNamed(before)[0]).toBe(day('2026-12-24'))
         yield* passMidnight(user, 'EditProduct › clock')
         expect(yield* isRejected(user, saveProduct(before))).toBe(true)
-        expect(daysNamed(yield* user.model)[0]).toBe(day('2027-01-24'))
+        expect(daysNamed(yield* user.viewModel)[0]).toBe(day('2027-01-24'))
         yield* user.send(saveProduct)
         expect(productSaved(yield* user.run(isSave)).product.maybeExpirationDate).toEqual(
           Opt.some(day('2027-01-24')),
@@ -877,7 +882,7 @@ describe('Taps that arrive late', () => {
         yield* perform(user, [openAddProducts, typeName('Milk')])
         yield* checkCamera(user)
         yield* hearTime(user, 'AddProducts › clock')
-        const before = yield* user.model
+        const before = yield* user.viewModel
         yield* passMidnight(user, 'AddProducts › clock')
         yield* user.send(() => addProduct(before))
         expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
@@ -894,7 +899,7 @@ describe('Taps that arrive late', () => {
       yield* hearList(user, yield* storedNow)
       expect(yield* listedNames(user)).toEqual(Opt.some(['Salt']))
       yield* perform(user, [selectFirstProduct, deleteSelected])
-      const undoMilk = undoDeletion(yield* user.model)
+      const undoMilk = undoDeletion(yield* user.viewModel)
       yield* user.run(isDelete)
       expect(yield* isRejected(user, undoMilk)).toBe(true)
       // The later deletion's own is taken.
@@ -906,22 +911,22 @@ describe('Taps that arrive late', () => {
   // Two fingers, or a tap as the menu opens: the page covers Home with its menu open.
   test('"Add products" tapped as the menu opens leaves no menu open on the way back', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      const add = openAddProducts(yield* user.model)
+      const add = openAddProducts(yield* user.viewModel)
       yield* user.send(openMenu)
       yield* user.send(() => add)
       yield* checkCamera(user)
       yield* back(user)
-      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(Opt.map(homeShown(yield* user.viewModel), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
     })))
 
   test('a product tapped as the menu opens leaves no menu open on the way back', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addMilk(user)
-      const tap = tapFirstProduct(yield* user.model)
+      const tap = tapFirstProduct(yield* user.viewModel)
       yield* user.send(openMenu)
       yield* user.send(() => tap)
       yield* back(user)
-      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(Opt.map(homeShown(yield* user.viewModel), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
     })))
 })
 
@@ -935,8 +940,8 @@ describe('Days, in a zone far from UTC', () => {
   ]
 
   /** The statuses of Home's rows, once the list is shown. */
-  const statuses = (model: Model) =>
-    Opt.match(homeShown(model), {
+  const statuses = (viewModel: ViewModel) =>
+    Opt.match(homeShown(viewModel), {
       onNone: () => [],
       onSome: ({ list }) =>
         list._tag === 'Available'
@@ -953,13 +958,13 @@ describe('Days, in a zone far from UTC', () => {
           yield* hearTime(user, 'AddProducts › clock')
           yield* hearOrder(user, 'DMY')
           yield* typeDay(user, october30)
-          expect(daysNamed(yield* user.model)).toEqual([october30])
+          expect(daysNamed(yield* user.viewModel)).toEqual([october30])
           yield* user.send(addProduct)
           const milk = productAdded(yield* user.run(isAdd))
           yield* back(user)
           yield* hearList(user, [stored(1, milk)])
           yield* hearTime(user, 'Home › clock')
-          expect(statuses(yield* user.model)).toEqual(['ExpiringToday'])
+          expect(statuses(yield* user.viewModel)).toEqual(['ExpiringToday'])
         }),
         { zone, maybeTime: Opt.some(time) },
       ))
@@ -968,7 +973,7 @@ describe('Days, in a zone far from UTC', () => {
 
 describe('Subscriptions', () => {
   /** Whether every key of the state is the page's, by its name. */
-  const listensTo = (state: State, page: Model['page']['_tag']) =>
+  const listensTo = (state: State, page: ViewModel['page']['_tag']) =>
     listenedIn(state).every((key) => key.startsWith(`${page} › `))
 
   test('Home listens while it is shown', () => {
@@ -979,7 +984,7 @@ describe('Subscriptions', () => {
   // Home hears nothing under a page: a product added there reaches its list as the page leaves.
   test('while a page is shown over Home, the app listens to that page alone, and to Home again once it is left', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
-      const listening = (page: Model['page']['_tag']) => Effect.map(user.state, (state) => listensTo(state, page))
+      const listening = (page: ViewModel['page']['_tag']) => Effect.map(user.state, (state) => listensTo(state, page))
       yield* user.send(openAddProducts)
       expect(yield* listening('AddProducts')).toBe(true)
       yield* checkCamera(user)
@@ -1002,19 +1007,19 @@ describe('Subscriptions', () => {
   test('Home keeps its state under a page, and listens to the same again once the page is left', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addMilk(user)
-      const before = yield* user.model
+      const before = yield* user.viewModel
       const keys = listenedIn(yield* user.state)
       yield* user.send(openAddProducts)
       yield* checkCamera(user)
       yield* back(user)
-      expect(yield* user.model).toEqual(before)
+      expect(yield* user.viewModel).toEqual(before)
       expect(listenedIn(yield* user.state)).toEqual(keys)
     })))
 })
 
 describe('The back button', () => {
-  /** Whether the root's model gives a press of the back button: otherwise the platform leaves the app. */
-  const takesBack = (user: User) => Effect.map(user.model, ({ back }) => Opt.isSome(back))
+  /** Whether the root's view model gives a press of the back button: otherwise the platform leaves the app. */
+  const takesBack = (user: User) => Effect.map(user.viewModel, ({ back }) => Opt.isSome(back))
 
   // The root takes it for the page shown: over Home always, and on Home while it says that it has something to close.
   test('a press is the app\'s only while a page is over Home, or Home has something to close', () =>
@@ -1035,8 +1040,8 @@ describe('The back button', () => {
       yield* checkCamera(user)
     })))
 
-  test('a press while nothing takes it is a defect: the model gives none then', () => {
-    expect(program.makeModel(program.init.state).back).toEqual(Opt.none())
+  test('a press while nothing takes it is a defect: the view model gives none then', () => {
+    expect(program.makeViewModel(program.init.state).back).toEqual(Opt.none())
     expect(() => program.update({ _tag: 'BackPressed' })(program.init.state)).toThrow(Tea.InvariantDefect)
   })
 
@@ -1046,16 +1051,16 @@ describe('The back button', () => {
       yield* addMilk(user)
       yield* user.send(openMenu)
       yield* back(user)
-      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+      expect(Opt.map(homeShown(yield* user.viewModel), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
       expect(yield* isTaken).toBe(false)
       yield* user.send(selectFirstProduct)
-      const model = yield* user.model
-      expect(Opt.map(homeShown(model), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
+      const viewModel = yield* user.viewModel
+      expect(Opt.map(homeShown(viewModel), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
         Opt.some(['Hidden', 'Hidden']),
       )
-      expect(deletionShown(model)).toEqual(Opt.some('Possible'))
+      expect(deletionShown(viewModel)).toEqual(Opt.some('Possible'))
       yield* back(user)
-      const cleared = yield* user.model
+      const cleared = yield* user.viewModel
       expect(deletionShown(cleared)).toEqual(Opt.some('NothingSelected'))
       expect(Opt.map(homeShown(cleared), ({ menu, add }) => [menu._tag, add._tag])).toEqual(
         Opt.some(['Closed', 'Shown']),
@@ -1068,14 +1073,14 @@ describe('The back button', () => {
 // subscriptions read the storage that its commands write, in real time.
 describe('The app, running', () => {
   /** Home's list, once it shows the products named `names`, in this order. */
-  const listing = (names: ReadonlyArray<string>) => (model: Model) =>
+  const listing = (names: ReadonlyArray<string>) => (viewModel: ViewModel) =>
     Opt.filter(
-      rowsOf(model),
+      rowsOf(viewModel),
       (rows) => rows.length === names.length && rows.every(({ name }, index) => name === names[index]),
     )
 
   /** Adds Milk, never expiring, and closes the page once the fridge has gone. */
-  const addMilk = Effect.fnUntraced(function*(driver: Driver<Model, Message>) {
+  const addMilk = Effect.fnUntraced(function*(driver: Driver<ViewModel, Message>) {
     yield* driver.send(openAddProducts)
     yield* driver.send(typeName('Milk'))
     yield* driver.send(addProduct)
@@ -1105,7 +1110,7 @@ describe('The app, running', () => {
       yield* driver.send(openAddProducts)
       const first = yield* driver.waitFor(orderShown)
       yield* driver.send(nextOrder)
-      const second = yield* driver.waitFor((model) => Opt.filter(orderShown(model), (order) => order !== first))
+      const second = yield* driver.waitFor((viewModel) => Opt.filter(orderShown(viewModel), (order) => order !== first))
       expect(second).toBe(DateOrder.next(first))
       yield* driver.send(closeAddProducts)
       yield* driver.send(openAddProducts)

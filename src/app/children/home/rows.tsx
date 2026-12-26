@@ -1,4 +1,4 @@
-// The rows of Home's list, drawn from its model: the products and the groups' headers (`docs/motion.md`, "Home's
+// The rows of Home's list, drawn from its view model: the products and the groups' headers (`docs/motion.md`, "Home's
 // rows").
 import type { ListRenderItem } from '@shopify/flash-list'
 import type * as Data from 'effect/Data'
@@ -12,7 +12,7 @@ import { holdable } from '#material/holdable.tsx'
 import { listSubheader } from '#material/list-subheader.tsx'
 import { productAvatar, ringedProductAvatar } from '#material/product-disc.tsx'
 import { color, pressed, shape, type } from '#styles'
-import type { Group, HeaderModel, ListModel, ProductModel, RowModel } from './list.ts'
+import type { Group, HeaderViewModel, ListViewModel, ProductViewModel, RowViewModel } from './list.ts'
 import type { Message } from './program.ts'
 import type { ItemSelection } from './selection.ts'
 import type { DateShown, ProductStatus, Span } from './status.ts'
@@ -159,7 +159,7 @@ const signOf = (status: ProductStatus): Opt.Option<Sign> => {
   }
 }
 
-// Every span the model gives counts 2 at least.
+// Every span the view model gives counts 2 at least.
 const spanWords = (span: Span) => {
   switch (span._tag) {
     case 'Days':
@@ -207,7 +207,7 @@ const frame = (isSelected: boolean, content: ReactNode) => (
 
 /**
  * Material's two-line list item, with a leading avatar and a trailing supporting text, both centered: 72dp at least,
- * taller when a large font wraps the supporting text. A long press selects it; a tap does what the model says.
+ * taller when a large font wraps the supporting text. A long press selects it; a tap does what the view model says.
  */
 const item = (
   selection: ItemSelection,
@@ -269,7 +269,7 @@ const headings: Readonly<Record<Group, string>> = {
 }
 
 /** A group's header, Material's list subheader with its count. */
-const header = ({ group, count }: HeaderModel) => frame(false, listSubheader(`${count} ${headings[group]}`))
+const header = ({ group, count }: HeaderViewModel) => frame(false, listSubheader(`${count} ${headings[group]}`))
 
 const headlineOf = (maybeName: Opt.Option<string>) => Opt.getOrElse(maybeName, () => 'Unnamed product')
 
@@ -277,7 +277,7 @@ const invalidText = 'Not a valid product'
 
 /** Stored data that is not a product: it can still be selected and deleted, so that the list can be cleaned. */
 const invalidItem = (
-  product: Data.TaggedEnum.Value<ProductModel, 'Invalid'>,
+  product: Data.TaggedEnum.Value<ProductViewModel, 'Invalid'>,
   events: Handlers<Message>,
 ) =>
   item(
@@ -291,7 +291,7 @@ const invalidItem = (
   )
 
 /** The row in words: the name, the category, the date, the time left and, with a ring, the share of it left. */
-const labelOf = ({ name, maybeCategory, status }: Data.TaggedEnum.Value<ProductModel, 'Valid'>) =>
+const labelOf = ({ name, maybeCategory, status }: Data.TaggedEnum.Value<ProductViewModel, 'Valid'>) =>
   [
     name,
     ...Opt.toArray(Opt.map(maybeCategory, (category) => categoryNames[category])),
@@ -301,7 +301,7 @@ const labelOf = ({ name, maybeCategory, status }: Data.TaggedEnum.Value<ProductM
   ].join(', ')
 
 const validItem = (
-  product: Data.TaggedEnum.Value<ProductModel, 'Valid'>,
+  product: Data.TaggedEnum.Value<ProductViewModel, 'Valid'>,
   events: Handlers<Message>,
 ) =>
   item(
@@ -316,24 +316,24 @@ const validItem = (
 
 /** What the list is given: the products and the headers, the key and the kind of each, and what draws one. */
 type Rows = Readonly<{
-  data: ReadonlyArray<RowModel>
-  keyExtractor: (row: RowModel) => string
-  getItemType: (row: RowModel) => string
-  renderItem: ListRenderItem<RowModel>
+  data: ReadonlyArray<RowViewModel>
+  keyExtractor: (row: RowViewModel) => string
+  getItemType: (row: RowViewModel) => string
+  renderItem: ListRenderItem<RowViewModel>
 }>
 
-const keyOf = (row: RowModel) => row._tag === 'Header' ? `header-${row.group}` : `${row.id}`
+const keyOf = (row: RowViewModel) => row._tag === 'Header' ? `header-${row.group}` : `${row.id}`
 
 // FlashList recycles a cell for a row of the same kind, and estimates their heights apart.
-const kindOf = (row: RowModel) => row._tag === 'Header' ? 'header' : 'product'
+const kindOf = (row: RowViewModel) => row._tag === 'Header' ? 'header' : 'product'
 
-const noRows: ReadonlyArray<RowModel> = []
+const noRows: ReadonlyArray<RowViewModel> = []
 
 /**
  * The rows. FlashList draws a cell again for a new item or a new function: made once for each draw of the page, outside
  * what a scroll draws again.
  */
-export const rows = (list: ListModel, events: Handlers<Message>): Rows => ({
+export const rows = (list: ListViewModel, events: Handlers<Message>): Rows => ({
   data: list._tag === 'Available' ? list.rows : noRows,
   keyExtractor: keyOf,
   getItemType: kindOf,

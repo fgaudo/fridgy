@@ -12,7 +12,7 @@ import { keyboardFrame } from '#material/keyboard-frame.tsx'
 import { outlinedTextField } from '#material/text-field.tsx'
 import { dialogTopAppBar } from '#material/top-app-bar.tsx'
 import { color } from '#styles'
-import type { Failure, Message, Model } from './program.ts'
+import type { Failure, Message, ViewModel } from './program.ts'
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
@@ -23,7 +23,7 @@ const styles = StyleSheet.create({
 
 const title = 'Edit product'
 
-type Form = Model & { _tag: 'Form' }
+type Form = ViewModel & { _tag: 'Form' }
 
 /** Material's filled button "Save". The circular indicator replaces its label while the product is saved. */
 const saveButton = ({ save, isSaving }: Form, dispatch: Tea.Dispatch<Message>) =>
@@ -46,7 +46,7 @@ const resetButton = ({ reset }: Form, dispatch: Tea.Dispatch<Message>) =>
   })
 
 /**
- * Material's outlined text field of the name, which shows the model's name and sends what is typed, and the stored
+ * Material's outlined text field of the name, which shows the view model's name and sends what is typed, and the stored
  * category as its leading icon. Not focused when the page opens: the keyboard would cover the keypad, and the user may
  * have come for the date.
  */
@@ -103,25 +103,25 @@ const snackbar = (shown: Form['snackbar']) =>
   snackbarOverDock(Opt.map(shown, ({ id, notice, entrance }) => ({ id, text: failureTexts[notice], entrance })))
 
 /** Material's full-screen dialog, as a page over the one that opened it. */
-export const view: View<Model, Message> = memoized((model, dispatch) =>
+export const view: View<ViewModel, Message> = memoized((viewModel, dispatch) =>
   keyboardFrame({
     // The date's panel's color while the panel is shown.
-    bottomColor: model._tag === 'Loading' ? color.surface : color.surfaceContainer,
+    bottomColor: viewModel._tag === 'Loading' ? color.surface : color.surfaceContainer,
     insideColor: color.surface,
     style: styles.page,
     children: (
       <Box style={styles.frame}>
-        {model._tag === 'Loading'
+        {viewModel._tag === 'Loading'
           ? dialogTopAppBar({
             title,
-            close: handlers(dispatch).press(takes(model.close)),
+            close: handlers(dispatch).press(takes(viewModel.close)),
             containerColor: color.surface,
           })
           : (
             // The same element from editing to saving and to gone: the column keeps its scroll, and the bar its color.
             <>
-              {page(model, dispatch)}
-              {snackbar(model.snackbar)}
+              {page(viewModel, dispatch)}
+              {snackbar(viewModel.snackbar)}
             </>
           )}
       </Box>

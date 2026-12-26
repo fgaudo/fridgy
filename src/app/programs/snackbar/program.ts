@@ -83,7 +83,7 @@ const Key = Data.taggedEnum<Key>()
 export type Output<Notice> = Opt.Option<Readonly<{ id: number; notice: Notice }>>
 
 /** The snackbar to draw. `id` tells one from the next, to draw each anew. */
-export type Model<Notice> = Opt.Option<Readonly<{ id: number; notice: Notice; entrance: Entrance }>>
+export type ViewModel<Notice> = Opt.Option<Readonly<{ id: number; notice: Notice; entrance: Entrance }>>
 
 const stamp = Effect.fn('StampSnackbar')(function*({ id, lasting }: Readonly<{ id: number; lasting: Lasting }>) {
   const now = yield* Clock.monotonicTimeNanos
@@ -106,7 +106,7 @@ type Step<Notice> = Tea.Transition<State<Notice>, Command, Event<Notice>>
 export const make = <Notice>() =>
   Tea.program<{
     state: State<Notice>
-    model: Model<Notice>
+    viewModel: ViewModel<Notice>
     message: Message
     command: Command
     event: Event<Notice>
@@ -171,5 +171,5 @@ export const make = <Notice>() =>
 
     output: (state) => Opt.map(state.maybeStanding, ({ id, notice }) => ({ id, notice })),
 
-    makeModel: (state) => Opt.map(state.maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
+    makeViewModel: (state) => Opt.map(state.maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
   })

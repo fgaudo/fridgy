@@ -49,7 +49,7 @@ type Props = Readonly<{
 }>
 
 // It keeps its focus as the platform's field does: the focus is no state of the app (the `views` skill, "What is
-// drawn once"). Its text is the model's: React Native writes it again at each key, which TalkBack hears as a
+// drawn once"). Its text is the view model's: React Native writes it again at each key, which TalkBack hears as a
 // replacement (the `views` skill, "Screen readers").
 const OutlinedTextField = ({ label, value, state, enterKeyHint, leading, trailing }: Props) => {
   const [hasFocus, setHasFocus] = useState(false)

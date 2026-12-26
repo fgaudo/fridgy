@@ -28,8 +28,8 @@ import {
   type Failure,
   type Fields,
   type Message,
-  type Model,
   program,
+  type ViewModel,
 } from './program.ts'
 import { view } from './view.tsx'
 
@@ -40,7 +40,7 @@ const DateMsg = Data.taggedEnum<Expiration.Message>()
 
 const { outcome: outcomeOf, rejects, step } = outcomesOf(program.update)
 
-const { makeModel } = program
+const { makeViewModel } = program
 
 const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
@@ -58,8 +58,14 @@ const dateOf = (s: Whole) => Opt.getOrThrow(s.children.Expiration).state
 
 const snackbarOf = (s: Whole) => Opt.getOrThrow(s.children.Snackbar).state
 
+/** What the date reads of the page in a state: today, and that it is locked unless the form is edited. */
+const readOf = (s: Whole): Expiration.Input => ({
+  maybeToday: Opt.map(editedOf(s), ({ now }) => Expiration.todayOf(now)),
+  lock: s.own.form._tag === 'Editing' ? 'Open' : 'Locked',
+})
+
 /** What the date concludes, as the page reads it. */
-const concluded = (s: Whole) => Expiration.program.output(dateOf(s)).conclusion
+const concluded = (s: Whole) => Expiration.program.output(dateOf(s), readOf(s)).conclusion
 
 /**
  * The product "Save" writes: the one made from the name and what the date concludes, when it differs from the
@@ -82,11 +88,12 @@ const savedProduct = (s: Whole, { fields, now }: Edited): Opt.Option<Product.Pro
 /** "Save", as a frame drawn in that state sends it when it shows `product`. */
 const saveShowing = ({ maybeExpirationDate }: Product.Product) => Msg.SaveStarted({ maybeExpirationDate })
 
-/** What the page tells its date in a state: today, and that the form is locked unless it is edited. */
-const toldOf = (s: Whole) => ({
-  maybeToday: Opt.map(editedOf(s), ({ now }) => Expiration.todayOf(now)),
-  input: s.own.form._tag === 'Editing' ? 'Taken' : 'Locked',
-})
+/** Whether the page draws its date, once it draws the fields, as the date is when it reads `input`. */
+const drawsDate = (s: Whole, input: Expiration.Input) => {
+  const viewModel = makeViewModel(s)
+  return viewModel._tag === 'Loading'
+    || Equal.equals(viewModel.expiration, Expiration.program.makeViewModel(dateOf(s), input))
+}
 
 /** Whether the fields differ from the page as it opened: the name as typed, or the date once a key was pressed. */
 const isChanged = (s: Whole, fields: Fields) => fields.name !== s.own.original.name || dateOf(s).date._tag !== 'Kept'
@@ -99,7 +106,7 @@ const cannotArrive = (msg: Message, before: Whole) => msg._tag === 'Saved' && be
 
 const withFields = fc.oneof(editing, saving, gone)
 
-const shown = withFields.filter((s) => makeModel(s)._tag !== 'Loading')
+const shown = withFields.filter((s) => makeViewModel(s)._tag !== 'Loading')
 
 describe('EditProduct update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -124,14 +131,14 @@ describe('EditProduct update', () => {
   // a name other than the one shown, so that the message does something.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string({ minLength: 1 }), anyDay, (before, more, date) => {
-      const model = makeModel(before)
+      const viewModel = makeViewModel(before)
       const text = `${Opt.match(editedOf(before), { onNone: () => '', onSome: ({ fields }) => fields.name })}${more}`
-      const shownDays = model._tag !== 'Loading' && model.expiration.result._tag === 'Choosing'
-        ? model.expiration.result.choices.map((choice) => choice.date)
+      const shownDays = viewModel._tag !== 'Loading' && viewModel.expiration.result._tag === 'Choosing'
+        ? viewModel.expiration.result.choices.map((choice) => choice.date)
         : []
       // The order's key asks for the next order, and no other.
-      const next = model._tag !== 'Loading' && model.expiration.order._tag === 'Known'
-        ? [DateOrder.next(model.expiration.order.order)]
+      const next = viewModel._tag !== 'Loading' && viewModel.expiration.order._tag === 'Known'
+        ? [DateOrder.next(viewModel.expiration.order.order)]
         : []
       const candidates = [
         Msg.NameTyped({ value: text }),
@@ -150,7 +157,7 @@ describe('EditProduct update', () => {
       ]
       expect(dispatchViolations(program.update, {
         state: before,
-        held: messagesSentBy<Model, Message>(view, model, text),
+        held: messagesSentBy<ViewModel, Message>(view, viewModel, text),
         candidates,
         repeatable: (msg) =>
           msg._tag === 'Closed'
@@ -159,7 +166,7 @@ describe('EditProduct update', () => {
               || msg.message._tag === 'OrderPicked')),
         withheld: (msg, s) =>
           (msg._tag === 'NameTyped' && s.own.form._tag === 'Saving')
-          || (makeModel(s)._tag === 'Loading' && msg._tag !== 'Closed' && msg._tag !== 'Expiration'),
+          || (makeViewModel(s)._tag === 'Loading' && msg._tag !== 'Closed' && msg._tag !== 'Expiration'),
       })).toEqual([])
     }))
   })
@@ -204,7 +211,10 @@ describe('EditProduct update', () => {
         after.own,
         { ...before.own, form: { ...form, fields: { ...form.fields, name: before.own.original.name } } },
       )
-        && Equal.equals(dateOf(after), Expiration.program.external({ _tag: 'Restarted' })(dateOf(before)).state)
+        && Equal.equals(
+          dateOf(after),
+          Expiration.program.external({ _tag: 'Restarted' }, readOf(before))(dateOf(before)).state,
+        )
         && commands.length === 0
         && events.length === 0
     })
@@ -276,39 +286,23 @@ describe('EditProduct update', () => {
   })
 
   describe('the time', () => {
-    test('ends the loading with the stored name in the fields, and tells the date today, which then takes input', () => {
+    test('ends the loading with the stored name in the fields, and the date, as it was, reads today and takes input', () => {
       assertProperty([loading, zoned], (before, now) => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
         return Equal.equals(after.own, {
           ...before.own,
           form: { _tag: 'Editing', now, fields: { name: before.own.original.name } },
         })
-          && Equal.equals(dateOf(after), {
-            ...dateOf(before),
-            page: { maybeToday: Opt.some(Expiration.todayOf(now)), input: 'Taken' },
-          })
+          && Equal.equals(dateOf(after), dateOf(before))
+          && drawsDate(after, { maybeToday: Opt.some(Expiration.todayOf(now)), lock: 'Open' })
       })
     })
 
-    test('is kept by the fields, and its day and zone told to the date', () => {
+    test('is kept by the fields, and its day and zone read by the date', () => {
       assertProperty([withFields, zoned], (before, now) => {
         const { state: after } = applyAll(program.update, [Msg.TimeChanged({ now })], before)
         return Equal.equals(Opt.map(editedOf(after), (edited) => edited.now), Opt.some(now))
-          && Equal.equals(dateOf(after).page.maybeToday, Opt.some(Expiration.todayOf(now)))
-      })
-    })
-  })
-
-  // The date takes no key from the moment the product is being saved: what it concludes is in the product.
-  test('the date is told today and whether the form is locked, after every step', () => {
-    assertProperty([state, message], (before, msg) => {
-      fc.pre(!cannotArrive(msg, before))
-      // "Save" as it is drawn too: any other is most often rejected.
-      const maybeSave = Opt.map(Opt.flatMap(editedOf(before), (edited) => savedProduct(before, edited)), saveShowing)
-      return [msg, ...Opt.toArray(maybeSave)].every((sent) => {
-        const result = program.update(sent)(before)
-        const after = result === Tea.reject ? before : result.state
-        return Equal.equals(dateOf(after).page, toldOf(after))
+          && drawsDate(after, { ...readOf(before), maybeToday: Opt.some(Expiration.todayOf(now)) })
       })
     })
   })
@@ -427,21 +421,21 @@ test('the page listens to the clock in every state, its date to the setting of i
 
 // Guards against the properties above passing only on rejections.
 test('the arbitrary states describe a product to save at times, and at times not, and before the order is known', () => {
-  const models = fc.sample(editing, 1_000).map(makeModel)
-  expect(models.some((model) => model._tag === 'Loading')).toBe(true)
-  expect(models.some((model) => model._tag === 'Form' && model.save._tag === 'Takes')).toBe(true)
-  expect(models.some((model) => model._tag === 'Form' && model.save._tag === 'Off')).toBe(true)
-  expect(models.some((model) => model._tag === 'Form' && model.reset._tag === 'Takes')).toBe(true)
-  expect(models.some((model) => model._tag === 'Form' && model.reset._tag === 'Off')).toBe(true)
-  expect(models.some((model) => model._tag === 'Form' && Opt.isSome(model.snackbar))).toBe(true)
+  const viewModels = fc.sample(editing, 1_000).map(makeViewModel)
+  expect(viewModels.some((viewModel) => viewModel._tag === 'Loading')).toBe(true)
+  expect(viewModels.some((viewModel) => viewModel._tag === 'Form' && viewModel.save._tag === 'Takes')).toBe(true)
+  expect(viewModels.some((viewModel) => viewModel._tag === 'Form' && viewModel.save._tag === 'Off')).toBe(true)
+  expect(viewModels.some((viewModel) => viewModel._tag === 'Form' && viewModel.reset._tag === 'Takes')).toBe(true)
+  expect(viewModels.some((viewModel) => viewModel._tag === 'Form' && viewModel.reset._tag === 'Off')).toBe(true)
+  expect(viewModels.some((viewModel) => viewModel._tag === 'Form' && Opt.isSome(viewModel.snackbar))).toBe(true)
 })
 
-describe('the model', () => {
-  // A function in a model, made anew by each `makeModel`, would tell the two apart.
-  test('is data: equal states, built apart, have equal models', () => {
+describe('the view model', () => {
+  // A function in a view model, made anew by each `makeViewModel`, would tell the two apart.
+  test('is data: equal states, built apart, have equal view models', () => {
     fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
+      expect(Equal.equals(makeViewModel(one), makeViewModel(other))).toBe(true)
     }))
   })
 
@@ -449,20 +443,21 @@ describe('the model', () => {
   test('draws the app bar alone while loading, and until the date\'s order is known', () => {
     assertProperty([state], (s) => {
       const isWaiting = s.own.form._tag === 'Loading' || Opt.isNone(dateOf(s).maybeOrder)
-      return Equal.equals(makeModel(s), { _tag: 'Loading', close: Msg.Closed() })
+      return Equal.equals(makeViewModel(s), { _tag: 'Loading', close: Msg.Closed() })
         === isWaiting
     })
   })
 
-  test('shows the name, the stored category, the date\'s model and the snackbar\'s', () => {
+  // The date takes no key from the moment the product is being saved: what it concludes is in the product.
+  test('shows the name, the stored category, the snackbar, and the date as it reads today and whether the form is locked', () => {
     assertProperty([shown], (s) => {
-      const model = makeModel(s)
+      const viewModel = makeViewModel(s)
       const edited = Opt.getOrThrow(editedOf(s))
-      return model._tag !== 'Loading' && model.name === edited.fields.name
-        && Equal.equals(model.maybeCategory, s.own.original.maybeCategory)
-        && Equal.equals(model.expiration, Expiration.program.makeModel(dateOf(s)))
+      return viewModel._tag !== 'Loading' && viewModel.name === edited.fields.name
+        && Equal.equals(viewModel.maybeCategory, s.own.original.maybeCategory)
+        && Equal.equals(viewModel.expiration, Expiration.program.makeViewModel(dateOf(s), readOf(s)))
         && Equal.equals(
-          model.snackbar,
+          viewModel.snackbar,
           Opt.map(snackbarOf(s).maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
         )
     })
@@ -470,32 +465,32 @@ describe('the model', () => {
 
   test('offers to close, to type the name, to clear it while there is one, to save exactly while the fields describe a product other than the stored one, and to reset exactly while they differ from the page as it opened', () => {
     assertProperty([shown.filter((s) => s.own.form._tag === 'Editing')], (s) => {
-      const model = makeModel(s)
+      const viewModel = makeViewModel(s)
       const edited = Opt.getOrThrow(editedOf(s))
-      return model._tag === 'Form'
-        && Equal.equals(model.close, takes(Msg.Closed()))
-        && Equal.equals(model.field, {
+      return viewModel._tag === 'Form'
+        && Equal.equals(viewModel.close, takes(Msg.Closed()))
+        && Equal.equals(viewModel.field, {
           _tag: 'Editable',
           typed: { _tag: 'NameTyped' },
           maybeClear: edited.fields.name !== '' ? Opt.some(takes(Msg.NameCleared())) : Opt.none(),
         })
-        && Equal.equals(model.save, takesOrOff(Opt.map(savedProduct(s, edited), saveShowing)))
-        && !model.isSaving
-        && Equal.equals(model.reset, isChanged(s, edited.fields) ? takes(Msg.FieldsReset()) : off)
+        && Equal.equals(viewModel.save, takesOrOff(Opt.map(savedProduct(s, edited), saveShowing)))
+        && !viewModel.isSaving
+        && Equal.equals(viewModel.reset, isChanged(s, edited.fields) ? takes(Msg.FieldsReset()) : off)
     })
   })
 
   // "Save" keeps its look under the circular indicator, which tells that the product is being saved.
   test('offers nothing while saving, "Save" held and the rest off, and only to close once the product is gone', () => {
     assertProperty([shown.filter((s) => s.own.form._tag !== 'Editing')], (s) => {
-      const model = makeModel(s)
+      const viewModel = makeViewModel(s)
       const isSaving = s.own.form._tag === 'Saving'
-      return model._tag === 'Form'
-        && Equal.equals(model.close, isSaving ? off : takes(Msg.Closed()))
-        && Equal.equals(model.field, { _tag: 'Disabled' })
-        && Equal.equals(model.save, isSaving ? held : off)
-        && model.isSaving === isSaving
-        && Equal.equals(model.reset, off)
+      return viewModel._tag === 'Form'
+        && Equal.equals(viewModel.close, isSaving ? off : takes(Msg.Closed()))
+        && Equal.equals(viewModel.field, { _tag: 'Disabled' })
+        && Equal.equals(viewModel.save, isSaving ? held : off)
+        && viewModel.isSaving === isSaving
+        && Equal.equals(viewModel.reset, off)
     })
   })
 
@@ -530,7 +525,6 @@ describe('the model', () => {
       }, {
         Expiration: {
           maybeStored: Opt.some(original),
-          page: { maybeToday: Opt.some(Expiration.todayOf(now)), input: 'Taken' },
           maybeOrder: Opt.some<DateOrder.DateOrder>('DMY'),
           date,
         },
@@ -540,8 +534,8 @@ describe('the model', () => {
       entry: { digits, maybeChosenDate: Opt.none() },
     })
     const save = (s: Whole) => {
-      const model = makeModel(s)
-      return model._tag === 'Form' && model.save._tag === 'Takes'
+      const viewModel = makeViewModel(s)
+      return viewModel._tag === 'Form' && viewModel.save._tag === 'Takes'
     }
 
     test('withholds "Save" on the product unchanged, on a blank name and on digits naming no day', () => {
@@ -563,8 +557,8 @@ describe('the model', () => {
     // What "Save" ignores is still a change on the screen: the spacing typed, the digits shown for the stored day.
     test('offers "Reset" on any change, even one "Save" withholds, and not on the page as it opened', () => {
       const reset = (s: Whole) => {
-        const model = makeModel(s)
-        return model._tag === 'Form' && model.reset._tag === 'Takes'
+        const viewModel = makeViewModel(s)
+        return viewModel._tag === 'Form' && viewModel.reset._tag === 'Takes'
       }
       expect(reset(opened({}))).toBe(false)
       expect(reset(opened({ name: '  Milk ' }))).toBe(true)
@@ -579,7 +573,7 @@ describe('the model', () => {
         [Msg.FieldsReset()],
         opened({ name: 'Oat milk', date: typed('0611') }),
       )
-      expect(Equal.equals(makeModel(after), makeModel(opened({})))).toBe(true)
+      expect(Equal.equals(makeViewModel(after), makeViewModel(opened({})))).toBe(true)
     })
 
     test('saves the day the digits name, the creation date kept', () => {

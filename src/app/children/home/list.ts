@@ -51,7 +51,7 @@ export type Group = 'Expired' | 'Due' | 'GettingOld' | 'Fresh'
 
 const GROUPS: ReadonlyArray<Group> = ['Expired', 'Due', 'GettingOld', 'Fresh']
 
-export type ProductModel = Data.TaggedEnum<{
+export type ProductViewModel = Data.TaggedEnum<{
   Invalid: Readonly<{ id: Domain.ProductId; selection: Selection.ItemSelection; maybeName: Opt.Option<string> }>
   Valid: Readonly<
     {
@@ -65,11 +65,11 @@ export type ProductModel = Data.TaggedEnum<{
 }>
 
 /** A group's header, with how many products it lists. */
-export type HeaderModel = Readonly<{ _tag: 'Header'; group: Group; count: PositiveInteger.PositiveInteger }>
+export type HeaderViewModel = Readonly<{ _tag: 'Header'; group: Group; count: PositiveInteger.PositiveInteger }>
 
-export type RowModel = ProductModel | HeaderModel
+export type RowViewModel = ProductViewModel | HeaderViewModel
 
-export type ListModel = Data.TaggedEnum<{
+export type ListViewModel = Data.TaggedEnum<{
   /** Until the list is known. */
   Initial: object
   Error: object
@@ -78,7 +78,7 @@ export type ListModel = Data.TaggedEnum<{
     deletion: Selection.Deletion
     total: PositiveInteger.PositiveInteger
     /** The products listed, in their groups, and the groups' headers. */
-    rows: Arr.NonEmptyReadonlyArray<RowModel>
+    rows: Arr.NonEmptyReadonlyArray<RowViewModel>
   }>
 }>
 
@@ -171,7 +171,7 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
   },
 })
 
-export const model = (state: State): ListModel => {
+export const viewModel = (state: State): ListViewModel => {
   if (state.list._tag === 'Loading') {
     return { _tag: 'Initial' }
   }
@@ -186,15 +186,15 @@ export const model = (state: State): ListModel => {
   if (Opt.isNone(maybeSections)) {
     return Tea.defect('A product that expires is listed at no known time: the list brings the time with it')
   }
-  const productOf = (entry: Entry): ProductModel =>
+  const productOf = (entry: Entry): ProductViewModel =>
     Match.valueTags(entry, {
-      Invalid: ({ id, maybeName }): ProductModel => ({
+      Invalid: ({ id, maybeName }): ProductViewModel => ({
         _tag: 'Invalid',
         id,
         selection: Selection.itemSelectionOf(state.selection, id, false),
         maybeName,
       }),
-      Valid: ({ id, product, status }): ProductModel => ({
+      Valid: ({ id, product, status }): ProductViewModel => ({
         _tag: 'Valid',
         id,
         selection: Selection.itemSelectionOf(state.selection, id, true),
@@ -203,7 +203,7 @@ export const model = (state: State): ListModel => {
         status,
       }),
     })
-  const rows = Arr.flatMap(maybeSections.value, ({ group, entries }): ReadonlyArray<RowModel> => [
+  const rows = Arr.flatMap(maybeSections.value, ({ group, entries }): ReadonlyArray<RowViewModel> => [
     { _tag: 'Header', group, count: PositiveInteger.makeUnsafe(entries.length) },
     ...Arr.map(entries, productOf),
   ])

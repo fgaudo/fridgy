@@ -13,7 +13,7 @@ not here.
   views send; the bundle check covers what Metro and Hermes make of the code; the Android build covers what Gradle
   compiles of the native side; one pass in the emulator covers what is drawn and what only Android has. A check
   that a lower layer can make is never made in a higher one, which costs more and tells less.
-- **The views are tested as functions, not rendered.** A view is a pure function of its model, so its test draws
+- **The views are tested as functions, not rendered.** A view is a pure function of its view model, so its test draws
   it and calls every callback it holds (`messagesSentBy`), checking that it sends only what `update` accepts, and
   all of it. Nothing renders it: `bun test` cannot load React Native, whose modules are Flow, and the preload
   replaces them with their names. What a view looks like is the emulator's to show.

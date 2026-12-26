@@ -18,7 +18,7 @@ import { dialogTopAppBar } from '#material/top-app-bar.tsx'
 import { color, duration, easing, icon, motion, shape, type } from '#styles'
 import * as Fridge from './children/fridge/view.tsx'
 import type { Field, Supporting } from './name.ts'
-import type { Failure, Message, Model, SnackbarShown } from './program.ts'
+import type { Failure, Message, SnackbarShown, ViewModel } from './program.ts'
 import type { Dialog } from './scanner.ts'
 
 const styles = StyleSheet.create({
@@ -126,11 +126,11 @@ const trailing = (field: Field, dispatch: Tea.Dispatch<Message>) =>
     })
 
 /**
- * Material's outlined text field of the name, which shows the model's name and sends what is typed, and the category
- * the product would take as its leading icon. Never focused by the page: the keyboard would cover the keypad.
+ * Material's outlined text field of the name, which shows the view model's name and sends what is typed, and the
+ * category the product would take as its leading icon. Never focused by the page: the keyboard would cover the keypad.
  * Read-only, it keeps its look but during the lookup, whose name it waits for, and closes the keyboard.
  */
-const nameField = ({ name, maybeCategory, field, supporting }: Model, dispatch: Tea.Dispatch<Message>) => (
+const nameField = ({ name, maybeCategory, field, supporting }: ViewModel, dispatch: Tea.Dispatch<Message>) => (
   <Box>
     {outlinedTextField({
       label: 'Name',
@@ -169,18 +169,18 @@ const scanButton = (scan: Control<Message>, dispatch: Tea.Dispatch<Message>) =>
   })
 
 /** The page (`docs/add-products.md`): the form, with "Add" and "Scan" docked under it. */
-const page = (model: Model, dispatch: Tea.Dispatch<Message>) => {
+const page = (viewModel: ViewModel, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
   return formPage({
     title: 'Add products',
-    close: handlers(dispatch).press(model.close),
-    field: nameField(model, dispatch),
-    result: Expiration.result(model.date, toDate),
-    keypad: Expiration.keypad(model.date, toDate),
+    close: handlers(dispatch).press(viewModel.close),
+    field: nameField(viewModel, dispatch),
+    result: Expiration.result(viewModel.date, toDate),
+    keypad: Expiration.keypad(viewModel.date, toDate),
     buttons: (
       <>
-        {addButton(model.add, dispatch)}
-        {scanButton(model.scan, dispatch)}
+        {addButton(viewModel.add, dispatch)}
+        {scanButton(viewModel.scan, dispatch)}
       </>
     ),
   })
@@ -243,7 +243,7 @@ const layer = (name: string, drawn: ReactNode) => (
  * Material's full-screen dialog, as a page over the one that opened it. Over it, the scanner's dialog; over the whole
  * window, the fridge's layer, centered in it whatever the keyboard does; and over everything, the snackbar.
  */
-export const view: View<Model, Message> = memoized((model, dispatch) => (
+export const view: View<ViewModel, Message> = memoized((viewModel, dispatch) => (
   <Box style={styles.window}>
     {keyboardFrame({
       // The panel's color, which the dock is on.
@@ -254,16 +254,16 @@ export const view: View<Model, Message> = memoized((model, dispatch) => (
         <Box style={styles.frame}>
           {/* Under the scanner, the page is hidden from a screen reader, as the dialog hides it from sight. */}
           <Box
-            importantForAccessibility={model.scanner._tag === 'Open' ? 'no-hide-descendants' : 'auto'}
+            importantForAccessibility={viewModel.scanner._tag === 'Open' ? 'no-hide-descendants' : 'auto'}
             style={styles.frame}
           >
-            {page(model, dispatch)}
+            {page(viewModel, dispatch)}
           </Box>
-          {layer('scanner', model.scanner._tag === 'Open' ? scanner(model.scanner, dispatch) : null)}
+          {layer('scanner', viewModel.scanner._tag === 'Open' ? scanner(viewModel.scanner, dispatch) : null)}
         </Box>
       ),
     })}
-    {Fridge.view(model.fridge, Tea.forwardTo(dispatch, 'Fridge'))}
-    {clearOf(snackbar(model.snackbar))}
+    {Fridge.view(viewModel.fridge, Tea.forwardTo(dispatch, 'Fridge'))}
+    {clearOf(snackbar(viewModel.snackbar))}
   </Box>
 ))

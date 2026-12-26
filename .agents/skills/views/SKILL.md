@@ -1,71 +1,71 @@
 ---
 name: views
-description: How Fridgy's views are written - TSX drawn by React Native as a pure function of the model, messages attached from the model, Material 3 through the tokens of src/styles.ts (color roles, type scale, shapes, elevation, icons) and the components of src/material/. Use when creating or editing a program's .tsx, src/styles.ts, a component of src/material/ or the palette, or how a page keeps clear of the keyboard.
+description: How Fridgy's views are written - TSX drawn by React Native as a pure function of the view model, messages attached from the view model, Material 3 through the tokens of src/styles.ts (color roles, type scale, shapes, elevation, icons) and the components of src/material/. Use when creating or editing a program's .tsx, src/styles.ts, a component of src/material/ or the palette, or how a page keeps clear of the keyboard.
 ---
 
 # Views
 
 TSX is held by a program's `view.tsx`, and the modules it is split into (Home's `rows.tsx`), by `src/material/` and by the
-entrypoint that mounts React. A view is a pure function of the model: no state, no hooks, no effects, no reading of the
-clock or of the platform. `Root` (`#libs/tea-react/renderer.ts`) draws the app with the bridge of
+entrypoint that mounts React. A view is a pure function of the view model: no state, no hooks, no effects, no reading of
+the clock or of the platform. `Root` (`#libs/tea-react/renderer.ts`) draws the app with the bridge of
 `@fgaudo/effect-tea/react`, inside an error boundary that gives what a view throws to `app.die`, or the screen a crash
 leaves in its place.
 
 Nothing in a program's `.tsx` is a React component, and nothing in it calls a hook: every view is a function that returns
 elements. Two things are no state of the app, and the rule forbids neither:
 
-- **a view drawn again only when its model is a new one.** A child's model is the same object while the child keeps its
-  state, and `Tea.forwardTo` gives the same dispatch in every draw (the guide, "Children's views", in "Composition").
-  Every view a parent draws with a child's model is declared through `memoized` (`#libs/tea-react/tea-react.ts`). A parent
-  gives it the dispatch of `Tea.forwardTo`, never a lambda, which is a new function in every draw. A memoized view takes no
-  ref: where one is asked of a child (Reanimated's `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the
-  child is a view of the parent's. FlashList compares a list's rows, and the function that draws one, by identity: Home
-  makes them (`rows`) at the top of its draw, not in what `scrolledUnder` and `fabOverScroll` draw again as the content
-  scrolls;
+- **a view drawn again only when its view model is a new one.** A child's view model is the same object while the child
+  keeps its state and reads an equal value, and `Tea.forwardTo` gives the same dispatch in every draw (the
+  guide, "Children's views", in "Composition"). Every view a parent draws with a child's view model is declared through
+  `memoized` (`#libs/tea-react/tea-react.ts`). A parent gives it the dispatch of `Tea.forwardTo`, never a lambda, which
+  is a new function in every draw. A memoized view takes no ref: where one is asked of a child (Reanimated's
+  `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's. FlashList
+  compares a list's rows, and the function that draws one, by identity: Home makes them (`rows`) at the top of its draw,
+  not in what `scrolledUnder` and `fabOverScroll` draw again as the content scrolls;
 - **a widget that keeps what a widget of the platform keeps**, in `src/material/` ("What is drawn once"): a field its
   focus, a top app bar whether its content is scrolled under it (`scrolledUnder`), an extended FAB whether it is extended
   (`fabOverScroll`), a page's frame how far the keyboard covers the window (`keyboardFrame`), what takes a long press how
   long the system waits for one (`holdable`). What the program is to know of it reaches the handlers the view gives it.
 
-## The model decides, the view draws
+## The view model decides, the view draws
 
-A view matches the model's tags and formats its values; it never decides. Before writing a condition in a view, ask
-whether it reads a tag the model gives (`model.result._tag === 'NamingNothing'`: drawing) or computes one from data
-(`model.digits === ''`, `choices.length === 0`, a fallback such as "the name, or else the id": deciding). A decision moves
-to `makeModel`, as a case named for what the screen shows (`Placeholder | Choosing | NamingNothing`), and gets a property in
-`program.test.ts` ("the model"). A boolean in a model is a fact the view draws two ways, and nothing more: a row's
-`isSelected`. It is a tag instead when the view would turn it back into cases, or combine it with another boolean, and when
-one of its cases carries a message.
+A view matches the view model's tags and formats its values; it never decides. Before writing a condition in a view, ask
+whether it reads a tag the view model gives (`viewModel.result._tag === 'NamingNothing'`: drawing) or computes one from
+data (`viewModel.digits === ''`, `choices.length === 0`, a fallback such as "the name, or else the id": deciding). A
+decision moves to `makeViewModel`, as a case named for what the screen shows (`Placeholder | Choosing | NamingNothing`),
+and gets a property in `program.test.ts` ("the view model"). A boolean in a view model is a fact the view draws two
+ways, and nothing more: a row's `isSelected`. It is a tag instead when the view would turn it back into cases, or
+combine it with another boolean, and when one of its cases carries a message.
 
 What a button does with a press is a `Control` (`#libs/tea-react/control.ts`), for every program: `Takes { action }`;
-`Held`, which takes nothing for a moment and is drawn as if it took; `Off`, drawn disabled. The model holds a
+`Held`, which takes nothing for a moment and is drawn as if it took; `Off`, drawn disabled. The view model holds a
 `Control<Message>` for each button that is drawn while it takes nothing, and the view gives it whole. A button that takes
 whenever it is drawn is its message (About's back button). An `Option` is for what is not drawn at all (a snackbar's
 "Undo"; the name's clear button, an `Option` of a `Control`), and for a row's gestures, which draw nothing. The date's keys
 are an `Option` as a whole: none while the date is locked, which its view draws disabled.
 
-What stays in the view: texts, formatting (`formatDay`), styles and layout, and matching two tags to one look. The model
-holds exactly what the view draws: a field no view reads is removed.
+What stays in the view: texts, formatting (`formatDay`), styles and layout, and matching two tags to one look. The view
+model holds exactly what the view draws: a field no view reads is removed.
 
 ## Messages
 
-- Attach the model's messages with `handlers(dispatch)` (`#libs/tea-react/tea-react.ts`): `press(model.save)` for a
-  control, `on(menu.close)` for a message, where the model's case is matched. A view never builds a message: it sends what
-  the model holds, and a control shown where `update` rejects its message is a bug the tests find. A dispatch applies its
-  message before it returns.
-- What a callback carries (a field's text, a layout's height) fills a message the model holds without its value:
+- Attach the view model's messages with `handlers(dispatch)` (`#libs/tea-react/tea-react.ts`): `press(viewModel.save)`
+  for a control, `on(menu.close)` for a message, where the view model's case is matched. A view never builds a message:
+  it sends what the view model holds, and a control shown where `update` rejects its message is a bug the tests find. A
+  dispatch applies its message before it returns.
+- What a callback carries (a field's text, a layout's height) fills a message the view model holds without its value:
   `onChangeText={(value) => dispatch({ ...field.typed, value })}`. The view copies the value as the element gives it: it
   combines none, compares none and converts none.
 - A text field the user types into is controlled (the guide, "A controlled element", in "Bridges"). The program clears or
   replaces the text (a clearing, a scan) in its state alone: the field keeps its focus, and the keyboard stays up. A key the
-  state rejects may show until the native view takes the model's value. A field is locked by the shape of the state. On a
-  phone (Galaxy S21, Android 15, Gboard, 2 December 2026) no key was lost and the cursor stayed, with corrections, swiping
-  and accents; the emulator's keyboard and `adb shell input text` compose nothing, and prove nothing of this. What the
-  program types into (the digits the keypad fills) is no field: a `Text`.
+  state rejects may show until the native view takes the view model's value. A field is locked by the shape of the
+  state. On a phone (Galaxy S21, Android 15, Gboard, 2 December 2026) no key was lost and the cursor stayed, with
+  corrections, swiping and accents; the emulator's keyboard and `adb shell input text` compose nothing, and prove
+  nothing of this. What the program types into (the digits the keypad fills) is no field: a `Text`.
 - A parent's view hands each child's view its own dispatch, `Tea.forwardTo(dispatch, '<Child>')` (with its id for a child
-  by id), and the child's model whole; it never reads the model's fields. The child draws its pieces where the parent
-  leaves room (the date's result and its keypad), or its whole screen. A child without a view (the snackbar) is drawn by its
-  parent's view from its model.
+  by id), and the child's view model whole; it never reads the view model's fields. The child draws its pieces where the
+  parent leaves room (the date's result and its keypad), or its whole screen. A child without a view (the snackbar) is
+  drawn by its parent's view from its view model.
 - An element keyed by what it shows (a snackbar, by its `id`) is drawn anew when that changes. The root keys each page by
   its name and its instance: React reuses an element of the same type in the same place, and a page drawn in an earlier
   visit's would keep its native views, and their focus.
@@ -139,7 +139,7 @@ The tokens are in `src/styles.ts` (`#styles`):
 
 - **Colors are Material's roles** (`color.primaryContainer`), Android's color resources of both schemes, which Android picks
   by the system's theme, named by `PlatformColor`. A view names the role and never a hex or a scheme: a change of the theme
-  recreates the activity, which draws the same model again.
+  recreates the activity, which draws the same view model again.
   - They are generated from the key colors in `scripts/palette.ts`: change those and run `bun run update-palette`, never the
     generated files. Android's dynamic color is ignored, by choice: the colors of the days left keep their contrast on
     surfaces that are known.
@@ -221,12 +221,12 @@ A look that Material's spec or the app's design fixes is written once: never in 
 
 - **A token** (a color role, a size of the type scale, a shape, an elevation, a duration, a curve) is in `src/styles.ts`.
 - **A component** is in `src/material/`, reached as `#material/…`: a function that draws one from its arguments and its
-  handlers. It takes what it draws (a label, an icon's name) and what each of its events calls, and knows no model, no
-  message and no dispatch: a button takes a `Control<() => void>`, which the view makes of the model's with
-  `press(model.save)`. It names the tokens, and no view writes its sizes again. Where it stands (a flex, a margin, an
-  absolute place) is the view's, given as its `style`, never its look. A look the app gives a meaning has cases of its own,
-  which the view maps its model's to: the product's disc takes a `Disc`, never the domain's status, which `src/material/`
-  does not import.
+  handlers. It takes what it draws (a label, an icon's name) and what each of its events calls, and knows no view model,
+  no message and no dispatch: a button takes a `Control<() => void>`, which the view makes of the view model's with
+  `press(viewModel.save)`. It names the tokens, and no view writes its sizes again. Where it stands (a flex, a margin,
+  an absolute place) is the view's, given as its `style`, never its look. A look the app gives a meaning has cases of
+  its own, which the view maps its view model's to: the product's disc takes a `Disc`, never the domain's status, which
+  `src/material/` does not import.
 - **A widget that keeps something** is a React component there, with state or hooks, only for what a widget of the platform
   keeps: a field's focus, a motion that decides nothing. It holds no data of the app and decides nothing. The test: it could
   ship in a UI library as it is. `messagesSentBy` draws it as it is at first: what it keeps changes no message it sends.

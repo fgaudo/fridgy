@@ -36,7 +36,7 @@ product to its barcode (see "Later").
   `AddProducts › Lookup`). Work that must stop when the state no longer wants it is a subscription, not a command:
   it stops when the user cancels or leaves the page. Cancelling returns to `Editing`. The runtime interrupts the
   subscription, which aborts the request, and nothing it sent reaches `update` afterwards: no stale answer needs
-  handling. While it looks up, the name field takes no input: the model holds no `NameTyped` there, and a key typed
+  handling. While it looks up, the name field takes no input: the view model holds no `NameTyped` there, and a key typed
   in a frame drawn before is rejected.
 - **The invariant** `update` keeps and the subscription relies upon: while `lookup` is not `Idle`, the name
   field's text is the one the lookup left there (the found name, or none). Every other change of the name resets

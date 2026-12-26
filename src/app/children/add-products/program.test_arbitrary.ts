@@ -49,13 +49,12 @@ export const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
 )
 
 /**
- * The date of a product to be, and the page's time, whose day it was told. Digits are typed only once the clock has
- * ticked: before, the date is as it started. Whether it takes input is the page's to tell: `stateOf` tells the date
- * what the page's state gives.
+ * The date of a product to be, and the page's time. Digits are typed only once the clock has ticked: before, the date
+ * is as it started. What the date reads is left out: in the page's whole state, the page gives it.
  */
 const dated: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, Expiration.State]> = ExpirationArbitrary.timed
-  .filter(([, date]) => Opt.isNone(date.maybeStored))
-  .map(([maybeNow, date]) =>
+  .filter(([, { state }]) => Opt.isNone(state.maybeStored))
+  .map(([maybeNow, { state: date }]) =>
     Opt.isSome(maybeNow) ? [maybeNow, date] as const : [maybeNow, { ...date, date: { _tag: 'Kept' } }] as const
   )
 

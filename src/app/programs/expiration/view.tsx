@@ -12,7 +12,7 @@ import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { holdable } from '#material/holdable.tsx'
 import { touchableOf } from '#material/touchable.ts'
 import { color, icon, motion, pressed, shape, type } from '#styles'
-import type { DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
+import type { DateChoice, DatePart, Digit, Keys, Message, Tone, ViewModel } from './program.ts'
 
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -217,7 +217,7 @@ const alone = (text: string, isLocked: boolean) => {
  * placeholders while they name none yet; what would be kept, the stored date or none, as the chosen toggle alone; or
  * the error.
  */
-export const result: View<Model, Message> = memoized((model, dispatch) => {
+export const result: View<ViewModel, Message> = memoized((viewModel, dispatch) => {
   const big = (content: string, tint: typeof color.onSurface) => (
     <Box style={styles.big} key='big'>
       <Text style={[styles.bigText, { color: tint }]}>{content}</Text>
@@ -228,19 +228,19 @@ export const result: View<Model, Message> = memoized((model, dispatch) => {
       <Text style={styles.label}>Expires on</Text>
       {/* Drawn at once: a fade here delayed the first key's date (`docs/motion.md`). */}
       <Box style={styles.dates}>
-        {Match.valueTags(model.result, {
+        {Match.valueTags(viewModel.result, {
           Blank: () => big(' ', color.onSurface),
           Placeholder: ({ order }) =>
             big(DateOrder.fieldsIn[order].map((field) => placeholders[field]).join(' / '), color.outline),
-          Stored: ({ date }) => alone(formatDay(date), Opt.isNone(model.maybeKeys)),
-          NoExpiration: () => alone('No expiration', Opt.isNone(model.maybeKeys)),
+          Stored: ({ date }) => alone(formatDay(date), Opt.isNone(viewModel.maybeKeys)),
+          NoExpiration: () => alone('No expiration', Opt.isNone(viewModel.maybeKeys)),
           Choosing: ({ order, choices }) =>
             choices.map((choice, index) =>
               toggle(
                 choice,
                 order,
-                model.typing._tag === 'Digits' ? model.typing.digits : '',
-                Opt.isNone(model.maybeKeys),
+                viewModel.typing._tag === 'Digits' ? viewModel.typing.digits : '',
+                Opt.isNone(viewModel.maybeKeys),
                 { start: index > 0, end: index < choices.length - 1 },
                 dispatch,
               )
@@ -257,7 +257,7 @@ export const result: View<Model, Message> = memoized((model, dispatch) => {
  * under the digits as typed, never cut: how to read them is the result's.
  * The order's key, a function key as on a calculator, shows the order in use and asks for the next.
  */
-export const keypad: View<Model, Message> = memoized((model, dispatch) => {
+export const keypad: View<ViewModel, Message> = memoized((viewModel, dispatch) => {
   const key = (
     id: string,
     label: ReactNode,
@@ -294,12 +294,13 @@ export const keypad: View<Model, Message> = memoized((model, dispatch) => {
   }
   const tintOf = (control: Control<Message>) => (isOn(control) ? color.onSurface : color.disabledContent)
   const tonal = { container: color.surfaceContainerHighest, layer: pressed.onSurface }
-  const keyOf = (of: (keys: Keys) => Control<Message>) => Opt.match(model.maybeKeys, { onNone: () => off, onSome: of })
+  const keyOf = (of: (keys: Keys) => Control<Message>) =>
+    Opt.match(viewModel.maybeKeys, { onNone: () => off, onSome: of })
   const digitKey = (digit: Digit) => {
     const press = keyOf(({ typeDigit }) => typeDigit[digit])
     return key(digit, <Text style={[styles.keyLabel, { color: tintOf(press) }]}>{digit}</Text>, digit, tonal, press)
   }
-  const orderKey = Match.valueTags(model.order, {
+  const orderKey = Match.valueTags(viewModel.order, {
     Unknown: () => key('order', null, 'Date order', tonal, off),
     Known: ({ order, next }) =>
       key(
@@ -323,7 +324,7 @@ export const keypad: View<Model, Message> = memoized((model, dispatch) => {
         {/* A live region: a screen reader hears what it shows as it changes, each digit typed. */}
         <Box collapsable={false} accessibilityLiveRegion='polite' style={styles.typing}>
           {/* Keyed by what it shows: Fabric keeps a label that a reused text no longer gives. */}
-          {Match.valueTags(model.typing, {
+          {Match.valueTags(viewModel.typing, {
             Blank: () => null,
             Hint: ({ order }) => <Text key='hint' style={styles.typingText}>{hints[order]}</Text>,
             Digits: ({ digits }) => (

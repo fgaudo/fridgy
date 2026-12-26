@@ -6,27 +6,27 @@ import { messagesSentBy, viewsDrawnAgain } from './view.test_support.ts'
 
 type Part = Readonly<{ text: string; tap: string }>
 
-type Model = Readonly<{ left: Part; right: Part }>
+type ViewModel = Readonly<{ left: Part; right: Part }>
 
 type Message = Readonly<{ _tag: 'Left'; message: string }> | Readonly<{ _tag: 'Right'; message: string }>
 
-const part = memoized<Part, string>((model, dispatch) =>
-  createElement('Text', { onPress: () => dispatch(model.tap) }, model.text)
+const part = memoized<Part, string>((viewModel, dispatch) =>
+  createElement('Text', { onPress: () => dispatch(viewModel.tap) }, viewModel.text)
 )
 
 /** Two parts, each with the dispatch of its own that `Tea.forwardTo` makes. */
-const view: View<Model, Message> = (model, dispatch) =>
+const view: View<ViewModel, Message> = (viewModel, dispatch) =>
   createElement(
     Fragment,
     null,
-    part(model.left, Tea.forwardTo(dispatch, 'Left')),
-    part(model.right, Tea.forwardTo(dispatch, 'Right')),
+    part(viewModel.left, Tea.forwardTo(dispatch, 'Left')),
+    part(viewModel.right, Tea.forwardTo(dispatch, 'Right')),
   )
 
-const first: Model = { left: { text: 'left', tap: 'left tapped' }, right: { text: 'right', tap: 'right tapped' } }
+const first: ViewModel = { left: { text: 'left', tap: 'left tapped' }, right: { text: 'right', tap: 'right tapped' } }
 
 describe('memoized', () => {
-  test('draws again only the parts whose model is a new one', () => {
+  test('draws again only the parts whose view model is a new one', () => {
     const named = { part }
     expect(viewsDrawnAgain(view, first, first, named)).toEqual([])
     expect(viewsDrawnAgain(view, first, { ...first }, named)).toEqual([])
@@ -36,19 +36,19 @@ describe('memoized', () => {
   })
 
   test('draws a part again at every draw when its dispatch is a new function', () => {
-    const wrapped: View<Model, Message> = (model, dispatch) =>
-      createElement('View', null, part(model.left, (message) => dispatch({ _tag: 'Left', message })))
+    const wrapped: View<ViewModel, Message> = (viewModel, dispatch) =>
+      createElement('View', null, part(viewModel.left, (message) => dispatch({ _tag: 'Left', message })))
     expect(viewsDrawnAgain(wrapped, first, first, { part })).toEqual(['part'])
   })
 
   test('draws a part again in another place', () => {
-    const moved: View<Model, Message> = (model, dispatch) =>
+    const moved: View<ViewModel, Message> = (viewModel, dispatch) =>
       createElement(
         'View',
         null,
-        model === first
-          ? part(model.left, Tea.forwardTo(dispatch, 'Left'))
-          : createElement('View', null, part(model.left, Tea.forwardTo(dispatch, 'Left'))),
+        viewModel === first
+          ? part(viewModel.left, Tea.forwardTo(dispatch, 'Left'))
+          : createElement('View', null, part(viewModel.left, Tea.forwardTo(dispatch, 'Left'))),
       )
     expect(viewsDrawnAgain(moved, first, { ...first }, { part })).toEqual(['part'])
   })

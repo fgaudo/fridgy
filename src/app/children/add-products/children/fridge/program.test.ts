@@ -6,7 +6,7 @@ import * as fc from 'fast-check'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { away, external, message, state, there } from './program.test_arbitrary.ts'
-import { type Event, type Key, type Message, type Model, program, type State } from './program.ts'
+import { type Event, type Key, type Message, program, type State, type ViewModel } from './program.ts'
 import { view } from './view.tsx'
 
 const Msg = Data.taggedEnum<Message>()
@@ -15,7 +15,7 @@ const Ev = Data.taggedEnum<Event>()
 
 const { outcome, step } = outcomesOf(program.update)
 
-const { makeModel } = program
+const { makeViewModel } = program
 
 /** A timer's end for a product, or a phase, it does not wait for. */
 const cannotArrive = (msg: Message, { fridge }: State) =>
@@ -97,11 +97,11 @@ test('times the product on its way into the fridge, then the closing behind it',
   })
 })
 
-describe('the model', () => {
+describe('the view model', () => {
   test('shows the product by the visit of its number', () => {
     assertProperty([state], (s) => {
       const { fridge } = s
-      const expected: Model = fridge._tag === 'Open'
+      const expected: ViewModel = fridge._tag === 'Open'
         ? {
           _tag: 'Open',
           visit: fridge.arrival.id,
@@ -110,25 +110,25 @@ describe('the model', () => {
         : fridge._tag === 'Closing'
         ? { _tag: 'Closing', visit: fridge.arrival.id, product: fridge.arrival.product }
         : { _tag: 'Away' }
-      return Equal.equals(makeModel(s), expected)
+      return Equal.equals(makeViewModel(s), expected)
     })
   })
 
-  test('is data: equal states, built apart, have equal models', () => {
+  test('is data: equal states, built apart, have equal view models', () => {
     fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(makeModel(one), makeModel(other))).toBe(true)
+      expect(Equal.equals(makeViewModel(one), makeViewModel(other))).toBe(true)
     }))
   })
 
   // Guards against the properties above passing on one case only.
   test('the arbitrary state covers every phase', () => {
-    const models = fc.sample(state, 1_000).map(makeModel)
-    expect(new Set(models.map((model) => model._tag))).toEqual(new Set(['Away', 'Open', 'Closing']))
+    const viewModels = fc.sample(state, 1_000).map(makeViewModel)
+    expect(new Set(viewModels.map((viewModel) => viewModel._tag))).toEqual(new Set(['Away', 'Open', 'Closing']))
   })
 })
 
 // Only its timers send its messages.
 test('the view sends nothing', () => {
-  assertProperty([state], (s) => messagesSentBy<Model, Message>(view, makeModel(s)).length === 0)
+  assertProperty([state], (s) => messagesSentBy<ViewModel, Message>(view, makeViewModel(s)).length === 0)
 })

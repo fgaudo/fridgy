@@ -8,7 +8,7 @@ import { detail } from './detail.ts'
 const breaks = Tea.program<{ state: { text: string }; message: { _tag: 'Shown' } }>().make({
   init: { state: { text: 'first' } },
   update: () => () => Tea.defect('A rule of the program'),
-  makeModel: (state) => state.text,
+  makeViewModel: (state) => state.text,
 })
 
 describe('detail', () => {

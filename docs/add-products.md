@@ -167,28 +167,28 @@ as it fades.
 scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
 
 - **The phases** are `Editing`, `LookingUp { barcode }`, `Scanning`, `Adding { product }` and `Acknowledging`. The
-  model is one record in every phase. Each button is a control (`#libs/tea-react/control.ts`): under the scanner and
-  while the page waits (the last two phases), it is held where it would take. The name's field says what it takes:
+  view model is one record in every phase. Each button is a control (`#libs/tea-react/control.ts`): under the scanner
+  and while the page waits (the last two phases), it is held where it would take. The name's field says what it takes:
   `Editable`, `LookingUp` with its cancel, or `ReadOnly`. The scanner is closed, or open with its camera.
 - **The date** (`programs/expiration`) is one child for the visit of the page, always there, declared with `child`
   and its flags. A product added tells it `Restarted`, which forgets the digits and keeps the order: a message, not
   another instance, so that the date reads its order once.
-- **The date is held, not locked, while the page waits** (`input: 'Held'` in what the page tells it). Held, it
+- **The date is held, not locked, while the page waits** (`lock: 'Held'` in what it reads of the page). Held, it
   rejects every key and is drawn as it will take: its controls are held, as the page's. Locked
   (`'Locked'`, the page that edits a product, while it saves), it is drawn disabled, but for the order's key. A
   locked keypad under the fridge would have lit up as the layer faded.
-- **No digits are "No expiration"** for a product to be, in the date's model.
+- **No digits are "No expiration"** for a product to be, in the date's view model.
 - **The product** is the name and its category with what the date concludes: `Never`, `On` a day, or `Undecided`,
   which adds nothing.
 - **The clock ticks every 30 seconds**, as on the page that edits a product, and within a second of the phone's wake
-  (`dates.md`). The product is created at the last tick. The date is told only the day and the zone. The creation
+  (`dates.md`). The product is created at the last tick. The date reads only the day and the zone. The creation
   date is read for the freshness, where 30 seconds are lost in days, and for the creation's day; the list orders by
   id. A tick every second would draw the whole page every second, for a precision nothing reads (the owner, 4
   December 2026).
 - **The fridge** (`children/fridge`) holds one product, and raises `Gone` once it has closed, which ends
   `Acknowledging`. It is there exactly in that phase: the page tells it a product only from `Adding`, and its
   `Admitted` while it is there is a defect. The page keeps the phase rather than reading the fridge's state because
-  it tells the date whether it is held, from its own state.
+  the date reads whether it is held from the page's own state.
 - **The name** is the field's text, empty for no name. It takes what is typed while editing, and a key typed in the
   frame before under the scanner and while a product is added, as `edit-product.md` says ("A key typed in the frame
   before a write is kept"). Read-only under the scanner and while the page waits, it keeps its look; during the

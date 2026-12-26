@@ -215,7 +215,7 @@ gap at 32dp, and the medium toggles, which the owner chose there. Add in this fo
   cramped: the page's composition was the problem, not the design system.
 - **A layout for each size of screen**, as media queries choose one: every phone upright is the same window class of
   Material's, a smaller layout would have to fit the same column in 640dp, and the view would need the window's size
-  in its model. The flex rules already give each height its layout.
+  in its view model. The flex rules already give each height its layout.
 - **Sizes that grow with the screen**, the first implementation: keys from 48dp on the reference to 80dp, two thirds
   of a taller screen to the panel and one third to the date's room, spacers that put the room's share first under
   the name. To fit the reference, the keys, the toggles (44dp) and the paddings (12dp) were made smaller than

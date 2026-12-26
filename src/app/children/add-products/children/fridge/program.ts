@@ -58,7 +58,7 @@ export type Key = Data.TaggedEnum<{
 const Key = Data.taggedEnum<Key>()
 
 /** `visit` is the product's id. */
-export type Model = Data.TaggedEnum<{
+export type ViewModel = Data.TaggedEnum<{
   Away: object
   Open: Readonly<{ visit: number; product: Product.Product }>
   Closing: Readonly<{ visit: number; product: Product.Product }>
@@ -72,7 +72,7 @@ const CLOSING_DURATION = Duration.millis(duration.short3)
 
 const { make } = Tea.program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Message
   event: Event
   external: External
@@ -119,10 +119,10 @@ export const program = make({
     Closing: ({ id }) => after(CLOSING_DURATION, Message.FridgeClosed({ id })),
   }),
 
-  makeModel: (state) =>
+  makeViewModel: (state) =>
     Match.valueTags(state.fridge, {
-      Away: (): Model => ({ _tag: 'Away' }),
-      Open: ({ arrival: { id, product } }): Model => ({ _tag: 'Open', visit: id, product }),
-      Closing: ({ arrival: { id, product } }): Model => ({ _tag: 'Closing', visit: id, product }),
+      Away: (): ViewModel => ({ _tag: 'Away' }),
+      Open: ({ arrival: { id, product } }): ViewModel => ({ _tag: 'Open', visit: id, product }),
+      Closing: ({ arrival: { id, product } }): ViewModel => ({ _tag: 'Closing', visit: id, product }),
     }),
 })

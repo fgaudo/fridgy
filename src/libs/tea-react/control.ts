@@ -1,4 +1,4 @@
-// A control on the screen. A model holds one with a message, a component one with a callback, which `handlers`
+// A control on the screen. A view model holds one with a message, a component one with a callback, which `handlers`
 // (`tea-react.ts`) makes of it.
 import type * as Data from 'effect/Data'
 import * as Opt from 'effect/Option'

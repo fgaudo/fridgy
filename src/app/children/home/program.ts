@@ -60,7 +60,7 @@ export type External = Readonly<{ _tag: 'BackPressed' }>
 /** Whether a press of the back button is Home's: while its menu is open, or its list shows a selection. */
 export type Output = Readonly<{ takesBack: boolean }>
 
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   /** The top app bar's menu, and the button that opens it: `Hidden` while the list shows a selection. */
   menu: Data.TaggedEnum<{
     Hidden: object
@@ -73,15 +73,15 @@ export type Model = Readonly<{
     Hidden: object
     Shown: { request: Own }
   }>
-  list: List.ListModel
-  snackbar: Selection.SnackbarModel
+  list: List.ListViewModel
+  snackbar: Selection.SnackbarViewModel
 }>
 
 const Snackbar = SnackbarProgram.make<Selection.Notice>()
 
 const { withChildren } = Tea.program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Own
   command: Command
   event: Event
@@ -120,7 +120,7 @@ const updatePage = Match.typeTags<PageMessage, (state: State) => Transition>()({
       : { state: Selection.menuClosed(state), events: [Event.AddRequested()] },
 })
 
-const menuModel = (state: State): Model['menu'] =>
+const menuViewModel = (state: State): ViewModel['menu'] =>
   Selection.showsSelection(state)
     ? { _tag: 'Hidden' }
     : isMenuOpen(state)
@@ -184,13 +184,13 @@ export const program = withChildren(children).make({
     Match.exhaustive,
   ),
 
-  makeModel: (state, children) => ({
-    menu: menuModel(state),
+  makeViewModel: (state, children) => ({
+    menu: menuViewModel(state),
     add: Selection.showsSelection(state)
       ? { _tag: 'Hidden' }
       : { _tag: 'Shown', request: PageMessage.AddRequested() },
-    list: List.model(state),
-    snackbar: Selection.snackbarModel(children.Snackbar()),
+    list: List.viewModel(state),
+    snackbar: Selection.snackbarViewModel(children.Snackbar()),
   }),
 })
 

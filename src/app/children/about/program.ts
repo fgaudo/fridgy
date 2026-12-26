@@ -72,7 +72,7 @@ export type LicenseCard = Readonly<{
   maybeRepository: Opt.Option<Readonly<{ url: string; open: Own }>>
 }>
 
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   back: Own
   /** What each link of the page's own card sends. */
   links: Readonly<{ [Link in keyof typeof linkUrls]: Own }>
@@ -101,7 +101,7 @@ const cardOf = (license: Licenses.License): LicenseCard => ({
 
 const { make } = Tea.program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Own
   command: Command
   event: Event
@@ -137,7 +137,7 @@ export const program = make({
 
   output: () => ({ backLeaves: true }),
 
-  makeModel: (state) => ({
+  makeViewModel: (state) => ({
     back: Own.Closed(),
     links: {
       license: Own.LinkPressed({ url: linkUrls.license }),

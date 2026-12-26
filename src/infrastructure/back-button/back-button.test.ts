@@ -9,10 +9,10 @@ type Message = 'Take' | 'Give' | 'BackPressed'
 
 type State = Readonly<{ isTaken: boolean; presses: number }>
 
-type Model = Readonly<{ back: Opt.Option<Message>; presses: number }>
+type ViewModel = Readonly<{ back: Opt.Option<Message>; presses: number }>
 
 // A program that takes the button while told to, and counts the presses it hears.
-const program = Tea.program<{ state: State; model: Model; message: Message }>().make({
+const program = Tea.program<{ state: State; viewModel: ViewModel; message: Message }>().make({
   init: { state: { isTaken: false, presses: 0 } },
   update: (message) => (state) =>
     message === 'Take'
@@ -22,7 +22,7 @@ const program = Tea.program<{ state: State; model: Model; message: Message }>().
       : state.isTaken
       ? { state: { ...state, presses: state.presses + 1 } }
       : Tea.defect('BackPressed while the button is not taken'),
-  makeModel: (state) => ({ back: state.isTaken ? Opt.some('BackPressed') : Opt.none(), presses: state.presses }),
+  makeViewModel: (state) => ({ back: state.isTaken ? Opt.some('BackPressed') : Opt.none(), presses: state.presses }),
 })
 
 /** A platform that records what it is told, and presses the button on demand. */
@@ -49,7 +49,7 @@ const fakePlatform = () => {
 }
 
 describe('bound', () => {
-  test('holds the button while the model gives a message, once, and releases it when the model stops', () =>
+  test('holds the button while the view model gives a message, once, and releases it when the view model stops', () =>
     Effect.runPromise(Effect.scoped(Effect.gen(function*() {
       const { app } = Tea.start(program)
       const { calls, platform } = fakePlatform()
@@ -62,7 +62,7 @@ describe('bound', () => {
       expect(calls).toEqual(['hold', 'release'])
     }))))
 
-  test('holds the button at once when the model gives a message as it is bound', () =>
+  test('holds the button at once when the view model gives a message as it is bound', () =>
     Effect.runPromise(Effect.scoped(Effect.gen(function*() {
       const { app } = Tea.start(program)
       app.dispatch('Take')
@@ -71,7 +71,7 @@ describe('bound', () => {
       expect(calls).toEqual(['hold'])
     }))))
 
-  test('a press sends the model\'s message while it gives one, and is the platform\'s otherwise', () =>
+  test('a press sends the view model\'s message while it gives one, and is the platform\'s otherwise', () =>
     Effect.runPromise(Effect.scoped(Effect.gen(function*() {
       const { app } = Tea.start(program)
       const { platform, press } = fakePlatform()
@@ -79,13 +79,13 @@ describe('bound', () => {
       expect(press()).toEqual(Opt.some(false))
       app.dispatch('Take')
       expect(press()).toEqual(Opt.some(true))
-      expect(app.model().presses).toBe(1)
+      expect(app.viewModel().presses).toBe(1)
       app.dispatch('Give')
       expect(press()).toEqual(Opt.some(false))
-      expect(app.model().presses).toBe(1)
+      expect(app.viewModel().presses).toBe(1)
     }))))
 
-  test('the scope\'s end stops listening, releases the button held, and follows the model no more', async () => {
+  test('the scope\'s end stops listening, releases the button held, and follows the view model no more', async () => {
     const { app } = Tea.start(program)
     const { calls, platform, press } = fakePlatform()
     await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
@@ -99,13 +99,13 @@ describe('bound', () => {
     expect(calls).toEqual(['hold', 'release'])
   })
 
-  test('a model that throws as the button is bound is a defect, and leaves nothing bound', async () => {
+  test('a view model that throws as the button is bound is a defect, and leaves nothing bound', async () => {
     const { app } = Tea.start(
-      Tea.program<{ state: State; model: Model; message: Message }>().make({
+      Tea.program<{ state: State; viewModel: ViewModel; message: Message }>().make({
         init: { state: { isTaken: true, presses: 0 } },
         update: () => () => Tea.reject,
-        makeModel: () => {
-          throw new Error('makeModel')
+        makeViewModel: () => {
+          throw new Error('makeViewModel')
         },
       }),
     )

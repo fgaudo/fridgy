@@ -39,16 +39,16 @@ export const callComponent = (
 }
 
 /**
- * Draws `view` for `model` and calls every `on…` callback in the tree: a text input's `onChangeText` with
+ * Draws `view` for `viewModel` and calls every `on…` callback in the tree: a text input's `onChangeText` with
  * `inputValue`, `onContentSizeChange` with a size of nothing, the others with a fake event of a scroll to the top,
  * which is also a layout of nothing. Returns the messages the callbacks sent, the
  * writes into inputs included.
  * Function components are called as React would, a memoized view's too. The views use no hooks; a widget of
  * `src/material/` that keeps something is drawn as it is at first.
  */
-export const messagesSentBy = <Model, Message>(
-  view: View<Model, Message>,
-  model: Model,
+export const messagesSentBy = <ViewModel, Message>(
+  view: View<ViewModel, Message>,
+  viewModel: ViewModel,
   inputValue = '',
 ): ReadonlyArray<Message> => {
   const sent: Array<Message> = []
@@ -80,7 +80,7 @@ export const messagesSentBy = <Model, Message>(
     }
     visit(props['children'] as ReactNode)
   }
-  visit(view(model, (message) => {
+  visit(view(viewModel, (message) => {
     sent.push(message)
   }))
   return sent
@@ -92,17 +92,17 @@ const isShallowEqual = (a: Readonly<Record<string, unknown>>, b: Readonly<Record
 
 /**
  * The memoized views (`memoized`, `#libs/tea-react/tea-react.ts`) that React draws again as `view` goes from the
- * model `before` to `after`, by their names in `named`, in the order drawn. `view` itself is drawn whole. The tree
+ * view model `before` to `after`, by their names in `named`, in the order drawn. `view` itself is drawn whole. The tree
  * is walked as React reconciles it: an element is the one drawn before when its type and its key, or else its
  * place, are the same down from the root. A memoized view is skipped, and all it draws, when it is that element and
  * its props are the same values; one that is drawn anew is drawn. Both are drawn with one dispatch, as the bridge
  * gives its own.
  */
-export const viewsDrawnAgain = <Model, Message>(
-  view: View<Model, Message>,
-  before: Model,
-  after: Model,
-  named: Readonly<Record<string, (model: never, dispatch: never) => ReactNode>>,
+export const viewsDrawnAgain = <ViewModel, Message>(
+  view: View<ViewModel, Message>,
+  before: ViewModel,
+  after: ViewModel,
+  named: Readonly<Record<string, (viewModel: never, dispatch: never) => ReactNode>>,
 ): ReadonlyArray<string> => {
   const names = new Map<unknown, string>()
   for (const [name, memoizedView] of Object.entries(named)) {
@@ -153,8 +153,8 @@ export const viewsDrawnAgain = <Model, Message>(
   }
   // The view given is drawn whole, memoized or not.
   const dispatch = () => {}
-  const drawnWhole = (model: Model) => {
-    const drawn = view(model, dispatch)
+  const drawnWhole = (viewModel: ViewModel) => {
+    const drawn = view(viewModel, dispatch)
     return isValidElement<Record<string, unknown>>(drawn) && isMemo(drawn.type)
       ? callComponent(drawn.type.type, drawn.props)
       : drawn

@@ -99,13 +99,13 @@ export type Output = Readonly<{ backLeaves: boolean }>
 type Key = 'clock' | Scanner.Key | Name.Key
 
 /** The snackbar over the page: the failure told, drawn anew for each id. */
-export type SnackbarShown = SnackbarProgram.Model<Failure>
+export type SnackbarShown = SnackbarProgram.ViewModel<Failure>
 
 /**
  * The page. Under the scanner and while the page waits, each of its buttons is held where it would take, so that
  * nothing changes as the page takes input again.
  */
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   close: Control.Control<Own>
   /** The name field's text. */
   name: string
@@ -114,14 +114,14 @@ export type Model = Readonly<{
   field: Name.Field
   supporting: Name.Supporting
   /** The date's two pieces, which the child draws. */
-  date: Expiration.Model
+  date: Expiration.ViewModel
   /** Adds the product the page describes: off while it describes none. */
   add: Control.Control<Own>
   /** Opens the scanner: off until the device can read barcodes, and during a lookup. */
   scan: Control.Control<Own>
   scanner: Scanner.Dialog
   /** Over the whole page while a product added enters it, and away otherwise. */
-  fridge: Fridge.Model
+  fridge: Fridge.ViewModel
   /** Over everything. */
   snackbar: SnackbarShown
 }>
@@ -133,7 +133,7 @@ const clock = every('30 seconds', (now) => Page.TimeChanged({ now }))
 
 const { withChildren } = Tea.program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Own
   command: Command
   event: Event
@@ -152,10 +152,10 @@ const children = {
   // page waits: the date under the fridge already looks as it will once the fridge has gone.
   Expiration: Tea.child(Expiration.program, {
     flags: () => Submission.newDate,
-    tell: (state: State) => ({
-      _tag: 'PageChanged',
+    key: () => 'visit',
+    input: (state: State) => ({
       maybeToday: Opt.map(state.maybeNow, Expiration.todayOf),
-      input: isWaiting(state) ? 'Held' : 'Taken',
+      lock: isWaiting(state) ? 'Held' : 'Open',
     }),
   }),
 }
@@ -262,7 +262,7 @@ export const program = withChildren(children).make({
     Match.exhaustive,
   ),
 
-  makeModel: (state, children): Model => {
+  makeViewModel: (state, children): ViewModel => {
     const { conclusion } = children.Expiration.output()
     const isHeld = state.phase._tag === 'Scanning' || isWaiting(state)
     const button = (control: Control.Control<Own>) => isHeld ? Control.holding(control) : control

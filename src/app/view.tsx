@@ -10,9 +10,9 @@ import * as About from './children/about/view.tsx'
 import * as AddProducts from './children/add-products/view.tsx'
 import * as EditProduct from './children/edit-product/view.tsx'
 import * as Home from './children/home/view.tsx'
-import type { Message, Model } from './program.ts'
+import type { Message, ViewModel } from './program.ts'
 
-type Over = Exclude<Model['page']['_tag'], 'Home'>
+type Over = Exclude<ViewModel['page']['_tag'], 'Home'>
 
 // The choreographies of `docs/motion.md`. Home has none: it is always there, under the page over it.
 const motions = {
@@ -50,8 +50,8 @@ const over = (name: Over, instance: number, backLeaves: boolean, drawn: ReactNod
  * previews the page's leaving. A page leaving keeps its place in the native tree, whatever its `zIndex`: in its own
  * layer it stays above Home. Under a page, Home takes no touch and is hidden from a screen reader.
  */
-export const view: View<Model, Message> = (model, dispatch) => {
-  const isCovered = model.page._tag !== 'Home'
+export const view: View<ViewModel, Message> = (viewModel, dispatch) => {
+  const isCovered = viewModel.page._tag !== 'Home'
   // Fabric drops a view that only lays out: `collapsable` keeps Home's layer. The pages' is a view of its own.
   return [
     <Box
@@ -61,34 +61,34 @@ export const view: View<Model, Message> = (model, dispatch) => {
       pointerEvents={isCovered ? 'none' : 'box-none'}
       style={styles.layer}
     >
-      {whole(Home.view(model.home, Tea.forwardTo(dispatch, 'Home')))}
+      {whole(Home.view(viewModel.home, Tea.forwardTo(dispatch, 'Home')))}
     </Box>,
     <Fragment key='over'>
       {backPreviewScrim({
-        previews: isCovered && model.page.backLeaves,
+        previews: isCovered && viewModel.page.backLeaves,
         style: styles.layer,
-        children: Match.valueTags(model.page, {
+        children: Match.valueTags(viewModel.page, {
           Home: () => null,
-          AddProducts: ({ instance, model, backLeaves }) =>
+          AddProducts: ({ instance, viewModel, backLeaves }) =>
             over(
               'AddProducts',
               instance,
               backLeaves,
-              AddProducts.view(model, Tea.forwardTo(dispatch, { _tag: 'AddProducts', instance })),
+              AddProducts.view(viewModel, Tea.forwardTo(dispatch, { _tag: 'AddProducts', instance })),
             ),
-          EditProduct: ({ instance, model, backLeaves }) =>
+          EditProduct: ({ instance, viewModel, backLeaves }) =>
             over(
               'EditProduct',
               instance,
               backLeaves,
-              EditProduct.view(model, Tea.forwardTo(dispatch, { _tag: 'EditProduct', instance })),
+              EditProduct.view(viewModel, Tea.forwardTo(dispatch, { _tag: 'EditProduct', instance })),
             ),
-          About: ({ instance, model, backLeaves }) =>
+          About: ({ instance, viewModel, backLeaves }) =>
             over(
               'About',
               instance,
               backLeaves,
-              About.view(model, Tea.forwardTo(dispatch, { _tag: 'About', instance })),
+              About.view(viewModel, Tea.forwardTo(dispatch, { _tag: 'About', instance })),
             ),
         }),
       })}

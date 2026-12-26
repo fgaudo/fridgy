@@ -1,5 +1,5 @@
 // The root: Home, and at most one page over it. The only module that runs the pages' programs (the root view draws
-// their views). The back button is the root's, which spans the pages: its model takes a press while a page is over
+// their views). The back button is the root's, which spans the pages: its view model takes a press while a page is over
 // Home, or Home says that it has something to close, and tells it to the page shown. Otherwise the platform leaves
 // the app.
 import * as Tea from '@fgaudo/effect-tea'
@@ -31,9 +31,9 @@ type Own = Readonly<{ _tag: 'BackPressed' }>
  * Home always, and the page shown: Home itself, or a page over it. A page over Home is another instance of its program
  * at each visit: it is drawn, and sent to, by the instance's number, which no later visit has.
  */
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   /** Kept as it is under a page, so that Home is drawn again only when its state changes. */
-  home: Home.Model
+  home: Home.ViewModel
   /**
    * What a press of the back button sends, while a program takes it: the entrypoint binds the platform's button to
    * it (`src/infrastructure/back-button`). With none, the platform leaves the app.
@@ -42,13 +42,13 @@ export type Model = Readonly<{
   /** A page over Home carries whether a press of the back button leaves it, as the page says. */
   page: Data.TaggedEnum<{
     Home: object
-    AddProducts: { instance: number; model: AddProducts.Model; backLeaves: boolean }
-    EditProduct: { instance: number; model: EditProduct.Model; backLeaves: boolean }
-    About: { instance: number; model: About.Model; backLeaves: boolean }
+    AddProducts: { instance: number; viewModel: AddProducts.ViewModel; backLeaves: boolean }
+    EditProduct: { instance: number; viewModel: EditProduct.ViewModel; backLeaves: boolean }
+    About: { instance: number; viewModel: About.ViewModel; backLeaves: boolean }
   }>
 }>
 
-const PageModel = Data.taggedEnum<Model['page']>()
+const PageViewModel = Data.taggedEnum<ViewModel['page']>()
 
 const isHomeShown = (state: State) => Opt.isNone(state.maybePage)
 
@@ -63,7 +63,7 @@ const show = (page: Page): Tea.Step<State> => ({ state: { maybePage: Opt.some(pa
  */
 const leave = () => (): Tea.Step<State> => ({ state: { maybePage: Opt.none() } })
 
-const { withChildren } = Tea.program<{ state: State; model: Model; message: Own }>()
+const { withChildren } = Tea.program<{ state: State; viewModel: ViewModel; message: Own }>()
 
 export const program = withChildren({
   // Always there. Under another page it keeps its state and hears its commands' answers, but listens to nothing:
@@ -74,8 +74,9 @@ export const program = withChildren({
   // one, since the view's dispatch names the instance.
   AddProducts: Tea.childWhen(AddProducts.program, { there: isShown('AddProducts') }),
   EditProduct: Tea.childWhen(EditProduct.program, {
-    there: (state) =>
+    flags: (state) =>
       Opt.flatMap(state.maybePage, (page) => page._tag === 'EditProduct' ? Opt.some(page.flags) : Opt.none()),
+    key: (state) => state.maybePage,
   }),
   About: Tea.childWhen(About.program, { there: isShown('About') }),
 }).make({
@@ -88,7 +89,9 @@ export const program = withChildren({
       onNone: () =>
         children.Home.output().takesBack
           ? { state, tell: [{ _tag: 'Home', message: { _tag: 'BackPressed' } }] }
-          : Tea.defect('BackPressed with nothing to close: the model gives the press only while something takes it'),
+          : Tea.defect(
+            'BackPressed with nothing to close: the view model gives the press only while something takes it',
+          ),
     }),
   onEvent: {
     // Home's requests are honoured only while it is shown. Its view asks on every tap, so two taps of one frame,
@@ -106,37 +109,40 @@ export const program = withChildren({
     About: leave,
   },
   // The page that is there, which the state lists one of at most.
-  makeModel: (state, children) => ({
+  makeViewModel: (state, children) => ({
     home: children.Home(),
     back: !isHomeShown(state) || children.Home.output().takesBack ? Opt.some({ _tag: 'BackPressed' }) : Opt.none(),
     page: Opt.getOrElse(
-      Opt.firstSomeOf<Model['page']>([
+      Opt.firstSomeOf<ViewModel['page']>([
         Opt.map(
           Opt.all({
             instance: children.AddProducts.instance(),
-            model: children.AddProducts(),
+            viewModel: children.AddProducts(),
             output: children.AddProducts.output(),
           }),
-          ({ instance, model, output }) => PageModel.AddProducts({ instance, model, backLeaves: output.backLeaves }),
+          ({ instance, viewModel, output }) =>
+            PageViewModel.AddProducts({ instance, viewModel, backLeaves: output.backLeaves }),
         ),
         Opt.map(
           Opt.all({
             instance: children.EditProduct.instance(),
-            model: children.EditProduct(),
+            viewModel: children.EditProduct(),
             output: children.EditProduct.output(),
           }),
-          ({ instance, model, output }) => PageModel.EditProduct({ instance, model, backLeaves: output.backLeaves }),
+          ({ instance, viewModel, output }) =>
+            PageViewModel.EditProduct({ instance, viewModel, backLeaves: output.backLeaves }),
         ),
         Opt.map(
           Opt.all({
             instance: children.About.instance(),
-            model: children.About(),
+            viewModel: children.About(),
             output: children.About.output(),
           }),
-          ({ instance, model, output }) => PageModel.About({ instance, model, backLeaves: output.backLeaves }),
+          ({ instance, viewModel, output }) =>
+            PageViewModel.About({ instance, viewModel, backLeaves: output.backLeaves }),
         ),
       ]),
-      () => PageModel.Home(),
+      () => PageViewModel.Home(),
     ),
   }),
 })

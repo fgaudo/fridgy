@@ -30,8 +30,8 @@ src/
 │  │  │                        private to its folder
 │  │  └─ children/<child>/     its own children (`add-products/children/fridge/`)
 │  └─ programs/<program>/  a program two programs use, at any depth, of the same shape as a child and used like
-│                          one (see "Visibility"): `snackbar/` (Material's snackbar, whose model its parents
-│                          draw: no view) and `expiration/` (the expiration date typed on a keypad, with the
+│                          one (see "Visibility"): `snackbar/` (Material's snackbar, whose view model its
+│                          parents draw: no view) and `expiration/` (the expiration date typed on a keypad, with the
 │                          order its digits are read in, which `DateOrderStore` keeps)
 │
 ├─ infrastructure/       what the programs need from outside, used as it is; adapters are `<service>.<backing>.ts`
@@ -52,7 +52,7 @@ src/
 │  │                     snackbar with an action (Android's "Time to take action")
 │  ├─ back-button/       the app's own native module, with the spec React Native's codegen reads (`Native*.ts`):
 │  │                     the back button that Android's predictive back is told of, which the entrypoint binds to
-│  │                     the root's model
+│  │                     the root's view model
 │  └─ barcode-camera/    the app's own native module, with its `Native*.ts` spec: the camera that reads barcodes
 │
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
@@ -65,7 +65,7 @@ src/
 │                        The rules of typing a date have one user, the date entry (`app/programs/expiration`), and
 │                        stay here: they know only digits, an order, today and the days the caller allows
 ├─ material/             Material's components, and the app's own, each drawn once (`#material/…`): functions that
-│                        draw one component from their arguments and its handlers, and know no model; and the
+│                        draw one component from their arguments and its handlers, and know no view model; and the
 │                        widgets that keep what a widget of the platform keeps (the `views` skill, "What is drawn
 │                        once"): the buttons, the dock and the icon buttons, the extended FAB, the small top app bar,
 │                        the snackbar, the outlined text field, the page of a form typed on a keypad, the empty state, the product's disc, the frame of a page
@@ -93,7 +93,7 @@ through a ligature. Tabler's outline icons draw a product's category (`docs/prod
 ## Reading order
 
 1. `app/program.ts` and `app/view.tsx` — what the app is.
-2. `app/children/about/program.ts` — a page in one module: state, messages, `update`, commands, `makeModel`.
+2. `app/children/about/program.ts` — a page in one module: state, messages, `update`, commands, `makeViewModel`.
 3. `app/children/home/program.ts` and the modules beside it — a page split by concern, with a child, declared like
    the pages in the root.
 4. `infrastructure/` — what a program needs from the outside world, which it asks as it is:

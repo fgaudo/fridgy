@@ -14,10 +14,10 @@ import { iconButton } from '#material/icon-button.tsx'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { scrolledUnder, topAppBar, topAppBarTitles } from '#material/top-app-bar.tsx'
 import { color, duration, easing, elevation, icon, pressed, shape, type } from '#styles'
-import type { ListModel } from './list.ts'
-import type { Message, Model } from './program.ts'
+import type { ListViewModel } from './list.ts'
+import type { Message, ViewModel } from './program.ts'
 import { rows } from './rows.tsx'
-import type { NoticeModel } from './selection.ts'
+import type { NoticeViewModel } from './selection.ts'
 
 // A menu of one 48dp item, between its 8dp paddings: no font size changes it.
 const menuHeight = 64
@@ -87,13 +87,13 @@ const fabEntering = FadeIn.duration(duration.short4).easing(easing.standardDecel
 const fabExiting = FadeOut.duration(duration.short3).easing(easing.standardAccelerate)
 
 /** What closes the menu: a tap anywhere but on it. A screen reader closes it with the back button, as Android's. */
-const scrim = (menu: Model['menu'], { on }: Handlers<Message>) =>
+const scrim = (menu: ViewModel['menu'], { on }: Handlers<Message>) =>
   menu._tag === 'Open'
     ? <Touchable importantForAccessibility='no' style={styles.scrim} onPress={on(menu.close)} />
     : null
 
 /** Material's menu, under the bar's trailing icon button: drawn in the bar, whose height it follows. */
-const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
+const menu = (menu: ViewModel['menu'], { on }: Handlers<Message>) =>
   menu._tag === 'Open'
     ? (
       <Animated.View entering={menuEntering} exiting={menuExiting} style={styles.menu}>
@@ -112,7 +112,7 @@ const menu = (menu: Model['menu'], { on }: Handlers<Message>) =>
     : null
 
 /** The bar's overflow button, which opens the menu: nothing in the selection's bar. */
-const menuButton = (menu: Model['menu'], { press }: Handlers<Message>) =>
+const menuButton = (menu: ViewModel['menu'], { press }: Handlers<Message>) =>
   menu._tag === 'Hidden'
     ? null
     : iconButton({ icon: 'more_vert', label: 'More options', tint: 'onSurface', press: press(menu.open) })
@@ -121,7 +121,7 @@ const menuButton = (menu: Model['menu'], { press }: Handlers<Message>) =>
 type SelectionBar = Readonly<{ leading: ReactNode; title: string; trailing: ReactNode }>
 
 /** Material's contextual top app bar, as pieces of the page's bar. Nothing while no product is selected. */
-const selectionBar = (list: ListModel, { press }: Handlers<Message>): SelectionBar | undefined => {
+const selectionBar = (list: ListViewModel, { press }: Handlers<Message>): SelectionBar | undefined => {
   if (list._tag !== 'Available' || list.deletion._tag === 'NothingSelected') {
     return undefined
   }
@@ -135,10 +135,10 @@ const selectionBar = (list: ListModel, { press }: Handlers<Message>): SelectionB
   }
 }
 
-const subtitleOf = (list: Data.TaggedEnum.Value<ListModel, 'Available'>) =>
+const subtitleOf = (list: Data.TaggedEnum.Value<ListViewModel, 'Available'>) =>
   list.total === 1 ? '1 item' : `${list.total} items`
 
-const noticeText = (notice: NoticeModel) => {
+const noticeText = (notice: NoticeViewModel) => {
   switch (notice._tag) {
     case 'Deleted':
       return notice.count === 1 ? 'Product deleted' : `${notice.count} products deleted`
@@ -150,7 +150,7 @@ const noticeText = (notice: NoticeModel) => {
 }
 
 /** Material's snackbar, with its undo while the products deleted can be put back. */
-const snackbar = (snackbar: Model['snackbar'], { on }: Handlers<Message>) =>
+const snackbar = (snackbar: ViewModel['snackbar'], { on }: Handlers<Message>) =>
   Opt.match(snackbar, {
     onNone: () => null,
     onSome: ({ id, notice, entrance }) => {
@@ -171,7 +171,7 @@ const emptyStateOf = (kind: Kind, icon: string, title: string, text: string) => 
 )
 
 /** Why there is no list, in a layer under it. */
-const emptyState = (list: ListModel) => {
+const emptyState = (list: ListViewModel) => {
   switch (list._tag) {
     case 'Initial':
     case 'Available':
@@ -194,39 +194,42 @@ const emptyState = (list: ListModel) => {
  * alone while the list moves down. The contextual bar of the selected products is the same bar, in its own colors,
  * and the FAB fades away while it stands.
  */
-export const view: View<Model, Message> = memoized((model, dispatch) => {
+export const view: View<ViewModel, Message> = memoized((viewModel, dispatch) => {
   const events = handlers(dispatch)
   const { on } = events
-  const selection = selectionBar(model.list, events)
+  const selection = selectionBar(viewModel.list, events)
   // Made here, not where the list is drawn: a scroll that changes the bar or the FAB draws the list again, and not its
   // rows.
-  const listed = rows(model.list, events)
+  const listed = rows(viewModel.list, events)
   const title = selection === undefined ? 'Fridgy' : selection.title
   const onBar = selection === undefined ? color.onSurface : color.onSecondaryContainer
   const onBarVariant = selection === undefined ? color.onSurfaceVariant : onBar
   // What lies under the open menu, which a screen reader leaves as Android's own menus do.
-  const under = model.menu._tag === 'Open' ? 'no-hide-descendants' : 'auto'
+  const under = viewModel.menu._tag === 'Open' ? 'no-hide-descendants' : 'auto'
   return (
     <SafeAreaView style={styles.page}>
       <Box style={styles.frame}>
         {scrolledUnder({
           // A selection's container wins over the scroll's.
           bar: (containerColor) => (
-            <Box pointerEvents='box-none' style={[styles.bar, model.menu._tag === 'Open' ? styles.barOpen : undefined]}>
+            <Box
+              pointerEvents='box-none'
+              style={[styles.bar, viewModel.menu._tag === 'Open' ? styles.barOpen : undefined]}
+            >
               <Box importantForAccessibility={under}>
                 {topAppBar({
                   leading: selection?.leading,
                   title: topAppBarTitles({
                     title,
-                    subtitle: model.list._tag === 'Available' ? subtitleOf(model.list) : undefined,
+                    subtitle: viewModel.list._tag === 'Available' ? subtitleOf(viewModel.list) : undefined,
                     tint: onBar,
                     subtint: onBarVariant,
                   }),
-                  trailing: selection === undefined ? menuButton(model.menu, events) : selection.trailing,
+                  trailing: selection === undefined ? menuButton(viewModel.menu, events) : selection.trailing,
                   containerColor: selection === undefined ? containerColor : color.secondaryContainer,
                 })}
               </Box>
-              {menu(model.menu, events)}
+              {menu(viewModel.menu, events)}
             </Box>
           ),
           content: (onBarScroll) =>
@@ -240,7 +243,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                       pointerEvents='box-none'
                       style={styles.emptyLayer}
                     >
-                      {emptyState(model.list)}
+                      {emptyState(viewModel.list)}
                     </Box>
                     <FlashList
                       {...listed}
@@ -251,7 +254,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                       // Nothing but a finger moves the scroll: it would move it when a row above the screen changes.
                       maintainVisibleContentPosition={{ disabled: true }}
                       importantForAccessibility={under}
-                      scrollEnabled={model.menu._tag !== 'Open'}
+                      scrollEnabled={viewModel.menu._tag !== 'Open'}
                       scrollEventThrottle={16}
                       onScroll={(event) => {
                         onBarScroll(event)
@@ -266,13 +269,13 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                     pointerEvents='box-none'
                     style={styles.snackbarLayer}
                   >
-                    {snackbar(model.snackbar, events)}
+                    {snackbar(viewModel.snackbar, events)}
                   </Box>
                 </>
               ),
               fab: (isExtended) => (
                 <Box importantForAccessibility={under} pointerEvents='box-none' style={styles.fabSlot}>
-                  {model.add._tag === 'Shown'
+                  {viewModel.add._tag === 'Shown'
                     ? (
                       <Animated.View entering={fabEntering} exiting={fabExiting}>
                         {/* The label fades with the FAB, not on its own. */}
@@ -281,7 +284,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
                             icon: 'add',
                             label: 'Add products',
                             isExtended,
-                            onPress: on(model.add.request),
+                            onPress: on(viewModel.add.request),
                           })}
                         </LayoutAnimationConfig>
                       </Animated.View>
@@ -291,7 +294,7 @@ export const view: View<Model, Message> = memoized((model, dispatch) => {
               ),
             }),
         })}
-        {scrim(model.menu, events)}
+        {scrim(viewModel.menu, events)}
       </Box>
     </SafeAreaView>
   )

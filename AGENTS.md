@@ -19,7 +19,7 @@ Before changing a program, read the runtime's guide, which the package holds at 
 `node_modules/@fgaudo/effect-tea/skills/effect-tea/SKILL.md` says where each thing is, and the guide itself,
 `site/guide/` in the package, is the library's specification. Its rules (intents instead of toggles, an operation
 as a state that only its completion leaves, a message never rejected by its value, what an element gives as a
-message the view fills, a model that holds no function and shows less than `update` accepts and never more, one
+message the view fills, a view model that holds no function and shows less than `update` accepts and never more, one
 state machine per concern with no derived data, a view that draws and never decides, `reject` for a message that
 may arrive and a defect for one that cannot, when a program splits into children and by what, how a program's tests
 are written) are rules of this app, and are not repeated here. Never patch the library from here: a change to it is
@@ -51,8 +51,8 @@ tool checks is a review's, and says so where it is written.
 ## Architecture rules
 
 Every program has the same shape, whatever its depth: a folder holding `program.ts` and its tests, `view.tsx`
-unless its parent draws its model (the snackbar's), a module for each of its concerns once it is split (a `.ts`, or a
-`.tsx` for a part of the view, as Home's `rows.tsx`), and `children/`. The root (`src/app`), a page (a child of the
+unless its parent draws its view model (the snackbar's), a module for each of its concerns once it is split (a `.ts`, or
+a `.tsx` for a part of the view, as Home's `rows.tsx`), and `children/`. The root (`src/app`), a page (a child of the
 root: Home, or the one page shown over it) and a child of a page are all such folders; "page" names a role in the UI,
 kept by the root's state, not a kind of program. The root alone also has `programs/`, for a program two programs use.
 The programs to copy are `src/app/children/home` and `src/app/children/about`.
@@ -65,11 +65,11 @@ The programs to copy are `src/app/children/home` and `src/app/children/about`.
   view's: what a view draws, the motion and the hit-testing included, rules no message out, so a tap and an
   event raised for one are rejected, never a defect.
 - **One global state, no local view state, no mutable singletons.** Effects only in commands and subscriptions:
-  `update`, `makeModel` and views are pure. A view is a function of its model: a program's `.tsx` holds no React
-  component and calls no hook. What the platform keeps by itself (a list's scroll, a field's focus, a motion the
-  program does not decide by) is left to it, and is no state of the app. So the rule of a view forbids
-  neither a view drawn again only when its model is a new one, nor a widget of `src/material/` that keeps what a
-  widget of the platform keeps (the `views` skill, "Views").
+  `update`, `makeViewModel` and views are pure. A view is a function of its view model: a program's `.tsx` holds no
+  React component and calls no hook. What the platform keeps by itself (a list's scroll, a field's focus, a motion the
+  program does not decide by) is left to it, and is no state of the app. So the rule of a view forbids neither a view
+  drawn again only when its view model is a new one, nor a widget of `src/material/` that keeps what a widget of the
+  platform keeps (the `views` skill, "Views").
 - **A service says in its type how its data ends.** One value is an `Effect<A, E>`; values over time are a
   `Source<A, Done, E>` (`libs/source`), `Done` being `never` for one that never ends. Only on-going observation
   is a `Source`; a one-off read is an `Effect`.
@@ -84,9 +84,9 @@ The programs to copy are `src/app/children/home` and `src/app/children/about`.
   adapter for each: the platform's facts (`barcode-camera`, `haptics`, `keyboard`, `links`, `time-to-act`) and the
   lookup on Open Food Facts (`product-lookup`), which a test answers itself. The back button is no service: the
   platform asks at each press whether it is the app's, and only the current state can answer, so the entrypoint
-  binds it to the root's model (`src/infrastructure/back-button`), whose `back` a test sends. What runs nothing, a file of the build
-  or a constant, is a module (`src/infrastructure/licenses`, `#package.json`), never a service. A program learns
-  about writes from the storage's changes alone, never from what a write answers. A store takes a domain
+  binds it to the root's view model (`src/infrastructure/back-button`), whose `back` a test sends. What runs nothing, a
+  file of the build or a constant, is a module (`src/infrastructure/licenses`, `#package.json`), never a service. A
+  program learns about writes from the storage's changes alone, never from what a write answers. A store takes a domain
   `Snapshot` and returns `UnvalidatedSnapshot`s, and never reads domain fields.
 - **The domain decides what an entity is.** A new one is made with its `make` (`Product.make`), and a form
   lets the user submit only what `make` accepts, asking the domain's rules (`Product.canExpireOn`) rather than
@@ -99,13 +99,13 @@ The programs to copy are `src/app/children/home` and `src/app/children/about`.
   would be a bug: a rule of the domain; a token of Material's (a color role, a size of the type scale, a
   duration), in `src/styles.ts`; a component whose look Material's spec or the app's design fixes (an icon
   button, a top app bar, a snackbar, a text field), in `src/material/`, as a function that draws it from its
-  arguments and its handlers, and knows no model. A page's composition moves up too when the design makes two pages
+  arguments and its handlers, and knows no view model. A page's composition moves up too when the design makes two pages
   one: the form of a product (`formPage`). Where they may legitimately differ (where a page puts its snackbar, how it
   composes its column), it is written twice, never shared through parameters that describe the caller; what Material's
   spec fixes may not differ, and is never written twice. The one
   thing of the app that moves up as it is, is a whole program: used by two programs, it lives in the root's
   `programs/`, whatever their depth, so that a third user elsewhere moves nothing. Each uses it as a child,
-  through the modules at its root, never as fragments of model or view. They are `snackbar` and `expiration`.
+  through the modules at its root, never as fragments of view model or view. They are `snackbar` and `expiration`.
   Every program reaches one by `#app/programs/<program>/`.
 - **One storage per setup; a released migration never changes.** Every store is written once, on `SqlClient`; the
   entrypoint provides the engine. A phone has run the migrations of its release, so a migration a release holds is

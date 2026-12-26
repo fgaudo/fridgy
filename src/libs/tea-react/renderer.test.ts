@@ -51,8 +51,8 @@ const shows = (text: string) =>
   Tea.program<{ state: { text: string }; message: { _tag: 'Shown'; text: string } }>().make({
     init: { state: { text } },
     update: (message) => () => ({ state: { text: message.text } }),
-    makeModel: (state) => {
-      if (state.text === 'model throws') throw new Error('makeModel threw')
+    makeViewModel: (state) => {
+      if (state.text === 'view model throws') throw new Error('makeViewModel threw')
       return state.text
     },
   })
@@ -60,13 +60,13 @@ const shows = (text: string) =>
 const screen = React.createElement('Text', null, 'Crashed')
 
 const make = () =>
-  Renderer.make<string, { _tag: 'Shown'; text: string }>((model) => {
-    if (model === 'throws') throw new Error('The view threw')
-    return React.createElement('Text', null, model)
+  Renderer.make<string, { _tag: 'Shown'; text: string }>((viewModel) => {
+    if (viewModel === 'throws') throw new Error('The view threw')
+    return React.createElement('Text', null, viewModel)
   })
 
 describe('make', () => {
-  test('draws nothing before an app, then the model of its current state', () => {
+  test('draws nothing before an app, then the view model of its current state', () => {
     const { Root, draw } = make()
     expect(textsOf(React.createElement(Root))).toEqual([])
     const { app } = Tea.start(shows('first'))
@@ -104,10 +104,10 @@ describe('make', () => {
       expect(died instanceof Tea.ProgramDefect && died.cause).toEqual(new Error('The view threw'))
     })))
 
-  test('ends the run with the one defect of a makeModel that throws, and draws nothing of it', () =>
+  test('ends the run with the one defect of a makeViewModel that throws, and draws nothing of it', () =>
     Effect.runPromise(Effect.gen(function*() {
       const { Root, draw } = make()
-      const { app, run } = Tea.start(shows('model throws'))
+      const { app, run } = Tea.start(shows('view model throws'))
       draw(app)
       expect(textsOf(React.createElement(Root))).toEqual([])
       const exit = yield* Effect.exit(run)
@@ -115,6 +115,6 @@ describe('make', () => {
       expect(deaths.length).toBe(1)
       const died = deaths[0]?.defect
       expect(died instanceof Tea.ProgramDefect && died.where).toBe('render')
-      expect(died instanceof Tea.ProgramDefect && died.cause).toEqual(new Error('makeModel threw'))
+      expect(died instanceof Tea.ProgramDefect && died.cause).toEqual(new Error('makeViewModel threw'))
     })))
 })
