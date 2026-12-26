@@ -1,14 +1,14 @@
 import type * as Tea from '@fgaudo/effect-tea'
-import * as Duration from 'effect/Duration'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
+import { holdable } from '#material/holdable.tsx'
 import { color, icon, motion, pressed, shape, type } from '#styles'
 import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
@@ -95,7 +95,7 @@ const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
 const activate = [{ name: 'activate' }] as const
 
 /** What a key does when held, and its title for a screen reader. */
-type Hold = Readonly<{ control: Control; title: string; maybeDelay: Opt.Option<Duration.Duration> }>
+type Hold = Readonly<{ control: Control; title: string }>
 
 /** Touchable, its corners moved by a CSS transition. */
 const MorphingTouchable = Animated.createAnimatedComponent(Touchable)
@@ -270,30 +270,25 @@ export const keypad: View<Model, Message> = memoized((model, dispatch) => {
       // Not exclusive, and taken as the finger lands: each key follows its own finger, where a button that is
       // exclusive lets one finger press at a time (`docs/date-entry.md`). A screen reader asks for the press and the
       // hold as actions, its double tap and its double tap held.
-      <Touchable
-        key={id}
-        exclusive={false}
-        accessibilityRole='button'
-        accessibilityLabel={title}
-        accessibilityState={{ disabled: press._tag !== 'Takes' }}
-        accessibilityActions={Opt.match(maybeHold, {
-          onNone: () => activate,
-          onSome: ({ title }) => [...activate, { name: 'longpress', label: title }],
-        })}
-        onAccessibilityAction={(event) =>
-          onPress(event.nativeEvent.actionName === 'longpress' ? hold : press, dispatch)?.()}
-        androidRipple={{ color: look.layer }}
-        disabled={press._tag !== 'Takes' && hold._tag !== 'Takes'}
-        style={[styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }]}
-        onPressIn={onPress(press, dispatch)}
-        // Until the system has told its delay, a hold waits Gesture Handler's own.
-        delayLongPress={Opt.getOrUndefined(
-          Opt.map(Opt.flatMap(maybeHold, ({ maybeDelay }) => maybeDelay), Duration.toMillis),
-        )}
-        onLongPress={onPress(hold, dispatch)}
-      >
-        {label}
-      </Touchable>
+      <Fragment key={id}>
+        {holdable({
+          exclusive: false,
+          accessibilityRole: 'button',
+          accessibilityLabel: title,
+          accessibilityState: { disabled: press._tag !== 'Takes' },
+          accessibilityActions: Opt.match(maybeHold, {
+            onNone: () => activate,
+            onSome: ({ title }) => [...activate, { name: 'longpress', label: title }],
+          }),
+          onAccessibilityAction: (event) =>
+            onPress(event.nativeEvent.actionName === 'longpress' ? hold : press, dispatch)?.(),
+          androidRipple: { color: look.layer },
+          disabled: press._tag !== 'Takes' && hold._tag !== 'Takes',
+          style: [styles.key, { backgroundColor: isOn(press) ? look.container : color.disabledContainer }],
+          onPressIn: onPress(press, dispatch),
+          onLongPress: onPress(hold, dispatch),
+        }, label)}
+      </Fragment>
     )
   }
   const tintOf = (control: Control) => (isOn(control) ? color.onSurface : color.disabledContent)
@@ -321,7 +316,6 @@ export const keypad: View<Model, Message> = memoized((model, dispatch) => {
   })
   const erase = keyOf(({ eraseDigit }) => eraseDigit)
   const clear = keyOf(({ clearDate }) => clearDate)
-  const clearDelay = Opt.flatMap(model.maybeKeys, ({ maybeHoldDelay }) => maybeHoldDelay)
   return (
     <Box key='keypad' style={styles.keypad}>
       <Box style={styles.keys}>
@@ -347,7 +341,7 @@ export const keypad: View<Model, Message> = memoized((model, dispatch) => {
             'Backspace',
             tonal,
             erase,
-            Opt.some({ control: clear, title: 'Clear', maybeDelay: clearDelay }),
+            Opt.some({ control: clear, title: 'Clear' }),
           )}
         </Box>
       </Box>

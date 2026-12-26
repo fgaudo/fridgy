@@ -411,7 +411,7 @@ describe('EditProduct update', () => {
 })
 
 // The root drops the page once it is left: it listens for as long as it is there. The back button is the root's.
-test('the page listens to the clock in every state, its date to the setting of its order and the delay of a long press, and times its snackbar', () => {
+test('the page listens to the clock in every state, its date to the setting of its order, and times its snackbar', () => {
   assertProperty([state], (s) => {
     const keys = program.subscriptions(s)
     const own = keys.filter((key) => typeof key === 'string')
@@ -419,7 +419,7 @@ test('the page listens to the clock in every state, its date to the setting of i
     const ofSnackbar = keys.filter((key) => typeof key !== 'string' && key._tag === 'Snackbar')
     const timed = Opt.exists(snackbarOf(s).maybeStanding, ({ maybeUntil }) => Opt.isSome(maybeUntil))
     return Equal.equals(own, ['clock'])
-      && ofDate.length === 2
+      && ofDate.length === 1
       && ofSnackbar.length === (timed ? 1 : 0)
   })
 })
@@ -522,7 +522,6 @@ describe('the model', () => {
           page: { maybeToday: Opt.some(Expiration.todayOf(now)), input: 'Taken' },
           maybeOrder: Opt.some<DateOrder.DateOrder>('DMY'),
           date,
-          maybeLongPressDelay: Opt.none(),
         },
       })
     const typed = (digits: string): Expiration.DateForm => ({

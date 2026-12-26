@@ -1,15 +1,14 @@
 import type { Dispatch } from '@fgaudo/effect-tea'
 import type { ListRenderItem } from '@shopify/flash-list'
 import type * as Data from 'effect/Data'
-import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
 import type { ReactNode } from 'react'
 import { View as Box, type ColorValue, StyleSheet, Text } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
 import * as Day from '#libs/dates/day.ts'
 import { type Handlers, handlers, memoized, memoizedValue, type View } from '#libs/tea-react/tea-react.ts'
 import { type CategoryIcon, categoryNames } from '#material/category-icon.tsx'
 import { emptyState as drawEmptyState, type Kind } from '#material/empty-state.tsx'
+import { holdable } from '#material/holdable.tsx'
 import { iconButton as drawIconButton } from '#material/icon-button.tsx'
 import { listSubheader } from '#material/list-subheader.tsx'
 import { takesOrOff } from '#material/press.ts'
@@ -217,7 +216,6 @@ const frame = (isSelected: boolean, content: ReactNode) => (
  */
 const item = (
   selection: ItemSelection,
-  maybeLongPressDelay: Opt.Option<Duration.Duration>,
   badge: ReactNode,
   headline: string,
   maybeSupporting: Opt.Option<Shown>,
@@ -227,42 +225,45 @@ const item = (
 ) =>
   frame(
     selection.isSelected,
-    <Touchable
-      accessibilityRole='button'
-      accessibilityLabel={label}
-      accessibilityState={{ selected: selection.isSelected }}
-      // A screen reader asks for the long press as this action, its double tap held.
-      accessibilityActions={Opt.match(selection.maybeToggle, {
-        onNone: () => [],
-        onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
-      })}
-      onAccessibilityAction={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
-      // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
-      androidRipple={{ color: pressed.onSurface }}
-      disabled={Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle)}
-      style={styles.item}
-      // Until the system has told its delay, a press waits Gesture Handler's own.
-      delayLongPress={Opt.getOrUndefined(Opt.map(maybeLongPressDelay, Duration.toMillis))}
-      onLongPress={Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on })}
-      onPress={Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on })}
-    >
-      {avatar(selection, badge)}
-      <Box style={styles.itemText}>
-        <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
-          {headline}
-        </Text>
-        {Opt.match(maybeSupporting, {
-          onNone: () => null,
-          onSome: ({ text, tone }) => (
-            <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
-          ),
-        })}
-      </Box>
-      {Opt.match(maybeSign, {
-        onNone: () => null,
-        onSome: ({ text, pill }) => <Text style={[styles.sign, signStyle(pill)]}>{text}</Text>,
-      })}
-    </Touchable>,
+    holdable(
+      {
+        accessibilityRole: 'button',
+        accessibilityLabel: label,
+        accessibilityState: { selected: selection.isSelected },
+        // A screen reader asks for the long press as this action, its double tap held.
+        accessibilityActions: Opt.match(selection.maybeToggle, {
+          onNone: () => [],
+          onSome: () => [{ name: 'longpress', label: selection.isSelected ? 'Deselect' : 'Select' }],
+        }),
+        onAccessibilityAction: Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on }),
+        // One color, selected or not: the press that selects it would otherwise lose its ripple (`pressed`).
+        androidRipple: { color: pressed.onSurface },
+        disabled: Opt.isNone(selection.maybeTap) && Opt.isNone(selection.maybeToggle),
+        style: styles.item,
+        onLongPress: Opt.match(selection.maybeToggle, { onNone: () => undefined, onSome: on }),
+        onPress: Opt.match(selection.maybeTap, { onNone: () => undefined, onSome: on }),
+      },
+      (
+        <>
+          {avatar(selection, badge)}
+          <Box style={styles.itemText}>
+            <Text numberOfLines={1} style={[styles.headline, { color: tintOf(selection, 'Plain') }]}>
+              {headline}
+            </Text>
+            {Opt.match(maybeSupporting, {
+              onNone: () => null,
+              onSome: ({ text, tone }) => (
+                <Text style={[styles.supporting, { color: tintOf(selection, tone) }]}>{text}</Text>
+              ),
+            })}
+          </Box>
+          {Opt.match(maybeSign, {
+            onNone: () => null,
+            onSome: ({ text, pill }) => <Text style={[styles.sign, signStyle(pill)]}>{text}</Text>,
+          })}
+        </>
+      ),
+    ),
   )
 
 const headings: Readonly<Record<Group, string>> = {
@@ -282,12 +283,10 @@ const invalidText = 'Not a valid product'
 /** Stored data that is not a product: it can still be selected and deleted, so that the list can be cleaned. */
 const invalidItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Invalid'>,
-  maybeLongPressDelay: Opt.Option<Duration.Duration>,
   events: Handlers<Message>,
 ) =>
   item(
     product.selection,
-    maybeLongPressDelay,
     productAvatar({ _tag: 'Invalid' }),
     headlineOf(product.maybeName),
     Opt.some({ text: invalidText, tone: 'Error' }),
@@ -308,12 +307,10 @@ const labelOf = ({ name, maybeCategory, status }: Data.TaggedEnum.Value<ProductM
 
 const validItem = (
   product: Data.TaggedEnum.Value<ProductModel, 'Valid'>,
-  maybeLongPressDelay: Opt.Option<Duration.Duration>,
   events: Handlers<Message>,
 ) =>
   item(
     product.selection,
-    maybeLongPressDelay,
     freshnessBadge(product.status, Opt.getOrElse(product.maybeCategory, (): CategoryIcon => 'generic')),
     product.name,
     dateOf(product.status),
@@ -450,9 +447,9 @@ export const rows = memoizedValue<Model, Message, Rows>((model, dispatch): Rows 
     renderItem: ({ item: row }) => {
       switch (row._tag) {
         case 'Valid':
-          return validItem(row, list.maybeLongPressDelay, events)
+          return validItem(row, events)
         case 'Invalid':
-          return invalidItem(row, list.maybeLongPressDelay, events)
+          return invalidItem(row, events)
         case 'Header':
           return header(row)
       }

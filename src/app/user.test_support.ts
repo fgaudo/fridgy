@@ -7,7 +7,6 @@ import { type Driver, drive, type Rehearsal, rehearse } from '@fgaudo/effect-tea
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as DateTime from 'effect/DateTime'
-import type * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Opt from 'effect/Option'
@@ -20,7 +19,6 @@ import { BarcodeCamera } from '#infrastructure/barcode-camera/barcode-camera.ts'
 import { Haptics } from '#infrastructure/haptics/haptics.ts'
 import { Keyboard } from '#infrastructure/keyboard/keyboard.ts'
 import { Links } from '#infrastructure/links/links.ts'
-import { LongPress } from '#infrastructure/long-press/long-press.ts'
 import { ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
 import { ProductStore, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as SqliteMemory from '#infrastructure/storage/sqlite.memory.test_support.ts'
@@ -194,10 +192,6 @@ type ProductsMessage = Extract<Home.Message, { _tag: 'Products' }>['message']
 const onProducts = (pick: (model: Home.Model['products']) => Opt.Option<ProductsMessage>): Choice =>
   onHome(({ products }) => Opt.map(pick(products), (message) => ({ _tag: 'Products', message })))
 
-/** `delay`, as the system tells it for a long press. */
-export const hearLongPressDelay = (user: User, delay: Duration.Duration) =>
-  hearAs(user, 'Home › Products › long-press', onProducts(() => Opt.some({ _tag: 'LongPressDelayChanged', delay })))
-
 /** What the first product of the list, under the headers, sends for a gesture. */
 const onFirstProduct = (gesture: 'maybeToggle' | 'maybeTap') =>
   onProducts(({ list }) =>
@@ -332,9 +326,6 @@ export const back = (user: User) => user.send(({ back }) => back)
 // A device whose keyboard is never up: to put it down does nothing, and answers nothing.
 const keyboard = Layer.succeed(Keyboard, { dismiss: Effect.void })
 
-// A device that never tells its delay of a long press: a press waits Gesture Handler's own.
-const longPress = Layer.succeed(LongPress, { delays: Channel.never })
-
 // A device without a vibrator: a vibration does nothing, and answers nothing.
 const haptics = Layer.succeed(Haptics, { perform: () => Effect.void })
 
@@ -371,7 +362,6 @@ const layer = Layer.mergeAll(
   haptics,
   keyboard,
   links,
-  longPress,
   productLookup,
   timeToAct,
 )

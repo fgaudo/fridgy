@@ -1,19 +1,15 @@
 // The stored products, as of the latest change of the storage, and the selection of some of them for deletion. The
 // selection follows the list, so they are one program, in modules by concern: the list, the selection with its
-// deletion and its undo, and the clock. The system's delay of a long press, which a row waits, is kept here. Its
-// child, the snackbar, tells of the last deletion, or of a failure.
+// deletion and its undo, and the clock. Its child, the snackbar, tells of the last deletion, or of a failure.
 import * as Tea from '@fgaudo/effect-tea'
 import type * as Arr from 'effect/Array'
-import * as Data from 'effect/Data'
+import type * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
-import type * as Duration from 'effect/Duration'
-import * as Equal from 'effect/Equal'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import type * as Domain from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
-import { delaysAs, type LongPress } from '#infrastructure/long-press/long-press.ts'
 import type * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.ts'
 import * as Clock from './clock.ts'
 import * as List from './list.ts'
@@ -24,22 +20,10 @@ export type State = Readonly<{
   maybeNow: Opt.Option<DateTime.Zoned>
   list: List.List
   selection: Selection.Selection
-  /** How long a row is held before it is selected: the system's setting, once told. */
-  maybeLongPressDelay: Opt.Option<Duration.Duration>
 }>
-
-type LongPressMessage = Data.TaggedEnum<{
-  LongPressDelayChanged: { delay: Duration.Duration }
-}>
-
-const LongPressMessage = Data.taggedEnum<LongPressMessage>()
-
-const longPress: Tea.Subscription<LongPressMessage, LongPress> = delaysAs((delay) =>
-  LongPressMessage.LongPressDelayChanged({ delay })
-)
 
 /** The program's own messages: its child's are made by `withChildren`. */
-type Own = List.Message | Selection.Message | Clock.Message | LongPressMessage
+type Own = List.Message | Selection.Message | Clock.Message
 
 export type Command = Data.TaggedEnum<{
   Delete: { ids: NonEmptyHashSet.NonEmptyHashSet<Domain.ProductId> }
@@ -52,7 +36,7 @@ export type Event = Data.TaggedEnum<{
   EditRequested: { id: Domain.ProductId; product: Domain.Product }
 }>
 
-type Key = List.Key | Clock.Key | 'long-press'
+type Key = List.Key | Clock.Key
 
 export type Model = Readonly<{
   list: List.ListModel
@@ -99,7 +83,6 @@ export const program = withChildren(children).make({
       maybeNow: Opt.none(),
       list: { _tag: 'Loading' },
       selection: { _tag: 'Idle' },
-      maybeLongPressDelay: Opt.none(),
     },
   },
 
@@ -119,13 +102,6 @@ export const program = withChildren(children).make({
         return Selection.update(message)(state, children)
       case 'TimeChanged':
         return Clock.update(message)(state)
-      // Told again as Home is shown again. The delay it already has is the very same state.
-      case 'LongPressDelayChanged':
-        return {
-          state: Equal.equals(state.maybeLongPressDelay, Opt.some(message.delay))
-            ? state
-            : { ...state, maybeLongPressDelay: Opt.some(message.delay) },
-        }
     }
   },
 
@@ -145,13 +121,11 @@ export const program = withChildren(children).make({
   subscriptions: (state): ReadonlyArray<Key> => [
     ...List.subscriptions,
     ...Clock.subscriptions(state),
-    'long-press',
   ],
 
   listen: Match.type<Key>().pipe(
     Match.when('changes', () => List.changes),
     Match.when('clock', () => Clock.clock),
-    Match.when('long-press', () => longPress),
     Match.exhaustive,
   ),
 

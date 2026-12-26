@@ -7,8 +7,8 @@ Rules and conventions are in [`AGENTS.md`](../AGENTS.md).
 src/
 ├─ entrypoints/
 │  ├─ native.tsx         how the app is started on Android: op-sqlite as the storage, the lookup on Open Food
-│  │                     Facts through `fetch`, Android's back button, camera, vibrator, keyboard, delay of a
-│  │                     long press, links and time to take action, the program started here, not by a
+│  │                     Facts through `fetch`, Android's back button, camera, vibrator, keyboard,
+│  │                     links and time to take action, the program started here, not by a
 │  │                     component, so that a recreated activity keeps the page shown, and drawn by React;
 │  │                     the tests pick their own
 │  ├─ storage-check.tsx  the storage's check on op-sqlite, an app of its own (`bun run storage-check`)
@@ -53,8 +53,7 @@ src/
 │  ├─ back-button/       the app's own native module, with the spec React Native's codegen reads (`Native*.ts`):
 │  │                     the back button that Android's predictive back is told of, which the entrypoint binds to
 │  │                     the root's model
-│  ├─ barcode-camera/    the app's own native module, with its `Native*.ts` spec: the camera that reads barcodes
-│  └─ long-press/        the app's own native module, with its `Native*.ts` spec: the system's delay of a long press
+│  └─ barcode-camera/    the app's own native module, with its `Native*.ts` spec: the camera that reads barcodes
 │
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
 │                        views' handlers, the memo of a child's view, the renderer that draws the app or a screen in
@@ -70,10 +69,11 @@ src/
 │                        widgets that keep what a widget of the platform keeps (the `views` skill, "What is drawn
 │                        once"): the buttons, the dock and the icon buttons, the extended FAB, the small top app bar,
 │                        the snackbar, the outlined text field, the empty state, the product's disc, the frame of a page
-│                        that keeps clear of the keyboard, and the preview of Android's back gesture over a page. The
+│                        that keeps clear of the keyboard, what takes a long press, and the preview of Android's back gesture over a page. The
 │                        disc's ring, the preview's surface and scrim, and what reads the keyboard's inset are views
 │                        of the app's own, on Android's side, each with the spec React Native's codegen reads
-│                        (`*NativeComponent.ts`)
+│                        (`*NativeComponent.ts`); the system's delay of a long press is read by a native module
+│                        (`Native*.ts`)
 ├─ palette.generated.ts  the names of Material 3's color roles, whose values, per theme, are Android's resources;
 │                        both written by `bun run update-palette`
 └─ styles.ts             Material's tokens, which every view and component uses (`#styles`): the color roles, as

@@ -358,8 +358,7 @@ Designed and drawn on 4 December 2026, in `src/app/program.ts` and `src/app/view
    key typed over it, Home with every row mounted cost 140 to 160 ms of JavaScript with 200 products, where the key
    alone takes 5 to 17.
 4. **A message that changes nothing keeps the very same state.** As Home is shown again, its subscriptions start
-   over: the storage sends the list, and the system the delay of a long press, as they were. Neither changes
-   Products' state, and Home is not drawn. The clock's first tick is a new time: while a product expires, it draws
+   over: the storage sends the list as it was. That changes nothing of Products' state, and Home is not drawn. The clock's first tick is a new time: while a product expires, it draws
    the rows mounted ("The rows in a list", below).
 5. **Home costs by the rows near the screen, not by the products.** The list mounts and draws only those ("Home's
    rows", decision 5). With every row mounted, the app's opening and a draw of Home grew with the products ("The

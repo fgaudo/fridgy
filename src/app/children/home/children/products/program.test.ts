@@ -13,7 +13,6 @@ import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrar
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
 import * as ProductArbitrary from '#domain/product.test_arbitrary.ts'
 import * as Domain from '#domain/product.ts'
-import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
@@ -139,25 +138,6 @@ describe('Products update', () => {
         expect(() => program.update(Msg.TimeChanged({ now }))(before)).toThrow(Tea.InvariantDefect)
         return true
       })
-    })
-  })
-
-  test('LongPressDelayChanged stores the delay and touches nothing else', () => {
-    assertProperty([state, delay], (before, delay) => {
-      const { after, commands } = step(Msg.LongPressDelayChanged({ delay }), before)
-      return Equal.equals(after.own.maybeLongPressDelay, Opt.some(delay))
-        && onlyChanged(before.own, after.own, 'maybeLongPressDelay')
-        && Equal.equals(after.children, before.children)
-        && commands.length === 0
-    })
-  })
-
-  // Told again as Home is shown again: a new state would draw every row anew.
-  test('LongPressDelayChanged with the delay already stored keeps the very same state', () => {
-    assertProperty([state, delay], (before, delay) => {
-      const { after: told } = step(Msg.LongPressDelayChanged({ delay }), before)
-      const { after, commands } = step(Msg.LongPressDelayChanged({ delay }), told)
-      return after.own === told.own && commands.length === 0
     })
   })
 
@@ -543,11 +523,11 @@ describe('Products update', () => {
 /** Whether the state lists that key among its own, by value. */
 const listens = (state: Whole, key: unknown) => program.subscriptions(state).some((other) => Equal.equals(other, key))
 
-// The storage and the delay of a long press are observed in every state; the clock ticks while the list is loaded.
-test('listens to the storage and the delay of a long press always, and to the clock while the list is loaded', () => {
+// The storage is observed in every state; the clock ticks while the list is loaded.
+test('listens to the storage always, and to the clock while the list is loaded', () => {
   assertProperty(
     [state],
-    (s) => listens(s, 'changes') && listens(s, 'long-press') && listens(s, 'clock') === clockRuns(s.own),
+    (s) => listens(s, 'changes') && listens(s, 'clock') === clockRuns(s.own),
   )
 })
 
@@ -756,13 +736,6 @@ describe('Products model', () => {
           : Opt.none()
         return Equal.equals(row.selection.maybeTap, expected)
       }))
-  })
-
-  test('a row is held as long as the system says before it is selected, once it has said', () => {
-    assertProperty([shown], (s) => {
-      const { list } = program.makeModel(s)
-      return list._tag !== 'Available' || Equal.equals(list.maybeLongPressDelay, s.own.maybeLongPressDelay)
-    })
   })
 
   /** A loaded list of one product, at a time within a week before its expiration day, where the statuses differ. */

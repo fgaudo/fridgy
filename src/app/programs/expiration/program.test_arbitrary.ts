@@ -4,7 +4,6 @@ import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
 import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
 import * as Product from '#domain/product.ts'
-import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { arbitrary as order } from '#libs/dates/date-order.test_arbitrary.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
 import { arbitrary as day } from '#libs/dates/day.test_arbitrary.ts'
@@ -114,8 +113,7 @@ export const timed: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, State]> =
   fc.nat({ max: 3 }),
   input,
   maybe(order),
-  maybe(delay),
-).chain(([{ maybeStored, now }, told, input, maybeOrder, maybeLongPressDelay]) => {
+).chain(([{ maybeStored, now }, told, input, maybeOrder]) => {
   // Most often, the page has told today.
   const maybeNow = told === 0 ? Opt.none() : Opt.some(now)
   const page = { maybeToday: Opt.map(maybeNow, todayOf), input }
@@ -124,7 +122,7 @@ export const timed: fc.Arbitrary<readonly [Opt.Option<DateTime.Zoned>, State]> =
     onNone: () => kept,
     onSome: (order) => fc.oneof(kept, typed(maybeStored, now, order)),
   })
-  return date.map((date) => [maybeNow, { maybeStored, page, maybeOrder, date, maybeLongPressDelay }] as const)
+  return date.map((date) => [maybeNow, { maybeStored, page, maybeOrder, date }] as const)
 })
 
 /** Any state the date can be in. */
@@ -156,5 +154,4 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   order.map((order) => Msg.OrderPicked({ order })),
   order.map((order) => Msg.OrderChanged({ order })),
   fc.constant(Msg.OrderNotKept()),
-  delay.map((delay) => Msg.LongPressDelayChanged({ delay })),
 )

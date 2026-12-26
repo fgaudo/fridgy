@@ -8,34 +8,14 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 2 to 5 were left to
+Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 3 to 5 were left to
 the agent. None holds a release up.
-
-### 2. The delay of a long press, kept by a widget
-
-**Model and effort.** Opus 5.6, `medium`: a change across modules, on a pattern the code has.
-
-**Depends on** no other step.
-
-**Why.** Android's "Touch & hold delay" goes through a service, a subscription, a message, a state and a model in two
-programs, to reach one prop of a button. No program decides by it. `1ffcb3e1` took the keyboard's inset out of the
-programs for the same reason.
-
-**How.** As `KeyboardInsetProvider` (`src/material/keyboard-frame.tsx`): a provider that the entrypoint mounts once
-reads the delay as it mounts and hears its changes; a touchable of `src/material/` reads it and gives it to Gesture
-Handler as `delayLongPress`. Home's rows and the keypad's backspace are drawn with it. The native module stays as it is,
-but for the comment of `LongPressPackage.kt` that names the service's folder. Its spec, `NativeLongPress.ts`, moves to
-`src/material/`, so `.github/workflows/android.yml` watches `src/**/Native*.ts`. The service, its adapter and its
-arbitrary go, and with them `maybeLongPressDelay`, `maybeHoldDelay` and `LongPressDelayChanged`.
-
-**Done when** no `program.ts` names the delay; on the emulator, a row and the backspace wait the delay set in Android's
-settings, and a new one after it is changed with the app open.
 
 ### 3. One type for a control
 
 **Model and effort.** Opus 5.6, `high`: the shape of three models.
 
-**Depends on** step 2, which takes the delay out of the keypad's keys.
+**Depends on** no other step.
 
 **Why.** "Takes a press, is held for a moment, or is off" is written four times: `Control` in `expiration/program.ts`,
 `Held` with an `Option` in `add-products/program.ts`, `Control` again in that page's view, and `Press` in
@@ -91,7 +71,7 @@ reference screen and at a font of 200%, with the keyboard up and down.
 
 **Model and effort.** Opus 5.6, `high`: two state machines made one.
 
-**Depends on** steps 2 and 3.
+**Depends on** step 3.
 
 **Why.** Home's own state is whether its menu is open. Every control of its own reads whether the list shows a
 selection, and its view draws the list in five pieces. Two machines allow a menu open over a selection, a case that the
@@ -130,7 +110,7 @@ the menu, a selection, a deletion with its undo and the way to About are as befo
 
 **Model and effort.** Opus 5.6, `medium`: prose, checked against the code.
 
-**Depends on** steps 2 to 5, which change what they say.
+**Depends on** steps 3 to 5, which change what they say.
 
 **Why.** The documents hold about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
 brings them along, and what matters is hard to find: `docs/motion.md` alone has 12,000.

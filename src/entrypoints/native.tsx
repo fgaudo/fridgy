@@ -1,5 +1,5 @@
 // The app on Android, through React Native: op-sqlite as the storage, `fetch` as the HTTP client of the lookup on
-// Open Food Facts, Android's back button, camera, vibrator, keyboard, long press, links and time to take action, drawn by React, and the screen a
+// Open Food Facts, Android's back button, camera, vibrator, keyboard, links and time to take action, drawn by React, and the screen a
 // crash leaves.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Cause from 'effect/Cause'
@@ -20,11 +20,11 @@ import * as BarcodeCameraReactNative from '#infrastructure/barcode-camera/barcod
 import * as HapticsReactNative from '#infrastructure/haptics/haptics.react-native.ts'
 import * as KeyboardReactNative from '#infrastructure/keyboard/keyboard.react-native.ts'
 import * as LinksReactNative from '#infrastructure/links/links.react-native.ts'
-import * as LongPressReactNative from '#infrastructure/long-press/long-press.react-native.ts'
 import * as ProductLookupOpenFoodFacts from '#infrastructure/product-lookup/product-lookup.open-food-facts.ts'
 import * as SqliteOpSqlite from '#infrastructure/storage/sqlite.op-sqlite.ts'
 import * as TimeToActReactNative from '#infrastructure/time-to-act/time-to-act.react-native.ts'
 import * as Renderer from '#libs/tea-react/renderer.ts'
+import { LongPressDelayProvider } from '#material/holdable.tsx'
 import { KeyboardInsetProvider } from '#material/keyboard-frame.tsx'
 import { detail } from './crash/detail.ts'
 import * as Crash from './crash/view.tsx'
@@ -36,7 +36,6 @@ const layer = Layer.mergeAll(
   BarcodeCameraReactNative.layer,
   HapticsReactNative.layer,
   KeyboardReactNative.layer,
-  LongPressReactNative.layer,
   LinksReactNative.layer,
   TimeToActReactNative.layer,
   DateTime.layerCurrentZoneLocal,
@@ -78,7 +77,7 @@ const start = (): void => {
 
 start()
 
-// One provider measures the system bars and the other the keyboard, which the pages keep clear of. The app draws
+// One provider reads the system's delay of a long press. Another measures the system bars, and another the keyboard, which the pages keep clear of. The app draws
 // under both bars (`edgeToEdgeEnabled` in `android/gradle.properties`): the keyboard's inset is then the window's
 // own, the navigation bar it hides included, and a page keeps clear of the larger of the two
 // (`#material/keyboard-frame.tsx`). Gesture Handler's root runs every button, and lets each key of the date's keypad follow its own finger (`docs/date-entry.md`).
@@ -86,11 +85,13 @@ AppRegistry.registerComponent(
   'Fridgy',
   () => () => (
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-      <KeyboardInsetProvider>
-        <SafeAreaProvider>
-          <Root />
-        </SafeAreaProvider>
-      </KeyboardInsetProvider>
+      <LongPressDelayProvider>
+        <KeyboardInsetProvider>
+          <SafeAreaProvider>
+            <Root />
+          </SafeAreaProvider>
+        </KeyboardInsetProvider>
+      </LongPressDelayProvider>
     </GestureHandlerRootView>
   ),
 )

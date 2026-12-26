@@ -15,7 +15,7 @@ React Native's) and `src/infrastructure/product-lookup/` (an external API behind
 - **A store** on the storage (`ProductStore`, `DateOrderStore`): a `Context.Service` with its `make` and its
   `layer` in one module of `src/infrastructure/storage/`, written on `SqlClient`. It has one implementation: what
   changes from the phone to a test is the engine, under it. `src/app/layer.ts` provides it.
-- **A service with alternatives** (the platform's `BarcodeCamera`, `Haptics`, `Keyboard`, `Links`, `LongPress` and `TimeToAct`;
+- **A service with alternatives** (the platform's `BarcodeCamera`, `Haptics`, `Keyboard`, `Links` and `TimeToAct`;
   the `ProductLookup`, which a test answers itself): its folder holds the service and one adapter per backing.
   The entrypoint picks one, a test another.
 - **What runs nothing** (a file of the build, a constant) is a module, not a service: the licenses
@@ -49,7 +49,7 @@ export class BarcodeCamera extends Context.Service<BarcodeCamera, {
   the module's path: the typecheck rejects any other, and gives the one it expects.
 - The type says how the data ends. One value is an `Effect<A, E>`. Values over time are a
   `Source<A, Done, E>` (`#libs/source`): `Done` is what it ends with, `never` for one that never ends
-  (database changes, the delay of a long press). Only on-going observation is a `Source`: a one-off read is an `Effect`.
+  (database changes, the barcodes the camera reads). Only on-going observation is a `Source`: a one-off read is an `Effect`.
 - Expected failures are typed errors (`Data.TaggedError`) in the error channel; a violated invariant is a
   defect, never an error.
 - A program learns about writes from the storage's changes, never from what a write answers. A store takes a

@@ -158,7 +158,7 @@ How the code is organized:
   components to `src/material/`, a whole program two programs use to the root's `programs/` (the snackbar, and the
   expiration date typed on a keypad).
 - **The entrypoint** (`src/entrypoints/native.tsx`) picks what has alternatives: the database's engine, the HTTP
-  client, the lookup on Open Food Facts, and the platform's camera, vibrator, keyboard, long press and links. The
+  client, the lookup on Open Food Facts, and the platform's camera, vibrator, keyboard and links. The
   tests pick their own. It binds the back button to the root's model: a press is the app's while the model gives
   the message it sends.
 - **Views** are TSX, following Material 3, drawn by the runtime's bridge to React (`@fgaudo/effect-tea/react`);

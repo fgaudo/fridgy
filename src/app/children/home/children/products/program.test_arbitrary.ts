@@ -9,7 +9,6 @@ import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrar
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
 import * as ProductArbitrary from '#domain/product.test_arbitrary.ts'
 import * as Domain from '#domain/product.ts'
-import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
 import { ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as NonEmptyHashSet from '#libs/collections/non-empty-hash-set.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
@@ -89,7 +88,7 @@ export const clockRuns = hasExpiringProduct
 
 /** Any state of Products' own, with a time exactly while a product listed expires. */
 export const own: fc.Arbitrary<State> = fc.tuple(
-  fc.record({ list, selection, maybeLongPressDelay: maybe(delay) }),
+  fc.record({ list, selection }),
   zoned,
 ).map(([state, now]) => ({ ...state, maybeNow: clockRuns(state) ? Opt.some(now) : Opt.none() }))
 
@@ -170,7 +169,6 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.constant(Msg.RestoreFailed()),
   fc.constant(Msg.Deleted()),
   zoned.map((now) => Msg.TimeChanged({ now })),
-  delay.map((delay) => Msg.LongPressDelayChanged({ delay })),
   fc.oneof(
     fc.string().map((cause) => Result.fail(new ProductsReadError({ cause }))),
     storedProducts.map((products) => Result.succeed(products)),

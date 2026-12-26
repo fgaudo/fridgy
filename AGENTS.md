@@ -81,7 +81,7 @@ program. The root alone also has `programs/`, for a program two programs use. Th
 - **What a program needs from outside is the infrastructure's, and it asks for it as it is.** `src/app/` holds no
   service, adapter or layer but the root's. A store (`ProductStore`, `DateOrderStore`, in
   `src/infrastructure/storage/`) has one implementation, on `SqlClient`. What has alternatives is a service with an
-  adapter for each: the platform's facts (`barcode-camera`, `haptics`, `keyboard`, `links`, `long-press`, `time-to-act`) and the
+  adapter for each: the platform's facts (`barcode-camera`, `haptics`, `keyboard`, `links`, `time-to-act`) and the
   lookup on Open Food Facts (`product-lookup`), which a test answers itself. The back button is no service: the
   platform asks at each press whether it is the app's, and only the current state can answer, so the entrypoint
   binds it to the root's model (`src/infrastructure/back-button`), whose `back` a test sends. What runs nothing, a file of the build

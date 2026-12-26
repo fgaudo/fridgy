@@ -158,8 +158,8 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   the page goes: an order not kept is not told over it.
 - **Subscriptions**, always on while the page is there, which is while it is shown: the clock every 30 seconds, as
   Products' (only today and the zone are needed, for a date typed without a year and the zone the product is
-  edited in). The changes of the date order's setting and of the long press's delay are the date's own subscriptions, and the
-  snackbar's timer the snackbar's.
+  edited in). The changes of the date order's setting are the date's own subscription, and the snackbar's timer
+  the snackbar's.
 - **The back button** is the root's, which tells the page each press (`external`): the press leaves the page, or
   is held while saving, so that the platform does not leave the app.
 - **The view** (`view.tsx`) is the app bar, which takes `surfaceContainer` once the column scrolls under it; in a
@@ -175,7 +175,7 @@ no parent reads the child's state; `Home` closes its menu and forwards it, and t
 Home's requests only while Home is shown, so a double tap opens it once). The model decides what a tap does
 (`maybeTap`, made by `itemSelectionOf` in `selection.ts`): opening a `Valid` row while nothing is selected, the row's
 toggle while selecting, nothing while deleting. The view gives it to the row's `onPress`, and the long press's toggle
-to its `onLongPress`, on Gesture Handler's `Touchable`.
+to its `onLongPress`, on a `holdable` (`#material/holdable.tsx`).
 
 ## The write: `ProductStore.update` (`src/infrastructure/storage/products.ts`)
 

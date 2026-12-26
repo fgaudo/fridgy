@@ -27,7 +27,8 @@ app, and it forbids neither:
   `LayoutAnimationConfig` with `skipExiting`, in the root's `whole`), the child is a view of the parent's;
 - **a widget that keeps what a widget of the platform keeps**, as a field keeps its focus, a top app bar
   whether its content is scrolled under it (`scrolledUnder`), an extended FAB whether it is extended
-  (`fabOverScroll`), and a page's frame how far the keyboard covers the window (`keyboardFrame`). It is a component of
+  (`fabOverScroll`), a page's frame how far the keyboard covers the window (`keyboardFrame`), and what takes a
+  long press how long the system waits for one (`holdable`). It is a component of
   `src/material/`: it holds no data of the app and decides nothing, and could ship in a UI library as it is. What
   the program is to know of it reaches the handlers the view gives it.
 
@@ -183,7 +184,9 @@ vanishes with the height (`docs/date-entry.md`). Wider than a phone, the content
   `#material/icon-button.tsx`). The ripple keeps its color when the press changes the look (a row selected, a day
   chosen): a new color is a new ripple, and the one under the finger is lost. Not React Native's `Pressable`: its ripple ignores the corners of the shape, and a parent that clips
   them drops the touches of a `hitSlop`. Keys typed in a run, with two fingers (the date's keypad), are not
-  `exclusive` (`docs/date-entry.md`). A scroll view that holds one is Gesture Handler's (`ScrollView`, or a
+  `exclusive` (`docs/date-entry.md`). What takes a long press is a `holdable` (`#material/holdable.tsx`), a `Touchable` that waits
+  Android's "Touch & hold delay": Gesture Handler's own delay is a constant. One widget reads the setting,
+  `LongPressDelayProvider`, which the entrypoint mounts around the app, and no program knows it. A scroll view that holds one is Gesture Handler's (`ScrollView`, or a
   FlashList's `renderScrollComponent`): React Native's can take a drag and leave the tap to fire
   (`docs/motion.md`, "Home's rows", decision 2). No tool checks it: a review does. Its drag cancels only a press
   under its own finger: a second finger's tap on a row, while another drags Home's list, opens the row. With

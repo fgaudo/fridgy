@@ -57,7 +57,6 @@ export const loading: fc.Arbitrary<Whole> = fc.tuple(id, product, maybe(dateOrde
       page: { maybeToday: Opt.none(), input: 'Locked' },
       maybeOrder,
       date: { _tag: 'Kept' },
-      maybeLongPressDelay: Opt.none(),
     },
   })
 )

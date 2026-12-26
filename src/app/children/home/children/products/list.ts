@@ -5,7 +5,6 @@ import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
 import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
-import type * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
 import { pipe } from 'effect/Function'
@@ -78,8 +77,6 @@ export type ListModel = Data.TaggedEnum<{
   Available: Readonly<{
     deletion: Selection.Deletion
     total: PositiveInteger.PositiveInteger
-    /** How long a row is held before it is selected: `None` until the system has told it, a moment after Home shows. */
-    maybeLongPressDelay: Opt.Option<Duration.Duration>
     /** The products listed, in their groups, and the groups' headers. */
     rows: Arr.NonEmptyReadonlyArray<RowModel>
   }>
@@ -217,7 +214,6 @@ export const model = (state: State): ListModel => {
     _tag: 'Available',
     deletion: Selection.deletionOf(state.selection),
     total: PositiveInteger.makeUnsafe(items.length),
-    maybeLongPressDelay: state.maybeLongPressDelay,
     rows,
   }
 }

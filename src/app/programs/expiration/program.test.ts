@@ -13,8 +13,6 @@ import * as Stream from 'effect/Stream'
 import * as fc from 'fast-check'
 import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
 import * as Product from '#domain/product.ts'
-import { delay } from '#infrastructure/long-press/long-press.test_arbitrary.ts'
-import { LongPress } from '#infrastructure/long-press/long-press.ts'
 import { DateOrderStore, DateOrderWriteError } from '#infrastructure/storage/date-order.ts'
 import { arbitrary as order } from '#libs/dates/date-order.test_arbitrary.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
@@ -176,7 +174,7 @@ describe('Expiration update', () => {
     }))
   })
 
-  test('starts locked, with no day, no order and no delay of a long press, the stored date kept', () => {
+  test('starts locked, with no day and no order, the stored date kept', () => {
     assertProperty([maybe(product)], (maybeStored) =>
       Equal.equals(program.init({ maybeStored }), {
         state: {
@@ -184,7 +182,6 @@ describe('Expiration update', () => {
           page: { maybeToday: Opt.none(), input: 'Locked' },
           maybeOrder: Opt.none(),
           date: { _tag: 'Kept' },
-          maybeLongPressDelay: Opt.none(),
         },
       }))
   })
@@ -319,16 +316,6 @@ describe('Expiration update', () => {
     })
   })
 
-  test('LongPressDelayChanged keeps the delay, in any state', () => {
-    assertProperty([state, delay], (before, delay) =>
-      Equal.equals(step(Msg.LongPressDelayChanged({ delay }), before), {
-        rejected: false,
-        after: { ...before, maybeLongPressDelay: Opt.some(delay) },
-        commands: [],
-        events: [],
-      }))
-  })
-
   test('OrderNotKept leaves the order in use and the digits typed, and tells the page, in any state', () => {
     assertProperty([state], (before) =>
       Equal.equals(step(Msg.OrderNotKept(), before), {
@@ -358,14 +345,13 @@ describe('what the page tells', () => {
       }))
   })
 
-  test('a date held or locked rejects every message of the view, and still takes the order reported, the failure to keep one and the delay of a long press', () => {
+  test('a date held or locked rejects every message of the view, and still takes the order reported and the failure to keep one', () => {
     assertProperty(
-      [notTold, anyDay, order, delay],
-      (before, date, picked, delay) =>
+      [notTold, anyDay, order],
+      (before, date, picked) =>
         ofTheView(date, picked).every((msg) => rejects(msg, before))
         && !rejects(Msg.OrderChanged({ order: picked }), before)
-        && !rejects(Msg.OrderNotKept(), before)
-        && !rejects(Msg.LongPressDelayChanged({ delay }), before),
+        && !rejects(Msg.OrderNotKept(), before),
     )
   })
 })
@@ -405,8 +391,8 @@ describe('the output', () => {
   })
 })
 
-test('listens to the date order and the delay of a long press in every state', () => {
-  assertProperty([state], (s) => Equal.equals(program.subscriptions(s), ['date-order', 'long-press']))
+test('listens to the date order in every state', () => {
+  assertProperty([state], (s) => Equal.equals(program.subscriptions(s), ['date-order']))
 })
 
 describe('the date order', () => {
@@ -424,7 +410,6 @@ describe('the date order', () => {
           changes: fromStream(Stream.fromIterable<DateOrder.DateOrder>(['DMY', 'YMD'])),
           set: () => Effect.void,
         }),
-        Effect.provideService(LongPress, { delays: Channel.never }),
       ),
     )
     expect(heard).toEqual([Msg.OrderChanged({ order: 'DMY' }), Msg.OrderChanged({ order: 'YMD' })])
@@ -641,14 +626,6 @@ describe('the model', () => {
     })
   })
 
-  test('holds the backspace as long as the system says before it clears, once it has said', () => {
-    assertProperty([state], (s) =>
-      Opt.match(makeModel(s).maybeKeys, {
-        onNone: () => true,
-        onSome: ({ maybeHoldDelay }) => Equal.equals(maybeHoldDelay, s.maybeLongPressDelay),
-      }))
-  })
-
   test('draws nothing to press while the date is held or locked', () => {
     assertProperty([notTold], (s) => messagesSentBy<Model, Message>(view, makeModel(s)).length === 0)
   })
@@ -670,7 +647,6 @@ describe('the model', () => {
       page: { maybeToday: Opt.some(todayOf(now)), input: 'Taken' },
       maybeOrder: Opt.some('DMY'),
       date: { _tag: 'Kept' },
-      maybeLongPressDelay: Opt.none(),
     }
     const typed = (digits: string, from: State = opened): State =>
       withEntry(from, { digits, maybeChosenDate: Opt.none() })
