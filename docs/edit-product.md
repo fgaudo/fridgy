@@ -144,6 +144,8 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
 - **"Reset" is measured on the fields, "Save" on the product.** `FieldsReset` is accepted exactly where it changes
   the state: the name differs from the stored one as typed, or the date's `isKept` is false. It sets the name back
   and tells the date `Restarted`, in one step.
+- **"Save" says the expiration shown.** `SaveStarted` carries it, and is rejected once a key, or midnight, has changed
+  the day. It does not carry the product: a tap would be lost for a letter typed in the frame before.
 - **Only a completion leaves `Saving`**: its controls are disabled, and `Saved` outside it is a defect. `Saved`
   leaves the page; `Failed` gives the form back with the snackbar; `Gone` enters `Gone`.
 - **A key typed in the frame before a write is kept.** It may arrive during the write, and the field, which holds its
@@ -168,11 +170,11 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
 ## Home and its child
 
 `Products` raises the event `EditRequested { id, product }`, the product taken from the item in `update`, so that
-no parent reads the child's state; `Home` forwards it, and the root shows the page (it honours Home's requests only
-while Home is shown, so a double tap opens it once). The model decides what a tap does (`maybeTap`, made by
-`itemSelectionOf` in `selection.ts`): opening a `Valid` row while nothing is selected, the row's toggle while
-selecting, nothing while deleting. The view gives it to the row's `onPress`, and the long
-press's toggle to its `onLongPress`, on Gesture Handler's `Touchable`.
+no parent reads the child's state; `Home` closes its menu and forwards it, and the root shows the page (it honours
+Home's requests only while Home is shown, so a double tap opens it once). The model decides what a tap does
+(`maybeTap`, made by `itemSelectionOf` in `selection.ts`): opening a `Valid` row while nothing is selected, the row's
+toggle while selecting, nothing while deleting. The view gives it to the row's `onPress`, and the long press's toggle
+to its `onLongPress`, on Gesture Handler's `Touchable`.
 
 ## The write: `ProductStore.update` (`src/infrastructure/storage/products.ts`)
 

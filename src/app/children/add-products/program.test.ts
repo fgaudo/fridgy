@@ -93,6 +93,9 @@ const describedOf = (s: Whole) => {
     ))
 }
 
+/** "Add", as a frame drawn in that state sends it when it shows `product`. */
+const addShowing = ({ maybeExpirationDate }: Product.Product) => Msg.Started({ maybeExpirationDate })
+
 /** Whether the page reads the camera: while the scanner is open, until it fails. */
 const readsCamera = ({ own }: Whole) => own.phase._tag === 'Scanning' && own.camera === 'Available'
 
@@ -123,9 +126,15 @@ const fridgeEnds = (s: Whole): ReadonlyArray<Message> => {
     : []
 }
 
-/** What may happen next to the page: a message, the answer to the barcode it looks up, or the fridge's timers. */
+/**
+ * What may happen next to the page: a message, "Add" as it is drawn, the answer to the barcode it looks up, or the
+ * fridge's timers.
+ */
 type Action = Readonly<
-  { _tag: 'Message'; message: Message } | { _tag: 'Answer'; outcome: LookupOutcome } | { _tag: 'FridgeEnds' }
+  | { _tag: 'Message'; message: Message }
+  | { _tag: 'Add' }
+  | { _tag: 'Answer'; outcome: LookupOutcome }
+  | { _tag: 'FridgeEnds' }
 >
 
 // The name's messages and a scan come more often than the others: the category's rules are theirs.
@@ -136,9 +145,9 @@ const action: fc.Arbitrary<Action> = fc.oneof(
     barcode.map((scanned) => Msg.Scanned({ barcode: scanned })),
     fc.oneof(fc.string(), fc.constant('')).map(typed),
     fc.constant(Msg.NameCleared()),
-    fc.constant(Msg.Started()),
     fc.constant(Msg.Completed({ succeeded: true })),
   ).map((message): Action => ({ _tag: 'Message', message })),
+  fc.constant<Action>({ _tag: 'Add' }),
   lookupOutcome.map((outcome): Action => ({ _tag: 'Answer', outcome })),
   fc.constant<Action>({ _tag: 'FridgeEnds' }),
 )
@@ -147,6 +156,8 @@ const action: fc.Arbitrary<Action> = fc.oneof(
 const sentBy = (act: Action, s: Whole): ReadonlyArray<Message> =>
   act._tag === 'Message'
     ? cannotArrive(act.message, s) ? [] : [act.message]
+    : act._tag === 'Add'
+    ? Opt.toArray(Opt.map(describedOf(s), addShowing))
     : act._tag === 'Answer'
     ? s.own.phase._tag === 'LookingUp'
       ? [Msg.LookedUp({ barcode: s.own.phase.barcode, outcome: act.outcome })]
@@ -202,7 +213,9 @@ describe('AddProducts update', () => {
         Msg.ScanClosed(),
         Msg.Closed(),
         Msg.LookupCancelled(),
-        Msg.Started(),
+        // The expiration shown, and any other.
+        Msg.Started({ maybeExpirationDate: Opt.none() }),
+        ...[date, ...named].map((day) => Msg.Started({ maybeExpirationDate: Opt.some(day) })),
         ...[
           { _tag: 'DigitErased' } as const,
           { _tag: 'DateCleared' } as const,
@@ -491,11 +504,11 @@ describe('AddProducts update', () => {
   describe('Started', () => {
     // The product is created at the time the page last heard: the rules of a product decide.
     test('adds the product the page describes, with the category held, never expiring with no digits, on the day the date concludes otherwise, and is rejected while it describes none', () => {
-      assertProperty([editing], (before) =>
+      assertProperty([editing, maybe(anyDay)], (before, maybeExpirationDate) =>
         Opt.match(describedOf(before), {
-          onNone: () => rejects(Msg.Started(), before),
+          onNone: () => rejects(Msg.Started({ maybeExpirationDate }), before),
           onSome: (product) => {
-            const { after, commands } = step(Msg.Started(), before)
+            const { after, commands } = step(addShowing(product), before)
             const concluded = Expiration.program.output(dateOf(before)).conclusion
             return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Adding', product } }))
               && Equal.equals(commands, [Cmd.Add({ product })])
@@ -508,16 +521,34 @@ describe('AddProducts update', () => {
         }))
     })
 
+    // A key, or midnight, may change the day between the frame tapped and the tap.
+    test('is rejected when the product expires on another day than the one shown, or never', () => {
+      assertProperty([editing, maybe(anyDay)], (before, maybeExpirationDate) => {
+        const maybeProduct = describedOf(before)
+        fc.pre(Opt.exists(maybeProduct, (product) => !Equal.equals(product.maybeExpirationDate, maybeExpirationDate)))
+        return rejects(Msg.Started({ maybeExpirationDate }), before)
+      })
+    })
+
     test('holds the date, its digits kept', () => {
       assertProperty([editing], (before) => {
-        fc.pre(Opt.isSome(describedOf(before)))
-        const { after } = step(Msg.Started(), before)
+        const maybeProduct = describedOf(before)
+        fc.pre(Opt.isSome(maybeProduct))
+        const { after } = step(addShowing(Opt.getOrThrow(maybeProduct)), before)
         return dateOf(after).page.input === 'Held' && Equal.equals(dateOf(after).date, dateOf(before).date)
       })
     })
 
     test('is rejected during a lookup, under the scanner and while the page waits', () => {
-      assertProperty([fc.oneof(lookingUp, scanning, adding, acknowledging)], (before) => rejects(Msg.Started(), before))
+      assertProperty(
+        [fc.oneof(lookingUp, scanning, adding, acknowledging), maybe(anyDay)],
+        (before, maybeExpirationDate) =>
+          rejects(Msg.Started({ maybeExpirationDate }), before)
+          && Opt.match(describedOf(before), {
+            onNone: () => true,
+            onSome: (product) => rejects(addShowing(product), before),
+          }),
+      )
     })
   })
 
@@ -555,7 +586,10 @@ describe('AddProducts update', () => {
         const { instance, state: snackbar } = snackbarOf(before)
         return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
           && Equal.equals(dateOf(after), { ...dateOf(before), page: { ...dateOf(before).page, input: 'Taken' } })
-          && Equal.equals(Snackbar.output(snackbarOf(after).state), Opt.some<Failure>('AddFailed'))
+          && Equal.equals(
+            Snackbar.output(snackbarOf(after).state),
+            Opt.some({ id: snackbar.told, notice: 'AddFailed' }),
+          )
           && Equal.equals(commands, [
             Cmd.Vibrate({ feedback: 'Reject' }),
             { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
@@ -602,7 +636,10 @@ describe('AddProducts update', () => {
         const { after, commands } = step(keptAnswer(false), before)
         const { instance, state: snackbar } = snackbarOf(before)
         return Equal.equals(after.own, before.own)
-          && Equal.equals(Snackbar.output(snackbarOf(after).state), Opt.some<Failure>('OrderNotKept'))
+          && Equal.equals(
+            Snackbar.output(snackbarOf(after).state),
+            Opt.some({ id: snackbar.told, notice: 'OrderNotKept' }),
+          )
           && Equal.equals(commands, [
             Cmd.Vibrate({ feedback: 'Reject' }),
             { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
@@ -745,11 +782,11 @@ describe('AddProducts update', () => {
 
   // What the view draws is decided here, so that it is checked for any state.
   describe('the model', () => {
-    test('offers to add exactly while the page describes a product, and the scanner once the device can read barcodes', () => {
+    test('offers to add exactly while the page describes a product, with its expiration, and the scanner once the device can read barcodes', () => {
       assertProperty([editing], (s) => {
         const model = makeModel(s)
         return model._tag === 'Editing'
-          && Equal.equals(model.maybeAdd, Opt.map(describedOf(s), () => Msg.Started()))
+          && Equal.equals(model.maybeAdd, Opt.map(describedOf(s), addShowing))
           && Equal.equals(model.maybeScan, s.own.camera === 'Available' ? Opt.some(Msg.ScanRequested()) : Opt.none())
       })
     })

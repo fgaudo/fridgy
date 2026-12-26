@@ -1,10 +1,10 @@
 diff --git a/src/app/hunt.forms.test.ts b/src/app/hunt.forms.test.ts
 new file mode 100644
-index 00000000..56d6f586
+index 00000000..1c35826e
 --- /dev/null
 +++ b/src/app/hunt.forms.test.ts
-@@ -0,0 +1,139 @@
-+// What a tap or a clock heard late does to the two forms.
+@@ -0,0 +1,51 @@
++// What a clock heard late does to the page that adds products.
 +import { expect, test } from 'bun:test'
 +import * as DateTime from 'effect/DateTime'
 +import * as Effect from 'effect/Effect'
@@ -13,111 +13,23 @@ index 00000000..56d6f586
 +import * as TestClock from 'effect/testing/TestClock'
 +import * as Day from '#libs/dates/day.ts'
 +import { tagPath } from '#libs/testing/tag-path.test_support.ts'
-+import type { Command, Model } from './program.ts'
 +import {
 +  addProduct,
-+  type Choice,
 +  checkCamera,
-+  expirationShown,
 +  fridgeGone,
-+  hearList,
 +  hearOrder,
 +  hearTime,
-+  loadEditPage,
 +  openAddProducts,
-+  pendingWork,
 +  perform,
 +  rehearsed,
-+  saveProduct,
 +  storedNow,
-+  tapFirstProduct,
 +  typeDigit,
 +  typeName,
-+  type User,
 +} from './user.test_support.ts'
 +
 +const day = Schema.decodeSync(Day.Schema)
 +const at = (text: string) => DateTime.makeUnsafe(text)
 +const setTime = (text: string) => TestClock.setTime(DateTime.toEpochMillis(at(text)))
-+
-+/** The day the page shows as the product's: the toggle chosen. */
-+const dayShown = (model: Model) =>
-+  Opt.flatMap(expirationShown(model), ({ result }) =>
-+    result._tag === 'Choosing'
-+      ? Opt.map(Opt.fromUndefinedOr(result.choices.find(({ choice }) => choice._tag === 'Chosen')), ({ date }) => date)
-+      : Opt.none())
-+
-+/** The days of the products being written. */
-+const daysWritten = (commands: ReadonlyArray<Command>) =>
-+  commands.flatMap((command) =>
-+    (command._tag === 'AddProducts' && command.command._tag === 'Add')
-+      || (command._tag === 'EditProduct' && command.command._tag === 'Save')
-+      ? [command.command.product.maybeExpirationDate]
-+      : []
-+  )
-+
-+/** What `choice` sends from the frame drawn now, sent once `meanwhile` has happened. */
-+const tapFromThisFrame = Effect.fnUntraced(function*<R>(
-+  user: User,
-+  choice: Choice,
-+  meanwhile: Effect.Effect<void, never, R>,
-+) {
-+  const model = yield* user.model
-+  const tap = Opt.getOrThrow(choice(model))
-+  yield* meanwhile
-+  yield* user.send(() => Opt.some(tap)).pipe(Effect.ignoreCause)
-+  return dayShown(model)
-+})
-+
-+test('forms-1: "Add" tapped on a frame drawn before midnight adds the day that frame shows, or nothing', () =>
-+  rehearsed(
-+    Effect.fnUntraced(function*(user) {
-+      yield* perform(user, [openAddProducts, typeName('Milk')])
-+      yield* checkCamera(user)
-+      yield* hearTime(user, 'AddProducts › clock')
-+      yield* hearOrder(user, 'DMY')
-+      yield* perform(user, [typeDigit('2'), typeDigit('4')])
-+      const shown = yield* tapFromThisFrame(
-+        user,
-+        addProduct,
-+        Effect.andThen(setTime('2026-12-25T00:00:10Z'), hearTime(user, 'AddProducts › clock')),
-+      )
-+      expect(shown).toEqual(Opt.some(day('2026-12-24')))
-+      const written = daysWritten(yield* pendingWork(user))
-+      yield* user.runAll
-+      expect(written.filter((maybeDay) => !Opt.contains(maybeDay, day('2026-12-24')))).toEqual([])
-+    }),
-+    { maybeTime: Opt.some(at('2026-12-24T23:59:40Z')) },
-+  ))
-+
-+test('forms-1: "Save" tapped on a frame drawn before midnight saves the day that frame shows, or nothing', () =>
-+  rehearsed(
-+    Effect.fnUntraced(function*(user) {
-+      yield* perform(user, [openAddProducts, typeName('Milk')])
-+      yield* checkCamera(user)
-+      yield* hearTime(user, 'AddProducts › clock')
-+      yield* user.send(addProduct)
-+      yield* user.run((command) => tagPath(command) === 'AddProducts › Add')
-+      yield* fridgeGone(user, 0)
-+      yield* user.send(({ back }) => back)
-+      const [milk] = yield* storedNow
-+      if (milk === undefined) throw new Error('Milk is not stored')
-+      yield* hearList(user, [milk])
-+      yield* user.send(tapFirstProduct)
-+      yield* loadEditPage(user)
-+      yield* perform(user, [typeDigit('2'), typeDigit('4')])
-+      const shown = yield* tapFromThisFrame(
-+        user,
-+        saveProduct,
-+        Effect.andThen(setTime('2026-12-25T00:00:10Z'), hearTime(user, 'EditProduct › clock')),
-+      )
-+      expect(shown).toEqual(Opt.some(day('2026-12-24')))
-+      const written = daysWritten(yield* pendingWork(user))
-+      yield* user.runAll
-+      expect(written.filter((maybeDay) => !Opt.contains(maybeDay, day('2026-12-24')))).toEqual([])
-+    }),
-+    { maybeTime: Opt.some(at('2026-12-24T23:59:40Z')) },
-+  ))
 +
 +// A timer of React Native on Android counts `System.nanoTime()`, which stands still while the phone sleeps
 +// (`JavaTimerManager.kt`, `createTimer` and `doFrame`): the clock's sleep of 30 seconds has as much left at the
@@ -143,102 +55,6 @@ index 00000000..56d6f586
 +    }),
 +    { maybeTime: Opt.some(at('2026-12-24T22:00:00Z')) },
 +  ))
-diff --git a/src/app/hunt.home.test.ts b/src/app/hunt.home.test.ts
-new file mode 100644
-index 00000000..70dcef25
---- /dev/null
-+++ b/src/app/hunt.home.test.ts
-@@ -0,0 +1,90 @@
-+// Hunt: Home and the root. Each test fails for the bug its name tells.
-+import { describe, expect, test } from 'bun:test'
-+import * as Tea from '@fgaudo/effect-tea'
-+import * as Effect from 'effect/Effect'
-+import * as Opt from 'effect/Option'
-+import * as fc from 'fast-check'
-+import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
-+import { tagPath } from '#libs/testing/tag-path.test_support.ts'
-+import { type Command, type Message, type Model, program } from './program.ts'
-+import {
-+  back,
-+  checkCamera,
-+  deleteSelected,
-+  hearList,
-+  openAddProducts,
-+  openMenu,
-+  rehearsed,
-+  type State,
-+  selectFirstProduct,
-+  stored,
-+  undoDeletion,
-+} from './user.test_support.ts'
-+
-+// Neither expires: the list needs no time.
-+const [milk, salt] = fc.sample(product.filter(({ maybeExpirationDate }) => Opt.isNone(maybeExpirationDate)), {
-+  seed: 1,
-+  numRuns: 2,
-+})
-+if (milk === undefined || salt === undefined) throw new Error('nothing sampled')
-+
-+/** The model after a tap of a frame drawn before, which `update` may reject. */
-+const tapped = (state: State, maybeMessage: Opt.Option<Message>): Model => {
-+  const step = program.update(Opt.getOrThrow(maybeMessage))(state)
-+  return program.makeModel(step === Tea.reject ? state : step.state)
-+}
-+
-+describe('home-1: a page covers Home, and what is under it is as the user left it', () => {
-+  // The finger lands on a row before the page covers it, and its long press ends under the page.
-+  test('a long press that ends under a page selects nothing', () =>
-+    rehearsed(Effect.fnUntraced(function*(user) {
-+      yield* hearList(user, [stored(1, milk)])
-+      const longPress = selectFirstProduct(yield* user.model)
-+      yield* user.send(openAddProducts)
-+      yield* checkCamera(user)
-+      const { list } = tapped(yield* user.state, longPress).home.products
-+      expect(list._tag === 'Available' ? list.deletion._tag : list._tag).toBe('NothingSelected')
-+    })))
-+
-+  test('a tap on the menu button that arrives under a page opens no menu', () =>
-+    rehearsed(Effect.fnUntraced(function*(user) {
-+      const open = openMenu(yield* user.model)
-+      yield* user.send(openAddProducts)
-+      yield* checkCamera(user)
-+      expect(tapped(yield* user.state, open).home.menu._tag).toBe('Closed')
-+    })))
-+
-+  test('a page opened while the menu is open leaves no menu open on the way back', () =>
-+    rehearsed(Effect.fnUntraced(function*(user) {
-+      const add = openAddProducts(yield* user.model)
-+      yield* user.send(openMenu)
-+      yield* user.send(() => add)
-+      yield* checkCamera(user)
-+      yield* back(user)
-+      expect((yield* user.model).home.menu._tag).toBe('Closed')
-+    })))
-+})
-+
-+const isDelete = (command: Command) => tagPath(command) === 'Home › Products › Delete'
-+
-+const isRestore = (command: Command) => tagPath(command) === 'Home › Products › Restore'
-+
-+test('home-2: an "Undo" tapped on a deletion\'s snackbar never undoes the deletion that came after it', () =>
-+  rehearsed(Effect.fnUntraced(function*(user) {
-+    yield* hearList(user, [stored(1, milk), stored(2, salt)])
-+    yield* user.send(selectFirstProduct)
-+    yield* user.send(deleteSelected)
-+    yield* user.run(isDelete)
-+    yield* hearList(user, [stored(2, salt)])
-+    yield* user.send(selectFirstProduct)
-+    yield* user.send(deleteSelected)
-+    // The last frame drawn before the second deletion ends: its snackbar offers to put Milk back.
-+    const undoMilk = undoDeletion(yield* user.model)
-+    expect(Opt.isSome(undoMilk)).toBe(true)
-+    yield* user.run(isDelete)
-+    const step = program.update(Opt.getOrThrow(undoMilk))(yield* user.state)
-+    yield* user.runAll
-+    // Rejected, or Milk put back: never Salt.
-+    const restores = step === Tea.reject ? [] : (step.commands ?? []).filter(isRestore)
-+    expect(JSON.stringify(restores)).not.toContain(JSON.stringify(salt))
-+  })))
 diff --git a/src/app/programs/expiration/hunt.forms.test.ts b/src/app/programs/expiration/hunt.forms.test.ts
 new file mode 100644
 index 00000000..d8a8d656

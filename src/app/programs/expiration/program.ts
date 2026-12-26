@@ -115,6 +115,16 @@ export type Conclusion = Data.TaggedEnum<{
 
 const Conclusion = Data.taggedEnum<Conclusion>()
 
+/** The expiration a product takes from what the date concludes: `None` while undecided, `Some(None)` for never. */
+export const maybeExpirationOf = (conclusion: Conclusion): Opt.Option<Opt.Option<Day.Day>> =>
+  Match.valueTags(conclusion, {
+    Undecided: () => Opt.none(),
+    Never: () => Opt.some(Opt.none()),
+    On: ({ day }) => Opt.some(Opt.some(day)),
+  })
+
+export const isSameExpiration = Opt.makeEquivalence((a: Day.Day, b: Day.Day) => a === b)
+
 export type Output = Readonly<{
   conclusion: Conclusion
   /** Whether the date is as it started, or as `Restarted` made it: no key has been pressed since. */

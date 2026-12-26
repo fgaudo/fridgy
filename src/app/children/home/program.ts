@@ -63,13 +63,22 @@ const { withChildren } = Tea.program<{
   output: Output
 }>()
 
+/**
+ * Asks the root for a page over Home, whose menu closes on the way: it is closed as the user comes back. A menu closed
+ * already is the very same state, so that Home is not drawn again as the page opens.
+ */
+const asking = (state: State, event: Event): Tea.Step<State, never, Event> => ({
+  state: state.isMenuOpen ? { ...state, isMenuOpen: false } : state,
+  events: [event],
+})
+
 export const program = withChildren({
   // Always there: only its subscriptions are turned off, by Home's parent.
   Products: Tea.child(Products.program),
 }).make({
   init: { state: { isMenuOpen: false } },
   onEvent: {
-    Products: (event) => (state) => ({ state, events: [event] }),
+    Products: (event) => (state) => asking(state, event),
   },
   // What is on top closes first: the menu, then the list's selection.
   external: (_, children) => (state) =>
@@ -87,14 +96,13 @@ export const program = withChildren({
           ? { state: { ...state, isMenuOpen: true } }
           : Tea.reject,
       MenuClosed: () => state.isMenuOpen ? { state: { ...state, isMenuOpen: false } } : Tea.reject,
-      // Asked from the menu, which closes on the way. Not over a selection, which a page over Home would hide.
+      // Asked from the menu. Not over a selection, which a page over Home would hide.
       InfoRequested: () =>
         state.isMenuOpen && !children.Products.output().showsSelection
-          ? { state: { ...state, isMenuOpen: false }, events: [Event.InfoRequested()] }
+          ? asking(state, Event.InfoRequested())
           : Tea.reject,
       // Each tap asks: the parent opens the page once.
-      AddRequested: () =>
-        !children.Products.output().showsSelection ? { state, events: [Event.AddRequested()] } : Tea.reject,
+      AddRequested: () => !children.Products.output().showsSelection ? asking(state, Event.AddRequested()) : Tea.reject,
     }),
   makeModel: (state, children) => {
     const { showsSelection } = children.Products.output()

@@ -11,6 +11,7 @@ import type * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import { id, arbitrary as product } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
 import { arbitrary as dateOrder } from '#libs/dates/date-order.test_arbitrary.ts'
+import { arbitrary as day } from '#libs/dates/day.test_arbitrary.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import type { Failure, Fields, Message, Outcome } from './program.ts'
@@ -122,7 +123,7 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.string().map((value) => Msg.NameTyped({ value })),
   fc.constant(Msg.NameCleared()),
   fc.constant(Msg.FieldsReset()),
-  fc.constant(Msg.SaveStarted()),
+  maybe(day).map((maybeExpirationDate) => Msg.SaveStarted({ maybeExpirationDate })),
   fc.constant(Msg.Closed()),
   zoned.map((now) => Msg.TimeChanged({ now })),
   outcome.map((outcome) => Msg.Saved({ outcome })),

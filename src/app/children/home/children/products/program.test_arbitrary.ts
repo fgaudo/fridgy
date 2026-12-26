@@ -165,7 +165,7 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.record({ id, by: gesture }).map(Msg.ItemDeselected),
   fc.constant(Msg.SelectionCleared()),
   fc.constant(Msg.DeleteStarted()),
-  fc.constant(Msg.UndoRequested()),
+  fc.nat({ max: 20 }).map((id) => Msg.UndoRequested({ id })),
   fc.constant(Msg.DeleteFailed()),
   fc.constant(Msg.RestoreFailed()),
   fc.constant(Msg.Deleted()),

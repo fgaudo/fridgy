@@ -157,7 +157,7 @@ export const program = withChildren(children).make({
 
   makeModel: (state, children) => ({
     list: List.model(state),
-    snackbar: Selection.snackbarModel(children.Snackbar(), children.Snackbar.output()),
+    snackbar: Selection.snackbarModel(children.Snackbar()),
   }),
 })
 

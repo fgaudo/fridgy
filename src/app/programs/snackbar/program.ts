@@ -76,6 +76,9 @@ export type Key = Data.TaggedEnum<{ Standing: { id: number; until: DateTime.Utc 
 
 const Key = Data.taggedEnum<Key>()
 
+/** The notice standing. A message that acts on it names it by its `id`: another may stand by the time it arrives. */
+export type Output<Notice> = Opt.Option<Readonly<{ id: number; notice: Notice }>>
+
 /** The snackbar to draw. `id` tells one from the next, to draw each anew. */
 export type Model<Notice> = Opt.Option<Readonly<{ id: number; notice: Notice; entrance: Entrance }>>
 
@@ -105,7 +108,7 @@ export const make = <Notice>() =>
     command: Command
     event: Event<Notice>
     external: External<Notice>
-    output: Opt.Option<Notice>
+    output: Output<Notice>
     key: Key
   }>().make({
     init: { state: { told: 0, maybeStanding: Opt.none() } },
@@ -163,7 +166,7 @@ export const make = <Notice>() =>
 
     listen: (key): Tea.Subscription<Message> => Channel.fromEffectDone(stand(key)),
 
-    output: (state) => Opt.map(state.maybeStanding, ({ notice }) => notice),
+    output: (state) => Opt.map(state.maybeStanding, ({ id, notice }) => ({ id, notice })),
 
     makeModel: (state) => Opt.map(state.maybeStanding, ({ id, notice, entrance }) => ({ id, notice, entrance })),
   })

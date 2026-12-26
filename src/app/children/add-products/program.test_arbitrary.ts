@@ -10,6 +10,7 @@ import * as SnackbarArbitrary from '#app/programs/snackbar/program.test_arbitrar
 import type * as Snackbar from '#app/programs/snackbar/program.ts'
 import { arbitrary as category } from '#domain/category.test_arbitrary.ts'
 import { arbitrary as product } from '#domain/product.test_arbitrary.ts'
+import { arbitrary as day } from '#libs/dates/day.test_arbitrary.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as FridgeArbitrary from './children/fridge/program.test_arbitrary.ts'
@@ -135,7 +136,7 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   fc.boolean().map((isAvailable) => Msg.CameraChecked({ isAvailable })),
   fc.string().map((value) => Msg.NameTyped({ value })),
   fc.constant(Msg.NameCleared()),
-  fc.constant(Msg.Started()),
+  maybe(day).map((maybeExpirationDate) => Msg.Started({ maybeExpirationDate })),
   ExpirationArbitrary.message.map((message): Message => ({ _tag: 'Expiration', message })),
   zoned.map((now) => Msg.TimeChanged({ now })),
   fc.string().map((barcode) => Msg.Scanned({ barcode })),

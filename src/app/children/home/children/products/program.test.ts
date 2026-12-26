@@ -482,11 +482,11 @@ describe('Products update', () => {
   describe('UndoRequested', () => {
     test('stores the deleted products again and dismisses the snackbar, while it offers to', () => {
       assertProperty([withStanding], (before) => {
-        const { notice } = Opt.getOrThrow(standingOf(before))
+        const { id, notice } = Opt.getOrThrow(standingOf(before))
         if (notice._tag !== 'Deleted' || Opt.isNone(notice.maybeProducts)) {
-          return rejects(Msg.UndoRequested(), before)
+          return rejects(Msg.UndoRequested({ id }), before)
         }
-        const { after, commands, events } = step(Msg.UndoRequested(), before)
+        const { after, commands, events } = step(Msg.UndoRequested({ id }), before)
         return Opt.isNone(standingOf(after))
           && Equal.equals(after.own, before.own)
           && Equal.equals(commands, [Cmd.Restore({ products: notice.maybeProducts.value })])
@@ -494,8 +494,12 @@ describe('Products update', () => {
       })
     })
 
-    test('is rejected when no snackbar stands', () => {
-      assertProperty([withNone], (before) => rejects(Msg.UndoRequested(), before))
+    // A tap on the snackbar of a deletion may arrive once a later one's stands.
+    test('is rejected when no snackbar stands, or another one', () => {
+      assertProperty([fc.oneof(withStanding, withNone), fc.nat({ max: 20 })], (before, id) => {
+        fc.pre(!Opt.exists(standingOf(before), (standing) => standing.id === id))
+        return rejects(Msg.UndoRequested({ id }), before)
+      })
     })
   })
 
@@ -935,7 +939,7 @@ describe('Products model', () => {
             ? {
               _tag: 'Deleted',
               count: notice.count,
-              maybeUndo: Opt.map(notice.maybeProducts, () => Msg.UndoRequested()),
+              maybeUndo: Opt.map(notice.maybeProducts, () => Msg.UndoRequested({ id })),
             }
             : notice,
         })),

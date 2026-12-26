@@ -51,8 +51,8 @@ export type Message = Data.TaggedEnum<{
   EditRequested: { id: Domain.ProductId }
   SelectionCleared: object
   DeleteStarted: object
-  /** The snackbar's action: the products deleted last are stored again. */
-  UndoRequested: object
+  /** The action of the snackbar with that `id`, while it stands: the products of its deletion are stored again. */
+  UndoRequested: { id: number }
   // From commands.
   Deleted: object
   DeleteFailed: object
@@ -107,11 +107,11 @@ export type SnackbarModel = Opt.Option<
 const feedbackOf = (by: Gesture): ReadonlyArray<Command> =>
   by === 'LongPress' ? [Command.Vibrate({ feedback: 'LongPress' })] : []
 
-/** The products a notice offers to store again: those of a deletion that can be undone. */
+/**
+ * The products a notice offers to store again: those of a deletion that can be undone. `update` and `makeModel` both
+ * ask this.
+ */
 const restorableOf = (notice: Notice): Restorable => notice._tag === 'Deleted' ? notice.maybeProducts : Opt.none()
-
-/** What "Undo" stores again, while the snackbar standing offers it: `update` and `makeModel` both ask this. */
-const undoable = (standing: Opt.Option<Notice>): Restorable => Opt.flatMap(standing, restorableOf)
 
 /** A notice for the snackbar: Material's long duration for one with an action, to read it and reach for "Undo". */
 const tell = (notice: Notice): Tell => ({
@@ -222,7 +222,8 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.reject,
 
   // The products are kept from the list as it is now: the storage's change may reach the page before the
-  // deletion's completion, and then they are gone from it.
+  // deletion's completion, and then they are gone from it. The selection too is taken as it is now: a row toggled in
+  // the frame of the tap goes with the others, or stays, and "Undo" gives them back.
   DeleteStarted: () => (state) =>
     state.list._tag === 'Loaded' && state.selection._tag === 'Selecting'
       ? {
@@ -268,21 +269,27 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       : Tea.defect('DeleteFailed while no deletion is in progress: only a completion leaves Deleting'),
 
   // Only a deletion of products alone can be undone; the offer is taken at once, its snackbar leaving with it, so a
-  // second tap does nothing.
-  UndoRequested: () => (state, children) =>
-    Opt.match(undoable(children.Snackbar.output()), {
-      onNone: () => Tea.reject,
-      onSome: (products): Transition => ({
-        state,
-        commands: [Command.Restore({ products })],
-        tell: [{ _tag: 'Snackbar', message: { _tag: 'Dismissed' } }],
-      }),
-    }),
+  // second tap does nothing. Nor does a tap on the snackbar of an earlier deletion.
+  UndoRequested: ({ id }) => (state, children) =>
+    Opt.match(
+      Opt.flatMap(
+        Opt.filter(children.Snackbar.output(), (standing) => standing.id === id),
+        ({ notice }) => restorableOf(notice),
+      ),
+      {
+        onNone: () => Tea.reject,
+        onSome: (products): Transition => ({
+          state,
+          commands: [Command.Restore({ products })],
+          tell: [{ _tag: 'Snackbar', message: { _tag: 'Dismissed' } }],
+        }),
+      },
+    ),
 
   // Accepted in every state: the user may have done anything since asking, and the storage is as it was. A later
   // deletion's offer to undo is not replaced: those products would be lost for good. The vibration alone tells then.
   RestoreFailed: () => (state, children) =>
-    Opt.isSome(undoable(children.Snackbar.output()))
+    Opt.exists(children.Snackbar.output(), ({ notice }) => Opt.isSome(restorableOf(notice)))
       ? { state, commands: [Command.Vibrate({ feedback: 'Reject' })] }
       : {
         state,
@@ -346,14 +353,15 @@ export const deletionOf = (selection: Selection): Deletion =>
   })
 
 /** The snackbar standing, as its child draws it, with the way to undo where it applies. */
-export const snackbarModel = (
-  snackbar: SnackbarProgram.Model<Notice>,
-  standing: Opt.Option<Notice>,
-): SnackbarModel => {
-  const maybeUndo = Opt.map(undoable(standing), () => Message.UndoRequested())
-  return Opt.map(snackbar, ({ id, entrance, notice }) => ({
+export const snackbarModel = (snackbar: SnackbarProgram.Model<Notice>): SnackbarModel =>
+  Opt.map(snackbar, ({ id, entrance, notice }) => ({
     id,
     entrance,
-    notice: notice._tag === 'Deleted' ? { _tag: 'Deleted', count: notice.count, maybeUndo } : notice,
+    notice: notice._tag === 'Deleted'
+      ? {
+        _tag: 'Deleted',
+        count: notice.count,
+        maybeUndo: Opt.map(restorableOf(notice), () => Message.UndoRequested({ id })),
+      }
+      : notice,
   }))
-}

@@ -8,42 +8,11 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-The three steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
+The two steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
 tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to all of them. The order is what a user
 meets first. No step needs another, but most of them edit the same files: one at a time, never in parallel. Each moves
 the report's tests of its bugs beside the tests of their modules, under names of their own, or drops them where it says
 so, and takes its bugs out of the report. The step that leaves the report with no bug deletes it, with its patch.
-
-### Let "Add", "Save" and "Undo" do what their screen said, or nothing
-
-It fixes forms-1, home-2, and home-1 in part.
-
-**Model and effort.** Opus 5.6, `high`: messages that arrive late.
-
-**Depends on** no other step.
-
-**Why.** A tap may arrive after the state it was drawn for, and these three do not say what they were for.
-
-**How.**
-
-- "Add" and "Save" (`Started`, `SaveStarted`) carry the expiration shown, and are rejected when the page now concludes
-  another: the expiration alone, never the product (the report, forms-1). How a conclusion reads as a product's
-  expiration is written in `submission.ts` and again in `edit-product/program.ts`: it goes once into
-  `programs/expiration`.
-- The snackbar's `output` gives the notice with its `id`, which `UndoRequested` carries: rejected unless that snackbar
-  stands.
-- What opens a page closes Home's menu, by one function that `InfoRequested`, `AddRequested` and the list's
-  `EditRequested` go through. With the menu closed already it keeps the very same state, or Home would be drawn again
-  as every page opens.
-- **Left as it is:** a long press, or a tap on the menu button, that ends under a page still selects, or opens the
-  menu. It takes two fingers within a frame, was not seen on the emulator, and leaves a row selected on the way back.
-  To rule it out, Home and its list would both be told that a page covers them, and be drawn again as every page opens
-  and closes. It goes under "Known gaps", and its two tests are dropped.
-- **Left as it is:** "Delete" takes the selection as it finds it, so a row toggled in the same frame is deleted, or
-  spared, with the others. "Undo" gives them back.
-
-**Done when** the report's tests of forms-1 and home-2 pass, with home-1's of the menu left open, and the gap is
-written.
 
 ### Take the date's order from the setting alone
 

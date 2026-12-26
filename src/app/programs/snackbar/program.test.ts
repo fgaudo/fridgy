@@ -163,8 +163,11 @@ describe('Snackbar', () => {
       ))
   })
 
-  test('gives its parent the notice standing', () => {
-    assertProperty([state], (s) => Equal.equals(Snackbar.output(s), Opt.map(s.maybeStanding, ({ notice }) => notice)))
+  test('gives its parent the notice standing, with its id', () => {
+    assertProperty(
+      [state],
+      (s) => Equal.equals(Snackbar.output(s), Opt.map(s.maybeStanding, ({ id, notice }) => ({ id, notice }))),
+    )
   })
 
   test('draws the notice standing, with its id and how it entered', () => {

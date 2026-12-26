@@ -89,7 +89,8 @@ The date's two pieces, as `date-entry.md` gives them, with what follows.
 
 - **"Add"**, Material's filled button, takes the room the scan button leaves. It adds the product the page
   describes: the name, never expiring with no digits, or expiring on the day chosen. It is off without a name, and
-  while the digits name no day.
+  while the digits name no day. `Started` carries the expiration shown: a tap that arrives once a key, or midnight,
+  has changed the day adds nothing.
 - **"Scan"** is a button docked beside "Add", of the same size and shape (Material's medium button, 56dp, round),
   in `tertiaryContainer`: the `barcode_scanner` icon and the word. Only "Add" is filled, the action that ends the
   flow. The tertiary is Material's own, a yellow in the vibrant variant; until 4 December 2026 it was the green that marked a

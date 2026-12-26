@@ -5,7 +5,7 @@ import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
-import type * as Expiration from '#app/programs/expiration/program.ts'
+import * as Expiration from '#app/programs/expiration/program.ts'
 import * as Product from '#domain/product.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import type * as Day from '#libs/dates/day.ts'
@@ -13,8 +13,11 @@ import type { Command, Event, Failure, Outputs, State, Tell, Transition } from '
 
 export type Message = Data.TaggedEnum<{
   // From the view.
-  /** "Add": adds the product the page describes. */
-  Started: object
+  /**
+   * "Add": adds the product the page describes, while it still expires as shown. A key, or midnight, may have changed
+   * the day since the frame tapped.
+   */
+  Started: { maybeExpirationDate: Opt.Option<Day.Day> }
   // From commands.
   Completed: { succeeded: boolean }
 }>
@@ -38,11 +41,7 @@ const telling = (failure: Failure): Tell => ({
  */
 const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Product.Product> =>
   Opt.flatMap(
-    Match.valueTags(concluded, {
-      Undecided: () => Opt.none(),
-      Never: () => Opt.some(Opt.none<Day.Day>()),
-      On: ({ day }) => Opt.some(Opt.some(day)),
-    }),
+    Expiration.maybeExpirationOf(concluded),
     (maybeExpirationDate) =>
       Opt.flatMap(
         state.maybeNow,
@@ -69,15 +68,21 @@ export const add = Effect.fn('AddProduct')(
 )
 
 export const update = Match.typeTags<Message, (state: State, children: Outputs) => Transition>()({
-  Started: () => (state, children) =>
+  Started: ({ maybeExpirationDate }) => (state, children) =>
     state.phase._tag === 'Editing'
-      ? Opt.match(productOf(state, children.Expiration.output().conclusion), {
-        onNone: (): Transition => Tea.reject,
-        onSome: (product): Transition => ({
-          state: { ...state, phase: { _tag: 'Adding', product } },
-          commands: [Command.Add({ product })],
-        }),
-      })
+      ? Opt.match(
+        Opt.filter(
+          productOf(state, children.Expiration.output().conclusion),
+          (product) => Expiration.isSameExpiration(product.maybeExpirationDate, maybeExpirationDate),
+        ),
+        {
+          onNone: (): Transition => Tea.reject,
+          onSome: (product): Transition => ({
+            state: { ...state, phase: { _tag: 'Adding', product } },
+            commands: [Command.Add({ product })],
+          }),
+        },
+      )
       : Tea.reject,
 
   // A failure gives the page back with its digits, and its name as the field shows it, a key typed during the write
@@ -128,4 +133,4 @@ export const orderNotKept = (state: State): Tea.Step<State, Command, Event, Tell
 
 /** Adds the product, once the page describes one. */
 export const maybeAddOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Message> =>
-  Opt.map(productOf(state, concluded), () => Message.Started())
+  Opt.map(productOf(state, concluded), ({ maybeExpirationDate }) => Message.Started({ maybeExpirationDate }))

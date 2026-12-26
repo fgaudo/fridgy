@@ -35,6 +35,13 @@ const changed = (change: (own: State) => State) => wholeOf(own.map(change))
 /** The state of the products, as the library keeps it: what a precondition of a test reads. */
 const productsOf = (state: Whole) => Opt.getOrThrow(state.children.Products).state.own
 
+/** The id of the products' snackbar standing, if any. */
+const standingId = (state: Whole) =>
+  Opt.flatMap(
+    Opt.getOrThrow(state.children.Products).state.children.Snackbar,
+    ({ state }) => Opt.map(state.maybeStanding, ({ id }) => id),
+  )
+
 /**
  * A message that cannot arrive in that state: a completion outside its deletion, a tick while the list is not loaded.
  */
@@ -53,6 +60,12 @@ const showsSelection = (state: Whole) => {
   const products = productsOf(state)
   return products.list._tag === 'Loaded' && products.list.items.length > 0 && products.selection._tag !== 'Idle'
 }
+
+/** Whether a step only closed the menu: with none open, it kept the very same state. */
+const menuClosed = (before: Whole, after: Whole) =>
+  before.own.isMenuOpen
+    ? !after.own.isMenuOpen && onlyChanged(before.own, after.own, 'isMenuOpen') && after.children === before.children
+    : after === before
 
 describe('Home update', () => {
   test('is total and deterministic, but for a message that cannot arrive', () => {
@@ -106,7 +119,8 @@ describe('Home update', () => {
           ...[
             ProductsMsg.SelectionCleared(),
             ProductsMsg.DeleteStarted(),
-            ProductsMsg.UndoRequested(),
+            // The snackbar standing, if any, and another.
+            ...[...Opt.toArray(standingId(before)), 21].map((id) => ProductsMsg.UndoRequested({ id })),
             ...items.flatMap((item) => [
               ...(['Tap', 'LongPress'] as const).flatMap((by) => [
                 ProductsMsg.ItemSelected({ id: item.id, by }),
@@ -199,11 +213,12 @@ describe('Home update', () => {
     })
   })
 
-  test('AddRequested asks for the page that adds products, and changes nothing', () => {
+  // Tapped as the menu opens. The very same state is not drawn again as the page opens.
+  test('AddRequested asks for the page that adds products, and closes the menu, or keeps the very same state with none open', () => {
     assertProperty([state], (before) => {
       fc.pre(!showsSelection(before))
       const { after, commands, events } = step(Msg.AddRequested(), before)
-      return Equal.equals(after, before) && commands.length === 0 && Equal.equals(events, [Ev.AddRequested()])
+      return menuClosed(before, after) && commands.length === 0 && Equal.equals(events, [Ev.AddRequested()])
     })
   })
 
@@ -216,7 +231,7 @@ describe('Home update', () => {
   })
 
   // Products' event goes up as Home's: the root opens the page that edits.
-  test('a product to edit is asked for as the list asks', () => {
+  test('a product to edit is asked for as the list asks, and the menu closes, or the state stays the very same with none open', () => {
     assertProperty([state], (before) => {
       const products = productsOf(before)
       fc.pre(products.list._tag === 'Loaded' && products.selection._tag === 'Idle')
@@ -224,7 +239,8 @@ describe('Home update', () => {
       return items.every((item) => {
         if (item._tag !== 'Valid') return true
         const { after, events } = step(fromProducts(ProductsMsg.EditRequested({ id: item.id })), before)
-        return after === before && Equal.equals(events, [Ev.EditRequested({ id: item.id, product: item.product })])
+        return menuClosed(before, after)
+          && Equal.equals(events, [Ev.EditRequested({ id: item.id, product: item.product })])
       })
     })
   })

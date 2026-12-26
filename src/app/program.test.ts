@@ -72,6 +72,8 @@ const day = Schema.decodeSync(Day.Schema)
 
 const isAdd = (command: Command) => tagPath(command) === 'AddProducts › Add'
 
+const isDelete = (command: Command) => tagPath(command) === 'Home › Products › Delete'
+
 const isSave = (command: Command) => tagPath(command) === 'EditProduct › Save'
 
 const isKeepOrder = (command: Command) => tagPath(command).endsWith(' › Expiration › KeepOrder')
@@ -676,7 +678,7 @@ describe('Navigation', () => {
       )
       const milk = yield* addMilk(user)
       yield* perform(user, [selectFirstProduct, deleteSelected])
-      yield* user.run((command) => tagPath(command) === 'Home › Products › Delete')
+      yield* user.run(isDelete)
       yield* hearList(user, [])
       expect(yield* listedNames(user)).toEqual(Opt.some([]))
       // The snackbar's time counts from when the clock says it was told.
@@ -785,6 +787,114 @@ describe('Visits', () => {
       expect(Opt.map(close, (message) => program.update(message)(left) === Tea.reject)).toEqual(Opt.some(true))
       yield* user.runAll
       expect((yield* user.ignored).map(tagPath)).toEqual(['AddProducts › CameraChecked'])
+    })))
+})
+
+// A tap may arrive after the state its frame was drawn for: it does what the frame said, or nothing.
+describe('Taps that arrive late', () => {
+  const beforeMidnight = { maybeTime: Opt.some(DateTime.makeUnsafe('2026-12-24T23:59:40Z')) }
+
+  /** The clock of the page that `path` names ticks, just after midnight. */
+  const passMidnight = Effect.fnUntraced(function*(user: User, path: Parameters<typeof hearTime>[1]) {
+    yield* TestClock.adjust(Duration.seconds(30))
+    yield* hearTime(user, path)
+  })
+
+  const isRejected = (user: User, tap: Opt.Option<Message>) =>
+    Effect.map(user.state, (state) => program.update(Opt.getOrThrow(tap))(state) === Tea.reject)
+
+  // `24` names December 24 until midnight, then January 24.
+  test('"Add" tapped as midnight changes the day the digits name adds nothing, and tapped again adds the day then shown', () =>
+    rehearsed(
+      Effect.fnUntraced(function*(user) {
+        yield* perform(user, [openAddProducts, typeName('Milk')])
+        yield* checkCamera(user)
+        yield* hearTime(user, 'AddProducts › clock')
+        yield* hearOrder(user, 'DMY')
+        yield* perform(user, [typeDigit('2'), typeDigit('4')])
+        const before = yield* user.model
+        expect(daysNamed(before)[0]).toBe(day('2026-12-24'))
+        yield* passMidnight(user, 'AddProducts › clock')
+        expect(yield* isRejected(user, addProduct(before))).toBe(true)
+        expect(daysNamed(yield* user.model)[0]).toBe(day('2027-01-24'))
+        yield* user.send(addProduct)
+        expect(productAdded(yield* user.run(isAdd)).maybeExpirationDate).toEqual(Opt.some(day('2027-01-24')))
+      }),
+      beforeMidnight,
+    ))
+
+  test('"Save" tapped as midnight changes the day the digits name saves nothing, and tapped again saves the day then shown', () =>
+    rehearsed(
+      Effect.fnUntraced(function*(user) {
+        yield* addMilk(user)
+        yield* user.send(tapFirstProduct)
+        yield* loadEditPage(user)
+        yield* perform(user, [typeDigit('2'), typeDigit('4')])
+        const before = yield* user.model
+        expect(daysNamed(before)[0]).toBe(day('2026-12-24'))
+        yield* passMidnight(user, 'EditProduct › clock')
+        expect(yield* isRejected(user, saveProduct(before))).toBe(true)
+        expect(daysNamed(yield* user.model)[0]).toBe(day('2027-01-24'))
+        yield* user.send(saveProduct)
+        expect(productSaved(yield* user.run(isSave)).product.maybeExpirationDate).toEqual(
+          Opt.some(day('2027-01-24')),
+        )
+      }),
+      beforeMidnight,
+    ))
+
+  // The time a product is created at moves with every tick: it is no reason to lose a tap.
+  test('"Add" tapped as the clock ticks, the expiration shown still the same, adds the product', () =>
+    rehearsed(
+      Effect.fnUntraced(function*(user) {
+        yield* perform(user, [openAddProducts, typeName('Milk')])
+        yield* checkCamera(user)
+        yield* hearTime(user, 'AddProducts › clock')
+        const before = yield* user.model
+        yield* passMidnight(user, 'AddProducts › clock')
+        yield* user.send(() => addProduct(before))
+        expect(nameOf(productAdded(yield* user.run(isAdd)))).toBe('Milk')
+      }),
+      beforeMidnight,
+    ))
+
+  // The last frame drawn before the second deletion ends still offers to put Milk back.
+  test('"Undo" tapped on a deletion\'s snackbar as a later one\'s takes its place puts nothing back', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      yield* addSaltAndMilk(user)
+      yield* perform(user, [selectFirstProduct, deleteSelected])
+      yield* user.run(isDelete)
+      yield* hearList(user, yield* storedNow)
+      expect(yield* listedNames(user)).toEqual(Opt.some(['Salt']))
+      yield* perform(user, [selectFirstProduct, deleteSelected])
+      const undoMilk = undoDeletion(yield* user.model)
+      yield* user.run(isDelete)
+      expect(yield* isRejected(user, undoMilk)).toBe(true)
+      // The later deletion's own is taken.
+      yield* user.send(undoDeletion)
+      yield* user.runAll
+      expect((yield* storedNow).map(({ maybeName }) => maybeName)).toEqual([Opt.some('Salt')])
+    })))
+
+  // Two fingers, or a tap as the menu opens: the page covers Home with its menu open.
+  test('"Add products" tapped as the menu opens leaves no menu open on the way back', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      const add = openAddProducts(yield* user.model)
+      yield* user.send(openMenu)
+      yield* user.send(() => add)
+      yield* checkCamera(user)
+      yield* back(user)
+      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
+    })))
+
+  test('a product tapped as the menu opens leaves no menu open on the way back', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      yield* addMilk(user)
+      const tap = tapFirstProduct(yield* user.model)
+      yield* user.send(openMenu)
+      yield* user.send(() => tap)
+      yield* back(user)
+      expect(Opt.map(homeShown(yield* user.model), ({ menu }) => menu._tag)).toEqual(Opt.some('Closed'))
     })))
 })
 

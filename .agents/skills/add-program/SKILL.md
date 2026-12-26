@@ -167,8 +167,9 @@ export const program = withChildren({
   through the parent: an event up, an external message or the child's flags down; a parent that grows logic
   there is a sign that the siblings are one child.
 - An event the parent only passes up, it raises as its own:
-  `onEvent: { Products: (event) => (state) => ({ state, events: [event] }) }`. Steps are combined with
-  `Tea.andThen`, which keeps the commands, the events and what each tells.
+  `onEvent: { Products: (event) => (state) => ({ state, events: [event] }) }`. Home does more on the way: it closes
+  its menu, as every request of a page does (`asking`). Steps are combined with `Tea.andThen`, which keeps the
+  commands, the events and what each tells.
 - The view gives each child's view `Tea.forwardTo(dispatch, '<Child>')` (with its id for a child by id), or,
   for a child that comes and goes, `Tea.forwardTo(dispatch, { _tag: '<Child>', instance })` under an element keyed
   by the instance; the same function in every draw, and hands it the child's model whole: it never reads a child model's fields,

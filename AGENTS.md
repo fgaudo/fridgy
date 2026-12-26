@@ -216,6 +216,11 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator
   (API 37 and API 29) and on a Galaxy S21.
+- A long press that ends, or a tap on the menu button that arrives, just after a page has covered Home still selects
+  the product, or opens the menu, under the page: the user finds it on the way back. It takes two fingers within a
+  frame. Only the long press was tried on the emulator, by `adb`, whose taps may have come too late: it was not seen.
+  Ruling it out would tell Home and its list that a page covers them, and draw them again as every page opens and
+  closes.
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

@@ -15,6 +15,7 @@ import * as DateOrder from '#libs/dates/date-order.ts'
 import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import type { Digit } from '#libs/dates/digit-date-entry.ts'
+import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
@@ -77,6 +78,9 @@ const savedProduct = (s: Whole, { fields, now }: Edited): Opt.Option<Product.Pro
   )
 }
 
+/** "Save", as a frame drawn in that state sends it when it shows `product`. */
+const saveShowing = ({ maybeExpirationDate }: Product.Product) => Msg.SaveStarted({ maybeExpirationDate })
+
 /** What the page tells its date in a state: today, and that the form is locked unless it is edited. */
 const toldOf = (s: Whole) => ({
   maybeToday: Opt.map(editedOf(s), ({ now }) => Expiration.todayOf(now)),
@@ -132,7 +136,10 @@ describe('EditProduct update', () => {
         Msg.NameTyped({ value: text }),
         Msg.NameCleared(),
         Msg.FieldsReset(),
-        Msg.SaveStarted(),
+        // The expiration shown, and any other: the stored one is shown spelled out, with no choice.
+        ...[Opt.none<Day.Day>(), before.own.original.maybeExpirationDate, ...[date, ...shownDays].map(Opt.some)].map(
+          (maybeExpirationDate) => Msg.SaveStarted({ maybeExpirationDate }),
+        ),
         Msg.Closed(),
         ...digits.map((digit) => toDate(DateMsg.DigitTyped({ digit }))),
         toDate(DateMsg.DigitErased()),
@@ -201,13 +208,20 @@ describe('EditProduct update', () => {
   })
 
   test('SaveStarted saves the product made from the name and what the date concludes, its category kept, once it differs from the stored one, and is rejected otherwise', () => {
-    assertProperty([state], (before) => {
+    assertProperty([state, maybe(anyDay)], (before, maybeExpirationDate) => {
       const form = before.own.form
-      if (form._tag !== 'Editing') return rejects(Msg.SaveStarted(), before)
-      return Opt.match(savedProduct(before, form), {
-        onNone: () => rejects(Msg.SaveStarted(), before),
+      const maybeProduct = Opt.flatMap(editedOf(before), (edited) => savedProduct(before, edited))
+      if (form._tag !== 'Editing') {
+        return rejects(Msg.SaveStarted({ maybeExpirationDate }), before)
+          && Opt.match(maybeProduct, {
+            onNone: () => true,
+            onSome: (product) => rejects(saveShowing(product), before),
+          })
+      }
+      return Opt.match(maybeProduct, {
+        onNone: () => rejects(Msg.SaveStarted({ maybeExpirationDate }), before),
         onSome: (product) => {
-          const { state: after, commands, events } = applyAll(program.update, [Msg.SaveStarted()], before)
+          const { state: after, commands, events } = applyAll(program.update, [saveShowing(product)], before)
           return Equal.equals(after.own, {
             ...before.own,
             form: { _tag: 'Saving', now: form.now, fields: form.fields, product },
@@ -218,6 +232,15 @@ describe('EditProduct update', () => {
             && Equal.equals(product.maybeCategory, before.own.original.maybeCategory)
         },
       })
+    })
+  })
+
+  // A key, or midnight, may change the day between the frame tapped and the tap.
+  test('SaveStarted is rejected when the product expires on another day than the one shown, or never', () => {
+    assertProperty([editing, maybe(anyDay)], (before, maybeExpirationDate) => {
+      const maybeProduct = Opt.flatMap(editedOf(before), (edited) => savedProduct(before, edited))
+      fc.pre(Opt.exists(maybeProduct, (product) => !Equal.equals(product.maybeExpirationDate, maybeExpirationDate)))
+      return rejects(Msg.SaveStarted({ maybeExpirationDate }), before)
     })
   })
 
@@ -277,9 +300,13 @@ describe('EditProduct update', () => {
   test('the date is told today and whether the form is locked, after every step', () => {
     assertProperty([state, message], (before, msg) => {
       fc.pre(!cannotArrive(msg, before))
-      const result = program.update(msg)(before)
-      const after = result === Tea.reject ? before : result.state
-      return Equal.equals(dateOf(after).page, toldOf(after))
+      // "Save" as it is drawn too: any other is most often rejected.
+      const maybeSave = Opt.map(Opt.flatMap(editedOf(before), (edited) => savedProduct(before, edited)), saveShowing)
+      return [msg, ...Opt.toArray(maybeSave)].every((sent) => {
+        const result = program.update(sent)(before)
+        const after = result === Tea.reject ? before : result.state
+        return Equal.equals(dateOf(after).page, toldOf(after))
+      })
     })
   })
 
@@ -457,7 +484,7 @@ describe('the model', () => {
       return model._tag === 'Editing'
         && Equal.equals(model.nameTyped, { _tag: 'NameTyped' })
         && Equal.equals(model.maybeClearName, edited.fields.name !== '' ? Opt.some(Msg.NameCleared()) : Opt.none())
-        && Equal.equals(model.maybeSave, Opt.map(savedProduct(s, edited), () => Msg.SaveStarted()))
+        && Equal.equals(model.maybeSave, Opt.map(savedProduct(s, edited), saveShowing))
         && Equal.equals(model.maybeReset, isChanged(s, edited.fields) ? Opt.some(Msg.FieldsReset()) : Opt.none())
     })
   })
@@ -556,7 +583,11 @@ describe('the model', () => {
     })
 
     test('saves the day the digits name, the creation date kept', () => {
-      const { commands } = applyAll(program.update, [Msg.SaveStarted()], opened({ date: typed('061126') }))
+      const { commands } = applyAll(
+        program.update,
+        [Msg.SaveStarted({ maybeExpirationDate: Opt.some(day('2026-11-06')) })],
+        opened({ date: typed('061126') }),
+      )
       expect(commands).toEqual([
         Cmd.Save({
           id,

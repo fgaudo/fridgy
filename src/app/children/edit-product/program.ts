@@ -74,8 +74,11 @@ type Own = Data.TaggedEnum<{
   NameCleared: object
   /** Gives the fields back as the page opened them: the stored name, and the stored date untouched. */
   FieldsReset: object
-  /** Saves the product the fields describe. */
-  SaveStarted: object
+  /**
+   * Saves the product the fields describe, while it still expires as shown. A key, or midnight, may have changed the
+   * day since the frame tapped.
+   */
+  SaveStarted: { maybeExpirationDate: Opt.Option<Day.Day> }
   /** The app bar's close button. */
   Closed: object
   // From subscriptions.
@@ -155,16 +158,6 @@ const withFields = (
   fields: change(form.fields),
 })
 
-/** The expiration the date concludes on: `None` while its digits name no day. */
-const maybeExpirationOf = (conclusion: Expiration.Conclusion): Opt.Option<Opt.Option<Day.Day>> =>
-  Match.valueTags(conclusion, {
-    Undecided: () => Opt.none(),
-    Never: () => Opt.some(Opt.none()),
-    On: ({ day }) => Opt.some(Opt.some(day)),
-  })
-
-const isSameExpiration = Opt.makeEquivalence((a: Day.Day, b: Day.Day) => a === b)
-
 /**
  * The product "Save" writes: the one made from the name and what the date concludes, when it is one and differs
  * from the stored one. The made product is compared, not the typed text: a name retyped with other spacing is no
@@ -175,12 +168,12 @@ const maybeSaved = (
   { fields, now }: Edited,
   conclusion: Expiration.Conclusion,
 ): Opt.Option<Product.Product> =>
-  Opt.flatMap(maybeExpirationOf(conclusion), (maybeExpirationDate) =>
+  Opt.flatMap(Expiration.maybeExpirationOf(conclusion), (maybeExpirationDate) =>
     Opt.filter(
       Product.edit(state.original, { name: fields.name, maybeExpirationDate }, now.zone),
       (product) =>
         product.name !== state.original.name
-        || !isSameExpiration(product.maybeExpirationDate, state.original.maybeExpirationDate),
+        || !Expiration.isSameExpiration(product.maybeExpirationDate, state.original.maybeExpirationDate),
     ))
 
 /**
@@ -286,18 +279,24 @@ export const program = withChildren(children).make({
           }
           : Tea.reject,
 
-      SaveStarted: (): Transition => {
+      SaveStarted: ({ maybeExpirationDate }): Transition => {
         if (state.form._tag !== 'Editing') {
           return Tea.reject
         }
         const { fields, now } = state.form
-        return Opt.match(maybeSaved(state, state.form, children.Expiration.output().conclusion), {
-          onNone: (): Transition => Tea.reject,
-          onSome: (product) => ({
-            state: { ...state, form: Form.Saving({ fields, now, product }) },
-            commands: [Command.Save({ id: state.id, product })],
-          }),
-        })
+        return Opt.match(
+          Opt.filter(
+            maybeSaved(state, state.form, children.Expiration.output().conclusion),
+            (product) => Expiration.isSameExpiration(product.maybeExpirationDate, maybeExpirationDate),
+          ),
+          {
+            onNone: (): Transition => Tea.reject,
+            onSome: (product) => ({
+              state: { ...state, form: Form.Saving({ fields, now, product }) },
+              commands: [Command.Save({ id: state.id, product })],
+            }),
+          },
+        )
       },
 
       // Each press asks the parent to leave, which removes the page on the first one. The changes are discarded.
@@ -379,7 +378,10 @@ export const program = withChildren(children).make({
           close: Own.Closed(),
           nameTyped: { _tag: 'NameTyped' },
           maybeClearName: fields.name !== '' ? Opt.some(Own.NameCleared()) : Opt.none(),
-          maybeSave: Opt.map(maybeSaved(state, edited, date.conclusion), () => Own.SaveStarted()),
+          maybeSave: Opt.map(
+            maybeSaved(state, edited, date.conclusion),
+            ({ maybeExpirationDate }) => Own.SaveStarted({ maybeExpirationDate }),
+          ),
           maybeReset: isChanged(state, fields, date) ? Opt.some(Own.FieldsReset()) : Opt.none(),
         }),
       Saving: () => Model.Saving(shown),
