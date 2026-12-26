@@ -55,50 +55,6 @@ index 00000000..1c35826e
 +    }),
 +    { maybeTime: Opt.some(at('2026-12-24T22:00:00Z')) },
 +  ))
-diff --git a/src/app/programs/expiration/hunt.forms.test.ts b/src/app/programs/expiration/hunt.forms.test.ts
-new file mode 100644
-index 00000000..d8a8d656
---- /dev/null
-+++ b/src/app/programs/expiration/hunt.forms.test.ts
-@@ -0,0 +1,38 @@
-+import { expect, test } from 'bun:test'
-+import * as Tea from '@fgaudo/effect-tea'
-+import * as DateTime from 'effect/DateTime'
-+import * as Opt from 'effect/Option'
-+import { type Message, program, type State, todayOf } from './program.ts'
-+
-+const now = DateTime.makeZonedUnsafe('2026-12-25T10:00:00Z', { timeZone: 'UTC' })
-+
-+const send = (state: State, message: Message): State => {
-+  const step = program.update(message)(state)
-+  if (step === Tea.reject) throw new Error(`${message._tag} is rejected`)
-+  return step.state
-+}
-+
-+// The order's key pressed twice while the first write runs. The first order is kept, the second is not: the setting
-+// is read again after the second write has failed, and reports the first.
-+test('forms-3: an order picked that could not be kept stays in use for this date, whatever the pick before it reports', () => {
-+  const told = program.external({
-+    _tag: 'PageChanged',
-+    maybeToday: Opt.some(todayOf(now)),
-+    input: 'Taken',
-+  })(program.init({ maybeStored: Opt.none() }).state).state
-+  const messages: ReadonlyArray<Message> = [
-+    { _tag: 'OrderChanged', order: 'DMY' },
-+    { _tag: 'OrderPicked', order: 'MDY' },
-+    { _tag: 'OrderPicked', order: 'YMD' },
-+    { _tag: 'OrderKept', succeeded: true },
-+    { _tag: 'OrderKept', succeeded: false },
-+    { _tag: 'DigitTyped', digit: '2' },
-+    { _tag: 'DigitTyped', digit: '7' },
-+    { _tag: 'OrderChanged', order: 'MDY' },
-+  ]
-+  const { maybeOrder, date } = messages.reduce(send, told)
-+  expect({ maybeOrder, digits: date._tag === 'Typed' ? date.entry.digits : '' }).toEqual({
-+    maybeOrder: Opt.some('YMD'),
-+    digits: '27',
-+  })
-+})
 diff --git a/src/domain/hunt.data.test.ts b/src/domain/hunt.data.test.ts
 new file mode 100644
 index 00000000..9054b65b

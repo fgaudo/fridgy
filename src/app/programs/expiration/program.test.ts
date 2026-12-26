@@ -155,7 +155,8 @@ describe('Expiration update', () => {
     assertProperty([state, message], (before, msg) => Equal.equals(outcome(msg, before), outcome(msg, before)))
   })
 
-  // The digit keys and the backspace are meant to repeat.
+  // The digit keys and the backspace are meant to repeat. The order's key, pressed again before the setting reports the
+  // order, asks to keep the same one.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, anyDay, (before, date) => {
       const candidates = [
@@ -163,14 +164,14 @@ describe('Expiration update', () => {
         Msg.DigitErased(),
         Msg.DateCleared(),
         ...[date, ...offeredDates(before)].map((day) => Msg.DateChosen({ date: day })),
-        // The order's key reads the digits in the next order, and no other.
+        // The order's key asks for the next order, and no other.
         ...Opt.toArray(Opt.map(before.maybeOrder, (order) => Msg.OrderPicked({ order: DateOrder.next(order) }))),
       ]
       expect(dispatchViolations(program.update, {
         state: before,
         held: messagesSentBy<Model, Message>(view, makeModel(before)),
         candidates,
-        repeatable: (msg) => msg._tag === 'DigitTyped' || msg._tag === 'DigitErased',
+        repeatable: (msg) => msg._tag === 'DigitTyped' || msg._tag === 'DigitErased' || msg._tag === 'OrderPicked',
       })).toEqual([])
     }))
   })
@@ -272,18 +273,12 @@ describe('Expiration update', () => {
     })
   })
 
-  // The pick applies at once, and is kept in the setting, which reports it back. Typed digits read in another order
-  // could name another day unnoticed.
-  test('OrderPicked takes another order than the one in use and keeps it, clearing the digits typed, while the date takes input, and is rejected otherwise', () => {
+  test('OrderPicked asks to keep another order than the one in use, and changes nothing by itself, while the date takes input, and is rejected otherwise', () => {
     assertProperty([state, order], (before, picked) =>
       takesInput(before) && !Opt.contains(before.maybeOrder, picked)
         ? Equal.equals(step(Msg.OrderPicked({ order: picked }), before), {
           rejected: false,
-          after: {
-            ...before,
-            maybeOrder: Opt.some(picked),
-            date: before.date._tag === 'Typed' ? { _tag: 'Typed', entry: DigitDateEntry.empty } : before.date,
-          },
+          after: before,
           commands: [Cmd.KeepOrder({ order: picked })],
           events: [Ev.Pressed()],
         })
@@ -305,8 +300,8 @@ describe('Expiration update', () => {
       }))
   })
 
-  // Two picks in a row may report the first after the second has applied: digits typed in between are not read in it.
-  test('OrderChanged keeps another order in any state, clearing the typed digits, and leaves the very same state on the order in use', () => {
+  // Typed digits read in another order could name another day unnoticed.
+  test('OrderChanged puts another order in use in any state, clearing the typed digits, and leaves the very same state on the order in use', () => {
     assertProperty([state, order], (before, changed) => {
       const result = step(Msg.OrderChanged({ order: changed }), before)
       return Opt.contains(before.maybeOrder, changed)
@@ -334,17 +329,14 @@ describe('Expiration update', () => {
       }))
   })
 
-  test('OrderKept changes nothing, and tells the page when the order could not be kept, in any state', () => {
-    assertProperty(
-      [state, fc.boolean()],
-      (before, succeeded) =>
-        Equal.equals(step(Msg.OrderKept({ succeeded }), before), {
-          rejected: false,
-          after: before,
-          commands: [],
-          events: succeeded ? [] : [Ev.OrderNotKept()],
-        }),
-    )
+  test('OrderNotKept leaves the order in use and the digits typed, and tells the page, in any state', () => {
+    assertProperty([state], (before) =>
+      Equal.equals(step(Msg.OrderNotKept(), before), {
+        rejected: false,
+        after: before,
+        commands: [],
+        events: [Ev.OrderNotKept()],
+      }))
   })
 })
 
@@ -366,13 +358,13 @@ describe('what the page tells', () => {
       }))
   })
 
-  test('a date held or locked rejects every message of the view, and still takes the order reported, the end of its keeping and the delay of a long press', () => {
+  test('a date held or locked rejects every message of the view, and still takes the order reported, the failure to keep one and the delay of a long press', () => {
     assertProperty(
-      [notTold, anyDay, order, fc.boolean(), delay],
-      (before, date, picked, succeeded, delay) =>
+      [notTold, anyDay, order, delay],
+      (before, date, picked, delay) =>
         ofTheView(date, picked).every((msg) => rejects(msg, before))
         && !rejects(Msg.OrderChanged({ order: picked }), before)
-        && !rejects(Msg.OrderKept({ succeeded }), before)
+        && !rejects(Msg.OrderNotKept(), before)
         && !rejects(Msg.LongPressDelayChanged({ delay }), before),
     )
   })
@@ -438,7 +430,7 @@ describe('the date order', () => {
     expect(heard).toEqual([Msg.OrderChanged({ order: 'DMY' }), Msg.OrderChanged({ order: 'YMD' })])
   })
 
-  test('is kept by KeepOrder, which tells whether it could be', async () => {
+  test('is kept by KeepOrder, which answers only when it could not be', async () => {
     const kept: Array<DateOrder.DateOrder> = []
     const keep = (set: (order: DateOrder.DateOrder) => Effect.Effect<void, DateOrderWriteError>) =>
       Effect.runPromise(
@@ -447,12 +439,10 @@ describe('the date order', () => {
           Effect.provideService(References.MinimumLogLevel, 'None'),
         ),
       )
-    expect(await keep((order) => Effect.sync(() => kept.push(order)))).toEqual(
-      Opt.some(Msg.OrderKept({ succeeded: true })),
-    )
+    expect(await keep((order) => Effect.sync(() => kept.push(order)))).toEqual(Opt.none())
     expect(kept).toEqual(['MDY'])
     expect(await keep(() => Effect.fail(new DateOrderWriteError({ cause: 'full' })))).toEqual(
-      Opt.some(Msg.OrderKept({ succeeded: false })),
+      Opt.some(Msg.OrderNotKept()),
     )
   })
 })
@@ -854,9 +844,9 @@ describe('the model', () => {
     })
 
     test('another order clears the digits typed, and keeps the untouched stored date', () => {
-      const picked = (s: State) => step(Msg.OrderPicked({ order: 'MDY' }), s).after
-      expect(makeModel(picked(typed('0511'))).typing).toEqual({ _tag: 'Hint', order: 'MDY' })
-      expect(program.output(picked(opened)).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
+      const changed = (s: State) => step(Msg.OrderChanged({ order: 'MDY' }), s).after
+      expect(makeModel(changed(typed('0511'))).typing).toEqual({ _tag: 'Hint', order: 'MDY' })
+      expect(program.output(changed(opened)).conclusion).toEqual(Out.On({ day: day('2026-11-05') }))
     })
 
     test('concludes on the stored date while untouched, whatever the order, and never once its digits are cleared', () => {

@@ -76,14 +76,15 @@ export type Message = Data.TaggedEnum<{
   DateCleared: object
   /** Picks, among the days offered, the one the product expires on. */
   DateChosen: { date: Day.Day }
-  /** The order's key: the order the digits are read in, kept for every date to come. */
+  /** The order's key: asks the setting to keep another order, which `OrderChanged` then reports. */
   OrderPicked: { order: DateOrder.DateOrder }
   // From subscriptions.
-  /** The order kept: the setting reports it as the date is first shown, and after every pick. */
+  /** The setting's order, as the date is first shown and after every change. It alone changes the order in use. */
   OrderChanged: { order: DateOrder.DateOrder }
   LongPressDelayChanged: { delay: Duration.Duration }
   // From commands.
-  OrderKept: { succeeded: boolean }
+  /** The order picked could not be kept: a success answers nothing, since the setting reports it. */
+  OrderNotKept: object
 }>
 
 const Message = Data.taggedEnum<Message>()
@@ -98,7 +99,7 @@ const Command = Data.taggedEnum<Command>()
 export type Event = Data.TaggedEnum<{
   /** A key, a day or the order was pressed, and taken. */
   Pressed: object
-  /** The order picked could not be kept: it stays in use for this date, and the page says so. */
+  /** The order picked could not be kept: the one in use stays, and the page says so. */
   OrderNotKept: object
 }>
 
@@ -174,7 +175,7 @@ export type Keys = Readonly<{
 export type Model = Readonly<{
   /**
    * The order's key: `Unknown` until the setting has been read, a moment after the date is first shown; then the
-   * order in use, and the next one to read the digits in, while the date takes input.
+   * order in use, and the next one, which it asks the setting to keep, while the date takes input.
    */
   order: Data.TaggedEnum<{
     Unknown: object
@@ -341,12 +342,9 @@ const keepOrder = Effect.fn('KeepOrder')(
       Effect.tapError((error) => Effect.logWarning('Could not keep the date order', error.cause)),
     )
     yield* Effect.logInfo('Kept the date order', { order })
+    return Opt.none()
   },
-  Effect.match({
-    onSuccess: () => Message.OrderKept({ succeeded: true }),
-    onFailure: () => Message.OrderKept({ succeeded: false }),
-  }),
-  Effect.asSome,
+  Effect.orElseSucceed(() => Opt.some(Message.OrderNotKept())),
   Effect.withLogSpan('KeepOrder'),
 )
 
@@ -404,27 +402,20 @@ export const program = make({
 
     DateChosen: ({ date }) => (state) => keyed(state, onEntry(DigitDateEntry.choose(date, offeredOf(state)))),
 
-    // Only another order than the one in use. The order applies at once, and is kept for the dates to come: the
-    // setting then reports it back, unchanged.
+    // Only another order than the one in use, which stays until the setting reports the new one: pressed again before
+    // that, the key asks for the same order.
     OrderPicked: ({ order }) => (state) =>
       takesInput(state) && !Opt.contains(state.maybeOrder, order)
-        ? {
-          state: readIn(state, order),
-          commands: [Command.KeepOrder({ order })],
-          events: [Event.Pressed()],
-        }
+        ? { state, commands: [Command.KeepOrder({ order })], events: [Event.Pressed()] }
         : Tea.reject,
 
-    // Another order reported clears the typed digits, as a pick does. Two picks in a row may report the first
-    // after the second has applied: the digits typed in between are not read in it.
     OrderChanged: ({ order }) => (state) => ({
       state: Opt.contains(state.maybeOrder, order) ? state : readIn(state, order),
     }),
 
     LongPressDelayChanged: ({ delay }) => (state) => ({ state: { ...state, maybeLongPressDelay: Opt.some(delay) } }),
 
-    // The order picked stays in use either way: only the failure to keep it is told.
-    OrderKept: ({ succeeded }) => (state) => succeeded ? { state } : { state, events: [Event.OrderNotKept()] },
+    OrderNotKept: () => (state) => ({ state, events: [Event.OrderNotKept()] }),
   }),
 
   runCommand: Match.typeTags<Command>()({ KeepOrder: keepOrder }),

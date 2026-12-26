@@ -198,14 +198,14 @@ describe('AddProducts update', () => {
 
   // Each message the view sends, what the name field gives and the date's keys included, is accepted in the state it
   // was rendered from; sent twice from the same frame, it acts once, but the keypad's digit and erase keys, which are
-  // meant to repeat, the attribution's link, which opens on every press, and the close button, whose second press the
-  // parent ignores once the page is gone. The name already there means nothing. And what the user could ask for and
-  // `update` accepts is in the view.
+  // meant to repeat, the order's key, which asks for the same order again, the attribution's link, which opens on
+  // every press, and the close button, whose second press the parent ignores once the page is gone. The name already
+  // there means nothing. And what the user could ask for and `update` accepts is in the view.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string(), anyDay, (before, inputValue, date) => {
       const model = makeModel(before)
       const named = model.date.result._tag === 'Choosing' ? model.date.result.choices.map((choice) => choice.date) : []
-      // The order's key reads the digits in the next order, and no other.
+      // The order's key asks for the next order, and no other.
       const next = model.date.order._tag === 'Known' ? [DateOrder.next(model.date.order.order)] : []
       const askable = [
         Msg.NameCleared(),
@@ -231,7 +231,9 @@ describe('AddProducts update', () => {
         candidates: askable,
         repeatable: (msg) =>
           msg._tag === 'Closed' || msg._tag === 'LinkPressed'
-          || (msg._tag === 'Expiration' && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased')),
+          || (msg._tag === 'Expiration'
+            && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased'
+              || msg.message._tag === 'OrderPicked')),
         // The field sends the name it shows, which changes nothing.
         inert: (msg, s) => msg._tag === 'NameTyped' && msg.value === s.own.name,
       })).toEqual([])
@@ -627,13 +629,11 @@ describe('AddProducts update', () => {
       }))
   })
 
-  // The date's setting answers its own command: a failure to keep the order is the page's to tell.
+  // The date hears its setting by itself: a failure to keep the order is the page's to tell.
   describe('the date\'s OrderNotKept', () => {
-    const keptAnswer = (succeeded: boolean) => toDate({ _tag: 'OrderKept', succeeded })
-
     test('says so with a snackbar and a vibration, in any state', () => {
       assertProperty([state], (before) => {
-        const { after, commands } = step(keptAnswer(false), before)
+        const { after, commands } = step(toDate({ _tag: 'OrderNotKept' }), before)
         const { instance, state: snackbar } = snackbarOf(before)
         return Equal.equals(after.own, before.own)
           && Equal.equals(
@@ -644,13 +644,6 @@ describe('AddProducts update', () => {
             Cmd.Vibrate({ feedback: 'Reject' }),
             { _tag: 'Snackbar', instance, command: { _tag: 'Stamp', id: snackbar.told, lasting: 'Short' } },
           ])
-      })
-    })
-
-    test('an order kept tells nothing', () => {
-      assertProperty([state], (before) => {
-        const { after, commands, events } = step(keptAnswer(true), before)
-        return Equal.equals(after, before) && commands.length === 0 && events.length === 0
       })
     })
   })

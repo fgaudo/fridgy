@@ -117,10 +117,10 @@ describe('EditProduct update', () => {
     })
   })
 
-  // The digit keys and the backspace are meant to repeat; a second press of the close button is ignored by the
-  // parent, once the page is gone. The name's field is read-only while saving, though what it sends is still kept,
-  // and until the date's order is known no field is drawn. The field sends a name other than the one shown, so that
-  // the message does something.
+  // The digit keys and the backspace are meant to repeat; the order's key asks for the same order again; a second
+  // press of the close button is ignored by the parent, once the page is gone. The name's field is read-only while
+  // saving, though what it sends is still kept, and until the date's order is known no field is drawn. The field sends
+  // a name other than the one shown, so that the message does something.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string({ minLength: 1 }), anyDay, (before, more, date) => {
       const model = makeModel(before)
@@ -128,7 +128,7 @@ describe('EditProduct update', () => {
       const shownDays = model._tag !== 'Loading' && model.expiration.result._tag === 'Choosing'
         ? model.expiration.result.choices.map((choice) => choice.date)
         : []
-      // The order's key reads the digits in the next order, and no other.
+      // The order's key asks for the next order, and no other.
       const next = model._tag !== 'Loading' && model.expiration.order._tag === 'Known'
         ? [DateOrder.next(model.expiration.order.order)]
         : []
@@ -153,7 +153,9 @@ describe('EditProduct update', () => {
         candidates,
         repeatable: (msg) =>
           msg._tag === 'Closed'
-          || (msg._tag === 'Expiration' && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased')),
+          || (msg._tag === 'Expiration'
+            && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased'
+              || msg.message._tag === 'OrderPicked')),
         withheld: (msg, s) =>
           (msg._tag === 'NameTyped' && s.own.form._tag === 'Saving')
           || (makeModel(s)._tag === 'Loading' && msg._tag !== 'Closed' && msg._tag !== 'Expiration'),
@@ -359,7 +361,7 @@ describe('EditProduct update', () => {
   })
 
   describe('an order not kept', () => {
-    const notKept = toDate(DateMsg.OrderKept({ succeeded: false }))
+    const notKept = toDate(DateMsg.OrderNotKept())
 
     test('is told by a snackbar, over the one standing, and a vibration, while the form is there', () => {
       assertProperty([fc.oneof(editing, saving)], (before) => {
@@ -382,18 +384,6 @@ describe('EditProduct update', () => {
           commands: [],
           events: [],
         }))
-    })
-
-    test('tells nothing when the order was kept', () => {
-      assertProperty(
-        [fc.oneof(editing, saving, gone)],
-        (before) =>
-          Equal.equals(applyAll(program.update, [toDate(DateMsg.OrderKept({ succeeded: true }))], before), {
-            state: before,
-            commands: [],
-            events: [],
-          }),
-      )
     })
   })
 

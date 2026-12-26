@@ -155,6 +155,6 @@ export const message: fc.Arbitrary<Message> = fc.oneof(
   day.map((date) => Msg.DateChosen({ date })),
   order.map((order) => Msg.OrderPicked({ order })),
   order.map((order) => Msg.OrderChanged({ order })),
-  fc.boolean().map((succeeded) => Msg.OrderKept({ succeeded })),
+  fc.constant(Msg.OrderNotKept()),
   delay.map((delay) => Msg.LongPressDelayChanged({ delay })),
 )

@@ -336,8 +336,8 @@ export const program = withChildren(children).make({
       Match.valueTags(event, {
         // The keyboard covers the keypad. A press on the date puts it down, if it is up.
         Pressed: (): Step => ({ state, commands: [Command.DismissKeyboard()] }),
-        // The order picked stays in use for this date either way: only the failure to keep it is told, unless the
-        // product is gone, whose snackbar stands until the page goes.
+        // The order in use stays, and the failure to keep another is told, unless the product is gone, whose snackbar
+        // stands until the page goes.
         OrderNotKept: (): Step => state.form._tag === 'Gone' ? { state } : telling('OrderNotKept')(state),
       }),
     // A product that is gone has been told: the page asks to be left. Any other snackbar just leaves.

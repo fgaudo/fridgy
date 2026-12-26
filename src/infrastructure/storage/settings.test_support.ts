@@ -20,3 +20,13 @@ export const writeUnreadableSetting = Effect.fnUntraced(function*(key: string) {
     INSERT INTO ${sql(table)} (${sql(columns.key)}, ${sql(columns.value)}) VALUES (${key}, ${new Uint8Array([0])})
   `.pipe(Effect.orDie)
 })
+
+/** Makes every later write of a setting fail, as a full disk would. */
+export const refuseSettingWrites = Effect.gen(function*() {
+  const sql = yield* Sql.SqlClient.SqlClient
+  const { table } = SettingSchema
+  yield* sql`
+    CREATE TRIGGER refuse_setting_insert BEFORE INSERT ON ${sql(table)} BEGIN SELECT RAISE(ABORT, 'refused'); END;
+    CREATE TRIGGER refuse_setting_update BEFORE UPDATE ON ${sql(table)} BEGIN SELECT RAISE(ABORT, 'refused'); END;
+  `.pipe(Effect.orDie)
+})

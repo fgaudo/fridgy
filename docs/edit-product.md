@@ -54,7 +54,7 @@ Taken with the owner; the reasons are in "Why it is so".
    adds products (`date-entry.md`, "The date", "The digits"). On the untouched stored date (`date-entry.md`, "Edit
    product, the stored date untouched"), a digit starts a new date, and the backspace, pressed or held, removes the
    date, which removes the expiration: its digits are not shown, so none of them is erased. A product that never
-   expired gets one by typing. The order's key reads the digits in the next order; digits typed are cleared, and
+   expired gets one by typing. The order's key asks for the next order; once it is kept, digits typed are cleared, and
    the untouched stored date stays, spelled out. The days offered are those on or after the day the product was
    created, or on or after its stored date (`Product.canBeEditedToExpireOn`, `docs/dates.md`): a past date can be
    entered with its year, since the user may be correcting a typo or recording a product bought past its date. The
@@ -67,8 +67,9 @@ Taken with the owner; the reasons are in "Why it is so".
    where its new expiration orders it. When the write fails, the page gives the form back and a snackbar says
    `Couldn't save the product`; when nothing is stored under the id any more, the page keeps the form, every
    control disabled but the close button, and its snackbar says `This product no longer exists`; the page leaves
-   when that snackbar does. An order that could not be kept says `Couldn't save the date order`. A snackbar of the
-   page leaves by itself after 4 seconds, 16dp above the dock's buttons, which it never covers.
+   when that snackbar does. An order that could not be kept says `Couldn't save the date order`, and the date keeps
+   the order and the digits it had. A snackbar of the page leaves by itself after 4 seconds, 16dp above the dock's
+   buttons, which it never covers.
 5. **Resetting.** "Reset" is enabled while the fields differ from the page as it opened: the name as typed, or the
    date once a key was pressed on it. It is enabled where "Save" is not, on a name retyped with other spacing,
    digits that name no day, or digits naming the stored day. A tap puts the stored name back and the stored date
@@ -206,6 +207,15 @@ The order the digits are read in is kept by `DateOrderStore` (`src/infrastructur
 the date's program asks as it is, and both pages reach through their child. It holds the setting's key and how its
 text is read (the order's `Schema`, the fall-back to the device's locale), on `SettingStore`, and gives the order's
 `changes` and a `set`.
+
+The setting is the only source of the order in use. The key only asks the setting to keep the next order, and the
+date reads its digits in it once `changes` reports it: the order in use is always the one the setting reports. Until
+the report, a moment after the press, the date is still in the old order:
+
+- two presses ask for the same order, and change it once;
+- a digit typed is read in the old order, then cleared with the others;
+- a product added or saved takes the day shown, and its digits are cleared while it is written. Should that write then
+  fail, the page comes back with no expiration, in place of the digits.
 
 ## Why it is so
 

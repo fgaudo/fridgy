@@ -165,10 +165,10 @@ is seen.
 - **The keypad**: `1` to `9`; bottom row, the order's key, `0`, the backspace.
   - **The order's key** is labelled with the order in use as placeholders (`DD/MM/YY`), in `secondaryContainer`,
     a function key as on a calculator. The label keeps its 14sp whatever the font size: at 200% it would not fit
-    the key, and the date shows the same placeholders, which grow. A press reads the digits in the next order, `DMY`, `MDY`, `YMD` and round,
-    and keeps it, as the segmented button did. It replaces the segmented button: the order is chosen once (its
-    default is the device's locale, `src/infrastructure/storage/date-order.ts`), and the button took a row of every
-    date entry.
+    the key, and the date shows the same placeholders, which grow. A press keeps the next order, `DMY`, `MDY`, `YMD`
+    and round, and the date is read in it once it is kept (`edit-product.md`, "The date order's setting"). It
+    replaces the segmented button: the order is chosen once (its default is the device's locale,
+    `src/infrastructure/storage/date-order.ts`), and the button took a row of every date entry.
   - **A change of order clears the digits typed.** Read in another order, digits may name another valid day, which
     the user would not notice. The stored date untouched stays: it is spelled out, so the order does not change
     what is seen.

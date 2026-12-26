@@ -10,8 +10,8 @@ import * as fc from 'fast-check'
 import { arbitrary as order } from '#libs/dates/date-order.test_arbitrary.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import { checkOnFreshLayer } from '#libs/testing/fresh-layer.test_support.ts'
-import { DateOrderStore, KEY } from './date-order.ts'
-import { readSetting, writeSetting, writeUnreadableSetting } from './settings.test_support.ts'
+import { DateOrderStore, DateOrderWriteError, KEY } from './date-order.ts'
+import { readSetting, refuseSettingWrites, writeSetting, writeUnreadableSetting } from './settings.test_support.ts'
 import { SettingStore } from './settings.ts'
 import * as SqliteMemory from './sqlite.memory.test_support.ts'
 
@@ -95,5 +95,18 @@ describe('DateOrderStore', () => {
         yield* waitFor(last)
         return Opt.contains(yield* stored, last)
       }, Effect.scoped),
+    ))
+
+  test('set fails where the storage refuses the write, and the order kept before stays', () =>
+    checkOnFreshLayer(
+      layer,
+      fc.tuple(order, order),
+      Effect.fnUntraced(function*([kept, refused]) {
+        const { set } = yield* DateOrderStore
+        yield* writeSetting(KEY, kept)
+        yield* refuseSettingWrites
+        const error = yield* Effect.flip(set(refused))
+        return error instanceof DateOrderWriteError && (yield* current) === kept
+      }),
     ))
 })

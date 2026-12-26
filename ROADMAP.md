@@ -8,33 +8,10 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-The two steps below fix what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md), its
-tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to all of them. The order is what a user
-meets first. No step needs another, but most of them edit the same files: one at a time, never in parallel. Each moves
-the report's tests of its bugs beside the tests of their modules, under names of their own, or drops them where it says
-so, and takes its bugs out of the report. The step that leaves the report with no bug deletes it, with its patch.
-
-### Take the date's order from the setting alone
-
-It fixes forms-3.
-
-**Model and effort.** Opus 5.6, `high`: a state with one source in place of two.
-
-**Depends on** no other step.
-
-**Why.** The date holds the order the user picked and hears the one the setting reports, and a late report of an
-earlier pick overwrites the last.
-
-**How.** `OrderPicked` only asks to keep the order, and `OrderChanged`, the setting's report, alone changes it and
-clears the digits. `KeepOrder` answers its failure alone. The key then changes once the write is done, and a second
-press before that asks for the same order again, so two very quick presses move it once. **Dropped**, and the owner
-agreed: an order that cannot be saved is no longer used for the date being typed. The key stays as it was, under
-"Couldn't save the date order", as the comment of `DateOrderWriteError` already says. `docs/date-entry.md`,
-`docs/edit-product.md` and the comments that say that the order picked "stays in use" follow. The report's test is
-replaced by one that says so.
-
-**Done when** the date's tests pass; on a phone, whose disk is slower than the emulator's, the key answers with no
-delay that is noticed; and with `bun run failing-storage writes` it stays as it was.
+The step below fixes the last of what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md),
+its tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to it. It moves the report's tests
+beside the tests of their modules, under names of their own, or drops them where it says so, and deletes the report
+with its patch.
 
 ### Check what comes from outside as it comes in
 

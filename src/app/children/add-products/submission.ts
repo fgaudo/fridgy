@@ -124,7 +124,7 @@ export const fridgeGone = (state: State): Tea.Step<State, Command, Event, Tell> 
     ? { state: { ...state, phase: { _tag: 'Editing' } } }
     : Tea.defect('The fridge has gone outside an acknowledgement: only a product added brings it')
 
-/** The date's event. The order picked stays in use for this date either way: only the failure to keep it is told. */
+/** The date's event: the order in use stays, and the failure to keep another is told. */
 export const orderNotKept = (state: State): Tea.Step<State, Command, Event, Tell> => ({
   state,
   commands: [Command.Vibrate({ feedback: 'Reject' })],

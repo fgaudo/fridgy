@@ -212,6 +212,8 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
 - The scanner has read a code only on the emulator, through the host's webcam, on 30 October 2026
   (`docs/open-food-facts-lookup.md`, "Verified, and not"): a phone's own camera is not yet tried, nor a code read
   after an activity recreated with the scanner on.
+- The date's order changes once it is written (`docs/edit-product.md`, "The date order's setting"): whether the key
+  answers with no delay that is noticed is not yet tried on a phone, whose disk is slower than the emulator's.
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

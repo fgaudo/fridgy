@@ -253,7 +253,7 @@ export const result: View<Model, Message> = memoized((model, dispatch) => {
 /**
  * A keypad of the app's own, always where the thumb expects it: Material's tonal buttons in a button group's pills,
  * under the digits as typed, never cut: how to read them is the result's.
- * The order's key, a function key as on a calculator, shows the order in use and reads the digits in the next.
+ * The order's key, a function key as on a calculator, shows the order in use and asks for the next.
  */
 export const keypad: View<Model, Message> = memoized((model, dispatch) => {
   const off: Control = { _tag: 'Off' }

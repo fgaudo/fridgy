@@ -282,7 +282,7 @@ export const typeDigit = (digit: Expiration.Digit) =>
 /** The keypad's backspace, held, while there is a date to clear. */
 export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ clearDate }) => takes(clearDate)))
 
-/** The order's key, which reads the digits in the next order, once the order is known. */
+/** The order's key, which asks to keep the next order, once the order is known. */
 export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? takes(order.next) : Opt.none())
 
 /** The expiration's model, on either page that shows it. */

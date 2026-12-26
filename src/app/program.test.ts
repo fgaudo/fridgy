@@ -6,11 +6,14 @@ import * as DateTime from 'effect/DateTime'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Opt from 'effect/Option'
+import * as References from 'effect/References'
 import * as Schema from 'effect/Schema'
 import * as TestClock from 'effect/testing/TestClock'
 import { isValidElement, type ReactNode } from 'react'
 import { nthId } from '#domain/product.test_arbitrary.ts'
 import type * as Product from '#domain/product.ts'
+import { DateOrderStore, DateOrderWriteError } from '#infrastructure/storage/date-order.ts'
+import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
@@ -77,6 +80,17 @@ const isDelete = (command: Command) => tagPath(command) === 'Home › Products �
 const isSave = (command: Command) => tagPath(command) === 'EditProduct › Save'
 
 const isKeepOrder = (command: Command) => tagPath(command).endsWith(' › Expiration › KeepOrder')
+
+/** Runs the write of the order picked on a storage that refuses it, as a full disk does. */
+const failToKeepOrder = (user: User) =>
+  user.run(isKeepOrder).pipe(
+    Effect.updateService(DateOrderStore, (store) => ({
+      ...store,
+      set: () => Effect.fail(new DateOrderWriteError({ cause: 'refused by the test' })),
+    })),
+    // The command warns of the failure.
+    Effect.provideService(References.MinimumLogLevel, 'Error'),
+  )
 
 /** The product that an `Add` of the page that adds products carries. */
 const productAdded = (command: Command): Product.Product =>
@@ -491,20 +505,39 @@ describe('Navigation', () => {
       { maybeTime: Opt.some(DateTime.makeUnsafe('2026-10-30T09:00:00Z')) },
     ))
 
-  // A change applies at once, and is kept there.
-  test('the order the date\'s key changes to is kept, and the digits are read in it', () =>
+  test('the order the date\'s key changes to is kept, and the digits are read in it once the storage reports it', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* perform(user, [openAddProducts, typeName('Milk')])
       yield* checkCamera(user)
       yield* hearTime(user, 'AddProducts › clock')
       yield* hearOrder(user, 'DMY')
       yield* user.send(nextOrder)
-      expect(orderShown(yield* user.model)).toEqual(Opt.some('MDY'))
+      expect(orderShown(yield* user.model)).toEqual(Opt.some('DMY'))
       expect(yield* user.run(isKeepOrder)).toMatchObject({ command: { command: { order: 'MDY' } } })
+      yield* hearOrder(user, 'MDY')
+      expect(orderShown(yield* user.model)).toEqual(Opt.some('MDY'))
       // December 31, month first. Read day first, the digits name a 31st month.
       yield* perform(user, Arr.map([...'1231'], (digit) => typeDigit(digit as Expiration.Digit)))
       const named = daysNamed(yield* user.model).map(Day.toParts)
       expect(named.some(({ month, day }) => month === 12 && day === 31)).toBe(true)
+    })))
+
+  test('an order that could not be kept leaves the one in use and the digits typed, and a snackbar says so', () =>
+    rehearsed(Effect.fnUntraced(function*(user) {
+      yield* user.send(openAddProducts)
+      yield* checkCamera(user)
+      yield* hearTime(user, 'AddProducts › clock')
+      yield* hearOrder(user, 'DMY')
+      yield* perform(user, [typeDigit('2'), typeDigit('7')])
+      const before = expirationShown(yield* user.model)
+      yield* user.send(nextOrder)
+      yield* failToKeepOrder(user)
+      expect(expirationShown(yield* user.model)).toEqual(before)
+      const { page } = yield* user.model
+      expect(page._tag === 'AddProducts' && Opt.map(page.model.snackbar, ({ notice }) => notice)).toEqual(
+        Opt.some('OrderNotKept'),
+      )
+      yield* user.run((command) => tagPath(command) === 'AddProducts › Snackbar › Stamp')
     })))
 
   test('a product named anew, once the name is cleared, is added under its new name', () =>
@@ -698,19 +731,19 @@ describe('Navigation', () => {
 describe('Visits', () => {
   // Found on 22 November 2026: the write's answer went to the page of the same name, and the date of the second
   // visit, not there yet, died of it.
-  test('the order kept once the page that edits a product is left is ignored, and the next visit stays as it starts', () =>
+  test('an order that could not be kept once the page that edits a product is left is told to no one, and the next visit stays as it starts', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addMilk(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
       yield* user.send(nextOrder)
       yield* back(user)
-      // The order is written all the same.
+      // The order is asked for all the same.
       expect(yield* pendingWork(user)).toMatchObject([{ command: { command: { _tag: 'KeepOrder', order: 'MDY' } } }])
       yield* user.send(tapFirstProduct)
       const started = yield* user.model
-      yield* user.runAll
-      expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderKept'])
+      yield* failToKeepOrder(user)
+      expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderNotKept'])
       expect(yield* user.model).toEqual(started)
     })))
 
@@ -741,7 +774,7 @@ describe('Visits', () => {
       )
     })))
 
-  test('the page that edits a product, opened again before its order was kept, shows its fields by its own', () =>
+  test('the page that edits a product, opened again before its order could not be kept, shows its fields by its own', () =>
     rehearsed(Effect.fnUntraced(function*(user) {
       yield* addMilk(user)
       yield* user.send(tapFirstProduct)
@@ -750,8 +783,8 @@ describe('Visits', () => {
       yield* back(user)
       yield* user.send(tapFirstProduct)
       yield* loadEditPage(user)
-      yield* user.runAll
-      expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderKept'])
+      yield* failToKeepOrder(user)
+      expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderNotKept'])
       const { page } = yield* user.model
       expect(page._tag === 'EditProduct' && page.model._tag === 'Editing' && page.model.name).toBe('Milk')
     })))
@@ -1070,5 +1103,18 @@ describe('The app, running', () => {
       yield* driver.send(saveProduct)
       const [after] = yield* driver.waitFor(listing(['Oat milk']))
       expect(after?.id).toBe(before?.id)
+    })))
+
+  // The setting alone changes the order in use: the key's press comes back from the storage.
+  test('the order\'s key puts the next order in use, on the page and on the next one opened', () =>
+    driven(Effect.fnUntraced(function*(driver) {
+      yield* driver.send(openAddProducts)
+      const first = yield* driver.waitFor(orderShown)
+      yield* driver.send(nextOrder)
+      const second = yield* driver.waitFor((model) => Opt.filter(orderShown(model), (order) => order !== first))
+      expect(second).toBe(DateOrder.next(first))
+      yield* driver.send(closeAddProducts)
+      yield* driver.send(openAddProducts)
+      expect(yield* driver.waitFor(orderShown)).toBe(second)
     })))
 })
