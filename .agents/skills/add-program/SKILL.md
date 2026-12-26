@@ -223,7 +223,8 @@ A child whose view only draws pieces the parent places (Products) has its `updat
 What two programs have in common moves up when its truth lies outside them (a rule, to `src/libs/` or
 `src/domain/`; a token of Material's, to `src/styles.ts`, and a component of its, to `src/material/`, as the
 `views` skill says in "What is drawn once"), and is written twice where they may legitimately
-differ (a line of layout, the composition of a page): never a module of model fragments or view pieces
+differ (a line of layout, the composition of a page, unless the design makes two pages one, as the form of a
+product, `formPage`): never a module of model fragments or view pieces
 generic in the caller's message. When what they share is a whole program, a state machine with its view where
 it has one, it moves up as it is: into the root's `programs/<program>/`, whatever the depth of its users, of the
 shape above, and each of them declares it as a child, through the modules at its root, as in "Declaring a

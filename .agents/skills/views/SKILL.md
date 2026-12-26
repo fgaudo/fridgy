@@ -256,7 +256,7 @@ under `src/libs/`, which knows nothing of the app.
 - **A token** (a color role, a size of the type scale, a shape, an elevation, a duration, a curve) is in
   `src/styles.ts`.
 - **A component** (an icon button, a small top app bar, a snackbar's container and text, an outlined text field,
-  a dock's button, an empty state's disc, a product's disc, a list's subheader) is in `src/material/`, reached as `#material/…`: a
+  a dock's button, an empty state's disc, a product's disc, a list's subheader, the page of a form typed on a keypad) is in `src/material/`, reached as `#material/…`: a
   function that draws one component from its arguments and its handlers. It takes what it draws (a label, an
   icon's name, whether it is disabled) and what each of its events calls. It knows no model, no message and no
   dispatch: a button takes a `Control<() => void>`, which the view makes of the model's with `handlers(dispatch)`
@@ -278,7 +278,12 @@ handles and highlight are the platform's, drawn in `primary` by the theme (`colo
 either scheme.
 
 "Written twice" is for what two views may legitimately differ in: a line of layout, where a page puts its
-snackbar over its own controls, how it composes its column. What Material's spec fixes may not differ.
+snackbar over its own controls, how it composes its column. What Material's spec fixes may not differ. Nor may a
+composition that the design makes one for two pages: AddProducts and EditProduct are one form (`docs/date-entry.md`),
+drawn by `formPage`, their snackbar's frame by `snackbarOverDock` (`#material/form-page.tsx`). Each page gives them
+what they draw, never which page it is: a flag that would name one is the sign that something is the page's. What
+differs is the page's: its field, its buttons, what it draws over the form, and the frame the snackbar is measured
+from.
 
 ## Checking
 

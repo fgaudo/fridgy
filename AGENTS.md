@@ -99,9 +99,10 @@ program. The root alone also has `programs/`, for a program two programs use. Th
   would be a bug: a rule of the domain; a token of Material's (a color role, a size of the type scale, a
   duration), in `src/styles.ts`; a component whose look Material's spec or the app's design fixes (an icon
   button, a top app bar, a snackbar, a text field), in `src/material/`, as a function that draws it from its
-  arguments and its handlers, and knows no model. Where they may legitimately differ (where a page puts its
-  snackbar, how it composes its column), it is written twice, never shared through parameters that describe the
-  caller; what Material's spec fixes may not differ, and is never written twice. The one
+  arguments and its handlers, and knows no model. A page's composition moves up too when the design makes two pages
+  one: the form of a product (`formPage`). Where they may legitimately differ (where a page puts its snackbar, how it
+  composes its column), it is written twice, never shared through parameters that describe the caller; what Material's
+  spec fixes may not differ, and is never written twice. The one
   thing of the app that moves up as it is, is a whole program: used by two programs, it lives in the root's
   `programs/`, whatever their depth, so that a third user elsewhere moves nothing. Each uses it as a child,
   through the modules at its root, never as fragments of model or view. They are `snackbar` and `expiration`.

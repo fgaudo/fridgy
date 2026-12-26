@@ -7,7 +7,9 @@ import {
   StyleSheet,
   Text,
 } from 'react-native'
+import type { Control } from '#libs/tea-react/control.ts'
 import { color, type } from '#styles'
+import { iconButton } from './icon-button.tsx'
 
 // The insets of Compose's `TopAppBar` (`AppBar.kt`, read on 4 December 2026): 4dp at each end of the bar, and 4dp
 // around the title, which starts 16dp from the edge, or 56dp after a leading icon button.
@@ -74,6 +76,20 @@ export const topAppBarTitle = (text: string) => (
     {text}
   </Text>
 )
+
+/** The top app bar of Material's full-screen dialog: its close button and its title. */
+export const dialogTopAppBar = (
+  { title, close, containerColor }: Readonly<{
+    title: string
+    close: Control<() => void>
+    containerColor: ColorValue
+  }>,
+) =>
+  topAppBar({
+    leading: iconButton({ icon: 'close', label: 'Close', tint: 'onSurface', press: close }),
+    title: topAppBarTitle(title),
+    containerColor,
+  })
 
 /**
  * A title and a subtitle under it, on a line each, in the colors of the container they are drawn on. The title is

@@ -112,9 +112,11 @@ sharing it would take parameters that describe the caller.
   changes neither tells it nothing. The page reads as its `output` what it concludes (`conclusion`:
   `Undecided`, `Never` or `On { day }`) and whether the date is as it started (`isKept`). "Reset" tells it
   `Restarted`, which makes it `Kept` again. An order that could not be kept is its event, `OrderNotKept`, which the
-  page tells in its snackbar. Its view gives two pieces, the result and the keypad, which each page places.
-- **The composition** (which pieces, in what order, the dock's buttons and what they read, the model that holds
-  the page's own messages) is each page's.
+  page tells in its snackbar. Its view gives two pieces, the result and the keypad, which the form places.
+- **The form** (which pieces, in what order, and where the snackbar stands over the dock) is drawn once
+  (`#material/form-page.tsx`). The name's field, the dock's buttons and what they read, and the model that holds the
+  page's own messages are each page's. A program for the name was left out: on the page that adds, the name is the
+  lookup's for a while, and the page that edits has none of it.
 
 ## The program (`src/app/children/edit-product/`)
 
@@ -162,9 +164,9 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   the snackbar's.
 - **The back button** is the root's, which tells the page each press (`external`): the press leaves the page, or
   is held while saving, so that the platform does not leave the app.
-- **The view** (`view.tsx`) is the app bar, which takes `surfaceContainer` once the column scrolls under it; in a
-  `ScrollView`, the name field and the date's result, then the date's keypad; the dock with "Save" and "Reset"
-  (`#material/button.tsx`); and the snackbar. Its model is `Loading`, the app bar alone, or `Form`, the fields with
+- **The view** (`view.tsx`) is the form that AddProducts draws too (`formPage`, `#material/form-page.tsx`): the app
+  bar, which takes `surfaceContainer` once the column scrolls under it; in a `ScrollView`, the name field and the
+  date's result, then the date's keypad; and the dock with "Save" and "Reset". The snackbar is over it. Its model is `Loading`, the app bar alone, or `Form`, the fields with
   their controls. While `Saving` and `Gone`, the page's own are off, but two: the close button takes in `Gone`, and
   "Save" is held while `Saving`, under the circular indicator that `isSaving` draws in it. The date is then `Locked`:
   it takes nothing, and is drawn disabled but for the order's key, which keeps its look. The root keys the page by its

@@ -39,20 +39,20 @@ const motion = {
 /** Whether a snackbar is the first shown, or comes after another, which it waits for to leave. */
 type Entrance = keyof typeof motion.entering
 
+export type Snackbar = Readonly<{
+  id: number
+  text: string
+  entrance: Entrance
+  action?: Readonly<{ label: string; onPress: () => void }> | undefined
+  style?: StyleProp<ViewStyle>
+}>
+
 /**
  * Material's snackbar: its text, and an optional action. Drawn anew for each `id`, with its motion. Where it stands is
  * the page's (`style`); one that leaves stays where it stood. The page's frame that holds it is the live region: a
  * screen reader announces a view added to one, and not one that is a live region itself.
  */
-export const snackbar = (
-  { id, text, entrance, action, style }: Readonly<{
-    id: number
-    text: string
-    entrance: Entrance
-    action?: Readonly<{ label: string; onPress: () => void }> | undefined
-    style?: StyleProp<ViewStyle>
-  }>,
-) => (
+export const snackbar = ({ id, text, entrance, action, style }: Snackbar) => (
   <Animated.View
     key={`snackbar-${id}`}
     entering={motion.entering[entrance]}

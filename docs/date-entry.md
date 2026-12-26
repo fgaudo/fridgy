@@ -4,8 +4,8 @@ Decided with the owner on 3 December 2026, from mockups at 320×640dp, 384×777d
 bars and from tries on the owner's phone (see "Ruled out"), and implemented the same day. It draws the date on the
 page that adds products and on the page that edits a product, which both draw the date's program,
 `src/app/programs/expiration/`: its view gives two pieces, the result (with "Expires on") and the keypad (with the
-digits), which each page places. The page that adds products is laid out on one screen
-([`add-products.md`](add-products.md), "On the reference"). [`edit-product.md`](edit-product.md) tells the rest of
+digits), which the form of both pages places (`formPage`, `src/material/form-page.tsx`). The page that adds products
+is laid out on one screen ([`add-products.md`](add-products.md), "On the reference"). [`edit-product.md`](edit-product.md) tells the rest of
 the program, its states and its rules.
 
 ## Why

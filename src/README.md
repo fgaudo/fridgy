@@ -68,7 +68,7 @@ src/
 │                        draw one component from their arguments and its handlers, and know no model; and the
 │                        widgets that keep what a widget of the platform keeps (the `views` skill, "What is drawn
 │                        once"): the buttons, the dock and the icon buttons, the extended FAB, the small top app bar,
-│                        the snackbar, the outlined text field, the empty state, the product's disc, the frame of a page
+│                        the snackbar, the outlined text field, the page of a form typed on a keypad, the empty state, the product's disc, the frame of a page
 │                        that keeps clear of the keyboard, what takes a long press, and the preview of Android's back gesture over a page. The
 │                        disc's ring, the preview's surface and scrim, and what reads the keyboard's inset are views
 │                        of the app's own, on Android's side, each with the spec React Native's codegen reads

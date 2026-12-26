@@ -8,34 +8,8 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 4 and 5 were left to
-the agent. None holds a release up.
-
-### 4. The form of a product, drawn once
-
-**Model and effort.** Opus 5.6, `medium`: one drawing in place of two.
-
-**Depends on** no other step.
-
-**Why.** The pages that add and edit a product are one form: the name, the date centered under it, the keypad's panel
-and the dock. Nine styles are the same in both views, and the column is nearly the same. A copy changed on its own would
-be a bug, which is the rule for moving a thing up.
-
-**How.**
-
-- A function of `src/material/` draws the bar, the column that scrolls under it, the panel and the dock, from what each
-  page puts in them, and another the snackbar's frame above the dock. They take what is drawn, never who asks: a flag
-  that names a page is the sign that something is the page's.
-- Each page keeps what differs: its name's field with its trailing button, its buttons, the scanner, the fridge, the
-  frame the snackbar is measured from, and `Loading`.
-- Only the drawing is shared. A program for the name was weighed and left out: on the page that adds, the name is the
-  lookup's for a while, and the page that edits has none of it.
-- `AGENTS.md` ("Shared things move up, never sideways"), the `add-program` skill ("A program two programs use") and the
-  `views` skill ("What is drawn once") give "how it composes its column" as a thing written twice: they now say when it
-  is not.
-
-**Done when** the styles of the column are in one file; screenshots of both pages, before and after, are the same on the
-reference screen and at a font of 200%, with the keyboard up and down.
+Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in step 5 were left to the
+agent. None holds a release up.
 
 ### 5. Home and its list, one program
 
@@ -80,7 +54,7 @@ the menu, a selection, a deletion with its undo and the way to About are as befo
 
 **Model and effort.** Opus 5.6, `medium`: prose, checked against the code.
 
-**Depends on** steps 4 and 5, which change what they say.
+**Depends on** step 5, which changes what they say.
 
 **Why.** The documents hold about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
 brings them along, and what matters is hard to find: `docs/motion.md` alone has 12,000.
