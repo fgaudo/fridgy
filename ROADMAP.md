@@ -8,7 +8,132 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Nothing: the next step is the owner's to take up, from what follows.
+Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14. Steps 1 and 2
+right two rules of the guide that the app breaks; steps 3 and 4 follow advice of it. No user is known to have met a
+fault, and none holds a release up.
+
+### 1. A late press of the back button, ignored
+
+**Model and effort.** Opus 5.6, `medium`: one line of the program, and a check the root lacks.
+
+**Depends on** no other step.
+
+**Why.** The root answers `BackPressed` with a defect when nothing takes it (`src/app/program.ts`), on the ground that
+its view model gives the press only while something does. The guide says that the view model never makes that promise
+("Rejections and defects", "What the view draws never rules a message out"), and so do `AGENTS.md` and the `add-program`
+skill. Two presses sent from one view model end the run: the second finds the menu closed, or the page left. On the
+phone the binding reads the current state at each press (`src/infrastructure/back-button`), so it is not known to
+happen. The root is the only program whose view model no test holds against its `update`, which is how it went unseen.
+
+**How.**
+
+- The root rejects the press, as the library's own example does (`examples/react-native/notes.ts`). Home's `external`
+  keeps its defect: the root reads Home's `output` and tells Home in the same step, which the guide allows ("What
+  'cannot arrive' rests on").
+- The root gets generators of its whole state, from those of its pages, and the two checks the pages have: that the view
+  model is data (`fc.clone`), and `dispatchViolations`, whose `held` is `back` alone, since each page's test checks the
+  page's messages, and whose candidate is `BackPressed`.
+- Tried on 26 December 2026, with the rejection in place, the second check asks for two exemptions and no other. The
+  press is `inert` where it is held: while a product is added, saved or deleted. It is `repeatable` under the scanner,
+  which the first press closes, and whose page the second leaves.
+- Home under a page is drawn as one that takes no press. One with a selection there is the known gap of `AGENTS.md`, and
+  a second press would clear it.
+- The root's test "a press while nothing takes it is a defect" becomes a rejection, asserted as `Tea.reject` itself. The
+  program that `back-button.test.ts` binds rejects the press too, as the one to copy.
+
+**Done when** the new check passes with those two exemptions alone, and fails with the defect put back, or with either
+exemption taken out.
+
+### 2. A name locked, whatever is typed
+
+**Model and effort.** Opus 5.6, `medium`: one condition on two pages, and a look at the emulator.
+
+**Depends on** no other step.
+
+**Why.** While a product is saved or added, and under the scanner, the name's field is drawn locked and `update` still
+takes what is typed. The guide has the lock reject it ("What an element gives", "A lock is a case of the state"), on
+React Native too ("Bridges", "What both do"). The reason given, that the field holds its own text and shows the key, was
+true of the uncontrolled field of November: since `604751c7` React Native writes the view model's text back. A key kept
+so is shown during the write, and is not in what is written.
+
+**How.**
+
+- `NameTyped` is taken in `Editing` alone, on both pages. A write that fails gives back the name it was writing, and a
+  scanner closed without a code the name it opened on.
+- The tests lose their exemption for it (`withheld`), and the names and comments that tell of a key kept change with
+  them.
+- The guard "the traces hold a category found, past an edit of the name" (`add-products/program.test.ts`) counts on
+  chance, and has been seen to fail. Fewer keys taken make its case rarer, about one failure in a hundred runs: it draws
+  more traces, or starts them from a lookup.
+- `docs/edit-product.md` ("A key typed in the frame before a write is kept") and `docs/add-products.md` ("The name", in
+  "The program") say that the lock rejects it, and why. So do the comments of `edit-product/program.ts`, `name.ts` and
+  `submission.ts`.
+- That `update` rejects the key is the tests' to show. The emulator shows that React Native gives the field its text
+  back, whether or not the key reaches `update`. A failing write alone ends too soon for it: in a scratch build, never
+  committed, the write waits two seconds and then fails, the JavaScript is kept busy for a second right after the
+  message that locks the page, and the field's own `onChange` is logged. A key sent by `adb` in that second lands on a
+  field not yet drawn locked. Without its line in the log, it did not land, and the run proves nothing.
+
+**Done when** no test withholds `NameTyped` for a lock; and on both pages, with the key's line in the log, the field
+shows the name that the write carried, during the write and after its failure.
+
+### 3. States that cannot be, impossible to write
+
+**Model and effort.** Opus 5.6, `high`: the invariants of three states.
+
+**Depends on** step 2, after which a name changes only in `Editing`. Its three parts stand each on its own: it may be
+cut between them.
+
+**Why.** The guide advises one union for each concern, each case holding only what exists in it ("Structuring a
+program", "State and messages"), and the `add-program` skill asks for it. Three states hold fields whose combinations
+are kept right by hand, by `update` and again by the generators of the tests. The search, parked, will add to Home's.
+
+**How.** No type of a view model changes, nor what the user sees, but for a time of Home's that is at times fresher.
+
+- **Home.** `maybeNow` stands beside the list, and is known exactly while a listed product expires: a list that expires
+  with no time is a defect of `makeViewModel`. The time goes into `Loaded { items, now }`: when the list was read, then
+  the clock's last tick. A list that changed takes the later of the time it was read at and the time kept: the time kept
+  may be days old, since the clock still runs only while a listed product expires, and the clock may have ticked since
+  the list was read. The test "the time is kept while a product expires, …" is rewritten to say so. The `Option`,
+  `Clock.listChanged` and the defect go. A list sent again as it was keeps the very same state, its time included, so
+  that Home is not drawn again as a page over it is left: the items are compared, not the time read with them.
+- **AddProducts.** `name`, `lookup` and `maybeCategory` are three fields of every phase, emptied together in four places
+  and in the generators. They become one union: no name, with the lookup's answer when it found none (`NotFound`,
+  `Failed`); or a name, with the category the lookup gave and, until the name is changed, the product's page. Only
+  `Editing`, `Scanning` and `Adding` hold it: `LookingUp` and `Acknowledging` have no name. What each message does to
+  the three stays as it is: the same name typed again changes nothing, one changed loses the page and keeps the
+  category, one emptied loses both.
+- **AddProducts' close button** takes a press by a condition written once in `update` and once, as its opposite, in
+  `makeViewModel`. One function answers both.
+- **EditProduct.** `Saving` loses its `product`, which nothing reads: the command carries it.
+- `docs/add-products.md` ("The program") and `docs/open-food-facts-lookup.md` ("The invariant") say what the state is.
+
+**Done when** `maybeNow` and the defect of a list at no known time are gone from Home; no generator corrects a name, an
+answer or a category to match another field; `update` and `makeViewModel` ask one function whether AddProducts' close
+button takes; `EditProduct`'s `Saving` holds no product; the types of the three view models are unchanged; and the
+root's tests pass as they are.
+
+### 4. What the tests leave out
+
+**Model and effort.** Opus 5.6, `medium`: tests alone, on patterns the code and the library have.
+
+**Depends on** no other step, and comes last: steps 2 and 3 change the same tests.
+
+**Why.** The camera's failure becomes `CameraFailed` in the scanner's subscription, and no test runs it: the tests of
+the page send the message by hand. The candidates given to `dispatchViolations` are arrays, so a new message left out of
+one is not missed by the compiler (the guide, "Testing", "Keep the candidates in a record that the compiler checks").
+
+**How.**
+
+- `program.listen('scanner')` runs over a `BarcodeCamera` whose `barcodes` send a code and then fail: it sends `Scanned`
+  and ends with `CameraFailed`, as the tests beside it do for `camera-check` and the lookup.
+- Home, AddProducts, EditProduct and the date list their candidates one tag of `Message` at a time, in a record checked
+  with `satisfies`, as `examples/timer/timer.test.ts` does. A tag that no control sends has an empty list, which says
+  so. AddProducts' `LinkPressed` is accepted in every state, whatever its link: its candidate is the link shown, if any,
+  and a comment says why. About, of three messages, keeps its array.
+
+**Done when** the scanner's new test fails with the failure's message changed in `scanner.ts`; and a message added to
+one of the four programs, in a scratch edit, does not compile until its test lists it.
 
 ## Any time
 
