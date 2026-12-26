@@ -116,9 +116,8 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   message `BackPressed`. A page over Home answers it in `external`, in every state: it
   closes what it has open, asks to be left, or holds the press during a write. It says in its `output` whether a
   press leaves it (`backLeaves`), by the predicate `external` answers by, and its test holds the two together; the
-  root's model gives it with the page's case, for Android's back gesture to preview (`docs/motion.md`, decision 6).
-  Home says in its `output` that it has
-  something to close, its menu or its selection. A child that held what a press closes would say so in its own, which
+  root's model gives it with the page's case, for Android's back gesture to preview (`docs/motion.md`, "Android's
+  predictive back", decision 6). Home says in its `output` that it has something to close, its menu or its selection. A child that held what a press closes would say so in its own, which
   the parent would read in its `output` and in `external`, to pass the press on.
   No program but the root subscribes to the button.
 - Effects only in commands and subscriptions: `update`, `makeModel` and the view are pure.

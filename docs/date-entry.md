@@ -158,7 +158,7 @@ is seen.
 
 - **The whole width**, in `surfaceContainer`, its top corners `extraLarge`, and its color continues under the
   navigation bar. The page is two `SafeAreaView`s: the outer one keeps the bottom edge (the keyboard's inset or the
-  navigation bar's, the `views` skill's "maximum") and takes the panel's color while the panel is drawn; the inner
+  navigation bar's, the `views` skill, "Messages") and takes the panel's color while the panel is drawn; the inner
   one keeps the other edges on the surface's color, and holds the frame that absolute positions are measured from.
   Its padding is 16dp, Material's margin of a compact window, as the page's sides.
 - **The keys are Material's medium buttons**, 56dp, on every screen.

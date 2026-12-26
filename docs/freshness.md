@@ -1,60 +1,50 @@
 # Design: how a product's expiration is drawn in Home's list
 
-Decided on 2026-10-30; the row drawn around the category's icon on 5 December 2026
-([`product-category.md`](product-category.md), "Home's row"), its time left in a pill on 6 December 2026. A row of
-Home's list (`src/app/children/home/`) is Material's two-line list item, 72dp at least. Read from
-its start:
+A row of Home's list (`src/app/children/home/`) is Material's two-line list item, 72dp at least. Read from its start:
 
 - **the disc**, 40dp, with its ring, in a slot of 50dp: the product's category, 24dp, or the generic icon for a
   product with none (`categoryIcon`, `src/material/category-icon.tsx`). It is in the freshness's colors, and in
-  `onSurface` on `surfaceContainerHighest` for a product that never expires (below);
+  `onSurface` on `surfaceContainerHighest` for a product that never expires;
 - **the name**, `bodyLarge`, on one line, as wide as the time left leaves it;
 - **under it, the date**, `bodyMedium` in `onSurfaceVariant`: `Expires Dec 8`, the short month. The year is added
   when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that never
   expires has no date;
-- **at the row's end, the time left**: a sign, below, `labelSmall`, centered on the row as the disc is, in a pill:
-  red once the product has expired, of the disc's color otherwise.
+- **at the row's end, the time left**: a sign, `labelSmall`, centered on the row as the disc is, in a pill.
 
-With a large font the date wraps under itself, and the row grows, its disc and its sign centered on it. A
-selected row draws its texts in `onSecondaryContainer` and its disc as a check; its pill stays as it is.
-
-Home's model gives each row its category, its date with whether to write the year, and the time left as a count of
-days, weeks, months or years (`status.ts`). The view writes them.
+With a large font the date wraps under itself, and the row grows. A selected row draws its texts in
+`onSecondaryContainer` and its disc as a check; its pill stays as it is. How the category came to the row is in
+[`product-category.md`](product-category.md), "Home's row".
 
 ## The pill and the ring: the days left
 
-The user asks the list which product to eat first. That answer is in days: the calendar's counts of `docs/dates.md`,
-which change at midnight only. The domain decides the case: `Product.expirationStatus`, in `src/domain/product.ts`,
-from today, the product's creation and its expiration day. `SOON_DAYS` is 3 there: a few days of a weekly shopping.
-Home tells apart only what it words (yesterday, today, tomorrow).
+The user asks the list which product to eat first. That answer is in days: the calendar's counts of
+[`dates.md`](dates.md), which change at midnight only. The domain decides the case (`Product.expirationStatus`), and
+Home tells apart only what it words (yesterday, today, tomorrow). `SOON_DAYS` is 3: a few days of a weekly shopping.
 
-| `Product.ExpirationStatus` | Home's `ProductStatus`              | Days left        | Group         | Disc and ring                           | Pill                         |
-| -------------------------- | ----------------------------------- | ---------------- | ------------- | --------------------------------------- | ---------------------------- |
-| `Expired`                  | `Stale`, `ExpiredYesterday`         | expired          | "Expired"     | `expired`, whole                        | `expired`, under `onExpired` |
-| `ExpiringNow`              | `ExpiringToday`, `ExpiringTomorrow` | 0 or 1           | "Due"         | `dueContainer`, `dueRing`               | neutral                      |
-| `ExpiringSoon`             | `ExpiringSoon`                      | 2 to `SOON_DAYS` | "Due"         | `dueContainer`, `dueRing`               | neutral                      |
-| `GettingOld`               | `GettingOld`                        | more, see below  | "Getting old" | `gettingOldContainer`, `gettingOldRing` | neutral                      |
-| `Fresh`                    | `Fresh`                             | more             | "Fresh"       | `freshContainer`, `freshRing`           | neutral                      |
-| none: no expiration date   | `Everlasting`                       | none             | "Fresh"       | neutral, none                           | none                         |
+| `Product.ExpirationStatus` | Days left        | Group         | Disc and ring                           | Pill                         |
+| -------------------------- | ---------------- | ------------- | --------------------------------------- | ---------------------------- |
+| `Expired`                  | expired          | "Expired"     | `expired`, whole                        | `expired`, under `onExpired` |
+| `ExpiringNow`              | 0 or 1           | "Due"         | `dueContainer`, `dueRing`               | neutral                      |
+| `ExpiringSoon`             | 2 to `SOON_DAYS` | "Due"         | `dueContainer`, `dueRing`               | neutral                      |
+| `GettingOld`               | more, see below  | "Getting old" | `gettingOldContainer`, `gettingOldRing` | neutral                      |
+| `Fresh`                    | more             | "Fresh"       | `freshContainer`, `freshRing`           | neutral                      |
+| none: no expiration date   | none             | "Fresh"       | neutral, none                           | none                         |
 
-A product is getting old by its freshness: more than `SOON_DAYS` days left, and no more than `GETTING_OLD_SHARE`, a
+**A product is getting old by its freshness**: more than `SOON_DAYS` days left, and no more than `GETTING_OLD_SHARE`, a
 quarter, of the days from its creation's day to its expiration day. Dried beans kept for a year are getting old three
-months before their day, a can kept for two years six months before it: each is, among its kind, the one to use first,
-as the owner put it on 6 December 2026. A yogurt kept for two weeks never is: the calendar marks it. The group and the
-ring then say the same: a ring three quarters gone is a product getting old, but for the rounding to whole days. The
-days are whole, counted in the device's zone as the others: a product turns old at midnight, and a row never changes
-group while it is watched. A cap of 28 days, which kept the long-lived products out of the group until a month from
-their day, was dropped the same day: a ham three quarters through its life sat in "Fresh".
+months before their day: among their kind, the ones to use first, as the owner put it on 6 December 2026. A yogurt kept
+for two weeks never is: the calendar marks it. The days are whole, in the device's zone, so a row never changes group
+while it is watched. A cap of 28 days was dropped: a ham three quarters through its life sat in "Fresh".
 
-The urgency is said by the group, the disc and the ring, in the colors the discs and rings had before the pill, as
-the owner asked on 6 December 2026. A product fresh has its disc in `freshContainer` under `onFreshContainer`, a green,
-and its arc in `freshRing`; one getting old has them in `gettingOldContainer`, an amber, and `gettingOldRing`; one due
-in `dueContainer`, the error's red, and `dueRing`; all on a track of `secondaryContainer`. The colors are made in
-`scripts/palette.ts`: Material's custom colors, the roles a tertiary color would have, the arc moved away from its
-track until it is 3:1 on it, Material's minimum for a graphic. In the dark scheme the 2025 spec's containers keep the
-tone of their hue, the green and the amber light and the red dim, so there they share one tone, 65, and differ by hue
-alone. Three tries of the same day were dropped: a dark red track under a light red arc, the freshness's arcs with a
-neutral disc, and a fresh product's arc in `primary` on `outlineVariant` around a neutral disc.
+**The group, the disc and the ring say the urgency**, as the owner asked on 6 December 2026: fresh is a green, getting
+old an amber, due the error's red, since an expired product is an error
+and one due nearly is. The arc is on a track of `secondaryContainer`, and an icon in the disc's `on` role. The
+colors are made in `scripts/palette.ts`: Material's custom colors, the arc moved away from its track until it is 3:1 on
+it, Material's minimum for a graphic. In the dark scheme the 2025 spec's
+red container is dim beside the green and the amber: there the three share one tone, 65, and differ by hue alone. They are kept apart from the theme's accents, so that Home's FAB, in `primaryContainer`, means nothing of freshness.
+Android's dynamic color is ignored, so they are drawn on surfaces that are known.
+Tried and dropped on 6 December 2026: a dark red track under a light red arc, and a neutral disc, its arc in the
+freshness's colors or in `primary` on `outlineVariant`.
 
 | Disc and arc    | Light: icon on disc, arc on `#ffc884` | Dark: icon on disc, arc on `#855400` |
 | --------------- | ------------------------------------- | ------------------------------------ |
@@ -62,29 +52,19 @@ neutral disc, and a fresh product's arc in `primary` on `outlineVariant` around 
 | One due         | `#ff937e`, 6.05:1; `#ad2912`, 4.46:1  | `#ff7258`, 6.35:1; `#ff9783`, 3.06:1 |
 | One getting old | `#f8be0f`, 6.07:1; `#745700`, 4.46:1  | `#c79600`, 6.35:1; `#ffce59`, 4.36:1 |
 
-An expired product's disc is the red of its pill, `expired` under `onExpired`, and its ring is whole in the same red,
-as the owner asked on 6 December 2026. The pill is red only for it: every other pill is
-the disc's own color, `surfaceContainerHighest` under `onSurfaceVariant` (4.94:1 in the light scheme, 6.59:1 in the
-dark one), the same shape at the same edge in every row, as the owner asked on 6 December 2026. The pill wraps the
-text that says the same thing, so the color and the words cannot disagree.
-
-The reds are the error's on purpose: an expired product is an error, and one due today nearly is. They and the amber
-are kept apart from the theme's accents, so that Home's FAB, in `primary`, means nothing of freshness; the amber is
-apart from the theme's orange. Android's dynamic color is
-ignored, so these colors are drawn on surfaces that are known. The expired pill is at least 4.5:1, computed from the
-generated resources on 6 December 2026:
+**The pill is red only for an expired product**, whose disc and whole ring are the same red. Every other pill is
+`surfaceContainerHighest` under `onSurfaceVariant` (4.94:1 in the light scheme, 6.59:1 in the dark one), the same shape
+at the same edge in every row. The expired pill's text is at least 4.5:1 on it, computed
+from the generated resources on 6 December 2026:
 
 | Pill      | Light: fill, text, on `#fff5ed` | Dark: fill, text, on `#180b00` |
 | --------- | ------------------------------- | ------------------------------ |
 | `expired` | `#ad2912`, 6.06:1, 6.30:1       | `#c33820`, 5.38:1, 3.60:1      |
 
-The dark scheme's `error` is light, a tone of 65: an expired product there takes a deeper red under white, as the
-light scheme's solid error is.
+The dark scheme's `error` is light, a tone of 65: an expired product there takes a deeper red under white.
 
-The color once followed the share of life left. That made the color and the text disagree: a cheese bought three
-months ago and good for ten more days was red, a yogurt bought yesterday and good through tomorrow was orange. In a
-list sorted by expiration, the colors jumped from row to row. Amber by the share, for the products kept long, gave
-one color two meanings, and the rows it marked stayed low in the list, where nobody looks.
+**The color never follows the share of life left alone.** It once did, and disagreed with the text: a cheese good for ten
+more days was red, a yogurt good through tomorrow orange, and the colors jumped from row to row.
 
 ## The order
 
@@ -92,61 +72,45 @@ The owner opens the app and reads the top of the list, rarely all of it: the ref
 above the FAB. What needs attention is there, in groups, each in the order of the days, then the products with no
 expiration:
 
-1. **"Expired"**: the products past their day, apart from the ones still to eat, as the owner asked on 6 December
-   2026;
-2. **"Due"**: today and tomorrow, and 2 to `SOON_DAYS` days;
-3. **"Getting old"**: the products getting old, above;
-4. **"Fresh"**: the rest, and stored data that is not a product. "Later" read oddly to the owner, the more so after
-   a count.
+1. **"Expired"**: apart from the ones still to eat, as the owner asked on 6 December 2026;
+2. **"Due"**: today, tomorrow, and up to `SOON_DAYS` days;
+3. **"Getting old"**;
+4. **"Fresh"**: the rest, and stored data that is not a product. "Later" read oddly to the owner.
 
-The storage gives the products in the order of their days (`ORDER BY` in `src/infrastructure/storage/products.ts`),
-and Home puts them in their groups (`list.ts`): a group depends on the time, which the storage does not
-know. The list comes with the time it was read at, so it is shown at once with every status, and never reorders under
-the eye as the app opens. The clock then ticks every 30 seconds while a product listed expires, and not otherwise: a
-tick draws Home and its rows on the screen again.
+The storage gives the products in the order of their days, and Home puts them in their groups (`list.ts`): a group
+depends on the time, which the storage does not know. The list comes with the time it was read at, so it is shown at once
+with every status, and never reorders as the app opens. The clock then ticks every 30 seconds while a product listed
+expires, and not otherwise: a tick draws Home and its rows on the screen again.
 
-Each group has its header, Material's list subheader (`src/material/list-subheader.tsx`), with how many products
-the group lists before its name: "2 Expired", "3 Due", "5 Getting old", "30 Fresh". It is `titleSmall` in `primary`, 16dp from
-the edge, 48dp tall at least, heard by TalkBack as a heading, and not selectable. It is shown only while its group has
-a row: it comes with the group's first row and goes with its last (`docs/motion.md`, "Home's rows"). The top app bar's subtitle counts every product, "38 items", and the headers what each
-group holds.
-
-Seen on the emulator (API 37, the reference screen) on 6 December 2026, with `bun run fill-storage`, before the
-first group had a header and the headers their counts: the groups and their headers in both schemes and at 200% font;
-TalkBack 17 hearing "Getting old. Heading", then the group's first row; a header closing with its group's last row
-deleted, and opening with it put back.
+Each group has its header while it has a row: Material's list subheader (`src/material/list-subheader.tsx`), with how
+many products the group lists before its name, "2 Expired". It is `titleSmall` in `primary`, 16dp from the edge, 48dp
+tall at least, heard by TalkBack as a heading, and not selectable. The top app bar's subtitle counts every product.
 
 ## The ring: the time in the fridge
 
-The share of life left (`Product.freshness`) is still worth seeing, as what it really measures. Its start is the
-product's creation, when it was entered in the app, not when it was made. So it tells how much of its time in the
-fridge is still ahead: dried beans two weeks from the end of a year have an almost empty ring.
+The share of life left (`Product.freshness`) is worth seeing as what it measures: how much of its time in the fridge is
+still ahead, since it starts at the product's creation, when it was entered in the app.
 
 It is drawn as Material's determinate circular progress indicator around the disc (`src/material/product-disc.tsx`):
 
-- the arc is the share still ahead, from twelve o'clock, clockwise, with round caps. It shrinks as the time passes,
-  as a battery's gauge does: full is good;
-- the arc is in the freshness's color, on Material's track, `secondaryContainer` ("The pill and the ring", above);
-- the track is kept. An arc in `outline` with no track, 4.21:1 on the surface in both schemes, was tried on the
-  emulator on 6 December 2026, and the owner kept the ring as it is: a short arc read as a dash apart from the disc,
-  with nothing to tell how much of the time was gone;
-- it is 3dp wide, 2dp off the 40dp disc, so the avatar's slot is 50dp in every row, ring or not, and the texts of
-  the rows stay aligned. The row stays 72dp;
-- on an expired product it is whole, in `expired` (6.30:1 on the surface in the light scheme, 3.60:1 in the dark
-  one): its time is over. A product just added has a ring almost whole too: the color tells them apart;
-- there is none on one that never expires, and on a selected row, whose disc turns into a check.
+- the arc is the share still ahead, from twelve o'clock, clockwise, with round caps. It shrinks as the time passes, as a
+  battery's gauge does: full is good;
+- the track is kept. Without it a short arc read as a dash apart from the disc, with nothing to tell how much of the time
+  was gone (tried on 6 December 2026);
+- it is 3dp wide, 2dp off the disc, so the avatar's slot is 50dp in every row, ring or not, and the texts stay aligned;
+- on an expired product it is whole, in `expired`: its time is over. A product just added has a ring almost whole too:
+  the color tells them apart;
+- there is none on one that never expires, nor on a selected row;
+- the arc moves when the program reads the clock again, every 30 seconds, not on every frame;
+- it has no gap between the arc and the track, which Material's expressive indicator has.
 
-The arc moves when the program reads the clock again, every 30 seconds, not on every frame.
-
-The ring is a view of the app's own, which Android draws (`CircularProgressView.kt`): the track, and the arc on it
-with the round caps of Material's indicator. A ring in SVG (`react-native-svg`) is a bitmap that the CPU draws for
-every row nearing the screen, which a fling pays (`docs/motion.md`, "The disc on the phone"). It has no gap between the arc and the track, which
-Material's expressive indicator has.
+It is a view of the app's own (`CircularProgressView.kt`): a ring in SVG is a bitmap that the CPU draws for every row
+nearing the screen (`docs/motion.md`, "The disc on the phone").
 
 ## The time left
 
-A rough distance, beside the exact date: the date says when, the sign how soon. The count is rounded down, so the sign never says more time than there is.
-The days are the calendar's, as [`dates.md`](dates.md) counts them.
+A rough distance, beside the exact date: the date says when, the sign how soon. The count is rounded down, so the sign
+never says more time than there is.
 
 | Days to the expiration day | Sign                                    | Heard                    |
 | -------------------------- | --------------------------------------- | ------------------------ |
@@ -159,14 +123,13 @@ The days are the calendar's, as [`dates.md`](dates.md) counts them.
 | past                       | the same count, then `ago`: `1d ago`    | yesterday, 2 days ago, … |
 | no expiration              | none                                    | no expiration            |
 
-Each unit starts at two of it, so every count but a day's is 2 at least, and a day's is 1 only tomorrow and
-yesterday, which are words of their own.
+Each unit starts at two of it, so every count but a day's is 2 at least.
 
 ## A screen reader
 
-TalkBack hears the words, never the sign: the name, the category's name, the date, the time left and, with a ring,
-"N% of its time left". "Smoked salmon 3, Fish, Expires Dec 7, in 2 days, 100% of its time left". A product without a category
+TalkBack hears the words, never the sign: the name, the category's name, the date, the time left and, with a ring, "N%
+of its time left". "Smoked salmon 3, Fish, Expires Dec 7, in 2 days, 100% of its time left". A product without a category
 has no category read; one that never expires is its name, its category and "no expiration".
 
-Seen on the emulator on 5 December 2026, as [`product-category.md`](product-category.md) tells ("Verified, and
-not"). The pill changed none of these words, and was not heard again.
+Heard on the emulator on 5 December 2026 ([`product-category.md`](product-category.md), "Verified, and not"), and not since
+the pill; the headers on 6 December 2026, before they had their counts.

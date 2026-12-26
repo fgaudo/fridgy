@@ -10,46 +10,34 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 Asked for by the owner on 26 December 2026, after a reading of the whole app. None holds a release up.
 
-### 6. The documents of what is drawn, halved
+### 7. The other documents, halved
 
 **Model and effort.** Opus 5.6, `medium`: prose, checked against the code.
 
-**Depends on** no other step.
+**Depends on** no other step, and comes after the move to effect-tea 0.14 ("Any time") if that is published by then: both
+rewrite how the `add-program` skill declares a child.
 
-**Why.** The documents hold about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
-brings them along, and what matters is hard to find: `docs/motion.md` alone has 12,000.
+**Why.** The documents held about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
+brings them along, and what matters is hard to find. Those of what is drawn (`docs/motion.md`, `docs/freshness.md`,
+`docs/product-flight.md`, `docs/haptics.md`, `docs/search-products.md`, the `views` skill) are done: 24,100 words to
+14,500, where the mark was 12,000. What was left was rules, decisions and facts.
 
-**How.** `docs/motion.md`, `docs/freshness.md`, `docs/product-flight.md`, `docs/haptics.md`, `docs/search-products.md`
-and the `views` skill: 24,400 words, to about 12,000.
+**How.** `AGENTS.md`, `README.md`, `src/README.md`, the other three skills and the rest of `docs/`: 38,800 words, to about
+20,000. `AGENTS.md`, which every session reads, comes first: about 2,000, in sentences of one fact each. A rule told both
+there and in a skill stays in one of them. `PRIVACY.md` is left as it is.
 
 - Kept: what is drawn; each decision, with its reason in a sentence; a fact of the platform that the code relies on,
-  with its version and its day; the figures a later choice needs.
+  with its version and its day; the figures a later choice needs; what is not verified yet, said so.
 - Cut: what the code or a test says; how a check was made, unless another document, a skill or this roadmap asks for
   that check again, and then its commands stay, once; runs and figures a later one replaced; what another document
   tells, for a link; an alternative dropped, unless someone would try it again, and then in a line.
-- `docs/search-products.md` is a plan: it keeps its decisions and what the user sees, and loses the code.
 - No rule goes unseen: one that should go or change is listed for the owner, and stays until they answer.
-- The code and the documents point at each other by name and section, those of step 7 too: each pointer is followed, or
-  changed with what it points at.
+- The code and the documents point at each other by name and section: each pointer is followed, or changed with what it
+  points at. `docs/testing.md` and the `android-release` skill name parts of `docs/motion.md`.
 
 **Done when** the count (`wc -w`) is near its mark; every section that `src/`, `scripts/`, `android/`, `.github/`, the
 other documents and this file name is there; the reviewer, given the old and the new text, finds no rule, no fact of the
 platform and no check that is asked for lost.
-
-### 7. The other documents, halved
-
-**Model and effort.** Opus 5.6, `medium`, as step 6.
-
-**Depends on** step 6, whose way of cutting it follows, and comes after the move to effect-tea 0.14 ("Any time") if that
-is published by then: both rewrite how the `add-program` skill declares a child.
-
-**Why.** As step 6.
-
-**How.** As step 6, for `AGENTS.md`, `README.md`, `src/README.md`, the other three skills and the rest of `docs/`:
-38,800 words, to about 20,000. `AGENTS.md`, which every session reads, comes first: about 2,000, in sentences of one
-fact each. A rule told both there and in a skill stays in one of them. `PRIVACY.md` is left as it is.
-
-**Done when** as step 6.
 
 ## Any time
 
