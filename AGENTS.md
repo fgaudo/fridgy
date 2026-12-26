@@ -214,6 +214,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   after an activity recreated with the scanner on.
 - The date's order changes once it is written (`docs/edit-product.md`, "The date order's setting"): whether the key
   answers with no delay that is noticed is not yet tried on a phone, whose disk is slower than the emulator's.
+- The clock is right within a second of the phone's wake (`docs/dates.md`): not yet tried on a phone off its charger,
+  which alone sleeps deep. To try it, leave "Add products" open for a few hours across midnight, unlock, and at once
+  type the number of the day before: yesterday is not offered.
 - Within a user's reach, and checked by nothing (the `android-release` skill, "What the app is checked on"): more
   than 200 products.
 - No release signed with the upload key has run yet. The release has run signed with the debug key, on the emulator

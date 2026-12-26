@@ -5,11 +5,11 @@ import * as Opt from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Schema from 'effect/Schema'
 import * as fc from 'fast-check'
-import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
+import { arbitrary as anyDay, anyOnCalendar } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
-import { utc, zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
+import { anyUtc, utc, zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as CategoryArbitrary from './category.test_arbitrary.ts'
 import * as ProductArbitrary from './product.test_arbitrary.ts'
 import * as Product from './product.ts'
@@ -88,6 +88,43 @@ describe('Product snapshots', () => {
     )
   })
 
+  // The app writes no such date, short of a clock that far off; damaged data may hold one.
+  test('a stored product created on no day of the calendar, in some zone, is no product', () => {
+    const readCreatedAt = (creationDate: string) =>
+      Product.fromSnapshot({
+        maybeName: Opt.some('Milk'),
+        maybeCreationDate: Schema.decodeOption(Schema.DateTimeUtcFromString)(creationDate),
+        maybeExpirationDate: Opt.some(Opt.some(day('2027-06-01'))),
+        maybeCategory: Opt.none(),
+      })
+    expect(Opt.isNone(readCreatedAt('+012026-12-25T10:00:00.000Z'))).toBe(true)
+    expect(Opt.isNone(readCreatedAt('-000001-12-25T10:00:00.000Z'))).toBe(true)
+    // Already in year 10000 in Rome, and still in the year before 0 in New York.
+    expect(Opt.isNone(readCreatedAt('9999-12-31T23:30:00.000Z'))).toBe(true)
+    expect(Opt.isNone(readCreatedAt('0000-01-01T00:30:00.000Z'))).toBe(true)
+    expect(Opt.isSome(readCreatedAt('9999-12-30T23:30:00.000Z'))).toBe(true)
+    expect(Opt.isSome(readCreatedAt('0000-01-02T00:30:00.000Z'))).toBe(true)
+  })
+
+  // What is stored may be damaged, and the pages call these on whatever is a product: none of them may throw.
+  test('whatever is stored, a product read from it has an answer from every function of a product, in any zone of the device', () => {
+    const stored = ProductArbitrary.unvalidatedSnapshot.map(Product.fromSnapshot).filter(Opt.isSome)
+    fc.assert(fc.property(stored, zoned, maybe(anyOnCalendar), (read, now, maybeExpirationDate) => {
+      const p = read.value
+      const isAllowed = Product.canBeEditedToExpireOn(p, now.zone)
+      const edited = Product.edit(p, { name: p.name, maybeExpirationDate }, now.zone)
+      return Equal.equals(Product.fromSnapshot(readBack(Product.toSnapshot(p))), read)
+        && Opt.isSome(edited) === Opt.match(maybeExpirationDate, { onNone: () => true, onSome: isAllowed })
+        && Opt.match(Product.maybeExpiration(p), {
+          onNone: () => true,
+          onSome: (expiration) => {
+            const freshness = Product.freshness(now)(expiration)
+            return (Product.expirationStatus(now)(expiration)._tag === 'Expired') === (freshness === 0)
+          },
+        })
+    }))
+  })
+
   test('a stored product whose expiration cannot be read is no product', () => {
     fc.assert(
       fc.property(
@@ -115,6 +152,21 @@ describe('New products', () => {
           onSome: (expiration) => Order.isGreaterThanOrEqualTo(Day.Order)(expiration, Day.fromDateTime(i.creationDate)),
         })
       )))
+  })
+
+  test('a new product is made at an instant exactly when a stored one created then is read', () => {
+    fc.assert(fc.property(anyUtc, zone, (creationDate, zone) =>
+      Opt.isSome(Product.make({
+        name: 'Milk',
+        creationDate: DateTime.setZone(creationDate, zone),
+        maybeExpirationDate: Opt.none(),
+        maybeCategory: Opt.none(),
+      })) === Opt.isSome(Product.fromSnapshot({
+        maybeName: Opt.some('Milk'),
+        maybeCreationDate: Opt.some(creationDate),
+        maybeExpirationDate: Opt.some(Opt.none()),
+        maybeCategory: Opt.none(),
+      }))))
   })
 
   test('a new product has the normalized name and the category given, and reads back as itself once stored', () => {

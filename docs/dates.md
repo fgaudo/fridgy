@@ -9,10 +9,19 @@ In Rome just after midnight, yesterday's product still read "Expires today".
 - **An expiration is a day of the calendar, not an instant.** A package prints a day, and the user means that
   day wherever the phone is. `libs/dates/day.ts` holds it as `YYYY-MM-DD`. It is stored as that text in
   `product_expiration.date`, which orders as the days do, so the list's `ORDER BY` stays a text order.
-- **The creation date stays an instant**, in UTC (ISO 8601). It says when the product entered the fridge.
+- **The creation date stays an instant**, in UTC (ISO 8601). It says when the product entered the fridge. It falls on
+  a day of the calendar in every zone (`Day.isOnCalendarInEveryZone`): it is a day or more away from both ends of the
+  years 0 to 9999, since no zone is a whole day away from UTC. `Product.make` and `Product.fromSnapshot` both ask it.
+  A stored row that breaks it is listed as data that is no product, and can be deleted. On the phone, Hermes reads a
+  day before 1582 in the Julian calendar, two days later at year 0 (seen on 26 December 2026): still in those years.
 - **"Today" is the device's day.** The clocks (`libs/timers`, `every`) send the time as a `DateTime.Zoned`, in
   the `DateTime.CurrentTimeZone`. `update` stays pure: it reads the day and the zone from that value, never from
   `Date` or `Intl`.
+- **A clock reads the time every second, and sends it every 30.** React Native's timers wait on `System.nanoTime()`
+  (`JavaTimerManager.kt`), which stands still while the phone is in deep sleep (Android's `SystemClock`, read on 25
+  December 2026): one sleep of 30 seconds, begun in the evening, would have as much left in the morning, and a product
+  added meanwhile would take the day before. So a phone that wakes, or whose clock is put back, is right within a
+  second, with no service of the platform, and nothing is drawn more often.
 - **The entrypoints provide the zone**, with `DateTime.layerCurrentZoneLocal`: it is read once, when the app
   starts. The tests provide a zone of their own (`rehearsed`'s `zone`, UTC unless given).
 - **The keypad's rules take today as a day.** `libs/dates` knows nothing of zones: the date's program

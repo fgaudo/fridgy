@@ -2,11 +2,11 @@ import * as Brand from 'effect/Brand'
 import * as DateTime from 'effect/DateTime'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
-import { arbitrary as day } from '#libs/dates/day.test_arbitrary.ts'
+import { anyOnCalendar } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.test_arbitrary.ts'
-import { utc } from '#libs/testing/date-time.test_arbitrary.ts'
+import { anyUtc } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as Category from './category.test_arbitrary.ts'
 import * as Product from './product.ts'
 
@@ -15,8 +15,8 @@ const DAY = 86_400_000
 /** Anything a storage may give back, valid or not. */
 export const unvalidatedSnapshot: fc.Arbitrary<Product.UnvalidatedSnapshot> = fc.record({
   maybeName: maybe(fc.string()),
-  maybeCreationDate: maybe(utc),
-  maybeExpirationDate: maybe(maybe(day)),
+  maybeCreationDate: maybe(anyUtc),
+  maybeExpirationDate: maybe(maybe(anyOnCalendar)),
   maybeCategory: maybe(fc.oneof(Category.arbitrary, Category.otherText)),
 })
 

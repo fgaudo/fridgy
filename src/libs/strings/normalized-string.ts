@@ -8,6 +8,10 @@ import * as Str from 'effect/String'
 // (U+200D, U+200C), which emoji sequences and some scripts need, nor the direction marks a right-to-left text uses.
 const invisible = /(?!\s)[\p{Cc}\u00ad\u200b\u2060\u202a-\u202e]/gu
 
+// A character that is drawn: no space, no control character, and nothing Unicode lists as drawn as nothing. A mark
+// that stays in a name for its neighbours makes no name alone.
+const visible = /[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u
+
 // NFC, not NFKC: NFKC would rewrite what the user typed and meant (H₂O, m², ①). NFC comes last: a mark removed
 // between a letter and its accent leaves them to compose.
 const normalize = (string: string): string =>
@@ -19,9 +23,9 @@ const normalize = (string: string): string =>
     Str.normalize('NFC'),
   )
 
-/** A non-empty string in NFC form, without control characters or invisible marks, trimmed, single-spaced. */
+/** A string with something visible, in NFC form, without the marks `invisible` lists, trimmed, single-spaced. */
 export const Schema = _Schema.String.check(
-  _Schema.makeFilter((string: string) => string.length > 0 && normalize(string) === string),
+  _Schema.makeFilter((string: string) => visible.test(string) && normalize(string) === string),
 ).pipe(_Schema.brand('libs.NormalizedString'))
 
 export type NormalizedString = typeof Schema.Type

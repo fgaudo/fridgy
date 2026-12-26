@@ -37,7 +37,20 @@ export const make = (parts: Parts): Opt.Option<Day> => decode(textOf(parts))
 /** The day of `year`, `month` and `day`, known to be on the calendar. */
 export const makeUnsafe = (parts: Parts): Day => decodeUnsafe(textOf(parts))
 
-/** The day `date` falls on in its own zone: UTC's, for a `DateTime.Utc`. */
+// No zone is a whole day away from UTC.
+const onCalendarInEveryZone = {
+  minimum: utcMidnightOf({ year: 0, month: 1, day: 2 }),
+  maximum: DateTime.subtract(utcMidnightOf({ year: 9999, month: 12, day: 31 }), { milliseconds: 1 }),
+}
+
+/** Whether `date` falls on a day of the calendar in every zone: false within a day of an end of the years 0 to 9999. */
+export const isOnCalendarInEveryZone = (date: DateTime.DateTime): boolean =>
+  DateTime.between(date, onCalendarInEveryZone)
+
+/**
+ * The day `date` falls on in its own zone: UTC's, for a `DateTime.Utc`. It throws where the calendar has none
+ * (`isOnCalendarInEveryZone`).
+ */
 export const fromDateTime = (date: DateTime.DateTime): Day => makeUnsafe(DateTime.toParts(date))
 
 export const toParts = (day: Day): Parts => {

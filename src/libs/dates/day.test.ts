@@ -4,7 +4,7 @@ import * as Opt from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Schema from 'effect/Schema'
 import * as fc from 'fast-check'
-import { utc, zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
+import { anyUtc, utc, zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty } from '#libs/testing/update.test_support.ts'
 import { arbitrary as day } from './day.test_arbitrary.ts'
 import * as Day from './day.ts'
@@ -67,6 +67,33 @@ describe('Day', () => {
       const last = Day.makeUnsafe({ year: 9999, month: 12, day: 31 })
       return DateTime.toEpochMillis(Day.startOfNextIn(last, zone)) > DateTime.toEpochMillis(Day.startIn(last, zone))
     })
+  })
+
+  test('an instant falls on a day in every zone from the second day of year 0 to the last but one of 9999, in UTC', () => {
+    const falls = (text: string) => Day.isOnCalendarInEveryZone(DateTime.makeUnsafe(text))
+    expect(falls('0000-01-01T23:59:59.999Z')).toBe(false)
+    expect(falls('0000-01-02T00:00:00.000Z')).toBe(true)
+    expect(falls('9999-12-30T23:59:59.999Z')).toBe(true)
+    expect(falls('9999-12-31T00:00:00.000Z')).toBe(false)
+    expect(falls('-000001-12-25T10:00:00.000Z')).toBe(false)
+    expect(falls('+012026-12-25T10:00:00.000Z')).toBe(false)
+  })
+
+  // Every zone the runtime knows, not the few of `zone`: the promise is about all of them.
+  test('an instant said to fall on a day in every zone has its day in each', () => {
+    const zones = Intl.supportedValuesOf('timeZone').map((name) => DateTime.zoneMakeNamedUnsafe(name))
+    const ends = ['0000-01-02T00:00:00.000Z', '9999-12-30T23:59:59.999Z'].map((text) => DateTime.makeUnsafe(text))
+    for (const zone of zones) {
+      for (const end of ends) {
+        expect(Day.isOnCalendarInEveryZone(end)).toBe(true)
+        expect(() => Day.fromDateTime(DateTime.setZone(end, zone))).not.toThrow()
+      }
+    }
+    assertProperty(
+      [anyUtc, fc.constantFrom(...zones)],
+      (date, zone) =>
+        !Day.isOnCalendarInEveryZone(date) || Opt.isSome(Day.make(DateTime.toParts(DateTime.setZone(date, zone)))),
+    )
   })
 
   // In UTC, it is already October 31 in New York at 20:30.

@@ -24,10 +24,14 @@ const language = Effect.sync(() =>
 /** The cache's answer: a product, none, or a miss that the network must answer. */
 type Cached = Opt.Option<Opt.Option<Omit<FoundProduct, 'url'>>>
 
-/** What a row says, at `now`. A found row whose name is blank, which no version writes, is a miss. */
+/**
+ * What a row says, at `now`. A found row whose name is blank, which no version writes, is a miss; so is a product not
+ * found later than `now`, when the phone's date was ahead.
+ */
 const cachedOf = (row: Row, now: DateTime.Utc): Cached => {
   if (row.status === 'not_found') {
-    return DateTime.isGreaterThan(DateTime.add(row.lookedUpAt, { days: NOT_FOUND_DAYS }), now)
+    return DateTime.isLessThanOrEqualTo(row.lookedUpAt, now)
+        && DateTime.isGreaterThan(DateTime.add(row.lookedUpAt, { days: NOT_FOUND_DAYS }), now)
       ? Opt.some(Opt.none())
       : Opt.none()
   }

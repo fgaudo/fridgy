@@ -226,6 +226,24 @@ describe('ProductLookup on Open Food Facts', () => {
         }),
     ))
 
+  test('a product unknown while the clock was ahead is asked for again as soon as the clock is put right', () =>
+    check(
+      fc.tuple(
+        fc.tuple(barcode, fc.integer({ min: 1, max: 3650 * 86_400_000 }), known),
+        fc.constant<Answer>({ _tag: 'Unknown' }),
+      ),
+      ([code, ahead, later], server) =>
+        Effect.gen(function*() {
+          const now = Date.UTC(2026, 11, 25)
+          yield* TestClock.setTime(now + ahead)
+          yield* Effect.orDie(lookup(code))
+          yield* Ref.set(server.script, later)
+          yield* TestClock.setTime(now)
+          const found = yield* Effect.orDie(lookup(code))
+          return Opt.isSome(found) && found.value.name === later.name
+        }),
+    ))
+
   test('a failed request fails, caches nothing, and the next lookup asks again', () =>
     check(
       fc.tuple(fc.tuple(barcode, known), fc.constant<Answer>({ _tag: 'Unreachable' })),

@@ -8,43 +8,21 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-The step below fixes the last of what the hunt of 25 December 2026 found ([the report](docs/reports/2026-12-25-hunt.md),
-its tests in [the patch](docs/reports/2026-12-25-hunt.patch)). The owner said yes to it. It moves the report's tests
-beside the tests of their modules, under names of their own, or drops them where it says so, and deletes the report
-with its patch.
+### A snackbar never stands longer than its time
 
-### Check what comes from outside as it comes in
+Waiting for the owner's yes: found on 26 December 2026 by the review of the clock's step.
 
-It fixes data-2, data-3, data-4 and the clock that is late after the phone has slept (forms-2).
-
-**Model and effort.** Opus 5.6, `high`: rules of the domain, and a clock that three programs share.
+**Model and effort.** Opus 5.6, `medium`: one timer, in one program.
 
 **Depends on** no other step.
 
-**Why.** Four values are taken as good: the clock at a lookup, a stored instant, a text of invisible marks, and the
-time after a sleep. The last was a suspicion, and Android's documentation settles its cause (`SystemClock`): the time of
-`System.nanoTime()`, on which React Native's timers wait, stops in deep sleep. The tests missed the others because
-their generators make only good values: instants from 1970 to 2100, and blanks from the marks the code removes.
+**Why.** `stand` (`src/app/programs/snackbar/program.ts`) sleeps from now to `until`, a time of the clock, each time
+its subscription starts, and it starts again as the page under another comes back. With the clock put back meanwhile,
+the snackbar stands for as long as the clock went back, until it is dismissed or replaced. Reasoned, not tried.
 
-**How.**
+**How.** Keep the time it was given beside `until`, and never sleep longer than that.
 
-- **data-2.** A "not found" is trusted from its `lookedUpAt` to a week after it: one from the future is asked again.
-- **data-3.** `Day` says whether an instant falls on a day of the calendar in every zone: a day away from each end of
-  the years 0 to 9999 is enough in all 445 zones (tried). A creation date is one of those, a rule that `make` and
-  `fromSnapshot` both ask. A row that breaks it is listed as data that is no product, and can be deleted.
-  `unvalidatedSnapshot` makes any instant that the column decodes, and a property says that every function of the domain
-  answers for what `fromSnapshot` accepts, in every zone.
-- **data-4.** A `NormalizedString` holds at least one character that is no space, no control character and no
-  `\p{Default_Ignorable_Code_Point}`, Unicode's own list of what is drawn as nothing (`hermesc` compiles it). The marks
-  inside a name stay. U+2800, a Braille pattern with no dot, is a symbol to Unicode, and stays a name.
-- **The clock.** `every` reads the time each second, and sends it once `interval` has passed on the clock since the
-  last one sent, or once the clock has gone back. Nothing is sent or drawn more often than now, and a phone that wakes
-  is right within a second, on Home and on both forms, with no service of the platform. The report's test of forms-2
-  runs no subscription, so nothing can make it pass: it is dropped for one of `every`, on a clock that moves on while
-  its sleeps stand still.
-
-**Done when** the report's tests of data-2, data-3 and data-4 pass, with the one of `every`. The report's trial on a
-phone off its charger is asked of the owner, and is under "Known gaps" until then.
+**Done when** a test puts the clock back while the snackbar's page is hidden, and the snackbar leaves in its time.
 
 ## Any time
 
