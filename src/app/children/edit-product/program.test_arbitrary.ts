@@ -83,11 +83,11 @@ export const editing: fc.Arbitrary<Whole> = fc.tuple(dated, id).chain((
 // The form was drawn before it was submitted: the date's order is known.
 const submitted = dated.filter(({ expiration }) => Opt.isSome(expiration.maybeOrder))
 
-export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id, product).chain((
-  [{ original, now, expiration }, id, saved],
+export const saving: fc.Arbitrary<Whole> = fc.tuple(submitted, id).chain((
+  [{ original, now, expiration }, id],
 ) =>
   fc.tuple(fieldsOf(original), failing).map(([fields, snackbar]) =>
-    stateOf(program, { id, original, form: { _tag: 'Saving', now, fields, product: saved } }, {
+    stateOf(program, { id, original, form: { _tag: 'Saving', now, fields } }, {
       Expiration: expiration,
       Snackbar: snackbar,
     })

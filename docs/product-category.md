@@ -101,8 +101,8 @@ owner found a `∞` in its place noise. The disc that leads the row also enters 
 
 On the page that adds products the category is the name's concern (`name.ts`), as the lookup gives both. A product found
 gives its category, or none. These drop it: a scan, a key that leaves the name empty, the field's clear button, and a
-product added. The invariant `update` keeps: a category is held only while the name has not been empty since the lookup
-that gave it. So a name retyped whole, without emptying the field, keeps the scanned category: the icon says so.
+product added. A category is held only with a name (`Named`), and so only while the name has not been empty since the
+lookup that gave it. So a name retyped whole, without emptying the field, keeps the scanned category: the icon says so.
 
 The name field shows it as its leading icon (`add-products.md`, "The name"). The page that edits a product shows the
 stored one in the same place, and `Product.edit` keeps it.

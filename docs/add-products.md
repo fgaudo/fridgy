@@ -93,9 +93,10 @@ The fridge of `product-flight.md`, in a layer over the whole window, the app bar
 
 ## The program
 
-- **The phases** are `Editing`, `LookingUp { barcode }`, `Scanning`, `Adding { product }` and `Acknowledging`. The view
-  model is one record in every phase. Under the scanner and in the last two phases each button is held where it would
-  take. The name's field is `Editable`, `LookingUp` with its cancel, or `ReadOnly`, which keeps its look.
+- **The phases** are `Editing { name }`, `LookingUp { barcode }`, `Scanning { name }`, `Adding { name, product }` and
+  `Acknowledging`. The view model is one record in every phase. Under the scanner and in the last two phases each button
+  is held where it would take. The name's field is `Editable`, `LookingUp` with its cancel, or `ReadOnly`, which keeps
+  its look.
 - **The date** is one child for the visit of the page. A product added tells it `Restarted`, which forgets the digits
   and keeps the order: a message, not another instance, so that the date reads its order once.
 - **The date is held, not locked, while the page waits** (`lock: 'Held'`): it rejects every key and is drawn as it will
@@ -109,7 +110,10 @@ The fridge of `product-flight.md`, in a layer over the whole window, the app bar
 - **The fridge** is there exactly in `Acknowledging`: the page tells it a product only from `Adding`, and its `Gone`
   ends the phase. The page keeps the phase rather than reading the fridge's state, because the date reads whether it is
   held from the page's own state.
-- **The name** takes what is typed in `Editing` alone. Every other phase locks it, and rejects a key typed in the frame
+- **The name** is one union with what the lookup answered (`Name`, in `name.ts`): `Empty`, `NotFound { barcode }` and
+  `Failed`, with no name, or `Named`, with its text, the category the lookup gave and, until the text changes, the
+  product's page. A lookup and an acknowledgement hold none: there is no name to empty as they start, nor to give back.
+- **What is typed** is taken in `Editing` alone. Every other phase locks it, and rejects a key typed in the frame
   before (`edit-product.md`, "A name locked rejects a key typed in the frame before"): a scanner closed without a code
   gives back the name it opened on, and an addition that fails the name it was adding.
 - **The back button** closes the scanner, is held while a product is added, and otherwise leaves the page. The close

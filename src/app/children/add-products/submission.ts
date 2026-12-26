@@ -9,6 +9,7 @@ import * as Expiration from '#app/programs/expiration/program.ts'
 import * as Product from '#domain/product.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import type * as Day from '#libs/dates/day.ts'
+import * as Name from './name.ts'
 import type { Command, Event, Failure, Outputs, State, Tell, Transition } from './program.ts'
 
 export type Message = Data.TaggedEnum<{
@@ -39,16 +40,23 @@ const telling = (failure: Failure): Tell => ({
  * The product the page describes: the name with its category, never expiring with no digits, or expiring on the day
  * the date concludes. Digits that name no day add nothing. `update` and `makeViewModel` both ask this.
  */
-const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Product.Product> =>
-  Opt.flatMap(
+const productOf = (state: State, concluded: Expiration.Conclusion): Opt.Option<Product.Product> => {
+  const name = Name.nameOf(state)
+  return Opt.flatMap(
     Expiration.maybeExpirationOf(concluded),
     (maybeExpirationDate) =>
       Opt.flatMap(
         state.maybeNow,
         (creationDate) =>
-          Product.make({ name: state.name, creationDate, maybeExpirationDate, maybeCategory: state.maybeCategory }),
+          Product.make({
+            name: Name.textOf(name),
+            creationDate,
+            maybeExpirationDate,
+            maybeCategory: Name.maybeCategoryOf(name),
+          }),
       ),
   )
+}
 
 export const add = Effect.fn('AddProduct')(
   function*({ product }: Readonly<{ product: Product.Product }>) {
@@ -68,22 +76,25 @@ export const add = Effect.fn('AddProduct')(
 )
 
 export const update = Match.typeTags<Message, (state: State, children: Outputs) => Transition>()({
-  Started: ({ maybeExpirationDate }) => (state, children) =>
-    state.phase._tag === 'Editing'
-      ? Opt.match(
-        Opt.filter(
-          productOf(state, children.Expiration.output().conclusion),
-          (product) => Expiration.isSameExpiration(product.maybeExpirationDate, maybeExpirationDate),
-        ),
-        {
-          onNone: (): Transition => Tea.reject,
-          onSome: (product): Transition => ({
-            state: { ...state, phase: { _tag: 'Adding', product } },
-            commands: [Command.Add({ product })],
-          }),
-        },
-      )
-      : Tea.reject,
+  Started: ({ maybeExpirationDate }) => (state, children) => {
+    if (state.phase._tag !== 'Editing') {
+      return Tea.reject
+    }
+    const { name } = state.phase
+    return Opt.match(
+      Opt.filter(
+        productOf(state, children.Expiration.output().conclusion),
+        (product) => Expiration.isSameExpiration(product.maybeExpirationDate, maybeExpirationDate),
+      ),
+      {
+        onNone: (): Transition => Tea.reject,
+        onSome: (product): Transition => ({
+          state: { ...state, phase: { _tag: 'Adding', name, product } },
+          commands: [Command.Add({ product })],
+        }),
+      },
+    )
+  },
 
   // A failure gives the page back with its digits and the name it was adding. A success sends the product into the
   // fridge, and starts the next product under it as the page opened: no name, no category, no digits. A name kept for
@@ -92,22 +103,16 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
     if (state.phase._tag !== 'Adding') {
       return Tea.defect('Completed while no product is being added: only a completion leaves Adding')
     }
-    const { product } = state.phase
+    const { name, product } = state.phase
     if (!succeeded) {
       return {
-        state: { ...state, phase: { _tag: 'Editing' } },
+        state: Name.editing(state, name),
         commands: [Command.Vibrate({ feedback: 'Reject' })],
         tell: [telling('AddFailed')],
       }
     }
     return {
-      state: {
-        ...state,
-        phase: { _tag: 'Acknowledging' },
-        name: '',
-        lookup: { _tag: 'Idle' },
-        maybeCategory: Opt.none(),
-      },
+      state: { ...state, phase: { _tag: 'Acknowledging' } },
       commands: [Command.Vibrate({ feedback: 'Confirm' })],
       tell: [
         { _tag: 'Fridge', message: { _tag: 'Admitted', product } },
@@ -120,7 +125,7 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
 /** The fridge's going, which ends the acknowledgement: the page takes input again. */
 export const fridgeGone = (state: State): Tea.Step<State, Command, Event, Tell> =>
   state.phase._tag === 'Acknowledging'
-    ? { state: { ...state, phase: { _tag: 'Editing' } } }
+    ? { state: Name.editing(state, Name.empty) }
     : Tea.defect('The fridge has gone outside an acknowledgement: only a product added brings it')
 
 /** The date's event: the order in use stays, and the failure to keep another is told. */

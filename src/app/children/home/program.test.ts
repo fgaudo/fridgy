@@ -27,7 +27,6 @@ import {
   clockRuns,
   gesture,
   grouped,
-  hasExpiringProduct,
   id,
   loadedOf,
   message,
@@ -88,7 +87,10 @@ const noon = DateTime.makeZonedUnsafe({ year: 2026, month: 12, day: 8, hour: 12 
   adjustForTimeZone: true,
 })
 
-/** What the storage sends for products with those ids: not valid ones, which need no time to be shown. */
+/** The time the list is shown at: `None` while it is not loaded. */
+const timeOf = ({ list }: State) => list._tag === 'Loaded' ? Opt.some(list.now) : Opt.none()
+
+/** What the storage sends for products with those ids: not valid ones, for which the clock does not run. */
 const storedWith = (ids: ReadonlyArray<Domain.ProductId>): ReadonlyArray<StoredProduct> =>
   ids.map((id) => ({
     id,
@@ -133,7 +135,7 @@ const cannotArrive = (msg: Message, { own }: Whole) =>
   || (msg._tag === 'TimeChanged' && !clockRuns(own))
 
 test('starts with the list loading, nothing selected and no menu, with no command', () => {
-  expect(program.init.state.own).toEqual({ maybeNow: Opt.none(), list: { _tag: 'Loading' }, selection: nothingOpen })
+  expect(program.init.state.own).toEqual({ list: { _tag: 'Loading' }, selection: nothingOpen })
   expect(program.init.commands ?? []).toEqual([])
 })
 
@@ -279,10 +281,10 @@ describe('Home update', () => {
   })
 
   describe('TimeChanged', () => {
-    test('stores the time and touches nothing else, while a listed product expires', () => {
+    test('sets the list\'s time and touches nothing else, while a listed product expires', () => {
       assertProperty([ticking, zoned], (before, now) => {
         const { after, commands } = step(Msg.TimeChanged({ now }), before)
-        return Equal.equals(after.own.maybeNow, Opt.some(now)) && onlyChanged(before.own, after.own, 'maybeNow')
+        return Equal.equals(after.own.list, { ...before.own.list, now }) && onlyChanged(before.own, after.own, 'list')
           && Equal.equals(after.children, before.children)
           && commands.length === 0
       })
@@ -302,50 +304,32 @@ describe('Home update', () => {
       Msg.ListChanged({ result: Result.succeed(products), now })
 
     // A selection kept under a list that is not shown would come back with it.
-    test('a failure marks the list as failed, forgets the time and drops the selection; a deletion and the menu are left alone', () => {
+    test('a failure marks the list as failed and drops the selection; a deletion and the menu are left alone', () => {
       assertProperty([state, fc.string(), zoned], (before, cause, now) => {
         const failed = Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause })), now })
         const { after, commands } = step(failed, before)
         const { selection } = before.own
-        return after.own.list._tag === 'Failed' && Opt.isNone(after.own.maybeNow)
+        return after.own.list._tag === 'Failed'
           && Equal.equals(after.own.selection, selection._tag === 'Selecting' ? nothingOpen : selection)
-          && onlyChanged(before.own, after.own, 'list', 'selection', 'maybeNow')
+          && onlyChanged(before.own, after.own, 'list', 'selection')
           && Equal.equals(after.children, before.children)
           && commands.length === 0
       })
     })
 
-    // The clock's time is kept: it may be later than the list's. The first product that expires is shown at once, at
-    // the time the list was read, rather than after the clock's first tick.
-    test('the time is kept while a product expires, taken from the list when the first comes, and gone with the last', () => {
+    // The time kept may be days old, as no clock runs over a list where nothing expires; or later than the read, as
+    // the clock may have ticked since.
+    test('a list that changed is shown at the later of the time it was read at and the time kept', () => {
       assertProperty([state, storedProducts, zoned], (before, stored, now) => {
         const { after } = step(changed(stored, now), before)
-        const expected = !hasExpiringProduct(after.own)
-          ? Opt.none()
-          : Opt.isSome(before.own.maybeNow)
-          ? before.own.maybeNow
-          : Opt.some(now)
-        return Equal.equals(after.own.maybeNow, expected)
+        fc.pre(before.own.list._tag !== 'Loaded' || !Equal.equals(itemsOf(after.own), itemsOf(before.own)))
+        const expected = Opt.match(timeOf(before.own), {
+          onNone: () => now,
+          onSome: (kept) => DateTime.isGreaterThan(kept, now) ? kept : now,
+        })
+        // By value, the zone too, which decides the day.
+        return Equal.equals(timeOf(after.own), Opt.some(expected))
       })
-    })
-
-    test('a list that loses its last product that expires, and then gains one, shows it at once', () => {
-      assertProperty(
-        [zoned, fc.uniqueArray(id, { maxLength: 8 }), storedProducts],
-        (now, ids, stored) => {
-          const milk: StoredProduct = {
-            id: ProductArbitrary.nthId(1),
-            maybeName: Opt.some('Milk'),
-            maybeCreationDate: Opt.some(DateTime.toUtc(now)),
-            maybeExpirationDate: Opt.some(Opt.some(Day.fromDateTime(now))),
-            maybeCategory: Opt.none(),
-          }
-          const ticked = step(Msg.TimeChanged({ now }), step(changed([milk], now), program.init.state).after).after
-          const withoutExpiring = step(changed(storedWith(ids), now), ticked).after
-          const { after } = step(changed(stored, now), withoutExpiring)
-          return makeViewModel(after).list._tag === (stored.length === 0 ? 'Empty' : 'Available')
-        },
-      )
     })
 
     test('products are validated in order, without commands', () => {
@@ -362,20 +346,21 @@ describe('Home update', () => {
                 item?._tag === 'Valid' && item.id === input.id && Equal.equals(item.product, validated),
             })
           })
-          && onlyChanged(before.own, after.own, 'list', 'selection', 'maybeNow')
+          && onlyChanged(before.own, after.own, 'list', 'selection')
           && Equal.equals(after.children, before.children)
           && commands.length === 0
       })
     })
 
     // Sent again as Home is shown again: a new state would draw every row anew.
-    test('a change that lists what is already listed, or fails again, keeps the very same state', () => {
-      assertProperty([state, storedProducts, fc.boolean()], (before, stored, fails) => {
-        const message = fails
-          ? Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause: 'again' })), now: noon })
-          : changed(stored)
-        const { after: told } = step(message, before)
-        const { after, commands } = step(message, told)
+    test('a change that lists what is already listed, or fails again, keeps the very same state, whenever it was read', () => {
+      assertProperty([state, storedProducts, fc.boolean(), zoned, zoned], (before, stored, fails, first, second) => {
+        const read = (now: DateTime.Zoned) =>
+          fails
+            ? Msg.ListChanged({ result: Result.fail(new ProductsReadError({ cause: 'again' })), now })
+            : changed(stored, now)
+        const { after: told } = step(read(first), before)
+        const { after, commands } = step(read(second), told)
         return after.own === told.own && commands.length === 0
       })
     })
@@ -802,30 +787,29 @@ describe('Home view model', () => {
     })
   })
 
-  /** The rows of a loaded list at a known time, the headers with the products. */
+  /** The rows of a loaded list, the headers with the products. */
   const allRows = (state: Whole): ReadonlyArray<RowViewModel> => {
     const { list } = makeViewModel(state)
     return list._tag === 'Available' ? list.rows : []
   }
 
-  /** The rows of the products of a loaded list at a known time. */
+  /** The rows of the products of a loaded list. */
   const rows = (state: Whole) => allRows(state).filter((row): row is ProductViewModel => row._tag !== 'Header')
 
-  /** A loaded list of products, with a time while one expires. */
+  /** A loaded list of products. */
   const loaded = wholeOf(ownOver(products({ minLength: 1 }).chain(loadedOf)))
 
   const shown = fc.oneof(loaded, grouped)
 
   const RANKS: Readonly<Record<Group, number>> = { Expired: 0, Due: 1, GettingOld: 2, Fresh: 3 }
 
-  /** The group of an item, by the domain's status at the state's time: an item that is not a product is `Fresh`. */
+  /** The group of an item, by the domain's status at the list's time: an item that is not a product is `Fresh`. */
   const groupOf = (s: Whole) => (item: Item): Group => {
     if (item._tag === 'Invalid') return 'Fresh'
     return Opt.match(Domain.maybeExpiration(item.product), {
       onNone: () => 'Fresh',
       onSome: (expiration) => {
-        // A product that expires is shown only at a known time.
-        switch (Domain.expirationStatus(Opt.getOrThrow(s.own.maybeNow))(expiration)._tag) {
+        switch (Domain.expirationStatus(Opt.getOrThrow(timeOf(s.own)))(expiration)._tag) {
           case 'Expired':
             return 'Expired'
           case 'ExpiringNow':
@@ -848,14 +832,6 @@ describe('Home view model', () => {
 
   test('a list of products is shown at once', () => {
     assertProperty([loaded], (s) => makeViewModel(s).list._tag === 'Available')
-  })
-
-  // The list brings the time with it: a product without its status would be a bug, drawn as none.
-  test('a product that expires listed at no known time is a defect', () => {
-    assertProperty([loaded.filter((s) => hasExpiringProduct(s.own))], (s) => {
-      expect(() => makeViewModel({ ...s, own: { ...s.own, maybeNow: Opt.none() } })).toThrow(Tea.InvariantDefect)
-      return true
-    })
   })
 
   test('every stored product is a row, with its kind, in its group, each group in the storage\'s order', () => {
@@ -996,14 +972,15 @@ describe('Home view model', () => {
     ).chain(([product, timeZone, daysBefore, minutes]) => {
       const expirationDate = Opt.getOrThrow(product.maybeExpirationDate)
       const now = Day.startIn(Day.addDays(expirationDate, -daysBefore), timeZone).pipe(DateTime.add({ minutes }))
-      return ownOver(loadedOf([{ _tag: 'Valid', id: ProductArbitrary.nthId(1), product }])).map((state): State => ({
-        ...state,
-        maybeNow: Opt.some(now),
+      return ownOver(fc.constant({
+        _tag: 'Loaded',
+        items: [{ _tag: 'Valid', id: ProductArbitrary.nthId(1), product }],
+        now,
       }))
     }),
   )
 
-  /** Whether each row of a valid product has the status the domain gives it at the state's time. */
+  /** Whether each row of a valid product has the status the domain gives it at the list's time. */
   const hasDomainStatus = (s: Whole) => {
     const items = itemsOf(s.own)
     return rows(s).every((row) => {
@@ -1012,8 +989,7 @@ describe('Home view model', () => {
       return Opt.match(Domain.maybeExpiration(item.product), {
         onNone: () => row.status._tag === 'Everlasting',
         onSome: (expiration) => {
-          // A product that expires is shown only at a known time.
-          const now = Opt.getOrThrow(s.own.maybeNow)
+          const now = Opt.getOrThrow(timeOf(s.own))
           const freshness = Domain.freshness(now)(expiration)
           const status = Domain.expirationStatus(now)(expiration)
           const expirationDate = {
@@ -1085,7 +1061,7 @@ describe('Home view model', () => {
       ),
       maybeCategory: Opt.none(),
     }))
-    return Opt.getOrThrow(Status.maybeStatusAt(Opt.some(now), product))
+    return Status.statusAt(now, product)
   }
 
   /** The tag of a status, and its span when it has one: what the sign is written from. */
@@ -1184,7 +1160,6 @@ test('arbitraries cover every variant of the state', () => {
         ...(s.own.selection._tag === 'Idle' ? [`menu:${s.own.selection.isMenuOpen ? 'Open' : 'Closed'}`] : []),
         // A deletion whose list was emptied, or could not be read again.
         ...(s.own.selection._tag === 'Deleting' && !showsSelection(s.own) ? ['selection:Deleting, not shown'] : []),
-        `now:${s.own.maybeNow._tag}`,
         `snackbar:${Opt.match(maybeStanding, { onNone: () => 'None', onSome: ({ notice }) => notice._tag })}`,
         ...Opt.toArray(
           Opt.flatMap(
@@ -1205,8 +1180,6 @@ test('arbitraries cover every variant of the state', () => {
     'list:Loading',
     'menu:Closed',
     'menu:Open',
-    'now:None',
-    'now:Some',
     'restorable:None',
     'restorable:Some',
     'selection:Deleting',

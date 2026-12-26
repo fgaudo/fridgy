@@ -26,16 +26,16 @@ export type Failure = 'AddFailed' | 'OrderNotKept'
 
 export type Phase = Data.TaggedEnum<{
   /** The name and the date take input. */
-  Editing: object
+  Editing: Readonly<{ name: Name.Name }>
   /**
-   * The scanned barcode is looked up, the name emptied and the lookup's: it takes nothing typed, and the date
-   * takes digits. Left by the answer or a cancel.
+   * The scanned barcode is looked up: there is no name, nothing typed is taken as one, and the date takes digits.
+   * Left by the answer or a cancel.
    */
   LookingUp: Readonly<{ barcode: string }>
-  /** The scanner's dialog, over the page. */
-  Scanning: object
-  /** The product is being added: the page takes nothing. */
-  Adding: Readonly<{ product: Product.Product }>
+  /** The scanner's dialog, over the page. Closed without a code, it gives the name back. */
+  Scanning: Readonly<{ name: Name.Name }>
+  /** The product is being added: the page takes nothing. A failure gives the name back. */
+  Adding: Readonly<{ name: Name.Name; product: Product.Product }>
   /**
    * The product added enters the fridge, over the page, which is already the next product's and takes nothing. Only
    * the fridge's going leaves it.
@@ -46,15 +46,7 @@ export type Phase = Data.TaggedEnum<{
 /** The phase, and what is kept in every one. */
 export type State = Readonly<{
   phase: Phase
-  /** The name as typed; whether it is a name is decided when adding. */
-  name: string
   camera: Scanner.Camera
-  lookup: Name.Lookup
-  /**
-   * The category the lookup gave, which the product added takes. Held only while the name has not been empty since
-   * that lookup: a name edited keeps it (`docs/product-category.md`, decision 4).
-   */
-  maybeCategory: Opt.Option<Category>
   /** The current time, in the device's zone, once the clock has ticked: the product is created then. */
   maybeNow: Opt.Option<DateTime.Zoned>
 }>
@@ -143,6 +135,9 @@ const { withChildren } = Tea.program<{
 /** Whether the page waits: for a product's write, or for its acknowledgement. */
 const isWaiting = (state: State) => state.phase._tag === 'Adding' || state.phase._tag === 'Acknowledging'
 
+/** Whether the page holds its buttons, the close button among them: under the scanner, and while it waits. */
+const isHeld = (state: State) => state.phase._tag === 'Scanning' || isWaiting(state)
+
 const children = {
   Snackbar: Tea.child(Snackbar),
   Fridge: Tea.child(Fridge.program),
@@ -175,20 +170,14 @@ const updatePage = Match.typeTags<Page, (state: State) => Transition>()({
 
   // Each press asks the parent to leave, which removes the page on the first one. Leaving while the barcode is
   // looked up interrupts the lookup, with the page. The button is under the fridge's layer while it acknowledges.
-  Closed: () => (state) =>
-    state.phase._tag === 'Editing' || state.phase._tag === 'LookingUp'
-      ? { state, events: [Event.LeaveRequested()] }
-      : Tea.reject,
+  Closed: () => (state) => isHeld(state) ? Tea.reject : { state, events: [Event.LeaveRequested()] },
 })
 
 export const program = withChildren(children).make({
   init: {
     state: {
-      phase: { _tag: 'Editing' },
-      name: '',
+      phase: { _tag: 'Editing', name: Name.empty },
       camera: 'Checking',
-      lookup: { _tag: 'Idle' },
-      maybeCategory: Opt.none(),
       maybeNow: Opt.none(),
     },
   },
@@ -222,7 +211,7 @@ export const program = withChildren(children).make({
     leaves(state)
       ? { state, events: [Event.LeaveRequested()] }
       : state.phase._tag === 'Scanning'
-      ? { state: { ...state, phase: { _tag: 'Editing' } } }
+      ? { state: Name.editing(state, state.phase.name) }
       : { state },
 
   output: (state) => ({ backLeaves: leaves(state) }),
@@ -261,15 +250,15 @@ export const program = withChildren(children).make({
 
   makeViewModel: (state, children): ViewModel => {
     const { conclusion } = children.Expiration.output()
-    const isHeld = state.phase._tag === 'Scanning' || isWaiting(state)
-    const button = (control: Control.Control<Own>) => isHeld ? Control.holding(control) : control
+    const name = Name.nameOf(state)
+    const button = (control: Control.Control<Own>) => isHeld(state) ? Control.holding(control) : control
     // Nothing is added nor scanned during a lookup.
     const starting = (maybeMessage: Opt.Option<Own>) =>
       state.phase._tag === 'LookingUp' ? Control.off : button(Control.takesOrOff(maybeMessage))
     return {
       close: button(Control.takes(Page.Closed())),
-      name: state.name,
-      maybeCategory: state.maybeCategory,
+      name: Name.textOf(name),
+      maybeCategory: Name.maybeCategoryOf(name),
       field: Name.fieldOf(state),
       supporting: Name.supportingOf(state),
       date: children.Expiration(),

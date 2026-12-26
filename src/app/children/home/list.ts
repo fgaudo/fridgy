@@ -1,5 +1,5 @@
 // Home's list: the stored products, as of the latest change of the storage, `Loading` until the first
-// and `Failed` when it could not be read. The rows are shown in groups, by their status at the clock's time.
+// and `Failed` when it could not be read. The rows are shown in groups, by their status at the list's time.
 import * as Tea from '@fgaudo/effect-tea'
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
@@ -7,7 +7,6 @@ import * as Data from 'effect/Data'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
-import { pipe } from 'effect/Function'
 import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import * as Result from 'effect/Result'
@@ -15,7 +14,6 @@ import type * as Category from '#domain/category.ts'
 import * as Domain from '#domain/product.ts'
 import { ProductStore, type ProductsReadError, type StoredProduct } from '#infrastructure/storage/products.ts'
 import * as PositiveInteger from '#libs/numbers/positive-integer.ts'
-import * as Clock from './clock.ts'
 import type { State, Transition } from './program.ts'
 import * as Selection from './selection.ts'
 import * as Status from './status.ts'
@@ -31,11 +29,15 @@ const Item = Data.taggedEnum<Item>()
 export type List = Data.TaggedEnum<{
   Loading: object
   Failed: object
-  Loaded: Readonly<{ items: ReadonlyArray<Item> }>
+  /**
+   * `now` is the time the products are shown at, in the device's zone: when they were read, then the clock's last tick.
+   * It is kept up to date only while one of them expires (`clock.ts`).
+   */
+  Loaded: Readonly<{ items: ReadonlyArray<Item>; now: DateTime.Zoned }>
 }>
 
 export type Message = Data.TaggedEnum<{
-  /** With the time it was read at, which a product that expires is shown at until the clock ticks. */
+  /** With the time it was read at. */
   ListChanged: { result: Result.Result<ReadonlyArray<StoredProduct>, ProductsReadError>; now: DateTime.Zoned }
 }>
 
@@ -95,12 +97,10 @@ type Entry = Data.TaggedEnum<{
   Valid: Readonly<{ id: Domain.ProductId; product: Domain.Product; status: Status.ProductStatus }>
 }>
 
-/** The entry of an item at the time the clock told: `None` for a product that expires while it has not ticked. */
-const entryOf = (maybeNow: Opt.Option<DateTime.Zoned>) => (item: Item): Opt.Option<Entry> =>
+const entryAt = (now: DateTime.Zoned) => (item: Item): Entry =>
   Match.valueTags(item, {
-    Invalid: ({ id, maybeName }): Opt.Option<Entry> => Opt.some({ _tag: 'Invalid', id, maybeName }),
-    Valid: ({ id, product }): Opt.Option<Entry> =>
-      Opt.map(Status.maybeStatusAt(maybeNow, product), (status) => ({ _tag: 'Valid', id, product, status })),
+    Invalid: ({ id, maybeName }): Entry => ({ _tag: 'Invalid', id, maybeName }),
+    Valid: ({ id, product }): Entry => ({ _tag: 'Valid', id, product, status: Status.statusAt(now, product) }),
   })
 
 // Stored data that is not a product needs no attention of its freshness.
@@ -127,19 +127,14 @@ const groupOf = (entry: Entry): Group => {
 /** A group of the list, and its rows. */
 type Section = Readonly<{ group: Group; entries: Arr.NonEmptyReadonlyArray<Entry> }>
 
-/**
- * The groups that have rows, at the time the clock told: `None` when a product expires at no known time. The groups
- * depend on the time: a row changes group at midnight only (`Domain.expirationStatus`).
- */
-const sectionsOf = (
-  items: ReadonlyArray<Item>,
-  maybeNow: Opt.Option<DateTime.Zoned>,
-): Opt.Option<ReadonlyArray<Section>> =>
-  Opt.map(Opt.all(Arr.map(items, entryOf(maybeNow))), (listed) =>
-    Arr.flatMap(GROUPS, (group) => {
-      const entries = listed.filter((entry) => groupOf(entry) === group)
-      return Arr.isReadonlyArrayNonEmpty(entries) ? [{ group, entries }] : []
-    }))
+/** The groups that have rows, at `now`: a row changes group at midnight only (`Domain.expirationStatus`). */
+const sectionsAt = (now: DateTime.Zoned, items: ReadonlyArray<Item>): ReadonlyArray<Section> => {
+  const listed = Arr.map(items, entryAt(now))
+  return Arr.flatMap(GROUPS, (group) => {
+    const entries = listed.filter((entry) => groupOf(entry) === group)
+    return Arr.isReadonlyArrayNonEmpty(entries) ? [{ group, entries }] : []
+  })
+}
 
 export const changes: Tea.Subscription<Message, ProductStore | DateTime.CurrentTimeZone> = Channel.unwrap(
   Effect.map(
@@ -154,18 +149,26 @@ export const changes: Tea.Subscription<Message, ProductStore | DateTime.CurrentT
 
 export const subscriptions: ReadonlyArray<Key> = ['changes']
 
+/**
+ * The list with those items, read at `now`. The same items leave the very same list, its time included. Others take
+ * the later of the two times: the list's may be days old, if nothing in it expires, and the clock may have ticked since
+ * the read.
+ */
+const loaded = (list: List, items: ReadonlyArray<Item>, now: DateTime.Zoned): List =>
+  list._tag !== 'Loaded'
+    ? { _tag: 'Loaded', items, now }
+    : Equal.equals(items, list.items)
+    ? list
+    : { _tag: 'Loaded', items, now: DateTime.max(now, list.now) }
+
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
-  // The selection and the clock follow the list.
+  // The selection follows the list.
   ListChanged: ({ result, now }) => (state) => {
     const list: List = Result.match(result, {
       onFailure: () => ({ _tag: 'Failed' }),
-      onSuccess: (stored) => ({ _tag: 'Loaded', items: Arr.map(stored, validate) }),
+      onSuccess: (stored) => loaded(state.list, Arr.map(stored, validate), now),
     })
-    const next = pipe(
-      { state: { ...state, list } },
-      Tea.andThen(Selection.listChanged),
-      Tea.andThen(Clock.listChanged(now)),
-    )
+    const next = Selection.listChanged({ ...state, list })
     // The storage sends the list again as Home is shown again. A change that changes nothing is the very same state.
     return Equal.equals(next.state, state) ? { ...next, state } : next
   },
@@ -178,13 +181,9 @@ export const viewModel = (state: State): ListViewModel => {
   if (state.list._tag === 'Failed') {
     return { _tag: 'Error' }
   }
-  const { items } = state.list
+  const { items, now } = state.list
   if (!Arr.isReadonlyArrayNonEmpty(items)) {
     return { _tag: 'Empty' }
-  }
-  const maybeSections = sectionsOf(items, state.maybeNow)
-  if (Opt.isNone(maybeSections)) {
-    return Tea.defect('A product that expires is listed at no known time: the list brings the time with it')
   }
   const productOf = (entry: Entry): ProductViewModel =>
     Match.valueTags(entry, {
@@ -203,7 +202,7 @@ export const viewModel = (state: State): ListViewModel => {
         status,
       }),
     })
-  const rows = Arr.flatMap(maybeSections.value, ({ group, entries }): ReadonlyArray<RowViewModel> => [
+  const rows = Arr.flatMap(sectionsAt(now, items), ({ group, entries }): ReadonlyArray<RowViewModel> => [
     { _tag: 'Header', group, count: PositiveInteger.makeUnsafe(entries.length) },
     ...Arr.map(entries, productOf),
   ])

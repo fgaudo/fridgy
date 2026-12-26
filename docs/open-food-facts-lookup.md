@@ -28,8 +28,8 @@ empty, for the user to type the name. Out of scope: product images, nutrition da
   code shows.
 - **The lookup is a subscription, keyed by the barcode**: it stops when the user cancels or leaves the page, the request
   is aborted, and no stale answer reaches `update`. So `LookedUp` for a barcode not being looked up is a defect.
-- **The invariant** `update` keeps: while `lookup` is not `Idle`, the name is the one the lookup left there (the found
-  name, or none). Every other change of the name resets it.
+- **The invariant** is the type's: the answer is held with the name it left there (`Name`, in `name.ts`), the page of
+  the product with the name found, `NotFound` and `Failed` with none. Every other change of the name drops it.
 - **The timeout is 5 seconds** (`TIMEOUT` in the client), with no retry: a second request rarely helps and counts
   against the rate limit. Scanning again retries.
 - **The name is the first brand, then the name, unless the name already says the brand** (`composeName`): `Barilla` +

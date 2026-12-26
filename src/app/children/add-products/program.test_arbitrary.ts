@@ -15,7 +15,7 @@ import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import * as FridgeArbitrary from './children/fridge/program.test_arbitrary.ts'
 import type * as Fridge from './children/fridge/program.ts'
-import type { Lookup, LookupOutcome } from './name.ts'
+import type { LookupOutcome, Name } from './name.ts'
 import { type Failure, type Message, type Phase, program, type State } from './program.ts'
 import type { Camera } from './scanner.ts'
 
@@ -27,12 +27,19 @@ export type Whole = Tea.StateOf<typeof program>
 /** A barcode as the scanner reads it: EAN-8, UPC-A or EAN-13. */
 export const barcode = fc.stringMatching(/^\d{8}$|^\d{12,13}$/)
 
-/** A lookup's answer; most often none. */
-const lookup: fc.Arbitrary<Lookup> = fc.oneof(
-  { arbitrary: fc.constant<Lookup>({ _tag: 'Idle' }), weight: 3 },
-  fc.webUrl().map((url): Lookup => ({ _tag: 'Found', url })),
-  barcode.map((scanned): Lookup => ({ _tag: 'NotFound', barcode: scanned })),
-  fc.constant<Lookup>({ _tag: 'Failed' }),
+/** A name, typed most often, or found; digits at times, as a barcode typed. */
+const named: fc.Arbitrary<Name> = fc.record({
+  text: fc.oneof(fc.string({ minLength: 1 }), fc.stringMatching(/^\d{8,13}$/)),
+  maybeCategory: maybe(category),
+  maybeUrl: fc.oneof({ arbitrary: fc.constant(Opt.none<string>()), weight: 3 }, fc.webUrl().map(Opt.some)),
+}).map((fields): Name => ({ _tag: 'Named', ...fields }))
+
+/** A name, most often, or none, with a lookup's answer or not. */
+const name: fc.Arbitrary<Name> = fc.oneof(
+  { arbitrary: named, weight: 4 },
+  fc.constant<Name>({ _tag: 'Empty' }),
+  barcode.map((scanned): Name => ({ _tag: 'NotFound', barcode: scanned })),
+  fc.constant<Name>({ _tag: 'Failed' }),
 )
 
 export const outcome: fc.Arbitrary<LookupOutcome> = fc.oneof(
@@ -67,26 +74,11 @@ type World = Readonly<{
 }>
 
 const world: fc.Arbitrary<World> = fc.tuple(
-  fc.record({
-    name: fc.oneof(fc.string(), fc.stringMatching(/^\d{8,13}$/)),
-    camera: fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
-    lookup,
-    maybeCategory: maybe(category),
-  }),
+  fc.constantFrom<Camera>('Checking', 'Available', 'Unavailable'),
   dated,
   SnackbarArbitrary.state(fc.constantFrom<Failure>('AddFailed', 'OrderNotKept')),
   FridgeArbitrary.away,
-).map(([facts, [maybeNow, date], snackbar, fridge]) => {
-  // When the lookup did not name the product, there is none. A category is held only with a name: emptying the name
-  // dropped it.
-  const name = facts.lookup._tag === 'NotFound' || facts.lookup._tag === 'Failed' ? '' : facts.name
-  return {
-    facts: { ...facts, maybeNow, name, maybeCategory: name === '' ? Opt.none() : facts.maybeCategory },
-    snackbar,
-    fridge,
-    date,
-  }
-})
+).map(([camera, [maybeNow, date], snackbar, fridge]) => ({ facts: { camera, maybeNow }, snackbar, fridge, date }))
 
 const whole = ({ facts, snackbar, fridge, date }: World, phase: Phase): Whole =>
   stateOf(program, { ...facts, phase }, { Snackbar: snackbar, Fridge: fridge, Expiration: date })
@@ -94,32 +86,25 @@ const whole = ({ facts, snackbar, fridge, date }: World, phase: Phase): Whole =>
 /** The page once the clock has ticked: a product is made, and added, only then. */
 const ticked = world.filter(({ facts }) => Opt.isSome(facts.maybeNow))
 
-export const editing = world.map((w) => whole(w, { _tag: 'Editing' }))
+export const editing = fc.tuple(world, name).map(([w, name]) => whole(w, { _tag: 'Editing', name }))
 
-// The scan emptied the name, and no answer has come yet. The scanner opened once the device could read barcodes,
-// and a camera that read the code has not failed.
+// The scanner opened once the device could read barcodes, and a camera that read the code has not failed.
 export const lookingUp = fc.tuple(world, barcode).map(([w, barcode]) =>
-  whole({
-    ...w,
-    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' }, maybeCategory: Opt.none(), camera: 'Available' },
-  }, { _tag: 'LookingUp', barcode })
+  whole({ ...w, facts: { ...w.facts, camera: 'Available' } }, { _tag: 'LookingUp', barcode })
 )
 
 // The scanner opens once the device can read barcodes; the answer changes then only when the camera fails.
-export const scanning = fc.tuple(world, fc.constantFrom<Camera>('Available', 'Unavailable')).map(([w, camera]) =>
-  whole({ ...w, facts: { ...w.facts, camera } }, { _tag: 'Scanning' })
+export const scanning = fc.tuple(world, name, fc.constantFrom<Camera>('Available', 'Unavailable')).map((
+  [w, name, camera],
+) => whole({ ...w, facts: { ...w.facts, camera } }, { _tag: 'Scanning', name }))
+
+export const adding = fc.tuple(ticked, named, product).map(([w, name, product]) =>
+  whole(w, { _tag: 'Adding', name, product })
 )
 
-export const adding = fc.tuple(ticked, product).map(([w, product]) => whole(w, { _tag: 'Adding', product }))
-
-// The page under the fridge is the next product's: no name, no digits, which the page takes nothing to change.
+// The page under the fridge is the next product's: no digits, which the page takes nothing to change.
 export const acknowledging = fc.tuple(ticked, FridgeArbitrary.there).map(([w, fridge]) =>
-  whole({
-    ...w,
-    facts: { ...w.facts, name: '', lookup: { _tag: 'Idle' }, maybeCategory: Opt.none() },
-    fridge,
-    date: { ...w.date, date: { _tag: 'Kept' } },
-  }, { _tag: 'Acknowledging' })
+  whole({ ...w, fridge, date: { ...w.date, date: { _tag: 'Kept' } } }, { _tag: 'Acknowledging' })
 )
 
 export const state: fc.Arbitrary<Whole> = fc.oneof(editing, lookingUp, scanning, adding, acknowledging)

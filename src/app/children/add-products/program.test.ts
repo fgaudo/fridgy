@@ -28,7 +28,7 @@ import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
 import * as Fridge from './children/fridge/program.ts'
 import * as FridgeView from './children/fridge/view.tsx'
-import type { LookupOutcome } from './name.ts'
+import type { LookupOutcome, Name } from './name.ts'
 import {
   acknowledging,
   adding,
@@ -63,6 +63,28 @@ const toDate = (message: Expiration.Message): Message => ({ _tag: 'Expiration', 
 
 /** The page's own state of a step's, changed. */
 const withOwn = (s: Whole, change: Partial<State>): State => ({ ...s.own, ...change })
+
+/** No name, and no lookup's answer to tell. */
+const empty: Name = { _tag: 'Empty' }
+
+/** The name in a state: a lookup and an acknowledgement have none. */
+const nameOf = ({ own: { phase } }: Whole): Name =>
+  phase._tag === 'LookingUp' || phase._tag === 'Acknowledging' ? empty : phase.name
+
+/** The text of the name in a state. */
+const textOf = (s: Whole) => {
+  const name = nameOf(s)
+  return name._tag === 'Named' ? name.text : ''
+}
+
+/** The category held in a state. */
+const maybeCategoryOf = (s: Whole): Opt.Option<Category> => {
+  const name = nameOf(s)
+  return name._tag === 'Named' ? name.maybeCategory : Opt.none()
+}
+
+/** The page's own state of a step's, taking input with that name. */
+const editingWith = (s: Whole, name: Name): State => withOwn(s, { phase: { _tag: 'Editing', name } })
 
 /** The date's state. */
 const dateOf = (s: Whole) => Opt.getOrThrow(s.children.Expiration).state
@@ -101,7 +123,7 @@ const describedOf = (s: Whole) => {
     Opt.flatMap(
       s.own.maybeNow,
       (creationDate) =>
-        Product.make({ name: s.own.name, creationDate, maybeExpirationDate, maybeCategory: s.own.maybeCategory }),
+        Product.make({ name: textOf(s), creationDate, maybeExpirationDate, maybeCategory: maybeCategoryOf(s) }),
     ))
 }
 
@@ -249,7 +271,7 @@ describe('AddProducts update', () => {
             && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased'
               || msg.message._tag === 'OrderPicked')),
         // The field sends the name it shows, which changes nothing.
-        inert: (msg, s) => msg._tag === 'NameTyped' && msg.value === s.own.name,
+        inert: (msg, s) => msg._tag === 'NameTyped' && msg.value === textOf(s),
       })).toEqual([])
     }))
   })
@@ -281,21 +303,22 @@ describe('AddProducts update', () => {
     // The name is no longer the lookup's, but its category stays until the name is emptied.
     test('stores what is typed, as typed, and drops the lookup\'s answer, while the page takes input', () => {
       assertProperty([editing, fc.oneof(fc.string(), fc.constant(''))], (before, name) => {
-        fc.pre(name !== before.own.name)
+        fc.pre(name !== textOf(before))
         return Equal.equals(
           step(typed(name), before).after.own,
-          withOwn(before, {
-            name,
-            lookup: { _tag: 'Idle' },
-            maybeCategory: name === '' ? Opt.none() : before.own.maybeCategory,
-          }),
+          editingWith(
+            before,
+            name === ''
+              ? empty
+              : { _tag: 'Named', text: name, maybeCategory: maybeCategoryOf(before), maybeUrl: Opt.none() },
+          ),
         )
       })
     })
 
     test('of the name already there leaves the very same state, the lookup\'s answer kept', () => {
       assertProperty([editing], (before) => {
-        const { after, commands, events } = step(typed(before.own.name), before)
+        const { after, commands, events } = step(typed(textOf(before)), before)
         return after.own === before.own && Equal.equals(after, before) && commands.length === 0
           && events.length === 0
       })
@@ -314,13 +337,10 @@ describe('AddProducts update', () => {
     assertProperty(
       [state],
       (before) =>
-        before.own.phase._tag === 'Editing' && before.own.name !== ''
+        before.own.phase._tag === 'Editing' && textOf(before) !== ''
           ? Equal.equals(step(Msg.NameCleared(), before), {
             rejected: false,
-            after: {
-              ...before,
-              own: withOwn(before, { name: '', lookup: { _tag: 'Idle' }, maybeCategory: Opt.none() }),
-            },
+            after: { ...before, own: editingWith(before, empty) },
             commands: [],
             events: [],
           })
@@ -328,12 +348,12 @@ describe('AddProducts update', () => {
     )
   })
 
-  test('ScanRequested opens the scanner once the device can read barcodes, while the page takes input', () => {
+  test('ScanRequested opens the scanner with the name kept, once the device can read barcodes, while the page takes input', () => {
     assertProperty([state], (before) =>
       before.own.phase._tag === 'Editing' && before.own.camera === 'Available'
         ? Equal.equals(step(Msg.ScanRequested(), before), {
           rejected: false,
-          after: { ...before, own: withOwn(before, { phase: { _tag: 'Scanning' } }) },
+          after: { ...before, own: withOwn(before, { phase: { _tag: 'Scanning', name: nameOf(before) } }) },
           commands: [],
           events: [],
         })
@@ -345,7 +365,7 @@ describe('AddProducts update', () => {
       before.own.phase._tag === 'Scanning'
         ? Equal.equals(step(Msg.ScanClosed(), before), {
           rejected: false,
-          after: { ...before, own: withOwn(before, { phase: { _tag: 'Editing' } }) },
+          after: { ...before, own: editingWith(before, nameOf(before)) },
           commands: [],
           events: [],
         })
@@ -359,12 +379,7 @@ describe('AddProducts update', () => {
       const { after, commands, events } = step(Msg.Scanned({ barcode: scanned }), before)
       return Equal.equals(
         after.own,
-        withOwn(before, {
-          phase: { _tag: 'LookingUp', barcode: scanned },
-          name: '',
-          lookup: { _tag: 'Idle' },
-          maybeCategory: Opt.none(),
-        }),
+        withOwn(before, { phase: { _tag: 'LookingUp', barcode: scanned } }),
       )
         && Equal.equals(dateOf(after).date, dateOf(before).date)
         && Equal.equals(commands, [Cmd.Vibrate({ feedback: 'Confirm' })])
@@ -397,7 +412,7 @@ describe('AddProducts update', () => {
           )
           return quiet && Equal.equals(
             own,
-            withOwn(before, { phase: { _tag: 'Editing' }, name, lookup: { _tag: 'Found', url }, maybeCategory }),
+            editingWith(before, { _tag: 'Named', text: name, maybeCategory, maybeUrl: Opt.some(url) }),
           )
         },
       )
@@ -408,10 +423,7 @@ describe('AddProducts update', () => {
         const code = codeOf(before)
         const { own, quiet } = lookedUp(before, Msg.LookedUp({ barcode: code, outcome: { _tag: 'NotFound' } }))
         return quiet
-          && Equal.equals(
-            own,
-            withOwn(before, { phase: { _tag: 'Editing' }, lookup: { _tag: 'NotFound', barcode: code } }),
-          )
+          && Equal.equals(own, editingWith(before, { _tag: 'NotFound', barcode: code }))
       })
     })
 
@@ -421,7 +433,7 @@ describe('AddProducts update', () => {
           before,
           Msg.LookedUp({ barcode: codeOf(before), outcome: { _tag: 'Failed' } }),
         )
-        return quiet && Equal.equals(own, withOwn(before, { phase: { _tag: 'Editing' }, lookup: { _tag: 'Failed' } }))
+        return quiet && Equal.equals(own, editingWith(before, { _tag: 'Failed' }))
       })
     })
   })
@@ -432,7 +444,7 @@ describe('AddProducts update', () => {
       before.own.phase._tag === 'LookingUp'
         ? Equal.equals(step(Msg.LookupCancelled(), before), {
           rejected: false,
-          after: { ...before, own: withOwn(before, { phase: { _tag: 'Editing' } }) },
+          after: { ...before, own: editingWith(before, empty) },
           commands: [],
           events: [],
         })
@@ -524,9 +536,12 @@ describe('AddProducts update', () => {
           onSome: (product) => {
             const { after, commands } = step(addShowing(product), before)
             const concluded = Expiration.program.output(dateOf(before), readOf(before)).conclusion
-            return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Adding', product } }))
+            return Equal.equals(
+              after.own,
+              withOwn(before, { phase: { _tag: 'Adding', name: nameOf(before), product } }),
+            )
               && Equal.equals(commands, [Cmd.Add({ product })])
-              && Equal.equals(product.maybeCategory, before.own.maybeCategory)
+              && Equal.equals(product.maybeCategory, maybeCategoryOf(before))
               && Equal.equals(
                 product.maybeExpirationDate,
                 concluded._tag === 'On' ? Opt.some(concluded.day) : Opt.none(),
@@ -575,12 +590,7 @@ describe('AddProducts update', () => {
         const { after, commands } = step(Msg.Completed({ succeeded: true }), before)
         return Equal.equals(
           after.own,
-          withOwn(before, {
-            phase: { _tag: 'Acknowledging' },
-            name: '',
-            lookup: { _tag: 'Idle' },
-            maybeCategory: Opt.none(),
-          }),
+          withOwn(before, { phase: { _tag: 'Acknowledging' } }),
         )
           && Equal.equals(
             dateOf(after),
@@ -599,7 +609,7 @@ describe('AddProducts update', () => {
       assertProperty([adding], (before) => {
         const { after, commands } = step(Msg.Completed({ succeeded: false }), before)
         const { instance, state: snackbar } = snackbarOf(before)
-        return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
+        return Equal.equals(after.own, editingWith(before, nameOf(before)))
           && dateOf(after) === dateOf(before) && drawsDate(after, { ...readOf(before), lock: 'Open' })
           && Equal.equals(
             Snackbar.output(snackbarOf(after).state),
@@ -614,10 +624,10 @@ describe('AddProducts update', () => {
   })
 
   // Only a product added brings the fridge: its going ends the acknowledgement.
-  test('the fridge gone gives the page back, the date taking input, and nothing else', () => {
+  test('the fridge gone gives the page back with no name, the date taking input, and nothing else', () => {
     assertProperty([acknowledging], (before) => {
       const { state: after, commands, events } = applyAll(program.update, fridgeEnds(before), before)
-      return Equal.equals(after.own, withOwn(before, { phase: { _tag: 'Editing' } }))
+      return Equal.equals(after.own, editingWith(before, empty))
         && fridgeOf(after).fridge._tag === 'Away'
         && dateOf(after) === dateOf(before) && drawsDate(after, { ...readOf(before), lock: 'Open' })
         && commands.length === 0 && events.length === 0
@@ -676,7 +686,7 @@ describe('AddProducts update', () => {
       const { phase } = before.own
       const { state: after, commands, events } = applyAll(program.external, [{ _tag: 'BackPressed' }], before)
       const expected = phase._tag === 'Scanning'
-        ? { own: withOwn(before, { phase: { _tag: 'Editing' } }), events: [] }
+        ? { own: editingWith(before, nameOf(before)), events: [] }
         : phase._tag === 'Adding'
         ? { own: before.own, events: [] }
         : { own: before.own, events: [Ev.LeaveRequested()] }
@@ -695,7 +705,7 @@ describe('AddProducts update', () => {
   // `docs/product-category.md`, "The pages that add and edit a product": its five rules, and the invariant they keep.
   describe('the category', () => {
     /** Whether a category is held. */
-    const holds = (s: Whole) => Opt.isSome(s.own.maybeCategory)
+    const holds = (s: Whole) => Opt.isSome(maybeCategoryOf(s))
 
     test('a product found gives its category, or none', () => {
       assertProperty(
@@ -706,7 +716,7 @@ describe('AddProducts update', () => {
             Msg.LookedUp({ barcode, outcome: { _tag: 'Found', name, maybeCategory, url } }),
             before,
           )
-          return Equal.equals(after.own.maybeCategory, maybeCategory)
+          return Equal.equals(maybeCategoryOf(after), maybeCategory)
         },
       )
     })
@@ -715,7 +725,7 @@ describe('AddProducts update', () => {
       assertProperty([scanning, barcode], (before, scanned) => {
         fc.pre(readsCamera(before) && holds(before))
         const { after } = step(Msg.Scanned({ barcode: scanned }), before)
-        return Opt.isNone(after.own.maybeCategory) && after.own.name === ''
+        return Opt.isNone(maybeCategoryOf(after)) && textOf(after) === ''
       })
     })
 
@@ -725,7 +735,7 @@ describe('AddProducts update', () => {
         (before, name) => {
           fc.pre(holds(before))
           const { after } = step(typed(name), before)
-          return Equal.equals(after.own.maybeCategory, name === '' ? Opt.none() : before.own.maybeCategory)
+          return Equal.equals(maybeCategoryOf(after), name === '' ? Opt.none() : maybeCategoryOf(before))
         },
       )
     })
@@ -733,33 +743,32 @@ describe('AddProducts update', () => {
     test('the field\'s clear button drops it', () => {
       assertProperty([editing], (before) => {
         fc.pre(holds(before))
-        return Opt.isNone(step(Msg.NameCleared(), before).after.own.maybeCategory)
+        return Opt.isNone(maybeCategoryOf(step(Msg.NameCleared(), before).after))
       })
     })
 
     test('a product added drops it, with the name; one that could not be added keeps both', () => {
       assertProperty([adding], (before) => {
         fc.pre(holds(before))
-        const added = step(Msg.Completed({ succeeded: true }), before).after.own
-        const failed = step(Msg.Completed({ succeeded: false }), before).after.own
-        return Opt.isNone(added.maybeCategory) && added.name === ''
-          && Equal.equals(failed.maybeCategory, before.own.maybeCategory) && failed.name === before.own.name
+        const added = step(Msg.Completed({ succeeded: true }), before).after
+        const failed = step(Msg.Completed({ succeeded: false }), before).after
+        return Opt.isNone(maybeCategoryOf(added)) && textOf(added) === ''
+          && Equal.equals(nameOf(failed), nameOf(before))
       })
     })
 
     /** Where a trace starts, often from a lookup, whose answer gives a category, and what happens then. */
     const traced = fc.tuple(fc.oneof(state, lookingUp), fc.array(action, { maxLength: 30 }))
 
-    // The arbitrary states keep it: a category with an empty name is none of them. A state's category came from a
-    // lookup before it.
+    // A state's category came from a lookup before it.
     test('after any messages, a category is held only while the name has not been empty since the lookup that gave it', () => {
       assertProperty([traced], ([start, actions]) => {
         const isHeldRightly = (given: Opt.Option<Category>) => (s: Whole) =>
-          Opt.isNone(s.own.maybeCategory) || Equal.equals(s.own.maybeCategory, given)
-        const initial = { given: start.own.name === '' ? Opt.none<Category>() : start.own.maybeCategory, ok: true }
-        return isHeldRightly(initial.given)(start) && trace(start, actions).reduce(({ given, ok }, [msg, after]) => {
+          Opt.isNone(maybeCategoryOf(s)) || Equal.equals(maybeCategoryOf(s), given)
+        const initial = { given: maybeCategoryOf(start), ok: true }
+        return trace(start, actions).reduce(({ given, ok }, [msg, after]) => {
           const lookup = msg._tag === 'LookedUp' && msg.outcome._tag === 'Found' ? msg.outcome.maybeCategory : given
-          const sinceLookup = after.own.name === '' ? Opt.none<Category>() : lookup
+          const sinceLookup = textOf(after) === '' ? Opt.none<Category>() : lookup
           return { given: sinceLookup, ok: ok && isHeldRightly(sinceLookup)(after) }
         }, initial).ok
       })
@@ -816,7 +825,7 @@ describe('AddProducts update', () => {
         return Equal.equals(viewModel.close, held)
           && Equal.equals(viewModel.field, {
             _tag: 'ReadOnly',
-            maybeClear: s.own.name !== '' ? Opt.some(held) : Opt.none(),
+            maybeClear: textOf(s) !== '' ? Opt.some(held) : Opt.none(),
           })
           && Equal.equals(viewModel.scan, s.own.camera === 'Available' ? held : off)
           && Equal.equals(viewModel.add, Opt.isSome(describedOf(s)) ? held : off)
@@ -830,8 +839,8 @@ describe('AddProducts update', () => {
         return phase._tag === 'LookingUp'
           ? Equal.equals(viewModel, {
             close: takes(Msg.Closed()),
-            name: s.own.name,
-            maybeCategory: s.own.maybeCategory,
+            name: '',
+            maybeCategory: Opt.none(),
             field: { _tag: 'LookingUp', cancel: Msg.LookupCancelled() },
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
             date: Expiration.program.makeViewModel(dateOf(s), readOf(s)),
@@ -848,8 +857,8 @@ describe('AddProducts update', () => {
     test('every state draws the name with the category held, the date, the fridge and the snackbar as they stand', () => {
       assertProperty([state], (s) => {
         const viewModel = makeViewModel(s)
-        return viewModel.name === s.own.name
-          && Equal.equals(viewModel.maybeCategory, s.own.maybeCategory)
+        return viewModel.name === textOf(s)
+          && Equal.equals(viewModel.maybeCategory, maybeCategoryOf(s))
           && Equal.equals(viewModel.date, Expiration.program.makeViewModel(dateOf(s), readOf(s)))
           && Equal.equals(viewModel.fridge, Fridge.program.makeViewModel(fridgeOf(s)))
           && Equal.equals(viewModel.snackbar, Snackbar.makeViewModel(snackbarOf(s).state))
@@ -877,18 +886,19 @@ describe('AddProducts update', () => {
     // A lookup's text comes from a scan, which needs the camera: it wins when the camera failed on a later opening.
     test('the name\'s supporting text says what the lookup found, that the camera is unavailable, or how a name comes while there is none, in every state', () => {
       assertProperty([state], (s) => {
-        const { lookup, camera, phase } = s.own
+        const { camera, phase } = s.own
+        const name = nameOf(s)
         const expected = phase._tag === 'LookingUp'
           ? { _tag: 'LookingUp', barcode: phase.barcode }
-          : lookup._tag === 'Found'
-          ? { _tag: 'FromOpenFoodFacts', open: Msg.LinkPressed({ url: lookup.url }) }
-          : lookup._tag === 'NotFound'
-          ? { _tag: 'NotOnOpenFoodFacts', barcode: lookup.barcode }
-          : lookup._tag === 'Failed'
+          : name._tag === 'Named' && Opt.isSome(name.maybeUrl)
+          ? { _tag: 'FromOpenFoodFacts', open: Msg.LinkPressed({ url: name.maybeUrl.value }) }
+          : name._tag === 'NotFound'
+          ? { _tag: 'NotOnOpenFoodFacts', barcode: name.barcode }
+          : name._tag === 'Failed'
           ? { _tag: 'LookupFailed' }
           : camera === 'Unavailable'
           ? { _tag: 'CameraUnavailable' }
-          : camera === 'Available' && s.own.name === ''
+          : camera === 'Available' && name._tag === 'Empty'
           ? { _tag: 'TypeOrScan' }
           : { _tag: 'Nothing' }
         return Equal.equals(makeViewModel(s).supporting, expected)

@@ -79,8 +79,9 @@ expiration:
 
 The storage gives the products in the order of their days, and Home puts them in their groups (`list.ts`): a group
 depends on the time, which the storage does not know. The list comes with the time it was read at, so it is shown at once
-with every status, and never reorders as the app opens. The clock then ticks every 30 seconds while a product listed
-expires, and not otherwise: a tick draws Home and its rows on the screen again.
+with every status, and never reorders as the app opens. A list that changed is shown at the later of that time and the
+one shown until then. The clock then ticks every 30 seconds while a product listed expires, and not otherwise: a tick
+draws Home and its rows on the screen again.
 
 Each group has its header while it has a row: Material's list subheader (`src/material/list-subheader.tsx`), with how
 many products the group lists before its name, "2 Expired". It is `titleSmall` in `primary`, 16dp from the edge, 48dp

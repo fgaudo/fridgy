@@ -40,7 +40,7 @@ type Form = Data.TaggedEnum<{
   Loading: object
   Editing: Edited
   /** The product is being saved: only its completion leaves this state. */
-  Saving: Edited & Readonly<{ product: Product.Product }>
+  Saving: Edited
   /**
    * Nothing is stored under the id any more: the fields stay, taking no input, while its snackbar says so. Its end
    * asks to be left.
@@ -294,7 +294,7 @@ export const program = withChildren(children).make({
           {
             onNone: (): Transition => Tea.reject,
             onSome: (product) => ({
-              state: { ...state, form: Form.Saving({ fields, now, product }) },
+              state: { ...state, form: Form.Saving({ fields, now }) },
               commands: [Command.Save({ id: state.id, product })],
             }),
           },

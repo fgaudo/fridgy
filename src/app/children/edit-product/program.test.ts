@@ -234,7 +234,7 @@ describe('EditProduct update', () => {
           const { state: after, commands, events } = applyAll(program.update, [saveShowing(product)], before)
           return Equal.equals(after.own, {
             ...before.own,
-            form: { _tag: 'Saving', now: form.now, fields: form.fields, product },
+            form: { _tag: 'Saving', now: form.now, fields: form.fields },
           })
             && Equal.equals(commands, [Cmd.Save({ id: before.own.id, product })])
             && events.length === 0

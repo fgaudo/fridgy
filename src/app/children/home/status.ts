@@ -1,5 +1,5 @@
 // Home's status of a product: what its row says of the day it expires, made from the domain's status
-// (`Domain.expirationStatus`) and the time the clock tells (`clock.ts`).
+// (`Domain.expirationStatus`) and the time the list is shown at (`list.ts`).
 import type * as Data from 'effect/Data'
 import type * as DateTime from 'effect/DateTime'
 import * as Match from 'effect/Match'
@@ -60,7 +60,7 @@ export type ProductStatus = Data.TaggedEnum<{
   Fresh: Readonly<{ expirationDate: DateShown; left: Span; freshness: Freshness }>
 }>
 
-const statusAt = (now: DateTime.Zoned, expiration: Domain.Expiration): ProductStatus => {
+const expiringAt = (now: DateTime.Zoned, expiration: Domain.Expiration): ProductStatus => {
   const today = Day.fromDateTime(now)
   const expirationDate: DateShown = {
     day: expiration.expirationDate,
@@ -93,12 +93,8 @@ const statusAt = (now: DateTime.Zoned, expiration: Domain.Expiration): ProductSt
   })
 }
 
-/** The status of a product: `None` for one that expires while the clock has not ticked yet. */
-export const maybeStatusAt = (
-  maybeNow: Opt.Option<DateTime.Zoned>,
-  product: Domain.Product,
-): Opt.Option<ProductStatus> =>
+export const statusAt = (now: DateTime.Zoned, product: Domain.Product): ProductStatus =>
   Opt.match(Domain.maybeExpiration(product), {
-    onNone: () => Opt.some({ _tag: 'Everlasting' }),
-    onSome: (expiration) => Opt.map(maybeNow, (now) => statusAt(now, expiration)),
+    onNone: () => ({ _tag: 'Everlasting' }),
+    onSome: (expiration) => expiringAt(now, expiration),
   })

@@ -37,9 +37,9 @@ export const product: fc.Arbitrary<Item> = fc.oneof(
 export const products = (constraints: { minLength?: number } = {}): fc.Arbitrary<ReadonlyArray<Item>> =>
   fc.uniqueArray(product, { ...constraints, maxLength: 8, selector: (item) => item.id })
 
-/** A loaded list of those products. */
+/** A loaded list of those products, at any time. */
 export const loadedOf = (items: ReadonlyArray<Item>): fc.Arbitrary<State['list']> =>
-  fc.constant({ _tag: 'Loaded', items } as const)
+  zoned.map((now) => ({ _tag: 'Loaded', items, now } as const))
 
 export const list: fc.Arbitrary<State['list']> = fc.oneof(
   fc.constant({ _tag: 'Loading' } as const),
@@ -91,26 +91,16 @@ export const notice: fc.Arbitrary<Notice> = fc.oneof(
 /** The snackbar, standing or not, of the notices Home tells. */
 export const snackbar: fc.Arbitrary<Snackbar.State<Notice>> = SnackbarArbitrary.state(notice)
 
-/** Whether a product listed expires: the list is shown only at a known time then. */
-export const hasExpiringProduct = (state: Pick<State, 'list'>) =>
+/** Whether the clock runs: while a product listed expires. */
+export const clockRuns = (state: Pick<State, 'list'>) =>
   state.list._tag === 'Loaded'
   && state.list.items.some((item) => item._tag === 'Valid' && Opt.isSome(item.product.maybeExpirationDate))
 
-/** Whether the clock runs, and the time is known: while a product listed expires. */
-export const clockRuns = hasExpiringProduct
-
-/** The states of Home's own over those lists, with a time exactly while a product listed expires. */
+/** The states of Home's own over those lists. */
 export const ownOver = (
   lists: fc.Arbitrary<State['list']>,
   selectionOf: (list: State['list']) => fc.Arbitrary<Selection> = selectionOver,
-): fc.Arbitrary<State> =>
-  lists.chain((list) =>
-    fc.tuple(selectionOf(list), zoned).map(([selection, now]) => ({
-      list,
-      selection,
-      maybeNow: clockRuns({ list }) ? Opt.some(now) : Opt.none(),
-    }))
-  )
+): fc.Arbitrary<State> => lists.chain((list) => selectionOf(list).map((selection) => ({ list, selection })))
 
 /** Any state of Home's own. */
 export const own: fc.Arbitrary<State> = ownOver(list)
@@ -160,7 +150,7 @@ const productAround = (now: DateTime.Zoned): fc.Arbitrary<Domain.Product> =>
     }))
   )
 
-/** The states of a loaded list at a known time, whose products are due, getting old or later at it. */
+/** The states of a loaded list whose products are due, getting old or later at its time. */
 export const grouped: fc.Arbitrary<Whole> = wholeOf(
   zoned.chain((now) =>
     fc.uniqueArray(
@@ -175,10 +165,7 @@ export const grouped: fc.Arbitrary<Whole> = wholeOf(
         { weight: 1, arbitrary: product },
       ),
       { minLength: 1, maxLength: 8, selector: (item) => item.id },
-    ).chain((items) => ownOver(loadedOf(items))).map((state): State => ({
-      ...state,
-      maybeNow: Opt.map(state.maybeNow, () => now),
-    }))
+    ).chain((items) => ownOver(fc.constant({ _tag: 'Loaded', items, now })))
   ),
 )
 

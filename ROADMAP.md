@@ -8,50 +8,14 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14. Both steps
-follow advice of it. No user is known to have met a fault, and none holds a release up.
-
-### 3. States that cannot be, impossible to write
-
-**Model and effort.** Opus 5.6, `high`: the invariants of three states.
-
-**Depends on** no other step: a name typed already changes in `Editing` alone. Its three parts stand each on its own: it
-may be cut between them.
-
-**Why.** The guide advises one union for each concern, each case holding only what exists in it ("Structuring a
-program", "State and messages"), and the `add-program` skill asks for it. Three states hold fields whose combinations
-are kept right by hand, by `update` and again by the generators of the tests. The search, parked, will add to Home's.
-
-**How.** No type of a view model changes, nor what the user sees, but for a time of Home's that is at times fresher.
-
-- **Home.** `maybeNow` stands beside the list, and is known exactly while a listed product expires: a list that expires
-  with no time is a defect of `makeViewModel`. The time goes into `Loaded { items, now }`: when the list was read, then
-  the clock's last tick. A list that changed takes the later of the time it was read at and the time kept: the time kept
-  may be days old, since the clock still runs only while a listed product expires, and the clock may have ticked since
-  the list was read. The test "the time is kept while a product expires, …" is rewritten to say so. The `Option`,
-  `Clock.listChanged` and the defect go. A list sent again as it was keeps the very same state, its time included, so
-  that Home is not drawn again as a page over it is left: the items are compared, not the time read with them.
-- **AddProducts.** `name`, `lookup` and `maybeCategory` are three fields of every phase, emptied together in four places
-  and in the generators. They become one union: no name, with the lookup's answer when it found none (`NotFound`,
-  `Failed`); or a name, with the category the lookup gave and, until the name is changed, the product's page. Only
-  `Editing`, `Scanning` and `Adding` hold it: `LookingUp` and `Acknowledging` have no name. What each message does to
-  the three stays as it is: the same name typed again changes nothing, one changed loses the page and keeps the
-  category, one emptied loses both.
-- **AddProducts' close button** takes a press by a condition written once in `update` and once, as its opposite, in
-  `makeViewModel`. One function answers both.
-- **EditProduct.** `Saving` loses its `product`, which nothing reads: the command carries it.
-- `docs/add-products.md` ("The program") and `docs/open-food-facts-lookup.md` ("The invariant") say what the state is.
-
-**Done when** `maybeNow` and the defect of a list at no known time are gone from Home; no generator corrects a name, an
-answer or a category to match another field; `update` and `makeViewModel` ask one function whether AddProducts' close
-button takes; `EditProduct`'s `Saving` holds no product; the types of the three view models are unchanged; and the
-root's tests pass as they are.
+Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14, whose advice it
+follows. No user is known to have met a fault, and it holds no release up.
 
 ### 4. What the tests leave out
 
 **Model and effort.** Opus 5.6, `medium`: tests alone, on patterns the code and the library have.
 
-**Depends on** no other step, and comes last: step 3 changes the same tests.
+**Depends on** no other step.
 
 **Why.** The camera's failure becomes `CameraFailed` in the scanner's subscription, and no test runs it: the tests of
 the page send the message by hand. The candidates given to `dispatchViolations` are arrays, so a new message left out of

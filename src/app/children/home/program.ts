@@ -4,9 +4,7 @@
 import * as Tea from '@fgaudo/effect-tea'
 import type * as Arr from 'effect/Array'
 import * as Data from 'effect/Data'
-import type * as DateTime from 'effect/DateTime'
 import * as Match from 'effect/Match'
-import * as Opt from 'effect/Option'
 import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import type * as Domain from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
@@ -17,8 +15,6 @@ import * as List from './list.ts'
 import * as Selection from './selection.ts'
 
 export type State = Readonly<{
-  /** The current time, in the device's zone: known exactly while a listed product expires (`clock.ts`). */
-  maybeNow: Opt.Option<DateTime.Zoned>
   list: List.List
   /** With the menu, which is open only while nothing is selected. */
   selection: Selection.Selection
@@ -130,7 +126,6 @@ const menuViewModel = (state: State): ViewModel['menu'] =>
 export const program = withChildren(children).make({
   init: {
     state: {
-      maybeNow: Opt.none(),
       list: { _tag: 'Loading' },
       selection: Selection.idle({ isMenuOpen: false }),
     },

@@ -72,20 +72,21 @@ export const subscriptions = (state: State): ReadonlyArray<Key> =>
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
   ScanRequested: () => (state) =>
     state.phase._tag === 'Editing' && canScan(state)
-      ? { state: { ...state, phase: { _tag: 'Scanning' } } }
+      ? { state: { ...state, phase: { _tag: 'Scanning', name: state.phase.name } } }
       : Tea.reject,
 
   ScanClosed: () => (state) =>
-    state.phase._tag === 'Scanning' ? { state: { ...state, phase: { _tag: 'Editing' } } } : Tea.reject,
+    state.phase._tag === 'Scanning' ? { state: Name.editing(state, state.phase.name) } : Tea.reject,
 
   // The first barcode read closes the scanner, with a vibration: the phone is pointed at the product, not
-  // looked at. The digits stay. Scanning again is how a failed lookup is retried.
+  // looked at. The name goes, so that nothing is added under it before the user has seen the answer, and the digits
+  // stay. Scanning again is how a failed lookup is retried.
   Scanned: ({ barcode }) => (state) =>
     isScanning(state)
-      ? Tea.andThen(
-        Name.lookingUp(state, barcode),
-        (state) => ({ state, commands: [Command.Vibrate({ feedback: 'Confirm' })] }),
-      )
+      ? {
+        state: { ...state, phase: { _tag: 'LookingUp', barcode } },
+        commands: [Command.Vibrate({ feedback: 'Confirm' })],
+      }
       : Tea.defect('Scanned while the camera is off: only the scanner reads it, until it fails'),
 
   // The scanner stays open, saying why it cannot read, until the user closes it: a dialog that vanished by
