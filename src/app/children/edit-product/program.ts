@@ -152,9 +152,9 @@ const ViewModel = Data.taggedEnum<ViewModel>()
 /** What the form's state decides of its controls. */
 type FormControls = Pick<ViewModel & { _tag: 'Form' }, 'close' | 'field' | 'save' | 'reset'>
 
-/** The form with its fields changed, in the case it is in. */
+/** The form with its fields changed: only an edited one takes a change. */
 const withFields = (
-  form: Form & { _tag: 'Editing' | 'Saving' | 'Gone' },
+  form: Form & { _tag: 'Editing' },
   change: (fields: Fields) => Fields,
 ): Form => ({
   ...form,
@@ -258,11 +258,10 @@ export const program = withChildren(children).make({
 
   update: (message, children) => (state) =>
     Match.valueTags(message, {
-      // Kept while saving too, the field drawn read-only: a key typed just before the save may come after it, and
-      // the field, which holds its own text, shows it. A save that fails gives the name back as the field shows it.
-      // A product that is gone has nothing to save to.
+      // A key typed just before the save may come after it: it is rejected, and React Native gives the field its text
+      // back. The name shown during the save is the one written, and a save that fails gives it back.
       NameTyped: ({ value }): Transition =>
-        state.form._tag === 'Editing' || state.form._tag === 'Saving'
+        state.form._tag === 'Editing'
           ? { state: { ...state, form: withFields(state.form, (fields) => ({ ...fields, name: value })) } }
           : Tea.reject,
 

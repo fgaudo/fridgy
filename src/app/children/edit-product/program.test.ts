@@ -126,9 +126,8 @@ describe('EditProduct update', () => {
   })
 
   // The digit keys and the backspace are meant to repeat; the order's key asks for the same order again; a second
-  // press of the close button is ignored by the parent, once the page is gone. The name's field is read-only while
-  // saving, though what it sends is still kept, and until the date's order is known no field is drawn. The field sends
-  // a name other than the one shown, so that the message does something.
+  // press of the close button is ignored by the parent, once the page is gone. Until the date's order is known no field
+  // is drawn. The field sends a name other than the one shown, so that the message does something.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, fc.string({ minLength: 1 }), anyDay, (before, more, date) => {
       const viewModel = makeViewModel(before)
@@ -164,17 +163,15 @@ describe('EditProduct update', () => {
           || (msg._tag === 'Expiration'
             && (msg.message._tag === 'DigitTyped' || msg.message._tag === 'DigitErased'
               || msg.message._tag === 'OrderPicked')),
-        withheld: (msg, s) =>
-          (msg._tag === 'NameTyped' && s.own.form._tag === 'Saving')
-          || (makeViewModel(s)._tag === 'Loading' && msg._tag !== 'Closed' && msg._tag !== 'Expiration'),
+        withheld: (msg, s) => makeViewModel(s)._tag === 'Loading' && msg._tag !== 'Closed' && msg._tag !== 'Expiration',
       })).toEqual([])
     }))
   })
 
-  test('NameTyped keeps the name as typed, while saving too, and is rejected while loading and once the product is gone', () => {
+  test('NameTyped keeps the name as typed, and is rejected while loading, while saving and once the product is gone', () => {
     assertProperty([state, fc.string()], (before, name) => {
       const form = before.own.form
-      return form._tag === 'Editing' || form._tag === 'Saving'
+      return form._tag === 'Editing'
         ? Equal.equals(step(Msg.NameTyped({ value: name }), before), {
           rejected: false,
           after: withOwn(before, { ...before.own, form: { ...form, fields: { ...form.fields, name } } }),

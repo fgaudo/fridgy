@@ -109,8 +109,9 @@ The fridge of `product-flight.md`, in a layer over the whole window, the app bar
 - **The fridge** is there exactly in `Acknowledging`: the page tells it a product only from `Adding`, and its `Gone`
   ends the phase. The page keeps the phase rather than reading the fridge's state, because the date reads whether it is
   held from the page's own state.
-- **The name** takes what is typed while editing, and a key typed in the frame before, under the scanner and while a
-  product is added (`edit-product.md`, "A key typed in the frame before a write is kept").
+- **The name** takes what is typed in `Editing` alone. Every other phase locks it, and rejects a key typed in the frame
+  before (`edit-product.md`, "A name locked rejects a key typed in the frame before"): a scanner closed without a code
+  gives back the name it opened on, and an addition that fails the name it was adding.
 - **The back button** closes the scanner, is held while a product is added, and otherwise leaves the page. The close
   button is under the layer during the acknowledgement, and takes nothing then.
 - **The snackbar** stands 16dp above the dock's buttons, over every layer: the page draws it in a frame of its own over

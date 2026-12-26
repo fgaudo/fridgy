@@ -254,9 +254,7 @@ describe('AddProducts update', () => {
     }))
   })
 
-  // Another name than the one shown: held where the field is drawn to type into, a candidate wherever the name is
-  // stored. Under the scanner and while adding, the name still takes a key typed in the frame before, which nothing
-  // drawn sends: withheld there.
+  // Another name than the one shown: held where the field is drawn to type into, a candidate in every state.
   test('draws the name to type into exactly where what is typed over it is stored, once', () => {
     fc.assert(fc.property(state, (before) => {
       const viewModel = makeViewModel(before)
@@ -265,7 +263,6 @@ describe('AddProducts update', () => {
         state: before,
         held: viewModel.field._tag === 'Editable' ? [over] : [],
         candidates: [over],
-        withheld: (_, s) => s.own.phase._tag === 'Scanning' || s.own.phase._tag === 'Adding',
       })).toEqual([])
     }))
   })
@@ -281,10 +278,9 @@ describe('AddProducts update', () => {
   })
 
   describe('NameTyped', () => {
-    // Under the scanner and while adding, the name still takes a key typed just before. The name is no longer the
-    // lookup's, but its category stays until the name is emptied.
-    test('stores what is typed, as typed, and drops the lookup\'s answer, while the page takes input, under the scanner and while adding', () => {
-      assertProperty([fc.oneof(editing, scanning, adding), fc.oneof(fc.string(), fc.constant(''))], (before, name) => {
+    // The name is no longer the lookup's, but its category stays until the name is emptied.
+    test('stores what is typed, as typed, and drops the lookup\'s answer, while the page takes input', () => {
+      assertProperty([editing, fc.oneof(fc.string(), fc.constant(''))], (before, name) => {
         fc.pre(name !== before.own.name)
         return Equal.equals(
           step(typed(name), before).after.own,
@@ -298,17 +294,17 @@ describe('AddProducts update', () => {
     })
 
     test('of the name already there leaves the very same state, the lookup\'s answer kept', () => {
-      assertProperty([fc.oneof(editing, scanning, adding)], (before) => {
+      assertProperty([editing], (before) => {
         const { after, commands, events } = step(typed(before.own.name), before)
         return after.own === before.own && Equal.equals(after, before) && commands.length === 0
           && events.length === 0
       })
     })
 
-    // The name is the scan's during a lookup; the page under the fridge is the next product's.
-    test('is rejected while the scanned barcode is looked up and while a product added is acknowledged', () => {
+    // Each of them locks the name: a key typed in the frame before may still arrive.
+    test('is rejected during a lookup, under the scanner and while the page waits', () => {
       assertProperty(
-        [fc.oneof(lookingUp, acknowledging), fc.string()],
+        [fc.oneof(lookingUp, scanning, adding, acknowledging), fc.string()],
         (before, name) => rejects(typed(name), before),
       )
     })
@@ -599,7 +595,7 @@ describe('AddProducts update', () => {
       })
     })
 
-    test('failure gives the page back, its name as the field shows it and the date with its digits taking input, and says so with a snackbar and a vibration', () => {
+    test('failure gives the page back, the name it was adding and the date with its digits taking input, and says so with a snackbar and a vibration', () => {
       assertProperty([adding], (before) => {
         const { after, commands } = step(Msg.Completed({ succeeded: false }), before)
         const { instance, state: snackbar } = snackbarOf(before)
@@ -725,7 +721,7 @@ describe('AddProducts update', () => {
 
     test('a key typed keeps it, unless it leaves the name empty', () => {
       assertProperty(
-        [fc.oneof(editing, scanning, adding), fc.oneof(fc.string(), fc.constant(''))],
+        [editing, fc.oneof(fc.string(), fc.constant(''))],
         (before, name) => {
           fc.pre(holds(before))
           const { after } = step(typed(name), before)
@@ -741,7 +737,6 @@ describe('AddProducts update', () => {
       })
     })
 
-    // A product that could not be added is given back as the field shows it.
     test('a product added drops it, with the name; one that could not be added keeps both', () => {
       assertProperty([adding], (before) => {
         fc.pre(holds(before))
@@ -752,10 +747,13 @@ describe('AddProducts update', () => {
       })
     })
 
+    /** Where a trace starts, often from a lookup, whose answer gives a category, and what happens then. */
+    const traced = fc.tuple(fc.oneof(state, lookingUp), fc.array(action, { maxLength: 30 }))
+
     // The arbitrary states keep it: a category with an empty name is none of them. A state's category came from a
     // lookup before it.
     test('after any messages, a category is held only while the name has not been empty since the lookup that gave it', () => {
-      assertProperty([state, fc.array(action, { maxLength: 30 })], (start, actions) => {
+      assertProperty([traced], ([start, actions]) => {
         const isHeldRightly = (given: Opt.Option<Category>) => (s: Whole) =>
           Opt.isNone(s.own.maybeCategory) || Equal.equals(s.own.maybeCategory, given)
         const initial = { given: start.own.name === '' ? Opt.none<Category>() : start.own.maybeCategory, ok: true }
@@ -768,8 +766,9 @@ describe('AddProducts update', () => {
     })
 
     // Guards against the property above passing only on traces that never hold a category past an edit of the name.
+    // More than one in two hundred holds one: enough are drawn never to miss it by chance.
     test('the traces hold a category found, past an edit of the name', () => {
-      const traces = fc.sample(fc.tuple(state, fc.array(action, { maxLength: 30 })), 2_000)
+      const traces = fc.sample(traced, 4_000)
       const isEditedPastLookup = ([start, actions]: readonly [Whole, ReadonlyArray<Action>]) =>
         trace(start, actions).some(([msg, after], at, steps) =>
           msg._tag === 'NameTyped' && holds(after)

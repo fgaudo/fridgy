@@ -85,10 +85,9 @@ export const update = Match.typeTags<Message, (state: State, children: Outputs) 
       )
       : Tea.reject,
 
-  // A failure gives the page back with its digits, and its name as the field shows it, a key typed during the write
-  // included. A success sends the product into the fridge, and starts the next product
-  // under it as the page opened: no name, no category, no digits. A name kept for a second package would leave "Add"
-  // lit on a product with no date.
+  // A failure gives the page back with its digits and the name it was adding. A success sends the product into the
+  // fridge, and starts the next product under it as the page opened: no name, no category, no digits. A name kept for
+  // a second package would leave "Add" lit on a product with no date.
   Completed: ({ succeeded }) => (state) => {
     if (state.phase._tag !== 'Adding') {
       return Tea.defect('Completed while no product is being added: only a completion leaves Adding')

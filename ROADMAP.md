@@ -8,49 +8,15 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14. Step 2 rights a
-rule of the guide that the app breaks; steps 3 and 4 follow advice of it. No user is known to have met a fault, and none
-holds a release up.
-
-### 2. A name locked, whatever is typed
-
-**Model and effort.** Opus 5.6, `medium`: one condition on two pages, and a look at the emulator.
-
-**Depends on** no other step.
-
-**Why.** While a product is saved or added, and under the scanner, the name's field is drawn locked and `update` still
-takes what is typed. The guide has the lock reject it ("What an element gives", "A lock is a case of the state"), on
-React Native too ("Bridges", "What both do"). The reason given, that the field holds its own text and shows the key, was
-true of the uncontrolled field of November: since `604751c7` React Native writes the view model's text back. A key kept
-so is shown during the write, and is not in what is written.
-
-**How.**
-
-- `NameTyped` is taken in `Editing` alone, on both pages. A write that fails gives back the name it was writing, and a
-  scanner closed without a code the name it opened on.
-- The tests lose their exemption for it (`withheld`), and the names and comments that tell of a key kept change with
-  them.
-- The guard "the traces hold a category found, past an edit of the name" (`add-products/program.test.ts`) counts on
-  chance, and has been seen to fail. Fewer keys taken make its case rarer, about one failure in a hundred runs: it draws
-  more traces, or starts them from a lookup.
-- `docs/edit-product.md` ("A key typed in the frame before a write is kept") and `docs/add-products.md` ("The name", in
-  "The program") say that the lock rejects it, and why. So do the comments of `edit-product/program.ts`, `name.ts` and
-  `submission.ts`.
-- That `update` rejects the key is the tests' to show. The emulator shows that React Native gives the field its text
-  back, whether or not the key reaches `update`. A failing write alone ends too soon for it: in a scratch build, never
-  committed, the write waits two seconds and then fails, the JavaScript is kept busy for a second right after the
-  message that locks the page, and the field's own `onChange` is logged. A key sent by `adb` in that second lands on a
-  field not yet drawn locked. Without its line in the log, it did not land, and the run proves nothing.
-
-**Done when** no test withholds `NameTyped` for a lock; and on both pages, with the key's line in the log, the field
-shows the name that the write carried, during the write and after its failure.
+Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14. Both steps
+follow advice of it. No user is known to have met a fault, and none holds a release up.
 
 ### 3. States that cannot be, impossible to write
 
 **Model and effort.** Opus 5.6, `high`: the invariants of three states.
 
-**Depends on** step 2, after which a name changes only in `Editing`. Its three parts stand each on its own: it may be
-cut between them.
+**Depends on** no other step: a name typed already changes in `Editing` alone. Its three parts stand each on its own: it
+may be cut between them.
 
 **Why.** The guide advises one union for each concern, each case holding only what exists in it ("Structuring a
 program", "State and messages"), and the `add-program` skill asks for it. Three states hold fields whose combinations
@@ -85,7 +51,7 @@ root's tests pass as they are.
 
 **Model and effort.** Opus 5.6, `medium`: tests alone, on patterns the code and the library have.
 
-**Depends on** no other step, and comes last: steps 2 and 3 change the same tests.
+**Depends on** no other step, and comes last: step 3 changes the same tests.
 
 **Why.** The camera's failure becomes `CameraFailed` in the scanner's subscription, and no test runs it: the tests of
 the page send the message by hand. The candidates given to `dispatchViolations` are arrays, so a new message left out of

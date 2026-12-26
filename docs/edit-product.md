@@ -95,8 +95,11 @@ A page of the root, started from flags, with the date and the snackbar as childr
   never from a copy of the date.
 - **"Save" says the expiration shown.** `SaveStarted` carries it, and is rejected once a key, or midnight, has changed
   the day. It does not carry the product: a tap would be lost for a letter typed in the frame before.
-- **A key typed in the frame before a write is kept.** It may arrive during the write, and the field, which holds its
-  own text, shows it: the name stores it, and a failure gives the name back as the field shows it.
+- **A name locked rejects a key typed in the frame before.** React Native draws the lock later than `update` sets it, so
+  a key may still arrive during the write. Kept, it would be shown and not be in what is written. Rejected, it is taken
+  back: React Native gives the field the view model's text, during the write and after its failure. Seen on both pages,
+  on the emulator (API 37, 26 December 2026), where the field, already drawn locked, dropped the key before `update`. A
+  failure gives back the name it was writing.
 - **`Gone` tells its own failure**: the page stays, taking no input, until its snackbar has stood its time; the
   snackbar's `Expired` then asks to leave. An order not kept is not told over it.
 - **The clock ticks every 30 seconds**, as Home's: only today and the zone are needed.

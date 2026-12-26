@@ -136,12 +136,11 @@ export const lookingUp = (state: State, barcode: string): Tea.Step<State, Comman
 })
 
 export const update = Match.typeTags<Message, (state: State) => Transition>()({
-  // Under the scanner and while adding, the field still takes a key typed in the frame before, as the page that edits
-  // a product does (`docs/edit-product.md`). Not during a lookup, whose name is the scan's, nor during the
-  // acknowledgement, the page under it already the next product's. A name that changes is no longer the lookup's,
-  // whose answer is dropped. Its category stays, the name edited, until the name is emptied.
+  // Every phase but `Editing` locks the name, and rejects a key typed in the frame before (`docs/edit-product.md`). A
+  // name that changes is no longer the lookup's, whose answer is dropped. Its category stays, the name edited, until the
+  // name is emptied.
   NameTyped: ({ value }) => (state) =>
-    state.phase._tag !== 'Editing' && state.phase._tag !== 'Scanning' && state.phase._tag !== 'Adding'
+    state.phase._tag !== 'Editing'
       ? Tea.reject
       : value === state.name
       ? { state }
