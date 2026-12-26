@@ -32,9 +32,14 @@ const Command = Data.taggedEnum<Command>()
 
 export type Key = 'scanner'
 
-export const closeScanner: Message = Message.ScanClosed()
+/** The scanner's dialog, over the page. */
+export type Dialog = Data.TaggedEnum<{
+  Closed: object
+  /** Once the camera is unavailable, it says that the name can only be typed. */
+  Open: Readonly<{ camera: Camera; close: Message }>
+}>
 
-export const canScan = (state: State) => state.camera === 'Available'
+const canScan = (state: State) => state.camera === 'Available'
 
 /** Whether the camera is read: while the scanner is open, until it fails. */
 const isScanning = (state: State) => state.phase._tag === 'Scanning' && canScan(state)
@@ -101,3 +106,8 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
 /** Opens the scanner, once the device can read barcodes. */
 export const maybeScanOf = (state: State): Opt.Option<Message> =>
   canScan(state) ? Opt.some(Message.ScanRequested()) : Opt.none()
+
+export const dialogOf = (state: State): Dialog =>
+  state.phase._tag === 'Scanning'
+    ? { _tag: 'Open', camera: state.camera, close: Message.ScanClosed() }
+    : { _tag: 'Closed' }

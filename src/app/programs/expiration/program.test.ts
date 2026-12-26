@@ -22,6 +22,7 @@ import * as DigitDateEntry from '#libs/dates/digit-date-entry.ts'
 import * as DigitDates from '#libs/dates/digit-dates.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { fromStream } from '#libs/source/source.ts'
+import type { Control } from '#libs/tea-react/control.ts'
 import type { View } from '#libs/tea-react/tea-react.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
@@ -29,7 +30,6 @@ import { concludingNever, concludingOn, digit, external, message, state, undecid
 import {
   type Command,
   type Conclusion,
-  type Control,
   type DateChoice,
   type DatePart,
   type Digit,
@@ -123,11 +123,11 @@ const takesInput = (s: State) => s.page.input === 'Taken' && Opt.isSome(s.maybeO
  * A control where its rule gives `maybeMessage`: off where it gives none or the order is not known, held unless the
  * date takes input.
  */
-const controlOf = (s: State, maybeMessage: Opt.Option<Message>): Control =>
+const controlOf = (s: State, maybeMessage: Opt.Option<Message>): Control<Message> =>
   Opt.isNone(s.maybeOrder) || Opt.isNone(maybeMessage)
     ? { _tag: 'Off' }
     : s.page.input === 'Taken'
-    ? { _tag: 'Takes', message: maybeMessage.value }
+    ? { _tag: 'Takes', action: maybeMessage.value }
     : { _tag: 'Held' }
 
 const withEntry = (s: State, entry: DigitDateEntry.Entry): State => ({ ...s, date: { _tag: 'Typed', entry } })
@@ -657,7 +657,7 @@ describe('the model', () => {
       parts,
       choice: isChosen
         ? { _tag: 'Chosen' }
-        : { _tag: 'Offered', choose: { _tag: 'Takes', message: Msg.DateChosen({ date }) } },
+        : { _tag: 'Offered', choose: { _tag: 'Takes', action: Msg.DateChosen({ date }) } },
     })
 
     // A day typed with its year may be past: a typo corrected, or a product bought past its date.

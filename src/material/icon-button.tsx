@@ -1,7 +1,8 @@
 import { ActivityIndicator, StyleSheet } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
+import type { Control } from '#libs/tea-react/control.ts'
 import { color, icon, pressed, shape } from '#styles'
-import { type Press, touchableOf } from './press.ts'
+import { touchableOf } from './touchable.ts'
 
 /** The role an icon is drawn in. Its state layer is the ripple. */
 type ContentRole = keyof typeof color & keyof typeof pressed
@@ -18,7 +19,9 @@ const ripple = (role: ContentRole) => ({ color: pressed[role], borderless: true,
 
 /** Material's standard icon button: an icon in `tint`, labelled for a screen reader, dimmed while it is `Off`. */
 export const iconButton = (
-  { icon: name, label, tint, press }: Readonly<{ icon: string; label: string; tint: ContentRole; press: Press }>,
+  { icon: name, label, tint, press }: Readonly<
+    { icon: string; label: string; tint: ContentRole; press: Control<() => void> }
+  >,
 ) => (
   <Touchable
     accessibilityRole='button'

@@ -164,9 +164,11 @@ children are the date (`Expiration`) and the snackbar (`Snackbar`). Its own stat
   is held while saving, so that the platform does not leave the app.
 - **The view** (`view.tsx`) is the app bar, which takes `surfaceContainer` once the column scrolls under it; in a
   `ScrollView`, the name field and the date's result, then the date's keypad; the dock with "Save" and "Reset"
-  (`#material/button.tsx`); and the snackbar. Every control is disabled while `Saving` and `Gone`, the close button
-  but in `Gone`. `Loading` draws the app bar alone. The root keys the page by its name and its instance. No
-  acknowledgement: the page leaves, and the list shows the change.
+  (`#material/button.tsx`); and the snackbar. Its model is `Loading`, the app bar alone, or `Form`, the fields with
+  their controls. While `Saving` and `Gone`, the page's own are off, but two: the close button takes in `Gone`, and
+  "Save" is held while `Saving`, under the circular indicator that `isSaving` draws in it. The date is then `Locked`:
+  it takes nothing, and is drawn disabled but for the order's key, which keeps its look. The root keys the page by its
+  name and its instance. No acknowledgement: the page leaves, and the list shows the change.
 
 ## Home and its child
 

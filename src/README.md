@@ -56,8 +56,8 @@ src/
 │  └─ barcode-camera/    the app's own native module, with its `Native*.ts` spec: the camera that reads barcodes
 │
 ├─ libs/                 generic, reusable code: what the app adds to effect-tea's bridge to React (tea-react: the
-│                        views' handlers, the memo of a child's view, the renderer that draws the app or a screen in
-│                        its place, test support),
+│                        views' handlers, a control that takes a press or takes none, the memo of a child's view,
+│                        the renderer that draws the app or a screen in its place, test support),
 │                        sources, timers (a zoned clock, a one-shot timer), Material's motion tokens (material-motion), branded
 │                        numbers,
 │                        dates (a day of the calendar, with no zone; the orders of a date's digits, the days they

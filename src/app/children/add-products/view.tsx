@@ -7,19 +7,20 @@ import { ScrollView } from 'react-native-gesture-handler'
 import Animated, { Keyframe } from 'react-native-reanimated'
 import * as Expiration from '#app/programs/expiration/view.tsx'
 import CameraPreview from '#infrastructure/barcode-camera/BarcodeCameraPreviewNativeComponent.ts'
+import { type Control, takes } from '#libs/tea-react/control.ts'
 import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { button, buttonMiniature, dock, dockedButtonsTop } from '#material/button.tsx'
 import { categoryLeading } from '#material/category-icon.tsx'
 import { busyIconButton, iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
-import { held, off, type Press, takes } from '#material/press.ts'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { type FieldState, outlinedTextField } from '#material/text-field.tsx'
 import { scrolledUnder, topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
 import { color, duration, easing, icon, motion, shape, type } from '#styles'
 import * as Fridge from './children/fridge/view.tsx'
-import type { NameTyped, Supporting } from './name.ts'
-import type { Failure, Message, Model, PageShown, SnackbarShown } from './program.ts'
+import type { Field, Supporting } from './name.ts'
+import type { Failure, Message, Model, SnackbarShown } from './program.ts'
+import type { Dialog } from './scanner.ts'
 
 const styles = StyleSheet.create({
   // The whole window, which the fridge's layer and the snackbar's frame cover.
@@ -84,65 +85,22 @@ const reveal = new Keyframe({
   .delay(duration.medium4)
   .duration(duration.short4)
 
-/** A control that takes its message, or takes none (`#material/press.ts`). */
-type Control = Readonly<{ _tag: 'Takes'; message: Message } | { _tag: 'Held' } | { _tag: 'Off' }>
-
-const offControl: Control = { _tag: 'Off' }
-
-const control = (maybeMessage: Opt.Option<Message>): Control =>
-  Opt.match(maybeMessage, {
-    onNone: () => offControl,
-    onSome: (message): Control => ({ _tag: 'Takes', message }),
-  })
-
-const press = (shown: Control, dispatch: Tea.Dispatch<Message>): Press =>
-  shown._tag === 'Takes' ? takes(handlers(dispatch).on(shown.message)) : shown._tag === 'Held' ? held : off
-
-/** What the name's field does: it takes what is typed, waits for the lookup, or is read-only. */
-type Field =
-  | { _tag: 'Editing'; nameTyped: NameTyped; clear: Control }
-  | { _tag: 'LookingUp'; cancel: Message }
-  | { _tag: 'ReadOnly'; clear: Control }
-
-/** The page's controls, by the model's case. */
-type Controls = Readonly<{ close: Control; field: Field; add: Control; scan: Control }>
-
-const controlsOf = (model: Model): Controls =>
-  Match.valueTags(model, {
-    Editing: (editing): Controls => ({
-      close: control(Opt.some(editing.close)),
-      field: { _tag: 'Editing', nameTyped: editing.nameTyped, clear: control(editing.maybeClearName) },
-      add: control(editing.maybeAdd),
-      scan: control(editing.maybeScan),
-    }),
-    LookingUp: (lookingUp): Controls => ({
-      close: control(Opt.some(lookingUp.close)),
-      field: { _tag: 'LookingUp', cancel: lookingUp.cancelLookup },
-      add: offControl,
-      scan: offControl,
-    }),
-    Scanning: (held): Controls => heldControls(held),
-    Waiting: (held): Controls => heldControls(held),
-  })
-
-const heldControls = ({ clearName, add, scan }: Model & { _tag: 'Scanning' | 'Waiting' }): Controls => ({
-  close: { _tag: 'Held' },
-  field: { _tag: 'ReadOnly', clear: { _tag: clearName } },
-  add: { _tag: add },
-  scan: { _tag: scan },
-})
-
 /** The top app bar of Material's full-screen dialog: its leading icon button and its title. */
 const appBar = (
   title: string,
   iconName: string,
   iconTitle: string,
-  shown: Control,
+  close: Control<Message>,
   containerColor: ColorValue,
   dispatch: Tea.Dispatch<Message>,
 ) =>
   topAppBar({
-    leading: iconButton({ icon: iconName, label: iconTitle, tint: 'onSurface', press: press(shown, dispatch) }),
+    leading: iconButton({
+      icon: iconName,
+      label: iconTitle,
+      tint: 'onSurface',
+      press: handlers(dispatch).press(close),
+    }),
     title: topAppBarTitle(title),
     containerColor,
   })
@@ -200,58 +158,59 @@ const trailing = (field: Field, dispatch: Tea.Dispatch<Message>) =>
         onPress: handlers(dispatch).on(field.cancel),
       }),
     }
-    : field.clear._tag === 'Off'
-    ? {}
-    : {
-      trailing: iconButton({
-        icon: 'cancel',
-        label: 'Clear name',
-        tint: 'onSurfaceVariant',
-        press: press(field.clear, dispatch),
+    : Opt.match(field.maybeClear, {
+      onNone: () => ({}),
+      onSome: (clear) => ({
+        trailing: iconButton({
+          icon: 'cancel',
+          label: 'Clear name',
+          tint: 'onSurfaceVariant',
+          press: handlers(dispatch).press(clear),
+        }),
       }),
-    }
+    })
 
 /**
  * Material's outlined text field of the name, which shows the model's name and sends what is typed, and the category
  * the product would take as its leading icon. Never focused by the page: the keyboard would cover the keypad.
  * Read-only, it keeps its look but during the lookup, whose name it waits for, and closes the keyboard.
  */
-const nameField = (shown: PageShown, field: Field, dispatch: Tea.Dispatch<Message>) => (
+const nameField = ({ name, maybeCategory, field, supporting }: Model, dispatch: Tea.Dispatch<Message>) => (
   <Box>
     {outlinedTextField({
       label: 'Name',
-      value: shown.name,
+      value: name,
       state: Match.valueTags(field, {
-        Editing: ({ nameTyped }): FieldState => ({
+        Editable: ({ typed }): FieldState => ({
           _tag: 'Editable',
-          onChangeText: (value: string) => dispatch({ ...nameTyped, value }),
+          onChangeText: (value: string) => dispatch({ ...typed, value }),
         }),
         LookingUp: (): FieldState => ({ _tag: 'Disabled' }),
         ReadOnly: (): FieldState => ({ _tag: 'ReadOnly' }),
       }),
       enterKeyHint: 'done',
-      ...Opt.match(shown.maybeCategory, {
+      ...Opt.match(maybeCategory, {
         onNone: () => ({}),
         onSome: (category) => ({ leading: categoryLeading(category) }),
       }),
       ...trailing(field, dispatch),
     })}
-    {supportingText(shown.supporting, dispatch)}
+    {supportingText(supporting, dispatch)}
   </Box>
 )
 
 /** Material's filled button that adds the product, as wide as the scan button leaves it. */
-const addButton = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
-  button({ variant: 'Filled', label: 'Add', press: press(shown, dispatch), style: styles.add })
+const addButton = (add: Control<Message>, dispatch: Tea.Dispatch<Message>) =>
+  button({ variant: 'Filled', label: 'Add', press: handlers(dispatch).press(add), style: styles.add })
 
 /** The button that opens the scanner, docked beside "Add" in the tertiary's color: the first step of the page's flow. */
-const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
+const scanButton = (scan: Control<Message>, dispatch: Tea.Dispatch<Message>) =>
   button({
     variant: 'Tertiary',
     label: 'Scan',
     accessibilityLabel: 'Scan barcode',
     icon: 'barcode_scanner',
-    press: press(shown, dispatch),
+    press: handlers(dispatch).press(scan),
   })
 
 /**
@@ -259,13 +218,13 @@ const scanButton = (shown: Control, dispatch: Tea.Dispatch<Message>) =>
  * the bottom, and "Add" and "Scan" docked under it. The column scrolls when the screen is shorter (the keyboard open,
  * a large font): the dock stays in sight.
  */
-const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Message>) => {
+const page = (model: Model, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
   return [
     <Fragment key='column'>
       {scrolledUnder({
         bar: (containerColor) => (
-          <Box>{appBar('Add products', 'close', 'Close', controls.close, containerColor, dispatch)}</Box>
+          <Box>{appBar('Add products', 'close', 'Close', model.close, containerColor, dispatch)}</Box>
         ),
         content: (onScroll) => (
           <ScrollView
@@ -275,19 +234,19 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
             onScroll={onScroll}
           >
             <Box style={styles.form}>
-              <Box style={styles.name}>{nameField(shown, controls.field, dispatch)}</Box>
+              <Box style={styles.name}>{nameField(model, dispatch)}</Box>
               <Box style={styles.spare} />
-              <Box style={styles.room}>{Expiration.result(shown.date, toDate)}</Box>
+              <Box style={styles.room}>{Expiration.result(model.date, toDate)}</Box>
             </Box>
-            {Expiration.keypad(shown.date, toDate)}
+            {Expiration.keypad(model.date, toDate)}
           </ScrollView>
         ),
       })}
     </Fragment>,
     <Fragment key='dock'>
       {dock([
-        <Fragment key='add'>{addButton(controls.add, dispatch)}</Fragment>,
-        <Fragment key='scan'>{scanButton(controls.scan, dispatch)}</Fragment>,
+        <Fragment key='add'>{addButton(model.add, dispatch)}</Fragment>,
+        <Fragment key='scan'>{scanButton(model.scan, dispatch)}</Fragment>,
       ])}
     </Fragment>,
   ]
@@ -297,10 +256,10 @@ const page = (shown: PageShown, controls: Controls, dispatch: Tea.Dispatch<Messa
  * Material's full-screen dialog over the page: the camera under a frame to hold the code in, or why there is none.
  * The camera draws itself while the program reads it, under a cover that fades once the dialog is in place.
  */
-const scanner = (model: Model & { _tag: 'Scanning' }, dispatch: Tea.Dispatch<Message>) => (
+const scanner = ({ camera, close }: Dialog & { _tag: 'Open' }, dispatch: Tea.Dispatch<Message>) => (
   <Animated.View key='scanner' {...motion.fullScreenDialog} style={styles.dialog}>
-    {appBar('Scan barcode', 'close', 'Close', control(Opt.some(model.closeScanner)), color.surface, dispatch)}
-    {model.camera === 'Available'
+    {appBar('Scan barcode', 'close', 'Close', takes(close), color.surface, dispatch)}
+    {camera === 'Available'
       ? [
         <Box key='camera' style={styles.scanner}>
           <CameraPreview style={StyleSheet.absoluteFill} />
@@ -365,12 +324,12 @@ export const view: View<Model, Message> = memoized((model, dispatch) => (
         <Box style={styles.frame}>
           {/* Under the scanner, the page is hidden from a screen reader, as the dialog hides it from sight. */}
           <Box
-            importantForAccessibility={model._tag === 'Scanning' ? 'no-hide-descendants' : 'auto'}
+            importantForAccessibility={model.scanner._tag === 'Open' ? 'no-hide-descendants' : 'auto'}
             style={styles.frame}
           >
-            {page(model, controlsOf(model), dispatch)}
+            {page(model, dispatch)}
           </Box>
-          {layer('scanner', model._tag === 'Scanning' ? scanner(model, dispatch) : null)}
+          {layer('scanner', model.scanner._tag === 'Open' ? scanner(model.scanner, dispatch) : null)}
         </Box>
       ),
     })}

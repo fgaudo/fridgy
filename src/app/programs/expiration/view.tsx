@@ -7,10 +7,12 @@ import { Touchable } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
+import { type Control, off } from '#libs/tea-react/control.ts'
 import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { holdable } from '#material/holdable.tsx'
+import { touchableOf } from '#material/touchable.ts'
 import { color, icon, motion, pressed, shape, type } from '#styles'
-import type { Control, DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
+import type { DateChoice, DatePart, Digit, Keys, Message, Model, Tone } from './program.ts'
 
 // No weekday: a date read off a package has none.
 const formatDay = (date: Day.Day) => Day.format(date, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -86,16 +88,16 @@ const styles = StyleSheet.create({
 })
 
 /** Whether a control is drawn on: one held is drawn as it will take. */
-const isOn = (control: Control) => control._tag !== 'Off'
+const isOn = (control: Control<Message>) => control._tag !== 'Off'
 
 /** What a control sends when pressed: only one that takes. */
-const onPress = (control: Control, dispatch: Tea.Dispatch<Message>) =>
-  control._tag === 'Takes' ? handlers(dispatch).on(control.message) : undefined
+const onPress = (control: Control<Message>, dispatch: Tea.Dispatch<Message>) =>
+  touchableOf(handlers(dispatch).press(control)).onPress
 
 const activate = [{ name: 'activate' }] as const
 
 /** What a key does when held, and its title for a screen reader. */
-type Hold = Readonly<{ control: Control; title: string }>
+type Hold = Readonly<{ control: Control<Message>; title: string }>
 
 /** Touchable, its corners moved by a CSS transition. */
 const MorphingTouchable = Animated.createAnimatedComponent(Touchable)
@@ -138,7 +140,7 @@ const toggle = (
   inner: Readonly<{ start: boolean; end: boolean }>,
   dispatch: Tea.Dispatch<Message>,
 ) => {
-  const choose: Control = choice._tag === 'Offered' ? choice.choose : { _tag: 'Off' }
+  const choose = choice._tag === 'Offered' ? choice.choose : off
   const isChosen = choice._tag === 'Chosen'
   // The chosen day stays enabled, as Material's selected segment: a tap shows its ripple and changes nothing.
   const isDisabled = isChosen ? isLocked : choose._tag !== 'Takes'
@@ -256,13 +258,12 @@ export const result: View<Model, Message> = memoized((model, dispatch) => {
  * The order's key, a function key as on a calculator, shows the order in use and asks for the next.
  */
 export const keypad: View<Model, Message> = memoized((model, dispatch) => {
-  const off: Control = { _tag: 'Off' }
   const key = (
     id: string,
     label: ReactNode,
     title: string,
     look: Readonly<{ container: ColorValue; layer: typeof pressed.onSurface }>,
-    press: Control,
+    press: Control<Message>,
     maybeHold: Opt.Option<Hold> = Opt.none(),
   ) => {
     const hold = Opt.match(maybeHold, { onNone: () => off, onSome: ({ control }) => control })
@@ -291,9 +292,9 @@ export const keypad: View<Model, Message> = memoized((model, dispatch) => {
       </Fragment>
     )
   }
-  const tintOf = (control: Control) => (isOn(control) ? color.onSurface : color.disabledContent)
+  const tintOf = (control: Control<Message>) => (isOn(control) ? color.onSurface : color.disabledContent)
   const tonal = { container: color.surfaceContainerHighest, layer: pressed.onSurface }
-  const keyOf = (of: (keys: Keys) => Control) => Opt.match(model.maybeKeys, { onNone: () => off, onSome: of })
+  const keyOf = (of: (keys: Keys) => Control<Message>) => Opt.match(model.maybeKeys, { onNone: () => off, onSome: of })
   const digitKey = (digit: Digit) => {
     const press = keyOf(({ typeDigit }) => typeDigit[digit])
     return key(digit, <Text style={[styles.keyLabel, { color: tintOf(press) }]}>{digit}</Text>, digit, tonal, press)

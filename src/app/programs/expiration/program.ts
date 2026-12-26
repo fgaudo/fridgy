@@ -16,6 +16,7 @@ import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as DigitDateEntry from '#libs/dates/digit-date-entry.ts'
 import type * as DigitDates from '#libs/dates/digit-dates.ts'
+import * as Control from '#libs/tea-react/control.ts'
 
 export type { Digit } from '#libs/dates/digit-date-entry.ts'
 
@@ -26,7 +27,8 @@ export type Flags = Readonly<{ maybeStored: Opt.Option<Product.Product> }>
 
 /**
  * Whether the date takes a key, as its page says. `Held` takes none, and is drawn as it will take again: the page
- * waits a moment, and nothing should change as it ends. `Locked` takes none, and is drawn disabled.
+ * waits a moment, and nothing should change as it ends. `Locked` takes none, and is drawn disabled,
+ * but for the order's key.
  */
 export type Input = 'Taken' | 'Held' | 'Locked'
 
@@ -142,27 +144,21 @@ export type DatePart = Data.TaggedEnum<{
   Year: Readonly<{ century: string; typed: string; added: string }>
 }>
 
-/**
- * A control of the date: one that takes its message, one held while the page waits, drawn as it will take, or one
- * off, where its rule does not apply.
- */
-export type Control = Data.TaggedEnum<{ Takes: Readonly<{ message: Message }>; Held: object; Off: object }>
-
 /** A day offered, as its parts in the order in use: the chosen one, or one to pick. */
 export type DateChoice = Readonly<{
   date: Day.Day
   parts: ReadonlyArray<DatePart>
-  choice: Data.TaggedEnum<{ Chosen: object; Offered: Readonly<{ choose: Control }> }>
+  choice: Data.TaggedEnum<{ Chosen: object; Offered: Readonly<{ choose: Control.Control<Message> }> }>
 }>
 
 /** The keypad's keys, each on exactly where its rule applies. */
 export type Keys = Readonly<{
   /** By digit: off past a date's longest, and where no digits after it can name a day. */
-  typeDigit: Readonly<Record<Digit, Control>>
+  typeDigit: Readonly<Record<Digit, Control.Control<Message>>>
   /** Off with nothing to erase. */
-  eraseDigit: Control
+  eraseDigit: Control.Control<Message>
   /** The backspace held. Off with nothing to clear. */
-  clearDate: Control
+  clearDate: Control.Control<Message>
 }>
 
 export type Model = Readonly<{
@@ -172,7 +168,7 @@ export type Model = Readonly<{
    */
   order: Data.TaggedEnum<{
     Unknown: object
-    Known: Readonly<{ order: DateOrder.DateOrder; next: Control }>
+    Known: Readonly<{ order: DateOrder.DateOrder; next: Control.Control<Message> }>
   }>
   /**
    * The digits as typed: nothing until the order is known; how to type a date, before a digit; or, on the untouched
@@ -436,12 +432,10 @@ export const program = make({
     const offered = offeredOf(state)
     const maybeNamed = DigitDateEntry.named(entry, offered)
     // A control is on where its rule applies, once the order is known: held, unless the date takes input.
-    const control = (maybeMessage: Opt.Option<Message>): Control =>
-      Opt.isNone(state.maybeOrder) || Opt.isNone(maybeMessage)
-        ? { _tag: 'Off' }
-        : state.page.input === 'Taken'
-        ? { _tag: 'Takes', message: maybeMessage.value }
-        : { _tag: 'Held' }
+    const control = (maybeMessage: Opt.Option<Message>): Control.Control<Message> => {
+      const taking = Opt.isNone(state.maybeOrder) ? Control.off : Control.takesOrOff(maybeMessage)
+      return state.page.input === 'Taken' ? taking : Control.holding(taking)
+    }
     const maybeChoosing = Opt.flatMap(state.maybeOrder, (order) =>
       Opt.map(
         Arr.match(

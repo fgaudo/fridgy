@@ -16,6 +16,7 @@ import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
 import * as Day from '#libs/dates/day.ts'
 import type { Digit } from '#libs/dates/digit-date-entry.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
+import { held, off, takes, takesOrOff } from '#libs/tea-react/control.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
@@ -428,11 +429,11 @@ test('the page listens to the clock in every state, its date to the setting of i
 test('the arbitrary states describe a product to save at times, and at times not, and before the order is known', () => {
   const models = fc.sample(editing, 1_000).map(makeModel)
   expect(models.some((model) => model._tag === 'Loading')).toBe(true)
-  expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.maybeSave))).toBe(true)
-  expect(models.some((model) => model._tag === 'Editing' && Opt.isNone(model.maybeSave))).toBe(true)
-  expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.maybeReset))).toBe(true)
-  expect(models.some((model) => model._tag === 'Editing' && Opt.isNone(model.maybeReset))).toBe(true)
-  expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.snackbar))).toBe(true)
+  expect(models.some((model) => model._tag === 'Form' && model.save._tag === 'Takes')).toBe(true)
+  expect(models.some((model) => model._tag === 'Form' && model.save._tag === 'Off')).toBe(true)
+  expect(models.some((model) => model._tag === 'Form' && model.reset._tag === 'Takes')).toBe(true)
+  expect(models.some((model) => model._tag === 'Form' && model.reset._tag === 'Off')).toBe(true)
+  expect(models.some((model) => model._tag === 'Form' && Opt.isSome(model.snackbar))).toBe(true)
 })
 
 describe('the model', () => {
@@ -467,24 +468,34 @@ describe('the model', () => {
     })
   })
 
-  test('offers to type the name, to clear it while there is one, to save exactly while the fields describe a product other than the stored one, and to reset exactly while they differ from the page as it opened', () => {
+  test('offers to close, to type the name, to clear it while there is one, to save exactly while the fields describe a product other than the stored one, and to reset exactly while they differ from the page as it opened', () => {
     assertProperty([shown.filter((s) => s.own.form._tag === 'Editing')], (s) => {
       const model = makeModel(s)
       const edited = Opt.getOrThrow(editedOf(s))
-      return model._tag === 'Editing'
-        && Equal.equals(model.nameTyped, { _tag: 'NameTyped' })
-        && Equal.equals(model.maybeClearName, edited.fields.name !== '' ? Opt.some(Msg.NameCleared()) : Opt.none())
-        && Equal.equals(model.maybeSave, Opt.map(savedProduct(s, edited), saveShowing))
-        && Equal.equals(model.maybeReset, isChanged(s, edited.fields) ? Opt.some(Msg.FieldsReset()) : Opt.none())
+      return model._tag === 'Form'
+        && Equal.equals(model.close, takes(Msg.Closed()))
+        && Equal.equals(model.field, {
+          _tag: 'Editable',
+          typed: { _tag: 'NameTyped' },
+          maybeClear: edited.fields.name !== '' ? Opt.some(takes(Msg.NameCleared())) : Opt.none(),
+        })
+        && Equal.equals(model.save, takesOrOff(Opt.map(savedProduct(s, edited), saveShowing)))
+        && !model.isSaving
+        && Equal.equals(model.reset, isChanged(s, edited.fields) ? takes(Msg.FieldsReset()) : off)
     })
   })
 
-  test('offers nothing while saving, and only to close once the product is gone', () => {
+  // "Save" keeps its look under the circular indicator, which tells that the product is being saved.
+  test('offers nothing while saving, "Save" held and the rest off, and only to close once the product is gone', () => {
     assertProperty([shown.filter((s) => s.own.form._tag !== 'Editing')], (s) => {
       const model = makeModel(s)
-      return s.own.form._tag === 'Gone'
-        ? model._tag === 'Gone' && Equal.equals(model.close, Msg.Closed())
-        : model._tag === 'Saving'
+      const isSaving = s.own.form._tag === 'Saving'
+      return model._tag === 'Form'
+        && Equal.equals(model.close, isSaving ? off : takes(Msg.Closed()))
+        && Equal.equals(model.field, { _tag: 'Disabled' })
+        && Equal.equals(model.save, isSaving ? held : off)
+        && model.isSaving === isSaving
+        && Equal.equals(model.reset, off)
     })
   })
 
@@ -530,36 +541,36 @@ describe('the model', () => {
     })
     const save = (s: Whole) => {
       const model = makeModel(s)
-      return model._tag === 'Editing' ? model.maybeSave : Opt.none()
+      return model._tag === 'Form' && model.save._tag === 'Takes'
     }
 
     test('withholds "Save" on the product unchanged, on a blank name and on digits naming no day', () => {
-      expect(Opt.isNone(save(opened({})))).toBe(true)
-      expect(Opt.isNone(save(opened({ name: '  Milk ' })))).toBe(true)
-      expect(Opt.isNone(save(opened({ date: typed('051126') })))).toBe(true)
-      expect(Opt.isNone(save(opened({ name: '   ' })))).toBe(true)
-      expect(Opt.isNone(save(opened({ date: typed('4040') })))).toBe(true)
-      expect(Opt.isNone(save(opened({ original: everlasting, date: typed('') })))).toBe(true)
+      expect(save(opened({}))).toBe(false)
+      expect(save(opened({ name: '  Milk ' }))).toBe(false)
+      expect(save(opened({ date: typed('051126') }))).toBe(false)
+      expect(save(opened({ name: '   ' }))).toBe(false)
+      expect(save(opened({ date: typed('4040') }))).toBe(false)
+      expect(save(opened({ original: everlasting, date: typed('') }))).toBe(false)
     })
 
     test('offers "Save" on each kind of change: the name, the day, the date removed or the date given', () => {
-      expect(Opt.isSome(save(opened({ name: 'Oat milk' })))).toBe(true)
-      expect(Opt.isSome(save(opened({ date: typed('061126') })))).toBe(true)
-      expect(Opt.isSome(save(opened({ date: typed('') })))).toBe(true)
-      expect(Opt.isSome(save(opened({ original: everlasting, date: typed('0612') })))).toBe(true)
+      expect(save(opened({ name: 'Oat milk' }))).toBe(true)
+      expect(save(opened({ date: typed('061126') }))).toBe(true)
+      expect(save(opened({ date: typed('') }))).toBe(true)
+      expect(save(opened({ original: everlasting, date: typed('0612') }))).toBe(true)
     })
 
     // What "Save" ignores is still a change on the screen: the spacing typed, the digits shown for the stored day.
     test('offers "Reset" on any change, even one "Save" withholds, and not on the page as it opened', () => {
       const reset = (s: Whole) => {
         const model = makeModel(s)
-        return model._tag === 'Editing' ? model.maybeReset : Opt.none()
+        return model._tag === 'Form' && model.reset._tag === 'Takes'
       }
-      expect(Opt.isNone(reset(opened({})))).toBe(true)
-      expect(Opt.isSome(reset(opened({ name: '  Milk ' })))).toBe(true)
-      expect(Opt.isSome(reset(opened({ date: typed('051126') })))).toBe(true)
-      expect(Opt.isSome(reset(opened({ date: typed('4040') })))).toBe(true)
-      expect(Opt.isSome(reset(opened({ original: everlasting, date: typed('') })))).toBe(true)
+      expect(reset(opened({}))).toBe(false)
+      expect(reset(opened({ name: '  Milk ' }))).toBe(true)
+      expect(reset(opened({ date: typed('051126') }))).toBe(true)
+      expect(reset(opened({ date: typed('4040') }))).toBe(true)
+      expect(reset(opened({ original: everlasting, date: typed('') }))).toBe(true)
     })
 
     test('"Reset" draws the page as it opened', () => {

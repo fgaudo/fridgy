@@ -482,8 +482,8 @@ describe('Navigation', () => {
         const first = productAdded(yield* user.run(isAdd))
         expect(first.maybeExpirationDate).toEqual(Opt.some(day('2026-11-02')))
         const { page } = yield* user.model
-        expect(page._tag === 'AddProducts' && [page.model._tag, page.model.name, page.model.date.result._tag])
-          .toEqual(['Waiting', '', 'NoExpiration'])
+        expect(page._tag === 'AddProducts' && [page.model.field._tag, page.model.name, page.model.date.result._tag])
+          .toEqual(['ReadOnly', '', 'NoExpiration'])
         expect(typeName('Milk')(yield* user.model)).toEqual(Opt.none())
         // A moment later, as the fridge goes.
         yield* TestClock.adjust(Duration.seconds(1))
@@ -555,7 +555,7 @@ describe('Navigation', () => {
       expect(loading._tag === 'EditProduct' && loading.model._tag).toBe('Loading')
       yield* loadEditPage(user)
       const { page } = yield* user.model
-      expect(page._tag === 'EditProduct' && page.model._tag === 'Editing' && page.model.name).toBe('Milk')
+      expect(page._tag === 'EditProduct' && page.model._tag === 'Form' && page.model.name).toBe('Milk')
     })))
 
   // Two fingers in the same frame, on a product's row and on "Add products": the second tap asks from a Home the
@@ -661,11 +661,14 @@ describe('Navigation', () => {
       yield* perform(user, [typeEditedName('Oat milk'), saveProduct])
       yield* user.run(isSave)
       const gone = (yield* user.model).page
-      expect(gone._tag === 'EditProduct' && gone.model._tag).toBe('Gone')
+      expect(
+        gone._tag === 'EditProduct' && gone.model._tag === 'Form' && [gone.model.field._tag, gone.model.close._tag],
+      )
+        .toEqual(['Disabled', 'Takes'])
       expect((yield* user.pending).map(tagPath)).toContain('EditProduct › Vibrate')
       yield* user.run((command) => tagPath(command) === 'EditProduct › Snackbar › Stamp')
       const notice = Opt.getOrThrow(
-        gone._tag === 'EditProduct' && gone.model._tag === 'Gone' ? gone.model.snackbar : Opt.none(),
+        gone._tag === 'EditProduct' && gone.model._tag === 'Form' ? gone.model.snackbar : Opt.none(),
       )
       expect(notice.notice).toBe('ProductGone')
       yield* hear(user, 'EditProduct › Snackbar › Standing', {
@@ -762,9 +765,7 @@ describe('Visits', () => {
       yield* user.runAll
       expect((yield* user.ignored).map(tagPath)).toEqual(['AddProducts › CameraChecked'])
       const { page } = yield* user.model
-      expect(page._tag === 'AddProducts' && page.model._tag === 'Editing' && Opt.isSome(page.model.maybeScan)).toBe(
-        true,
-      )
+      expect(page._tag === 'AddProducts' && page.model.scan._tag).toBe('Takes')
     })))
 
   test('the page that edits a product, opened again before its order could not be kept, shows its fields by its own', () =>
@@ -779,7 +780,7 @@ describe('Visits', () => {
       yield* failToKeepOrder(user)
       expect((yield* user.ignored).map(tagPath)).toEqual(['EditProduct › Expiration › OrderNotKept'])
       const { page } = yield* user.model
-      expect(page._tag === 'EditProduct' && page.model._tag === 'Editing' && page.model.name).toBe('Milk')
+      expect(page._tag === 'EditProduct' && page.model._tag === 'Form' && page.model.name).toBe('Milk')
     })))
 
   // About's back button, drawn in the first visit's last frame and tapped once the second visit is shown.

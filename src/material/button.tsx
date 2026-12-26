@@ -9,8 +9,9 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
+import type { Control } from '#libs/tea-react/control.ts'
 import { color, icon as drawIcon, pressed, shape, type } from '#styles'
-import { type Press, touchableOf } from './press.ts'
+import { touchableOf } from './touchable.ts'
 
 // Material's medium button, at a scale. At 1 it is 56dp tall at least: a large font grows it. Its miniature is the
 // button scaled whole.
@@ -75,7 +76,7 @@ export const button = (
     label: string
     accessibilityLabel?: string
     icon?: string
-    press: Press
+    press: Control<() => void>
     busyLabel?: string
     style?: StyleProp<ViewStyle>
   }>,

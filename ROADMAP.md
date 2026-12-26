@@ -8,44 +8,14 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 3 to 5 were left to
+Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 4 and 5 were left to
 the agent. None holds a release up.
-
-### 3. One type for a control
-
-**Model and effort.** Opus 5.6, `high`: the shape of three models.
-
-**Depends on** no other step.
-
-**Why.** "Takes a press, is held for a moment, or is off" is written four times: `Control` in `expiration/program.ts`,
-`Held` with an `Option` in `add-products/program.ts`, `Control` again in that page's view, and `Press` in
-`src/material/press.ts`. The page that adds products has a case of its model for each phase, which its view turns back
-into one set of controls.
-
-**How.**
-
-- `Control<A>`, `Takes { action: A } | Held | Off`, in a module of its own beside `src/libs/tea-react/tea-react.ts`,
-  with no React in it, since programs import it. A model holds a `Control<Message>`; a component of `src/material/`
-  takes a `Control<() => void>`; `handlers(dispatch)` turns the first into the second. `Press` goes.
-- `AddProducts`' model is one record: its buttons are controls in every phase, the name's field says what it takes, and
-  the scanner is closed, or open with its camera. `HeldShown`, and the view's `controlsOf` and `heldControls`, go.
-- `EditProduct`'s model is `Loading`, or the form with its controls, which still says that the product is being saved:
-  the indicator in "Save" is drawn then, and not for any control held. The view's `Activity` goes.
-- A button is a `Control`. An `Option` stays for what is not drawn at all ("Undo") and for a row's gestures, which draw
-  nothing. The name's clear button is an `Option` of a `Control`: on the page that adds, it is drawn and held under the
-  scanner and while the page waits. The `views` skill says so in "The model decides, the view draws", and names Home's
-  buttons as the exception that step 5 takes away.
-- `update` accepts and rejects what it did: only the models change, and with them what the root's tests and
-  `user.test_support.ts` read of the two pages.
-
-**Done when** the three states are declared once; the tests that the view sends what `update` accepts, all of it, pass
-for the three programs; every phase of the two pages looks as before on the emulator.
 
 ### 4. The form of a product, drawn once
 
 **Model and effort.** Opus 5.6, `medium`: one drawing in place of two.
 
-**Depends on** step 3, which gives the two views the same controls.
+**Depends on** no other step.
 
 **Why.** The pages that add and edit a product are one form: the name, the date centered under it, the keypad's panel
 and the dock. Nine styles are the same in both views, and the column is nearly the same. A copy changed on its own would
@@ -71,7 +41,7 @@ reference screen and at a font of 200%, with the keyboard up and down.
 
 **Model and effort.** Opus 5.6, `high`: two state machines made one.
 
-**Depends on** step 3.
+**Depends on** no other step.
 
 **Why.** Home's own state is whether its menu is open. Every control of its own reads whether the list shows a
 selection, and its view draws the list in five pieces. Two machines allow a menu open over a selection, a case that the
@@ -88,8 +58,8 @@ model, the view and their tests carry. The search would add another piece to pas
   none back. Today the selection is kept, hidden, the menu opens, and the selection comes back under it with the list.
 - While products are deleted and the list shows none, emptied or failed, Home shows its own bar, as now. The menu cannot
   open then: its button is `Held` until the deletion ends.
-- Home's buttons are controls (step 3): the menu's, its item, and the two of the selection's bar. The `views` skill
-  loses its exception.
+- Home's buttons are controls (the `views` skill, "The model decides, the view draws"): the menu's, its
+  item, and the two of the selection's bar. The `views` skill loses its exception.
 - The rows are drawn in `rows.tsx`, beside `view.tsx`, under the same rules. Biome's override for `view.tsx` takes every
   `.tsx` of `src/app/`: seen to fail on a breach before the documents say so.
 - **What it costs.** The library keeps a child's model while its state is the same, so today the menu draws no row. Then
@@ -110,7 +80,7 @@ the menu, a selection, a deletion with its undo and the way to About are as befo
 
 **Model and effort.** Opus 5.6, `medium`: prose, checked against the code.
 
-**Depends on** steps 3 to 5, which change what they say.
+**Depends on** steps 4 and 5, which change what they say.
 
 **Why.** The documents hold about 65,000 words, for 30,000 of code with its tests and comments left out. Each change
 brings them along, and what matters is hard to find: `docs/motion.md` alone has 12,000.
@@ -166,6 +136,25 @@ on a copy of the app, against the library as it then was: three errors of types,
 of `src/app/` passed. The `add-program` skill says that other flags start a child again ("Declaring a child").
 
 **Done when** the version is the one published, and the skill says what is so.
+
+### Proposed, waiting for the owner: a notice that does not show with "Remove animations"
+
+**Model and effort.** Opus 5.6, `high`: a fault whose cause is not known.
+
+**Depends on** no other step.
+
+**Why.** With Android's "Remove animations" on, a failure's snackbar is told and at times never drawn: 5 times out of
+10 on the page that adds products, against none out of 10 with the animations on. The fridge was missing once too, and
+the scanner never. Seen on 26 December 2026, on a development build, API 37's image, Reanimated 4.7.1; not tried on a
+release, nor on a phone. The user is then not told that a product was not added, or not saved.
+
+**How.** First on the debug build, which carries its bundle: the three `*_scale` settings at 0, `bun run
+failing-storage writes`, and ten products added. Then on a release signed with the debug key, installed over it, which
+should keep the database that refuses the writes (`docs/testing.md`, "Many products"; not tried). What is missing has an
+`entering` animation of Reanimated's, which reduced motion skips to its end: whether the fault is there is to be found.
+If it is theirs, a workaround here and the `upstream-report` skill.
+
+**Done when** ten failures out of ten show their snackbar with the setting on, and the known gap in `AGENTS.md` is gone.
 
 ## Parked
 

@@ -21,6 +21,7 @@ import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
 import type * as Day from '#libs/dates/day.ts'
 import type { Digit } from '#libs/dates/digit-date-entry.ts'
 import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
+import { held, off, takes, takesOrOff } from '#libs/tea-react/control.ts'
 import { messagesSentBy, viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
@@ -249,7 +250,7 @@ describe('AddProducts update', () => {
       const over = typed(`${model.name}1`)
       expect(dispatchViolations(program.update, {
         state: before,
-        held: model._tag === 'Editing' ? [over] : [],
+        held: model.field._tag === 'Editable' ? [over] : [],
         candidates: [over],
         withheld: (_, s) => s.own.phase._tag === 'Scanning' || s.own.phase._tag === 'Adding',
       })).toEqual([])
@@ -262,7 +263,7 @@ describe('AddProducts update', () => {
       const sent: ReadonlyArray<Message> = messagesSentBy<Model, Message>(view, model, inputValue).filter((msg) =>
         msg._tag === 'NameTyped'
       )
-      expect(sent).toEqual(model._tag === 'Editing' ? [typed(inputValue)] : [])
+      expect(sent).toEqual(model.field._tag === 'Editable' ? [typed(inputValue)] : [])
     }))
   })
 
@@ -765,8 +766,8 @@ describe('AddProducts update', () => {
   // Guards against the properties above passing only on rejections.
   test('the arbitrary states describe a product at times, and at times not', () => {
     const models = fc.sample(editing, 1_000).map(makeModel)
-    expect(models.some((model) => model._tag === 'Editing' && Opt.isSome(model.maybeAdd))).toBe(true)
-    expect(models.some((model) => model._tag === 'Editing' && Opt.isNone(model.maybeAdd))).toBe(true)
+    expect(models.some((model) => model.add._tag === 'Takes')).toBe(true)
+    expect(models.some((model) => model.add._tag === 'Off')).toBe(true)
     const dated = fc.sample(editing, 1_000).filter((s) =>
       Opt.exists(describedOf(s), (p) => Opt.isSome(p.maybeExpirationDate))
     )
@@ -778,20 +779,18 @@ describe('AddProducts update', () => {
     test('offers to add exactly while the page describes a product, with its expiration, and the scanner once the device can read barcodes', () => {
       assertProperty([editing], (s) => {
         const model = makeModel(s)
-        return model._tag === 'Editing'
-          && Equal.equals(model.maybeAdd, Opt.map(describedOf(s), addShowing))
-          && Equal.equals(model.maybeScan, s.own.camera === 'Available' ? Opt.some(Msg.ScanRequested()) : Opt.none())
+        return Equal.equals(model.add, takesOrOff(Opt.map(describedOf(s), addShowing)))
+          && Equal.equals(model.scan, s.own.camera === 'Available' ? takes(Msg.ScanRequested()) : off)
       })
     })
 
     test('offers to clear the name exactly while update accepts it', () => {
       assertProperty([editing], (s) => {
-        const model = makeModel(s)
-        return model._tag === 'Editing'
-          && Equal.equals(
-            model.maybeClearName,
-            rejects(Msg.NameCleared(), s) ? Opt.none() : Opt.some(Msg.NameCleared()),
-          )
+        return Equal.equals(makeModel(s).field, {
+          _tag: 'Editable',
+          typed: { _tag: 'NameTyped' },
+          maybeClear: rejects(Msg.NameCleared(), s) ? Opt.none() : Opt.some(takes(Msg.NameCleared())),
+        })
       })
     })
 
@@ -799,11 +798,13 @@ describe('AddProducts update', () => {
     test('under the scanner and while the page waits, holds each of its controls that is on, and turns off the others', () => {
       assertProperty([fc.oneof(scanning, adding, acknowledging)], (s) => {
         const model = makeModel(s)
-        return (model._tag === 'Scanning' || model._tag === 'Waiting')
-          && model.clearName === (s.own.name !== '' ? 'Held' : 'Off')
-          && model.scan === (s.own.camera === 'Available' ? 'Held' : 'Off')
-          && model.add === (Opt.isSome(describedOf(s)) ? 'Held' : 'Off')
-          && (model._tag === 'Waiting') === isWaiting(s)
+        return Equal.equals(model.close, held)
+          && Equal.equals(model.field, {
+            _tag: 'ReadOnly',
+            maybeClear: s.own.name !== '' ? Opt.some(held) : Opt.none(),
+          })
+          && Equal.equals(model.scan, s.own.camera === 'Available' ? held : off)
+          && Equal.equals(model.add, Opt.isSome(describedOf(s)) ? held : off)
       })
     })
 
@@ -813,21 +814,23 @@ describe('AddProducts update', () => {
         const { phase } = s.own
         return phase._tag === 'LookingUp'
           ? Equal.equals(model, {
-            _tag: 'LookingUp',
+            close: takes(Msg.Closed()),
             name: s.own.name,
             maybeCategory: s.own.maybeCategory,
+            field: { _tag: 'LookingUp', cancel: Msg.LookupCancelled() },
             supporting: { _tag: 'LookingUp', barcode: phase.barcode },
             date: Expiration.program.makeModel(dateOf(s)),
+            add: off,
+            scan: off,
+            scanner: { _tag: 'Closed' },
             fridge: { _tag: 'Away' },
             snackbar: Snackbar.makeModel(snackbarOf(s).state),
-            close: Msg.Closed(),
-            cancelLookup: Msg.LookupCancelled(),
           })
-          : model._tag !== 'LookingUp'
+          : model.field._tag !== 'LookingUp'
       })
     })
 
-    test('every state draws the name with the category held, the date, the fridge and the snackbar as they stand; the scanner the camera', () => {
+    test('every state draws the name with the category held, the date, the fridge and the snackbar as they stand', () => {
       assertProperty([state], (s) => {
         const model = makeModel(s)
         return model.name === s.own.name
@@ -835,8 +838,17 @@ describe('AddProducts update', () => {
           && Equal.equals(model.date, Expiration.program.makeModel(dateOf(s)))
           && Equal.equals(model.fridge, Fridge.program.makeModel(fridgeOf(s)))
           && Equal.equals(model.snackbar, Snackbar.makeModel(snackbarOf(s).state))
-          && (model._tag !== 'Scanning' || model.camera === s.own.camera)
       })
+    })
+
+    test('opens the scanner\'s dialog exactly while scanning, with the camera and its close button', () => {
+      assertProperty([state], (s) =>
+        Equal.equals(
+          makeModel(s).scanner,
+          s.own.phase._tag === 'Scanning'
+            ? { _tag: 'Open', camera: s.own.camera, close: Msg.ScanClosed() }
+            : { _tag: 'Closed' },
+        ))
     })
 
     // The fridge comes with a product added, and goes before the page takes input again.

@@ -1,21 +1,20 @@
 import * as Tea from '@fgaudo/effect-tea'
-import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import { Fragment } from 'react'
 import { View as Box, type ColorValue, StyleSheet } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
 import * as Expiration from '#app/programs/expiration/view.tsx'
+import { type Control, takes } from '#libs/tea-react/control.ts'
 import { handlers, memoized, type View } from '#libs/tea-react/tea-react.ts'
 import { button, dock, dockedButtonsTop } from '#material/button.tsx'
 import { categoryLeading } from '#material/category-icon.tsx'
 import { iconButton } from '#material/icon-button.tsx'
 import { keyboardFrame } from '#material/keyboard-frame.tsx'
-import { held, takes, takesOrOff } from '#material/press.ts'
 import { snackbar as drawSnackbar } from '#material/snackbar.tsx'
 import { outlinedTextField } from '#material/text-field.tsx'
 import { scrolledUnder, topAppBar, topAppBarTitle } from '#material/top-app-bar.tsx'
 import { color } from '#styles'
-import type { Failure, FieldsShown, Message, Model } from './program.ts'
+import type { Failure, Message, Model } from './program.ts'
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
@@ -48,20 +47,17 @@ const styles = StyleSheet.create({
   snackbar: { width: '100%', maxWidth: 480 },
 })
 
-/** Whether the fields take input, and with which controls; if not, whether the product is being saved. */
-type Activity = Readonly<
-  { _tag: 'Editing'; controls: Model & { _tag: 'Editing' } } | { _tag: 'Saving' } | { _tag: 'Gone' }
->
+type Form = Model & { _tag: 'Form' }
 
 /** The top app bar of Material's full-screen dialog: its close button and its title. */
-const appBar = (maybeClose: Opt.Option<Message>, containerColor: ColorValue, dispatch: Tea.Dispatch<Message>) => (
+const appBar = (close: Control<Message>, containerColor: ColorValue, dispatch: Tea.Dispatch<Message>) => (
   <Fragment key='bar'>
     {topAppBar({
       leading: iconButton({
         icon: 'close',
         label: 'Close',
         tint: 'onSurface',
-        press: takesOrOff(Opt.map(maybeClose, handlers(dispatch).on)),
+        press: handlers(dispatch).press(close),
       }),
       title: topAppBarTitle('Edit product'),
       containerColor,
@@ -70,31 +66,23 @@ const appBar = (maybeClose: Opt.Option<Message>, containerColor: ColorValue, dis
 )
 
 /** Material's filled button "Save". The circular indicator replaces its label while the product is saved. */
-const saveButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) =>
+const saveButton = ({ save, isSaving }: Form, dispatch: Tea.Dispatch<Message>) =>
   button({
     variant: 'Filled',
     label: 'Save',
-    press: activity._tag === 'Saving'
-      ? held
-      : takesOrOff(Opt.map(
-        activity._tag === 'Editing' ? activity.controls.maybeSave : Opt.none(),
-        handlers(dispatch).on,
-      )),
-    ...(activity._tag === 'Saving' ? { busyLabel: 'Saving the product' } : {}),
+    press: handlers(dispatch).press(save),
+    ...(isSaving ? { busyLabel: 'Saving the product' } : {}),
     style: styles.save,
   })
 
 /** Material's outlined button "Reset", beside "Save": outlined, so that it reads apart from the keys above it. */
-const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) =>
+const resetButton = ({ reset }: Form, dispatch: Tea.Dispatch<Message>) =>
   button({
     variant: 'Outlined',
     label: 'Reset',
     accessibilityLabel: 'Reset changes',
     icon: 'restart_alt',
-    press: takesOrOff(Opt.map(
-      activity._tag === 'Editing' ? activity.controls.maybeReset : Opt.none(),
-      handlers(dispatch).on,
-    )),
+    press: handlers(dispatch).press(reset),
   })
 
 /**
@@ -102,29 +90,26 @@ const resetButton = (activity: Activity, dispatch: Tea.Dispatch<Message>) =>
  * category as its leading icon. Not focused when the page opens: the keyboard would cover the keypad, and the user may
  * have come for the date.
  */
-const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatch<Message>) =>
+const nameField = ({ name, maybeCategory, field }: Form, dispatch: Tea.Dispatch<Message>) =>
   outlinedTextField({
     label: 'Name',
-    value: shown.name,
-    state: activity._tag === 'Editing'
-      ? {
-        _tag: 'Editable',
-        onChangeText: (value) => dispatch({ ...activity.controls.nameTyped, value }),
-      }
+    value: name,
+    state: field._tag === 'Editable'
+      ? { _tag: 'Editable', onChangeText: (value) => dispatch({ ...field.typed, value }) }
       : { _tag: 'Disabled' },
     enterKeyHint: 'done',
-    ...Opt.match(shown.maybeCategory, {
+    ...Opt.match(maybeCategory, {
       onNone: () => ({}),
       onSome: (category) => ({ leading: categoryLeading(category) }),
     }),
-    ...Opt.match(activity._tag === 'Editing' ? activity.controls.maybeClearName : Opt.none(), {
+    ...Opt.match(field._tag === 'Editable' ? field.maybeClear : Opt.none(), {
       onNone: () => ({}),
       onSome: (clear) => ({
         trailing: iconButton({
           icon: 'cancel',
           label: 'Clear name',
           tint: 'onSurfaceVariant',
-          press: takes(handlers(dispatch).on(clear)),
+          press: handlers(dispatch).press(clear),
         }),
       }),
     }),
@@ -135,18 +120,13 @@ const nameField = (shown: FieldsShown, activity: Activity, dispatch: Tea.Dispatc
  * "Save" and "Reset" docked under it (`docs/date-entry.md`). The column scrolls when the screen is shorter (the
  * keyboard open, a large font): the dock stays in sight.
  */
-const fields = (
-  shown: FieldsShown,
-  activity: Activity,
-  maybeClose: Opt.Option<Message>,
-  dispatch: Tea.Dispatch<Message>,
-) => {
+const fields = (form: Form, dispatch: Tea.Dispatch<Message>) => {
   const toDate = Tea.forwardTo(dispatch, 'Expiration')
   return [
     // The same element from editing to saving and to gone: the column keeps its scroll, and the bar its color.
     <Fragment key='fields'>
       {scrolledUnder({
-        bar: (containerColor) => appBar(maybeClose, containerColor, dispatch),
+        bar: (containerColor) => appBar(form.close, containerColor, dispatch),
         content: (onScroll) => (
           <ScrollView
             keyboardShouldPersistTaps='handled'
@@ -155,19 +135,19 @@ const fields = (
             onScroll={onScroll}
           >
             <Box style={styles.form}>
-              <Box style={styles.name}>{nameField(shown, activity, dispatch)}</Box>
+              <Box style={styles.name}>{nameField(form, dispatch)}</Box>
               <Box style={styles.spare} />
-              <Box style={styles.room}>{Expiration.result(shown.expiration, toDate)}</Box>
+              <Box style={styles.room}>{Expiration.result(form.expiration, toDate)}</Box>
             </Box>
-            {Expiration.keypad(shown.expiration, toDate)}
+            {Expiration.keypad(form.expiration, toDate)}
           </ScrollView>
         ),
       })}
     </Fragment>,
     <Fragment key='dock'>
       {dock([
-        <Fragment key='save'>{saveButton(activity, dispatch)}</Fragment>,
-        <Fragment key='reset'>{resetButton(activity, dispatch)}</Fragment>,
+        <Fragment key='save'>{saveButton(form, dispatch)}</Fragment>,
+        <Fragment key='reset'>{resetButton(form, dispatch)}</Fragment>,
       ])}
     </Fragment>,
   ]
@@ -180,7 +160,7 @@ const failureTexts: Readonly<Record<Failure, string>> = {
 }
 
 /** Material's snackbar 16dp above the docked buttons. Its frame stays, for one that leaves. */
-const snackbar = (shown: FieldsShown['snackbar']) => (
+const snackbar = (shown: Form['snackbar']) => (
   <Box
     key='snackbar'
     collapsable={false}
@@ -205,21 +185,9 @@ export const view: View<Model, Message> = memoized((model, dispatch) =>
     style: styles.page,
     children: (
       <Box style={styles.frame}>
-        {Match.valueTags(model, {
-          Loading: ({ close }) => [appBar(Opt.some(close), color.surface, dispatch)],
-          Editing: (editing) => [
-            ...fields(editing, { _tag: 'Editing', controls: editing }, Opt.some(editing.close), dispatch),
-            snackbar(editing.snackbar),
-          ],
-          Saving: (saving) => [
-            ...fields(saving, { _tag: 'Saving' }, Opt.none(), dispatch),
-            snackbar(saving.snackbar),
-          ],
-          Gone: (gone) => [
-            ...fields(gone, { _tag: 'Gone' }, Opt.some(gone.close), dispatch),
-            snackbar(gone.snackbar),
-          ],
-        })}
+        {model._tag === 'Loading'
+          ? [appBar(takes(model.close), color.surface, dispatch)]
+          : [...fields(model, dispatch), snackbar(model.snackbar)]}
       </Box>
     ),
   })

@@ -167,15 +167,16 @@ as it fades.
 scanner (`scanner.ts`), and the product with its submission (`submission.ts`).
 
 - **The phases** are `Editing`, `LookingUp { barcode }`, `Scanning`, `Adding { product }` and `Acknowledging`. The
-  model has a case for each that the view tells apart: `Editing`, `LookingUp`, `Scanning`, and `Waiting` for the
-  last two, which the fridge's model tells apart.
+  model is one record in every phase. Each button is a control (`#libs/tea-react/control.ts`): under the scanner and
+  while the page waits (the last two phases), it is held where it would take. The name's field says what it takes:
+  `Editable`, `LookingUp` with its cancel, or `ReadOnly`. The scanner is closed, or open with its camera.
 - **The date** (`programs/expiration`) is one child for the visit of the page, always there, declared with `child`
   and its flags. A product added tells it `Restarted`, which forgets the digits and keeps the order: a message, not
   another instance, so that the date reads its order once.
 - **The date is held, not locked, while the page waits** (`input: 'Held'` in what the page tells it). Held, it
-  rejects every key and is drawn as it will take: each control of its model is `Takes`, `Held` or `Off`. Locked
-  (`'Locked'`, the page that edits a product, while it saves), it is drawn disabled. A locked keypad under the
-  fridge would have lit up as the layer faded.
+  rejects every key and is drawn as it will take: its controls are held, as the page's. Locked
+  (`'Locked'`, the page that edits a product, while it saves), it is drawn disabled, but for the order's key. A
+  locked keypad under the fridge would have lit up as the layer faded.
 - **No digits are "No expiration"** for a product to be, in the date's model.
 - **The product** is the name and its category with what the date concludes: `Never`, `On` a day, or `Undecided`,
   which adds nothing.

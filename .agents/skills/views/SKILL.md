@@ -42,22 +42,32 @@ else the id": deciding). A decision moves to `makeModel`, as a case named for wh
 and gets a property in `program.test.ts` ("the model", e.g. "shows under the digits the
 days they name, the one named chosen, the placeholders while they name none yet, or that no more digits can name
 one"). A boolean in a model is a fact the view draws two ways, and nothing more: a row's `isSelected`. It is a tag instead when the view would turn it back into cases, or combine it with another boolean,
-and when one of its cases carries a message (the date's `Control`, `Takes { message } | Held | Off`).
+and when one of its cases carries a message.
+
+What a button does with a press is a `Control` (`#libs/tea-react/control.ts`), for every program: `Takes { action }`;
+`Held`, which takes nothing for a moment and is drawn as if it took, so that nothing changes meanwhile; `Off`, drawn
+disabled. The model holds a `Control<Message>` for each button that is drawn while it takes nothing, and the view
+gives it whole. A button that takes whenever it is drawn is its message (About's back button, the lookup's cancel). An
+`Option` is for what is not drawn at all (a snackbar's "Undo"; the name's clear button, an `Option` of a `Control`),
+and for a row's gestures, which draw nothing. The date's keys are an `Option` as a whole: none while the date is
+locked, which its view draws disabled. Home's buttons are the exception, until step 5 of `ROADMAP.md`: the
+menu's, its item, and the two of the selection's bar are still an `Option`, or a case of the menu's.
+
 What stays in the view: texts, formatting (`formatDay`; a month's name, drawn in the tone the model gives),
 styles and layout, and matching two tags to one look (a date's toggle, disabled while the form is locked and filled
 when chosen). The model holds exactly what the view draws: a field no view reads is removed.
 
 ## Messages
 
-- Attach the model's messages with `handlers(dispatch)` (`#libs/tea-react/tea-react.ts`), matching the model's
-  case: `onPress={model.menu._tag === 'Closed' ? on(model.menu.open) : undefined}`. A view never builds a message:
+- Attach the model's messages with `handlers(dispatch)` (`#libs/tea-react/tea-react.ts`): `press(model.save)` for a
+  control, `on(menu.close)` for a message, where the model's case is matched. A view never builds a message:
   it sends what the model holds, and a control shown where `update` rejects its message is a bug the tests find.
   A dispatch applies its message before it returns: when a callback returns, `update` has seen it.
 - What a callback carries (a field's text, a layout's height) fills a message the model holds without its value:
-  `onChangeText={(value) => dispatch({ ...model.nameTyped, value })}`. The view
+  `onChangeText={(value) => dispatch({ ...field.typed, value })}`. The view
   copies the value as the element gives it: it combines none, compares none and converts none.
 - A text field the user types into is controlled, as the guide draws one ("A controlled element", in "Bridges"):
-  its `value` is the model's text, and `onChangeText` fills the model's `nameTyped`. The program clears
+  its `value` is the model's text, and `onChangeText` fills the `NameTyped` its model holds. The program clears
   or replaces the text (a clearing, a scan) in its state alone: the field keeps its focus, and the keyboard stays
   up. React Native's field tells the program of a key after it has shown it, and effect-tea's bridge promises
   nothing of what a controlled `TextInput` shows until its native view takes the model's value: a key the state
@@ -249,8 +259,8 @@ under `src/libs/`, which knows nothing of the app.
   a dock's button, an empty state's disc, a product's disc, a list's subheader) is in `src/material/`, reached as `#material/…`: a
   function that draws one component from its arguments and its handlers. It takes what it draws (a label, an
   icon's name, whether it is disabled) and what each of its events calls. It knows no model, no message and no
-  dispatch: the view matches its model and gives it `on(model.close)`, as a `Press` (`#material/press.ts`): it takes
-  the tap, or takes none, drawn disabled (`Off`) or as it is (`Held`). It names the tokens of `src/styles.ts`, and no
+  dispatch: a button takes a `Control<() => void>`, which the view makes of the model's with `handlers(dispatch)`
+  (`press(model.save)`). It names the tokens of `src/styles.ts`, and no
   view writes its sizes again. Where it stands (a flex, a margin, an absolute place) is the view's, given as its
   `style`, never its look. A look the app gives a meaning has cases of its own, which the view maps its model's to:
   the product's disc takes a `Disc` (due `Now`, `Soon` or `Later`, `Expired`, …), never the domain's status, which

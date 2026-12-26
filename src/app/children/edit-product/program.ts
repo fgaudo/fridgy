@@ -16,6 +16,7 @@ import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
 import { dismiss } from '#infrastructure/keyboard/keyboard.ts'
 import { ProductStore } from '#infrastructure/storage/products.ts'
 import type * as Day from '#libs/dates/day.ts'
+import * as Control from '#libs/tea-react/control.ts'
 import { every } from '#libs/timers/timers.ts'
 
 /** What the page starts from: the product as the row the user tapped shows it, and its id in the storage. */
@@ -114,40 +115,42 @@ export type Key = 'clock'
 
 const Snackbar = SnackbarProgram.make<Failure>()
 
-/** What is drawn in every state but `Loading`: the fields, and the snackbar over them. */
-export type FieldsShown = Readonly<{
-  name: string
-  /** The stored category, which the name field shows: the page keeps it as it is. */
-  maybeCategory: Opt.Option<Category>
-  /** The date's toggles, digits and keypad. */
-  expiration: Expiration.Model
-  /** Over the fields. */
-  snackbar: SnackbarProgram.Model<Failure>
+/** What the name's field takes. */
+type Field = Data.TaggedEnum<{
+  /** `typed` is what the field gives, filled by the view. `maybeClear` is its clear button, there with a name. */
+  Editable: Readonly<{ typed: Readonly<{ _tag: 'NameTyped' }>; maybeClear: Opt.Option<Control.Control<Own>> }>
+  /** The product is being saved, or is no longer stored. */
+  Disabled: object
 }>
 
 export type Model = Data.TaggedEnum<{
   /** The app bar alone, until the fields can be drawn: the stored date needs the order to be shown as digits. */
   Loading: Readonly<{ close: Own }>
-  Editing:
-    & FieldsShown
-    & Readonly<{
-      close: Own
-      /** The name's field, filled with the text it holds. */
-      nameTyped: Readonly<{ _tag: 'NameTyped' }>
-      /** Empties the name, while there is one. */
-      maybeClearName: Opt.Option<Own>
-      /** Saves, once the fields describe a product other than the stored one. */
-      maybeSave: Opt.Option<Own>
-      /** Gives the fields back as the page opened them, once they differ from it. */
-      maybeReset: Opt.Option<Own>
-    }>
-  /** The product is being saved: the fields, their controls disabled. */
-  Saving: FieldsShown
-  /** The product is no longer stored: the fields, their controls disabled, and the app bar's close button. */
-  Gone: FieldsShown & Readonly<{ close: Own }>
+  /** The fields and their controls. None takes during a save; once the product is gone, only the close button takes. */
+  Form: Readonly<{
+    /** The app bar's: off while the product is being saved. */
+    close: Control.Control<Own>
+    name: string
+    /** The stored category, which the name field shows: the page keeps it as it is. */
+    maybeCategory: Opt.Option<Category>
+    field: Field
+    /** The date's toggles, digits and keypad. */
+    expiration: Expiration.Model
+    /** Takes once the fields describe a product other than the stored one. Held while the product is being saved. */
+    save: Control.Control<Own>
+    /** Whether the product is being saved, which "Save" shows. */
+    isSaving: boolean
+    /** Gives the fields back as the page opened them, once they differ from it. */
+    reset: Control.Control<Own>
+    /** Over the fields. */
+    snackbar: SnackbarProgram.Model<Failure>
+  }>
 }>
 
 const Model = Data.taggedEnum<Model>()
+
+/** What the form's state decides of its controls. */
+type FormControls = Pick<Model & { _tag: 'Form' }, 'close' | 'field' | 'save' | 'reset'>
 
 /** The form with its fields changed, in the case it is in. */
 const withFields = (
@@ -363,29 +366,42 @@ export const program = withChildren(children).make({
       return Model.Loading({ close: Own.Closed() })
     }
     const date = children.Expiration.output()
-    const edited = state.form
-    const { fields } = edited
-    const shown = {
+    const { fields } = state.form
+    const close = Control.takes(Own.Closed())
+    const controls = Match.valueTags(state.form, {
+      Editing: (edited): FormControls => ({
+        close,
+        field: {
+          _tag: 'Editable',
+          typed: { _tag: 'NameTyped' },
+          maybeClear: fields.name !== '' ? Opt.some(Control.takes(Own.NameCleared())) : Opt.none(),
+        },
+        save: Control.takesOrOff(Opt.map(
+          maybeSaved(state, edited, date.conclusion),
+          ({ maybeExpirationDate }) => Own.SaveStarted({ maybeExpirationDate }),
+        )),
+        reset: isChanged(state, fields, date) ? Control.takes(Own.FieldsReset()) : Control.off,
+      }),
+      Saving: (): FormControls => ({
+        close: Control.off,
+        field: { _tag: 'Disabled' },
+        save: Control.held,
+        reset: Control.off,
+      }),
+      Gone: (): FormControls => ({
+        close,
+        field: { _tag: 'Disabled' },
+        save: Control.off,
+        reset: Control.off,
+      }),
+    })
+    return Model.Form({
+      ...controls,
       name: fields.name,
       maybeCategory: state.original.maybeCategory,
       expiration,
+      isSaving: state.form._tag === 'Saving',
       snackbar: children.Snackbar(),
-    }
-    return Match.valueTags(state.form, {
-      Editing: () =>
-        Model.Editing({
-          ...shown,
-          close: Own.Closed(),
-          nameTyped: { _tag: 'NameTyped' },
-          maybeClearName: fields.name !== '' ? Opt.some(Own.NameCleared()) : Opt.none(),
-          maybeSave: Opt.map(
-            maybeSaved(state, edited, date.conclusion),
-            ({ maybeExpirationDate }) => Own.SaveStarted({ maybeExpirationDate }),
-          ),
-          maybeReset: isChanged(state, fields, date) ? Opt.some(Own.FieldsReset()) : Opt.none(),
-        }),
-      Saving: () => Model.Saving(shown),
-      Gone: () => Model.Gone({ ...shown, close: Own.Closed() }),
     })
   },
 })

@@ -14,6 +14,7 @@ import type * as Product from '#domain/product.ts'
 import { type Feedback, vibrate } from '#infrastructure/haptics/haptics.ts'
 import { dismiss } from '#infrastructure/keyboard/keyboard.ts'
 import { openLink } from '#infrastructure/links/links.ts'
+import * as Control from '#libs/tea-react/control.ts'
 import { every } from '#libs/timers/timers.ts'
 import * as Fridge from './children/fridge/program.ts'
 import * as Name from './name.ts'
@@ -100,66 +101,29 @@ type Key = 'clock' | Scanner.Key | Name.Key
 /** The snackbar over the page: the failure told, drawn anew for each id. */
 export type SnackbarShown = SnackbarProgram.Model<Failure>
 
-/** What every phase draws. */
-export type PageShown = Readonly<{
+/**
+ * The page. Under the scanner and while the page waits, each of its buttons is held where it would take, so that
+ * nothing changes as the page takes input again.
+ */
+export type Model = Readonly<{
+  close: Control.Control<Own>
   /** The name field's text. */
   name: string
   /** The category the product added would take, which the name field shows. */
   maybeCategory: Opt.Option<Category>
+  field: Name.Field
   supporting: Name.Supporting
   /** The date's two pieces, which the child draws. */
   date: Expiration.Model
+  /** Adds the product the page describes: off while it describes none. */
+  add: Control.Control<Own>
+  /** Opens the scanner: off until the device can read barcodes, and during a lookup. */
+  scan: Control.Control<Own>
+  scanner: Scanner.Dialog
   /** Over the whole page while a product added enters it, and away otherwise. */
   fridge: Fridge.Model
   /** Over everything. */
   snackbar: SnackbarShown
-}>
-
-/**
- * The page's controls, while it takes nothing: under the scanner and while it waits. Each is drawn on where it was,
- * or where it will be once the page takes input again, so that nothing changes meanwhile.
- */
-type HeldShown = Readonly<{
-  /** The name's clearing button. */
-  clearName: Held
-  scan: Held
-  add: Held
-}>
-
-/** A control that takes nothing for now: drawn as it is, or drawn disabled. */
-export type Held = 'Held' | 'Off'
-
-const heldIf = (isOn: boolean): Held => isOn ? 'Held' : 'Off'
-
-export type Model = Data.TaggedEnum<{
-  Editing:
-    & PageShown
-    & Readonly<{
-      close: Own
-      nameTyped: Name.NameTyped
-      /** Empties the name, while there is one. */
-      maybeClearName: Opt.Option<Own>
-      /** Opens the scanner, once the device can read barcodes. */
-      maybeScan: Opt.Option<Own>
-      /** Adds the product the page describes, once it describes one. */
-      maybeAdd: Opt.Option<Own>
-    }>
-  /** The name is read-only, and only cancelling the lookup and leaving the page take, but for the date's keys. */
-  LookingUp: PageShown & Readonly<{ close: Own; cancelLookup: Own }>
-  /** The scanner's dialog, over the page, which takes nothing until it closes. */
-  Scanning:
-    & PageShown
-    & HeldShown
-    & Readonly<{
-      /** Once unavailable, the scanner says that the name can only be typed. */
-      camera: Scanner.Camera
-      closeScanner: Own
-    }>
-  /**
-   * A product is added, or acknowledged under the fridge: the page takes nothing. The name is read-only, which
-   * closes the keyboard.
-   */
-  Waiting: PageShown & HeldShown
 }>
 
 const Snackbar = SnackbarProgram.make<Failure>()
@@ -300,45 +264,24 @@ export const program = withChildren(children).make({
 
   makeModel: (state, children): Model => {
     const { conclusion } = children.Expiration.output()
-    const pageShown: PageShown = {
+    const isHeld = state.phase._tag === 'Scanning' || isWaiting(state)
+    const button = (control: Control.Control<Own>) => isHeld ? Control.holding(control) : control
+    // Nothing is added nor scanned during a lookup.
+    const starting = (maybeMessage: Opt.Option<Own>) =>
+      state.phase._tag === 'LookingUp' ? Control.off : button(Control.takesOrOff(maybeMessage))
+    return {
+      close: button(Control.takes(Page.Closed())),
       name: state.name,
       maybeCategory: state.maybeCategory,
+      field: Name.fieldOf(state),
       supporting: Name.supportingOf(state),
       date: children.Expiration(),
+      add: starting(Submission.maybeAddOf(state, conclusion)),
+      scan: starting(Scanner.maybeScanOf(state)),
+      scanner: Scanner.dialogOf(state),
       fridge: children.Fridge(),
       snackbar: children.Snackbar(),
     }
-    const heldShown = (): HeldShown => ({
-      clearName: heldIf(Name.hasName(state)),
-      scan: heldIf(Scanner.canScan(state)),
-      add: heldIf(Opt.isSome(Submission.maybeAddOf(state, conclusion))),
-    })
-    return Match.valueTags(state.phase, {
-      Editing: (): Model => ({
-        _tag: 'Editing',
-        ...pageShown,
-        close: Page.Closed(),
-        nameTyped: Name.nameTyped,
-        maybeClearName: Name.maybeClearNameOf(state),
-        maybeScan: Scanner.maybeScanOf(state),
-        maybeAdd: Submission.maybeAddOf(state, conclusion),
-      }),
-      LookingUp: (): Model => ({
-        _tag: 'LookingUp',
-        ...pageShown,
-        close: Page.Closed(),
-        cancelLookup: Name.cancelLookup,
-      }),
-      Scanning: (): Model => ({
-        _tag: 'Scanning',
-        ...pageShown,
-        ...heldShown(),
-        camera: state.camera,
-        closeScanner: Scanner.closeScanner,
-      }),
-      Adding: (): Model => ({ _tag: 'Waiting', ...pageShown, ...heldShown() }),
-      Acknowledging: (): Model => ({ _tag: 'Waiting', ...pageShown, ...heldShown() }),
-    })
   },
 })
 

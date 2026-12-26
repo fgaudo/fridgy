@@ -26,6 +26,7 @@ import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
 import type { DateOrder } from '#libs/dates/date-order.ts'
 import type * as Day from '#libs/dates/day.ts'
 import * as DigitDates from '#libs/dates/digit-dates.ts'
+import type { Control } from '#libs/tea-react/control.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
 import type * as About from './children/about/program.ts'
 import type * as AddProducts from './children/add-products/program.ts'
@@ -72,6 +73,10 @@ const onAbout = (pick: (model: About.Model) => Opt.Option<About.Message>): Choic
   page._tag === 'About'
     ? Opt.map(pick(page.model), (message) => ({ _tag: 'About', instance: page.instance, message }))
     : Opt.none()
+
+/** What a control sends, while it takes. */
+const taken = <A>(control: Control<A>): Opt.Option<A> =>
+  control._tag === 'Takes' ? Opt.some(control.action) : Opt.none()
 
 /** The number of the instance of the page shown over Home, which each visit has anew: the test fails on Home. */
 export const instanceShown = (user: User) =>
@@ -179,9 +184,7 @@ export const closeAbout = onAbout(({ back }) => Opt.some(back))
 export const openAddProducts = onHome(({ add }) => add._tag === 'Shown' ? Opt.some(add.request) : Opt.none())
 
 /** The close button of the page that adds products, while it takes it. */
-export const closeAddProducts = onAddProducts((form) =>
-  form._tag === 'Editing' || form._tag === 'LookingUp' ? Opt.some(form.close) : Opt.none()
-)
+export const closeAddProducts = onAddProducts(({ close }) => taken(close))
 
 /** The answer to the page that adds products, which asks when it opens whether the device can read barcodes. */
 export const checkCamera = (user: User) => user.run((command) => tagPath(command) === 'AddProducts › CheckCamera')
@@ -218,13 +221,15 @@ export const undoDeletion = onProducts(({ snackbar }) =>
 
 /** What the name field gives as the user types `name`, while it takes input. */
 export const typeName = (name: string) =>
-  onAddProducts((form) => form._tag === 'Editing' ? Opt.some({ ...form.nameTyped, value: name }) : Opt.none())
+  onAddProducts(({ field }) => field._tag === 'Editable' ? Opt.some({ ...field.typed, value: name }) : Opt.none())
 
 /** The name field's clear button, while there is a name. */
-export const clearName = onAddProducts((form) => form._tag === 'Editing' ? form.maybeClearName : Opt.none())
+export const clearName = onAddProducts(({ field }) =>
+  field._tag === 'LookingUp' ? Opt.none() : Opt.flatMap(field.maybeClear, taken)
+)
 
 /** The scan button, while the camera is on. */
-export const openScanner = onAddProducts((form) => form._tag === 'Editing' ? form.maybeScan : Opt.none())
+export const openScanner = onAddProducts(({ scan }) => taken(scan))
 
 /** Opens the scanner, which reads `barcode`: the page then looks it up. */
 export const scan = Effect.fnUntraced(function*(user: User, barcode: string) {
@@ -234,12 +239,12 @@ export const scan = Effect.fnUntraced(function*(user: User, barcode: string) {
 })
 
 /** The name field's cancel, while a scanned barcode is looked up. */
-export const cancelLookup = onAddProducts((form) =>
-  form._tag === 'LookingUp' ? Opt.some(form.cancelLookup) : Opt.none()
+export const cancelLookup = onAddProducts(({ field }) =>
+  field._tag === 'LookingUp' ? Opt.some(field.cancel) : Opt.none()
 )
 
 /** "Add", while the page describes a product: never expiring with no digits. */
-export const addProduct = onAddProducts((form) => form._tag === 'Editing' ? form.maybeAdd : Opt.none())
+export const addProduct = onAddProducts(({ add }) => taken(add))
 
 /** The product added as the `id`th on the page, in the fridge and the fridge gone: the timers' ends, as they send them. */
 export const fridgeGone = Effect.fnUntraced(function*(user: User, id: number) {
@@ -260,24 +265,20 @@ const onExpiration = (pick: (model: Expiration.Model) => Opt.Option<Expiration.M
   model.page._tag === 'AddProducts'
     ? onAddProducts((form) => Opt.map(pick(form.date), (message) => ({ _tag: 'Expiration', message })))(model)
     : onEditProduct((form) =>
-      form._tag === 'Editing'
+      form._tag === 'Form'
         ? Opt.map(pick(form.expiration), (message) => ({ _tag: 'Expiration', message }))
         : Opt.none()
     )(model)
 
-/** What a control of the date sends, while it takes. */
-const takes = (control: Expiration.Control): Opt.Option<Expiration.Message> =>
-  control._tag === 'Takes' ? Opt.some(control.message) : Opt.none()
-
 /** The keypad's key of a digit, while it can be typed. */
 export const typeDigit = (digit: Expiration.Digit) =>
-  onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ typeDigit }) => takes(typeDigit[digit])))
+  onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ typeDigit }) => taken(typeDigit[digit])))
 
 /** The keypad's backspace, held, while there is a date to clear. */
-export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ clearDate }) => takes(clearDate)))
+export const clearDate = onExpiration(({ maybeKeys }) => Opt.flatMap(maybeKeys, ({ clearDate }) => taken(clearDate)))
 
 /** The order's key, which asks to keep the next order, once the order is known. */
-export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? takes(order.next) : Opt.none())
+export const nextOrder = onExpiration(({ order }) => order._tag === 'Known' ? taken(order.next) : Opt.none())
 
 /** The expiration's model, on either page that shows it. */
 export const expirationShown = ({ page }: Model): Opt.Option<Expiration.Model> =>
@@ -305,10 +306,14 @@ export const loadEditPage = Effect.fnUntraced(function*(user: User, order: DateO
 
 /** What the name field gives as the user types `name`, while it takes input. */
 export const typeEditedName = (name: string) =>
-  onEditProduct((form) => form._tag === 'Editing' ? Opt.some({ ...form.nameTyped, value: name }) : Opt.none())
+  onEditProduct((model) =>
+    model._tag === 'Form' && model.field._tag === 'Editable'
+      ? Opt.some({ ...model.field.typed, value: name })
+      : Opt.none()
+  )
 
 /** "Save", on the page that edits a product, once the fields describe a product other than the stored one. */
-export const saveProduct = onEditProduct((form) => form._tag === 'Editing' ? form.maybeSave : Opt.none())
+export const saveProduct = onEditProduct((model) => model._tag === 'Form' ? taken(model.save) : Opt.none())
 
 /** Sends each message in turn, each from the model the previous one left. */
 export const perform = Effect.fnUntraced(function*(user: User, choices: ReadonlyArray<Choice>) {

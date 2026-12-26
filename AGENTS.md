@@ -226,6 +226,9 @@ step of `ROADMAP.md` that closes it when there is one; it is removed when it hol
   frame. Only the long press was tried on the emulator, by `adb`, whose taps may have come too late: it was not seen.
   Ruling it out would tell Home and its list that a page covers them, and draw them again as every page opens and
   closes.
+- With Android's "Remove animations" on, a failure's snackbar is at times not drawn, and once the fridge was not:
+  seen on a development build, on the emulator, on 26 December 2026 ("Any time" in `ROADMAP.md`, the proposal on
+  "Remove animations").
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old
   size until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, after
   "Supported screen sizes"). Not fixed from here.

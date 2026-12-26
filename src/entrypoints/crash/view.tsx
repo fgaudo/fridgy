@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { View as Box, ScrollView, StyleSheet, Text } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { takes } from '#libs/tea-react/control.ts'
 import { button } from '#material/button.tsx'
 import { emptyState } from '#material/empty-state.tsx'
-import { takes } from '#material/press.ts'
 import { color, shape, type } from '#styles'
 
 const styles = StyleSheet.create({

@@ -82,14 +82,16 @@ says. `add-products` (`name.ts`, with the lookup that replaces the name; `scanne
   outside the state that only it leaves, or a subscription's message outside the states that list its key,
   ends the run with `Tea.defect(reason)`, which throws an `InvariantDefect`. Only the state and the run rule a
   message out: a message of the view, or an event raised for one, is never a defect, whatever the view draws.
-- `Model` is what the view distinguishes: a union with a case per state, each holding only the messages of
-  its controls (`open: Message`), picked from the state as `update` reads it, never by calling `update`. The
-  view sends only what the model holds. A model is data and holds no function: a message for each value of a
-  small set is held for each value (a keypad's digits).
+- `Model` is what the view distinguishes, picked from the state as `update` reads it, never by calling `update`:
+  a union with a case for each state that is drawn with other elements (`Loading`, `Form`), and one record where
+  the states differ only in what the controls take (`AddProducts`). A button is a `Control<Message>`, or its
+  message where it always takes (the `views` skill, "The model decides, the view draws"). The view sends only
+  what the model holds. A model is data and holds no function: a message for each value of a small set is held
+  for each value (a keypad's digits).
 - What an element holds or reports (the text of a field, a layout's height) is a message
   with its value (`NameTyped { value }`), which the model holds without it
-  (`nameTyped: { _tag: 'NameTyped' }`) wherever the view draws the element, and the view fills
-  (`dispatch({ ...model.nameTyped, value })`). `update` never rejects it by its value: one that changes nothing
+  (`typed: { _tag: 'NameTyped' }`) wherever the view draws the element, and the view fills
+  (`dispatch({ ...field.typed, value })`). `update` never rejects it by its value: one that changes nothing
   keeps the very same state (`NameTyped` with the name already typed). A state
   made from an element's events follows what each event tells whole, never a phase rebuilt from a start and an
   end that come apart: one lost, late or out of order leaves it wrong. Where a start and an end are needed, both

@@ -9,6 +9,7 @@ import * as Match from 'effect/Match'
 import * as Opt from 'effect/Option'
 import type { Category } from '#domain/category.ts'
 import { type FoundProduct, ProductLookup } from '#infrastructure/product-lookup/product-lookup.ts'
+import * as Control from '#libs/tea-react/control.ts'
 import type { Command, Event, State, Tell, Transition } from './program.ts'
 
 /**
@@ -70,14 +71,17 @@ export type Supporting = Data.TaggedEnum<{
   LookupFailed: object
 }>
 
-/** What the name field gives, filled by the view. */
-export type NameTyped = Readonly<{ _tag: 'NameTyped' }>
+/** What the name's field takes. `maybeClear` is its clear button, drawn while there is a name. */
+export type Field = Data.TaggedEnum<{
+  /** `typed` is what the field gives, filled by the view. */
+  Editable: Readonly<{ typed: Readonly<{ _tag: 'NameTyped' }>; maybeClear: Opt.Option<Control.Control<Message>> }>
+  /** The barcode is looked up: the field waits for its name, and only the cancel takes. */
+  LookingUp: Readonly<{ cancel: Message }>
+  /** The page takes nothing for a moment: the field keeps its look, and the keyboard closes. */
+  ReadOnly: Readonly<{ maybeClear: Opt.Option<Control.Control<Message>> }>
+}>
 
-export const nameTyped: NameTyped = { _tag: 'NameTyped' }
-
-export const cancelLookup: Message = Message.LookupCancelled()
-
-export const hasName = (state: State) => state.name !== ''
+const hasName = (state: State) => state.name !== ''
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -186,9 +190,14 @@ export const update = Match.typeTags<Message, (state: State) => Transition>()({
     state.phase._tag === 'LookingUp' ? { state: { ...state, phase: { _tag: 'Editing' } } } : Tea.reject,
 })
 
-/** Empties the name, while there is one. */
-export const maybeClearNameOf = (state: State): Opt.Option<Message> =>
-  hasName(state) ? Opt.some(Message.NameCleared()) : Opt.none()
+export const fieldOf = (state: State): Field => {
+  const maybeClear = hasName(state) ? Opt.some(Control.takes(Message.NameCleared())) : Opt.none()
+  return state.phase._tag === 'Editing'
+    ? { _tag: 'Editable', typed: { _tag: 'NameTyped' }, maybeClear }
+    : state.phase._tag === 'LookingUp'
+    ? { _tag: 'LookingUp', cancel: Message.LookupCancelled() }
+    : { _tag: 'ReadOnly', maybeClear: Opt.map(maybeClear, Control.holding) }
+}
 
 // A lookup's text comes from a scan, which needs the camera: it wins when the camera failed on a later opening.
 export const supportingOf = (state: State): Supporting =>
