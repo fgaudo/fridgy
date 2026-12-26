@@ -5,7 +5,7 @@
     "": {
       "name": "fridgy",
       "dependencies": {
-        "@fgaudo/effect-tea": "^0.13.0",
+        "@fgaudo/effect-tea": "^0.13.1",
         "@op-engineering/op-sqlite": "18.2.5",
         "@shopify/flash-list": "2.3.3",
         "@tabler/icons-webfont": "^3.55.0",
@@ -342,7 +342,7 @@
 
     "@effect/wa-sqlite": ["@effect/wa-sqlite@0.1.2", "", {}, "sha512-2JvJ9BDkBOwfeY/gXsC0XwEKC0AwisP2W5ABJ6mx14QyXTK12MGDIybDlHieuZt1TEFSMiKfpg7yyqyRWRooJQ=="],
 
-    "@fgaudo/effect-tea": ["@fgaudo/effect-tea@0.13.0", "", { "peerDependencies": { "effect": "^4.1.6", "react": "^19.3.0", "snabbdom": "^3.6.4" }, "optionalPeers": ["react", "snabbdom"] }, "sha512-oKX/y8Uk+0+r4KAH2YS1ANZ5XTVx6rwPi5vDxXe33JKbAA2vqWF7pZCh5DuQFxrNB8j/eO5BHDGXt087VBIheQ=="],
+    "@fgaudo/effect-tea": ["@fgaudo/effect-tea@0.13.1", "", { "peerDependencies": { "effect": "^4.1.6", "react": "^19.3.0", "snabbdom": "^3.6.4" }, "optionalPeers": ["react", "snabbdom"] }, "sha512-8mw2OzSg4P6/fPJHO62QNeGv7hfz7Qi2+v2+QLZ1+b4BZZpBqLGtucJtnZud2D9PcI0jscz2uIvQymjlP6Oa6g=="],
 
     "@hapi/hoek": ["@hapi/hoek@9.3.0", "", {}, "sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ=="],
 
