@@ -229,7 +229,7 @@ describe('insertAll', () => {
       layer,
       fc.tuple(
         fc.array(ProductArbitrary.arbitrary, { maxLength: 3 }),
-        expiring,
+        ProductArbitrary.arbitrary,
         fc.array(ProductArbitrary.arbitrary, { maxLength: 3 }),
       ),
       Effect.fnUntraced(function*([before, refused, after]) {
@@ -260,7 +260,7 @@ describe('deleteAll', () => {
       }),
     ))
 
-  // SQLite gives the next product the id of the last one deleted: an expiration left behind would be its.
+  // SQLite gives the next product the id of the last one deleted: anything kept under that id would be its.
   test('leaves no expiration behind for a product stored after it', () =>
     checkOnFreshLayer(
       layer,
@@ -331,7 +331,7 @@ describe('update', () => {
       }),
     ))
 
-  // The list joins the expiration: one left behind, or a second one, would show.
+  // An expiration not written, or not cleared, would show.
   test('adds, changes and removes the expiration with the product', () =>
     checkOnFreshLayer(
       layer,
@@ -348,7 +348,7 @@ describe('update', () => {
       }),
     ))
 
-  // The list reads the category from the product's own row: one not written, or not cleared, would show.
+  // A category not written, or not cleared, would show.
   test('adds, changes and removes the category with the product', () =>
     checkOnFreshLayer(
       layer,
@@ -379,10 +379,10 @@ describe('update', () => {
       }),
     ))
 
-  test('leaves the product as it was when its expiration cannot be written, and fails with ProductsWriteError', () =>
+  test('leaves the product as it was when it cannot be written, and fails with ProductsWriteError', () =>
     checkOnFreshLayer(
       layer,
-      fc.tuple(ProductArbitrary.arbitrary, expiring),
+      fc.tuple(ProductArbitrary.arbitrary, ProductArbitrary.arbitrary),
       Effect.fnUntraced(function*([before, after]) {
         const id = yield* add(before)
         yield* refuseWritesOf(after.name)

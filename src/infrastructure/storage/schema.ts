@@ -3,6 +3,7 @@ export const ProductSchema = {
   columns: {
     category: 'category',
     creationDate: 'creation_date',
+    expirationDate: 'expiration_date',
     id: 'id',
     name: 'name',
   },
@@ -18,15 +19,6 @@ export const SettingSchema = {
   table: 'setting',
 } as const
 
-export const ProductExpirationSchema = {
-  columns: {
-    date: 'date',
-    id: 'id',
-    productId: 'product_id',
-  },
-  table: 'product_expiration',
-} as const
-
 /** What Open Food Facts answered for a barcode, one row per normalized code: the lookup's cache. */
 export const BarcodeLookupSchema = {
   columns: {
@@ -34,8 +26,6 @@ export const BarcodeLookupSchema = {
     status: 'status',
     name: 'name',
     brands: 'brands',
-    quantity: 'quantity',
-    language: 'language',
     foodGroups: 'food_groups',
     categories: 'categories',
     lookedUpAt: 'looked_up_at',

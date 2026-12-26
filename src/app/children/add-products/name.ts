@@ -85,7 +85,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const says = (name: string, brand: string) =>
   new RegExp(`(?:^|[^\\p{L}\\p{M}\\p{N}])${escaped(brand)}(?![\\p{L}\\p{M}\\p{N}])`, 'iu').test(name)
 
-/** The first brand, then the name, unless the name already says the brand. The quantity is left out. */
+/** The first brand, then the name, unless the name already says the brand. */
 const composeName = ({ name, maybeBrand }: FoundProduct): string =>
   Opt.match(maybeBrand, {
     onNone: () => name,

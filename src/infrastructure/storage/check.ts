@@ -17,6 +17,7 @@ import * as DateOrder from '#libs/dates/date-order.ts'
 import * as Day from '#libs/dates/day.ts'
 import { DateOrderStore } from './date-order.ts'
 import { ProductStore, type StoredProducts } from './products.ts'
+import { ProductSchema } from './schema.ts'
 
 /** What the check's build logs when every step happened, for the command that reads the log. */
 export const PASSED = 'Storage check passed'
@@ -51,20 +52,26 @@ const waitFor = <A>(
   })
 }
 
-/** More products than have room for a date in the pages they fill: on wa-sqlite the 207th is refused. */
+/** More products than have room for a date in the pages they fill: on wa-sqlite the 7th is refused. */
 const CROWD = 400
 
 /** Pages enough for all the check writes, for `PRAGMA max_page_count`. */
 const ROOM = 1_000_000
 
+/** Whether a write failed for want of room (`SQLITE_FULL`), in SQLite's words, and not for any other reason. */
+const isFull = (error: unknown): boolean =>
+  error instanceof Error && (error.message.includes('database or disk is full') || isFull(error.cause))
+
 /**
  * A product added, edited and deleted, and a setting changed, each read back by the list open since the start.
- * The product's expiration is removed by the edit and its row deleted with the product, by the schema's trigger:
- * each table the lists watch is written by an insert, an update and a delete.
+ * The products' table is written by an insert, an update and a delete.
  *
  * Then the storage is left with no room, and refuses two writes that leave the transaction in the two ways there are.
- * A date added to a product ends the whole transaction by itself. Products added undo their statement alone, since it
- * has a `RETURNING`: the transaction is still open, and nothing of it must stay.
+ * A statement that writes one row, and has no `RETURNING`, ends the whole transaction by itself. The stores' only one
+ * in a transaction is a delete: a full disk refuses it, but it takes no new page, and new pages are all that is
+ * refused here. So the check has its own, a date given to a product. Products added undo their statement alone, since
+ * it has a `RETURNING` and writes columns that are `NOT NULL`: the transaction is still open, and nothing of it must
+ * stay.
  *
  * Each write, and each list waited for, takes at most `within`. A statement that never answers holds the check for
  * good: its transaction cannot be rolled back.
@@ -97,27 +104,24 @@ export const check = Effect.fn('StorageCheck')(function*(within: Duration.Input)
     })
   const written = <A, E>(step: string, write: Effect.Effect<A, E>) =>
     inTime(step, Effect.mapError(write, (cause) => new StorageCheckFailed({ step, cause })))
-  const refused = <A, E extends { readonly _tag: string }>(step: string, write: Effect.Effect<A, E>) =>
-    Effect.flip(write).pipe(
+  const refused = <A, E>(step: string, write: Effect.Effect<A, E>) =>
+    Effect.flip(inTime(step, write)).pipe(
       Effect.mapError((cause) => new StorageCheckFailed({ step, cause })),
-      Effect.filterOrFail(
-        (error) => error._tag === 'ProductsWriteError',
-        (cause) => new StorageCheckFailed({ step, cause }),
-      ),
+      Effect.filterOrFail(isFull, (cause) => new StorageCheckFailed({ step, cause })),
     )
   yield* listed('the first list', () => true)
   const zone = DateTime.zoneMakeNamedUnsafe('UTC')
   const creationDate = DateTime.setZone(yield* DateTime.now, zone)
+  const expirationDate = Day.addDays(Day.fromDateTime(creationDate), 3)
   const made = Product.make({
     name: 'Storage check',
     creationDate,
-    maybeExpirationDate: Opt.some(Day.addDays(Day.fromDateTime(creationDate), 3)),
+    maybeExpirationDate: Opt.some(expirationDate),
     maybeCategory: Opt.some('dairy'),
   })
   if (Opt.isNone(made)) return yield* Effect.die('The check makes a product that breaks a rule of a product')
   const product = made.value
-  const dated = Product.toSnapshot(product)
-  const [id] = yield* written('the product added', products.insertAll([dated]))
+  const [id] = yield* written('the product added', products.insertAll([Product.toSnapshot(product)]))
   if (id === undefined) return yield* Effect.die('insertAll answered no id for the product it stored')
   yield* listed('the product added', holds(product))
   const edited = Product.edit(product, { name: 'Storage check, edited', maybeExpirationDate: Opt.none() }, zone)
@@ -136,18 +140,28 @@ export const check = Effect.fn('StorageCheck')(function*(within: Duration.Input)
   // Never less than the pages there are: 1 leaves the database no page more.
   const setRoom = (pages: number) => Effect.orDie(sql.unsafe(`PRAGMA max_page_count = ${pages}`))
   yield* setRoom(1)
-  const dateRefused = 'a date refused with no room left'
-  yield* refused(
-    dateRefused,
-    Effect.forEach(ids, (id) => inTime(dateRefused, products.update(id, dated)), { discard: true }),
+  const { table, columns } = ProductSchema
+  const giveDate = (id: Product.ProductId) =>
+    sql`UPDATE ${sql(table)} SET ${sql(columns.expirationDate)} = ${expirationDate} WHERE ${sql(columns.id)} = ${id}`
+  // One row at a time, and no `RETURNING`: SQLite may undo any other statement alone, and leave the transaction open.
+  // A `ROLLBACK` then tells the two apart: it must fail, with no transaction to end.
+  const ended = Effect.flip(sql.unsafe('ROLLBACK')).pipe(
+    Effect.mapError((cause) => new StorageCheckFailed({ step: 'the transaction ended by the date refused', cause })),
   )
-  const productsRefused = 'products refused with no room left'
-  yield* refused(productsRefused, inTime(productsRefused, products.insertAll(crowd)))
+  yield* refused(
+    'dates refused with no room left',
+    sql.withTransaction(
+      Effect.tapError(Effect.forEach(ids, giveDate, { discard: true }), (error) => isFull(error) ? ended : Effect.void),
+    ),
+  )
+  yield* refused('products refused with no room left', products.insertAll(crowd))
   const lateLists = yield* Queue.unbounded<StoredProducts>()
   yield* Effect.forkScoped(Channel.runForEach(products.changes, (list) => Queue.offer(lateLists, list)))
-  yield* listed('the list read with no room left', (list) =>
-    list.length === CROWD
-    && list.every((listed) => Equal.equals(listed, product) || Equal.equals(listed, edited.value)), lateLists)
+  yield* listed(
+    'the list read with no room left',
+    (list) => list.length === CROWD && list.every((listed) => Equal.equals(listed, edited.value)),
+    lateLists,
+  )
   yield* setRoom(ROOM)
   yield* written('products added with room again', products.insertAll(crowd))
   yield* listed('products added with room again', (list) => list.length === 2 * CROWD, lateLists)

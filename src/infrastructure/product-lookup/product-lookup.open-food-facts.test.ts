@@ -25,7 +25,6 @@ type Answer =
     _tag: 'Known'
     name: string
     brands: ReadonlyArray<string>
-    maybeQuantity: Opt.Option<string>
     foodGroups: ReadonlyArray<string>
     categories: ReadonlyArray<string>
   }>
@@ -64,7 +63,6 @@ const known = fc.record({
   _tag: fc.constant('Known' as const),
   name: text,
   brands: fc.array(text, { maxLength: 3 }),
-  maybeQuantity: fc.option(text).map(Opt.fromNullishOr),
   foodGroups: tags,
   categories: tags,
 })
@@ -98,7 +96,6 @@ const client = (server: Server) =>
               : Opt.some<Product>({
                 name: normalized(answer.name),
                 brands: answer.brands.map(normalized),
-                maybeQuantity: Opt.map(answer.maybeQuantity, normalized),
                 foodGroups: answer.foodGroups,
                 categories: answer.categories,
               }),
@@ -131,8 +128,6 @@ const cacheBlankName = Effect.fnUntraced(function*(barcode: string) {
     status: 'found',
     maybeName: Opt.some(' '),
     maybeBrands: Opt.none(),
-    maybeQuantity: Opt.none(),
-    maybeLanguage: Opt.some('en'),
     maybeFoodGroups: Opt.none(),
     maybeCategories: Opt.none(),
     lookedUpAt: yield* DateTime.now,
@@ -283,8 +278,6 @@ describe('ProductLookup on Open Food Facts', () => {
           status: 'found',
           maybeName: Opt.some('Le Beurre Tendre'),
           maybeBrands: Opt.some('Elle & Vire'),
-          maybeQuantity: Opt.some('250 g'),
-          maybeLanguage: Opt.some('it'),
           // Butter's tags: a fat to the food groups, a dairy to the categories.
           maybeFoodGroups: Opt.some(['en:fats-and-sauces', 'en:fats']),
           maybeCategories: Opt.some(['en:dairies', 'en:spreads', 'en:fats']),

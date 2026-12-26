@@ -180,7 +180,7 @@ to its `onLongPress`, on Gesture Handler's `Touchable`.
 ## The write: `ProductStore.update` (`src/infrastructure/storage/products.ts`)
 
 The page's command asks the products' store. `update(id, snapshot)` writes the snapshot under the id, its
-expiration added, changed or removed with it, in one transaction; the pages see the change through the store's
+expiration added, changed or removed with it, all or nothing; the pages see the change through the store's
 `changes`, not through the write. It fails with `ProductsWriteError` when the storage could not be written and with
 `ProductNotStored` when nothing is stored under the id: the product was deleted since it was opened, an expected
 state of the world. A plain effect: one product is saved at a time. The id is a `ProductId`, which only the store
@@ -188,15 +188,13 @@ makes, from a row it read: an id that names no row is one whose product was dele
 of the last one deleted (`INTEGER PRIMARY KEY`, no `AUTOINCREMENT`), but no product is added while the page is
 shown.
 
-In one transaction: the product's row is updated with `RETURNING` and read with `SqlSchema.findOneOption` (`None`
-ends the transaction, nothing written), then the expiration is upserted, or deleted when the snapshot has none.
+One statement, with no transaction of its own: an `UPDATE` of the product's whole row, its expiration included, with
+`RETURNING`, read with `SqlSchema.findOneOption` (`None`: no row has the id, and nothing is written).
 
 - **Not `repository.update`** of the `SqlModel` repository: **verified** in
   `node_modules/effect/dist/sql/SqlModel.js`, it turns the `NoSuchElementError` of a missing row into a defect
   (`Effect.catchTag("NoSuchElementError", Effect.die)`), and a product deleted since it was opened is an expected
   state of the world, not a bug.
-- The upsert relies on `product_expiration.product_id` being `UNIQUE` (**verified** in `migrations.ts`), which is
-  also what makes "a product has at most one expiration" true.
 - The creation date is written too, unchanged: the store replaces what is under the id with the snapshot, so that
   what is written reads back as itself and nothing else, and the page's decision to keep the creation date stays
   the page's.

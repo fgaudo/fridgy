@@ -9,43 +9,7 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 ## Next, in order
 
 Asked for by the owner on 26 December 2026, after a reading of the whole app; the choices in steps 2 to 5 were left to
-the agent. Step 1 comes before the first release. The others hold no release up.
-
-### 1. A product's expiration in its own row
-
-**Model and effort.** Opus 5.6, `high`: what is stored, and hard to undo once released.
-
-**Depends on** no other step, and on no release: while no `v<version>` tag is there, the first migration changes in
-place (the `add-service` skill, "Migrations"). With one, stop and ask the owner.
-
-**Why.** A product expires on one day at most, and that day has a table of its own: a trigger, a join, an upsert and a
-delete stand for a column. The lookup's cache keeps a quantity and a language that nothing reads.
-
-**How.**
-
-- `product` gains `expiration_date TEXT`, `NULL` for a product that never expires. `product_expiration` and its trigger
-  go. The list reads one table, in the same order. A date that is there and cannot be read is still a row that is no
-  product.
-- `update` is one `UPDATE … RETURNING` of the whole row, with no transaction of its own. No row answered is still
-  `ProductNotStored`. `insertAll` and `deleteAll` stay in a transaction each.
-- `barcode_lookup` loses `quantity` and `language`, and the client's `Product` its quantity, which it no longer asks
-  for; `BarcodeCache` loses `tables`, which nothing uses. `PRIVACY.md` and `docs/open-food-facts-lookup.md` name the
-  quantity.
-- The storage's check (`check.ts`) loses the write it relied on, the only one of a store that ends the whole transaction
-  by itself. Out of room, SQLite undoes a statement alone when it keeps a journal for it: the statement writes several
-  rows or has a `RETURNING`, and may break a constraint (it writes a `NOT NULL` column). Otherwise it ends the
-  transaction. Tried on 26 December 2026 on SQLite 3.53.4, op-sqlite's version, and on 3.54.1, but not through
-  op-sqlite. The client must still take that end as an error. So the check runs, in `sql.withTransaction`, a statement
-  of its own: an `UPDATE` of one row by its id, with no `RETURNING`, repeated until it is refused. One `UPDATE` of every
-  row would prove nothing. `insertAll`, refused, stays the case of a transaction left open.
-- `refuseWritesOf` (`products.test_support.ts`), `failing-storage` and `fill-storage` (`scripts/cli.ts`) name the table
-  that goes.
-- A build that ran the old migration fails at its first query, and its data is cleared (`adb shell pm clear`), which
-  deletes the products on it. Ask the owner before clearing a phone.
-
-**Done when** no file names `product_expiration`, nor the cache's quantity and language; the store's tests pass with
-their promises unchanged; `bun run storage-check` passes on the emulator, and fails with the client's `rollback` taken
-out; a product is added, edited to never expire and deleted on the emulator.
+the agent. None holds a release up.
 
 ### 2. The delay of a long press, kept by a widget
 
@@ -234,7 +198,7 @@ Set aside on 26 December 2026.
 
 **Model and effort.** Opus 5.6, `xhigh`: a design, whose steps are then written here, each with its own model.
 
-**Depends on** no other step. It is simpler after step 1 of "Next", which puts the expiration in the product's row.
+**Depends on** no other step.
 
 **Why.** The app knows what expires, and says it only to who opens it.
 

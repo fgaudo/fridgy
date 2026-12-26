@@ -8,7 +8,7 @@ In Rome just after midnight, yesterday's product still read "Expires today".
 
 - **An expiration is a day of the calendar, not an instant.** A package prints a day, and the user means that
   day wherever the phone is. `libs/dates/day.ts` holds it as `YYYY-MM-DD`. It is stored as that text in
-  `product_expiration.date`, which orders as the days do, so the list's `ORDER BY` stays a text order.
+  `product.expiration_date`, which orders as the days do, so the list's `ORDER BY` stays a text order.
 - **The creation date stays an instant**, in UTC (ISO 8601). It says when the product entered the fridge. It falls on
   a day of the calendar in every zone (`Day.isOnCalendarInEveryZone`): it is a day or more away from both ends of the
   years 0 to 9999, since no zone is a whole day away from UTC. `Product.make` and `Product.fromSnapshot` both ask it.

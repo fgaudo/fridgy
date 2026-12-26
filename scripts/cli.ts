@@ -28,7 +28,7 @@ import {
   USER_AGENT,
 } from '#infrastructure/product-lookup/open-food-facts/open-food-facts.ts'
 import * as StorageCheck from '#infrastructure/storage/check.ts'
-import { ProductExpirationSchema, ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
+import { ProductSchema, SettingSchema } from '#infrastructure/storage/schema.ts'
 import * as Day from '#libs/dates/day.ts'
 import * as Licenses from './licenses.ts'
 import * as OffCheck from './open-food-facts-check.ts'
@@ -293,7 +293,7 @@ const failingOperations = {
  * what SQLite reports, and the app logs.
  */
 const failingTriggers = (operations: ReadonlyArray<string>) => {
-  const tables = [ProductSchema.table, ProductExpirationSchema.table, SettingSchema.table]
+  const tables = [ProductSchema.table, SettingSchema.table]
   const name = (operation: string, table: string) => `failing_${operation.toLowerCase()}_${table}`
   return [
     ...tables.flatMap((table) =>
@@ -421,24 +421,18 @@ const fillStorageCommand = Cli.Command.make(
   Effect.fn('fillStorageCommand')(function*({ count }) {
     const now = yield* DateTime.nowInCurrentZone
     const today = Day.fromDateTime(now)
-    const product = ProductSchema
-    const expiration = ProductExpirationSchema
+    const { table, columns } = ProductSchema
     yield* editDeviceDatabase('fill-storage', (db) => {
       const insertProduct = db.prepare(
-        `INSERT INTO ${product.table}(${product.columns.name}, ${product.columns.creationDate}, ${product.columns.category})
-        VALUES (?, ?, ?)`,
-      )
-      const insertExpiration = db.prepare(
-        `INSERT INTO ${expiration.table}(${expiration.columns.productId}, ${expiration.columns.date}) VALUES (?, ?)`,
+        `INSERT INTO ${table}(${columns.name}, ${columns.creationDate}, ${columns.expirationDate}, ${columns.category})
+        VALUES (?, ?, ?, ?)`,
       )
       db.transaction(() => {
-        // The trigger deletes the expirations with them.
-        db.run(`DELETE FROM ${product.table}`)
+        db.run(`DELETE FROM ${table}`)
         for (let index = 0; index < count; index++) {
           const { name, category, maybeDay, daysKept } = fillerProduct(index, today)
           const created = DateTime.formatIso(DateTime.subtract(now, { days: daysKept }))
-          const { lastInsertRowid } = insertProduct.run(name, created, category)
-          if (Opt.isSome(maybeDay)) insertExpiration.run(lastInsertRowid, maybeDay.value)
+          insertProduct.run(name, created, Opt.getOrNull(maybeDay), category)
         }
       })()
     })

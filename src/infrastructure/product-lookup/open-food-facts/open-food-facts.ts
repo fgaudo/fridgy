@@ -22,13 +22,11 @@ export class OpenFoodFactsError extends Data.TaggedError('OpenFoodFactsError')<{
   readonly cause: unknown
 }> {}
 
-/** What the server knows of a product: `name` never blank, the brands and the quantity without blank ones. */
+/** What the server knows of a product: `name` never blank, the brands without blank ones. */
 export type Product = Readonly<{
   name: NormalizedString.NormalizedString
   /** In the server's order, the main one first. */
   brands: ReadonlyArray<NormalizedString.NormalizedString>
-  /** As written on the package (`400 g e`, `355g`). */
-  maybeQuantity: Opt.Option<NormalizedString.NormalizedString>
   /** `food_groups_tags` as it came, the broad group first; empty when the server gave no list of texts. */
   foodGroups: ReadonlyArray<string>
   /** `categories_tags` as it came; empty when the server gave no list of texts. */
@@ -59,7 +57,7 @@ const Answer = Schema.Struct({
 })
 
 /** The texts a product's fields give: one that is no text (`null`, a number) is as missing. */
-type Fields = Readonly<Record<'localName' | 'name' | 'brands' | 'quantity', Opt.Option<string>>>
+type Fields = Readonly<Record<'localName' | 'name' | 'brands', Opt.Option<string>>>
 
 // One field that is not a text never fails the others.
 const textOf = Schema.decodeUnknownOption(Schema.String)
@@ -69,7 +67,7 @@ const decodeTags = (tags: unknown): ReadonlyArray<string> =>
   Opt.getOrElse(Schema.decodeUnknownOption(Schema.Array(Schema.String))(tags), () => [])
 
 /** The first subtag of a language tag of 2 or 3 letters: it goes into the URL, so anything else is English. */
-export const languageOf = (language: string) => /^[a-z]{2,3}$/.test(language) ? language : 'en'
+const languageOf = (language: string) => /^[a-z]{2,3}$/.test(language) ? language : 'en'
 
 const nonBlank = (maybe: Opt.Option<string>) => Opt.flatMap(maybe, NormalizedString.fromString)
 
@@ -82,7 +80,6 @@ const productOf = (
     (name) => ({
       name,
       brands: Arr.getSomes(Opt.getOrElse(fields.brands, () => '').split(',').map(NormalizedString.fromString)),
-      maybeQuantity: nonBlank(fields.quantity),
       ...tags,
     }),
   )
@@ -115,7 +112,7 @@ export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
             HttpClientRequest.setHeader('User-Agent', USER_AGENT),
             // `fields` keeps the answer near a kilobyte, where a whole product is 135.
             HttpClientRequest.setUrlParams({
-              fields: `product_name,product_name_${lang},brands,quantity,food_groups_tags,categories_tags`,
+              fields: `product_name,product_name_${lang},brands,food_groups_tags,categories_tags`,
               app_name: 'fridgy',
               app_version: version,
             }),
@@ -131,7 +128,6 @@ export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
             [`product_name_${lang}`]: localName,
             product_name: name,
             brands,
-            quantity,
             food_groups_tags: foodGroups,
             categories_tags: categories,
           } = product
@@ -140,7 +136,6 @@ export class OpenFoodFacts extends Context.Service<OpenFoodFacts>()(
               localName: textOf(localName),
               name: textOf(name),
               brands: textOf(brands),
-              quantity: textOf(quantity),
             }, {
               foodGroups: decodeTags(foodGroups),
               categories: decodeTags(categories),

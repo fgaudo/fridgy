@@ -38,7 +38,6 @@ const found = {
     food_groups_tags: ['en:cereals-and-potatoes', 'en:cereals'],
     product_name: 'Spaghetti Nº5',
     product_name_it: 'Spaghetti n.5',
-    quantity: '500 g',
   },
   status: 1,
   status_verbose: 'product found',
@@ -107,12 +106,11 @@ describe('normalizeCode', () => {
 })
 
 describe('OpenFoodFacts.fetchProduct', () => {
-  test('answers a found product in the language asked, with its brands, its quantity and its tags', async () => {
+  test('answers a found product in the language asked, with its brands and its tags', async () => {
     const { exit } = await fetchWith(Effect.succeed(json(found)))
     expect(exit).toEqual(Exit.succeed(Opt.some({
       name: 'Spaghetti n.5',
       brands: ['Barilla', 'BARILLA NORGE ASbarilla'],
-      maybeQuantity: Opt.some('500 g'),
       foodGroups: found.product.food_groups_tags,
       categories: found.product.categories_tags,
     })))
@@ -150,30 +148,29 @@ describe('OpenFoodFacts.fetchProduct', () => {
       expect(exit).toEqual(Exit.succeed(Opt.some({
         name: 'Spaghetti Nº5',
         brands: ['Barilla', 'BARILLA NORGE ASbarilla'],
-        maybeQuantity: Opt.some('500 g'),
         foodGroups: found.product.food_groups_tags,
         categories: found.product.categories_tags,
       })))
     }
   })
 
-  test('answers a product without brands or quantity, blank ones included', async () => {
+  test('answers a product without brands, blank ones included', async () => {
     const { exit } = await fetchWith(
-      Effect.succeed(json({ ...found, product: { product_name: 'Milk', brands: ' , ', quantity: '' } })),
+      Effect.succeed(json({ ...found, product: { product_name: 'Milk', brands: ' , ' } })),
     )
     expect(exit).toEqual(
-      Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none(), foodGroups: [], categories: [] })),
+      Exit.succeed(Opt.some({ name: 'Milk', brands: [], foodGroups: [], categories: [] })),
     )
   })
 
   // The server's types are not promised: a field that is no text is read as missing, and the rest still is.
-  test('answers a product whose brands or quantity are no text as without them', async () => {
+  test('answers a product whose brands are no text as without them', async () => {
     for (const other of [null, 500, ['Barilla'], { name: 'Barilla' }]) {
       const { exit } = await fetchWith(
-        Effect.succeed(json({ ...found, product: { product_name: 'Milk', brands: other, quantity: other } })),
+        Effect.succeed(json({ ...found, product: { product_name: 'Milk', brands: other } })),
       )
       expect(exit).toEqual(
-        Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none(), foodGroups: [], categories: [] })),
+        Exit.succeed(Opt.some({ name: 'Milk', brands: [], foodGroups: [], categories: [] })),
       )
     }
   })
@@ -183,7 +180,7 @@ describe('OpenFoodFacts.fetchProduct', () => {
       Effect.succeed(json({ ...found, product: { product_name: 'Milk', product_name_it: null } })),
     )
     expect(exit).toEqual(
-      Exit.succeed(Opt.some({ name: 'Milk', brands: [], maybeQuantity: Opt.none(), foodGroups: [], categories: [] })),
+      Exit.succeed(Opt.some({ name: 'Milk', brands: [], foodGroups: [], categories: [] })),
     )
   })
 
@@ -241,7 +238,7 @@ describe('OpenFoodFacts.fetchProduct', () => {
     expect(request.method).toBe('GET')
     expect(request.url).toBe('https://world.openfoodfacts.org/api/v2/product/8076800195057')
     expect(UrlParams.toRecord(request.urlParams)).toEqual({
-      fields: 'product_name,product_name_it,brands,quantity,food_groups_tags,categories_tags',
+      fields: 'product_name,product_name_it,brands,food_groups_tags,categories_tags',
       app_name: 'fridgy',
       app_version: version,
     })
@@ -253,7 +250,7 @@ describe('OpenFoodFacts.fetchProduct', () => {
   test('asks in English for a language that is not one', async () => {
     const { requests } = await fetchWith(Effect.succeed(json(found)), '8076800195057', 'it-IT')
     expect(requests.map(({ urlParams }) => UrlParams.getFirst(urlParams, 'fields'))).toEqual([
-      Opt.some('product_name,product_name_en,brands,quantity,food_groups_tags,categories_tags'),
+      Opt.some('product_name,product_name_en,brands,food_groups_tags,categories_tags'),
     ])
   })
 

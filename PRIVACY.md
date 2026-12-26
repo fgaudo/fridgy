@@ -16,7 +16,7 @@ language to find the product's name and category.
 
 The products you enter (a name, an expiration date, when you added it and, for a product you scanned, its
 category), the order you chose for a date's day, month and year, and what Open Food Facts answered for the
-barcodes you scanned (the product's name, brand, quantity and categories), which the app keeps so as not to ask
+barcodes you scanned (the product's name, brand and categories), which the app keeps so as not to ask
 again. They are stored in the app's private storage on the phone, which no other app can read. Deleting a product
 removes it; uninstalling the app removes everything.
 

@@ -79,10 +79,11 @@ release is and beside the app and its data. It installs the app on the device or
 (`ANDROID_SERIAL` picks one when there are several) and starts it on an empty database. It fails unless every step
 happens in time: a product added with a category, edited and deleted, and a setting changed, each seen by the list
 open since the start. Then the database is held at the pages it has (`PRAGMA max_page_count`), and two writes are
-refused: one that ends the transaction by itself and one that leaves it open. Nothing of either may stay, and with
-room again a write goes through. The same check runs in `bun test` on wa-sqlite, where it also fails on an engine
-whose hook is off. The stores' whole tests do not run on the device: they need `bun:test`, and what they check beyond
-the hook and the rollback is SQLite's, the same on both engines.
+refused: one that ends the transaction by itself, which the check sees, and one that leaves it open. The first is a
+statement of the check's own: the stores' only one of that kind, a delete, takes no new page. Nothing of either may
+stay, and with room again a write goes through. The same check runs in `bun test` on wa-sqlite, where it also fails on
+an engine whose hook is off. The stores' whole tests do not run on the device: they need `bun:test`, and what they
+check beyond the hook and the rollback is SQLite's, the same on both engines.
 
 ### The daily check of Open Food Facts
 
@@ -215,9 +216,10 @@ module, and after the first release of each of those. Its result is written in t
   and with the update hook removed from `sqlite.op-sqlite.ts` it fails at its first write.
 - Verified on 2026-12-05, in the emulator on API 37, with `bun run storage-check`: the check passes with the
   column `category` in the first migration, its product written and read back with a category.
-- Verified on 2026-12-25, in the emulator on API 37: the storage's check passes. With `rollback` removed from
-  `sqlite.op-sqlite.ts` it fails at the edit with no room left, and with one that does nothing at the list read after
-  the refusals. The same day, with the debug build and `/data` full
+- Verified on 2026-12-26, in the emulator on API 37: the storage's check passes with the expiration in the product's
+  row. With `rollback` removed from `sqlite.op-sqlite.ts` it fails at the dates refused with no room left, and with one
+  that does nothing at the list read after the refusals.
+- Verified on 2026-12-25, in the emulator on API 37, with the debug build and `/data` full
   (files made by `fallocate` in `/data/local/tmp`, in a loop, since Android frees some space by itself), a product
   deleted on Home says `Couldn't delete the products`, where without `rollback` the app crashes; closed and opened
   again on the full storage, the app lists every product, and with space again the deletion goes through.

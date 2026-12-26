@@ -19,8 +19,6 @@ export const Row = Schema.Struct({
   status: Schema.Literals(['found', 'not_found']),
   maybeName: nullable(Schema.String),
   maybeBrands: nullable(Schema.String),
-  maybeQuantity: nullable(Schema.String),
-  maybeLanguage: nullable(Schema.String),
   /** Open Food Facts' `food_groups_tags`, as it came. */
   maybeFoodGroups: tags,
   /** Open Food Facts' `categories_tags`, as it came. */
@@ -49,8 +47,6 @@ export class BarcodeCache extends Context.Service<BarcodeCache>()(
               ${sql(columns.status)} AS status,
               ${sql(columns.name)} AS maybeName,
               ${sql(columns.brands)} AS maybeBrands,
-              ${sql(columns.quantity)} AS maybeQuantity,
-              ${sql(columns.language)} AS maybeLanguage,
               ${sql(columns.foodGroups)} AS maybeFoodGroups,
               ${sql(columns.categories)} AS maybeCategories,
               ${sql(columns.lookedUpAt)} AS lookedUpAt
@@ -64,27 +60,21 @@ export class BarcodeCache extends Context.Service<BarcodeCache>()(
         yield* sql`
           INSERT INTO ${sql(table)} (
             ${sql(columns.barcode)}, ${sql(columns.status)}, ${sql(columns.name)}, ${sql(columns.brands)},
-            ${sql(columns.quantity)}, ${sql(columns.language)}, ${sql(columns.foodGroups)},
-            ${sql(columns.categories)}, ${sql(columns.lookedUpAt)}
+            ${sql(columns.foodGroups)}, ${sql(columns.categories)}, ${sql(columns.lookedUpAt)}
           ) VALUES (
             ${encoded.barcode}, ${encoded.status}, ${encoded.maybeName}, ${encoded.maybeBrands},
-            ${encoded.maybeQuantity}, ${encoded.maybeLanguage}, ${encoded.maybeFoodGroups},
-            ${encoded.maybeCategories}, ${encoded.lookedUpAt}
+            ${encoded.maybeFoodGroups}, ${encoded.maybeCategories}, ${encoded.lookedUpAt}
           )
           ON CONFLICT (${sql(columns.barcode)}) DO UPDATE SET
             ${sql(columns.status)} = excluded.${sql(columns.status)},
             ${sql(columns.name)} = excluded.${sql(columns.name)},
             ${sql(columns.brands)} = excluded.${sql(columns.brands)},
-            ${sql(columns.quantity)} = excluded.${sql(columns.quantity)},
-            ${sql(columns.language)} = excluded.${sql(columns.language)},
             ${sql(columns.foodGroups)} = excluded.${sql(columns.foodGroups)},
             ${sql(columns.categories)} = excluded.${sql(columns.categories)},
             ${sql(columns.lookedUpAt)} = excluded.${sql(columns.lookedUpAt)}
         `
       })
-      /** The cache's table, for a query that reacts to its changes. */
-      const tables = [table]
-      return { read, write, tables }
+      return { read, write }
     }),
   },
 ) {

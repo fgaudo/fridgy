@@ -6,7 +6,7 @@ import * as Opt from 'effect/Option'
 import { BarcodeCache, type Row } from '#infrastructure/storage/barcodes.ts'
 import * as NormalizedString from '#libs/strings/normalized-string.ts'
 import { categoryOf } from './open-food-facts/category.ts'
-import { languageOf, normalizeCode, OpenFoodFacts } from './open-food-facts/open-food-facts.ts'
+import { normalizeCode, OpenFoodFacts } from './open-food-facts/open-food-facts.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from './product-lookup.ts'
 
 /**
@@ -84,8 +84,6 @@ export const layerOnClient = Layer.effect(
             status: 'not_found',
             maybeName: Opt.none(),
             maybeBrands: Opt.none(),
-            maybeQuantity: Opt.none(),
-            maybeLanguage: Opt.none(),
             maybeFoodGroups: Opt.none(),
             maybeCategories: Opt.none(),
             lookedUpAt: now,
@@ -95,8 +93,6 @@ export const layerOnClient = Layer.effect(
             status: 'found',
             maybeName: Opt.some(product.name),
             maybeBrands: Arr.isReadonlyArrayNonEmpty(product.brands) ? Opt.some(product.brands.join(', ')) : Opt.none(),
-            maybeQuantity: product.maybeQuantity,
-            maybeLanguage: Opt.some(languageOf(lang)),
             maybeFoodGroups: Opt.some(product.foodGroups),
             maybeCategories: Opt.some(product.categories),
             lookedUpAt: now,

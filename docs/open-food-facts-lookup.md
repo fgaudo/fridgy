@@ -48,9 +48,9 @@ product to its barcode (see "Later").
   helps and counts against the rate limit, and the cancel is there for a slower network. Scanning again retries.
 - **The name is the first brand, then the name, unless the name already says the brand** (`composeName`, a pure
   function of `name.ts`): `Barilla` + `Spaghetti n.5` gives `Barilla Spaghetti n.5`; `Nutella` + `Nutella` gives
-  `Nutella`; `Coca cola` + `Coca cola can` gives `Coca cola can`. The quantity is not used. The result goes through
+  `Nutella`; `Coca cola` + `Coca cola can` gives `Coca cola can`. The quantity is not asked for. The result goes through
   `Product.make` like a typed name: it is not assumed valid.
-- **The cache stores the raw fields** (name, brands, quantity, language, the two lists of tags), not the composed name
+- **The cache stores the raw fields** (name, brands, the two lists of tags), not the composed name
   nor the category, so that the composition and the mapping may change without refetching. A `found` row is served
   whatever its age, a `not_found` row for `NOT_FOUND_DAYS` (7) from its lookup, and never before it: one from the
   future was written while the phone's date was ahead, and is asked again. A failure is never cached. A `found` row
@@ -83,9 +83,9 @@ Endpoint: `GET https://world.openfoodfacts.org/api/v2/product/<code>` with query
 - **A non-numeric code** (`/product/abc`) answers HTTP 200 with `"code":""` and no product: the client never sends
   one.
 - **`fields`** selects the keys of `product`. Without it a product is about 135 KB. With
-  `fields=product_name,product_name_it,brands,quantity,food_groups_tags,categories_tags` it was 350 to 650 bytes on
-  five products read on 2026-12-05; a product with twenty categories or more is near a kilobyte. The client always
-  sends `fields`.
+  `fields=product_name,product_name_it,brands,food_groups_tags,categories_tags` it is a few hundred bytes (five
+  products read on 2026-12-05, with their quantity too); a product with twenty categories or more is near a kilobyte.
+  The client always sends `fields`.
 - **`food_groups_tags` and `categories_tags`** are arrays of texts, on every product read on 2026-12-05. What they
   hold is [`product-category.md`](product-category.md)'s, "The Open Food Facts API, as verified".
 - **`lc` does not localize `product_name`**: with `lc=it`, `product_name` stays in the product's main language
@@ -93,7 +93,6 @@ Endpoint: `GET https://world.openfoodfacts.org/api/v2/product/<code>` with query
   The client requests both `product_name_<lang>` and `product_name`, and prefers the first.
 - **Every key of `product` may be missing or empty**, `product_name` included (products are crowd-sourced): a
   product without a name is unknown to the page. `brands` is a comma-separated list (`"Nutella, Ferrero"`).
-  `quantity` is free text (`"400 g e"`, `"355g"`).
 - **Code normalization by the server** (and in its docs, "Barcode Normalization"): codes of 9 to 12 digits are
   padded with leading zeros to 13 (`049000006346` and `0049000006346` answer the same product, with
   `"code":"0049000006346"`). Codes of 7 digits or fewer are padded to 8. Codes of 8 and 13 digits stay as they are.
@@ -172,8 +171,7 @@ the page through the `links` service, as About's links do.
   function from the tags to a category, `categoryOf`, is beside the client (`category.ts`), and the adapter calls it
   on an answer as on a cached row.
 - **The cache** (`BarcodeCache`, the table `barcode_lookup`, one row per normalized code) stores the status, the raw
-  name, brands and quantity, the language the name was asked in, the two lists of tags as JSON arrays, and when it was
-  looked up. Nothing reacts to the table.
+  name and brands, the two lists of tags as JSON arrays, and when it was looked up. Nothing reacts to the table.
 
 ## Barcodes: what the scanner reports
 

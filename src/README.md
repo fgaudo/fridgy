@@ -37,8 +37,8 @@ src/
 ├─ infrastructure/       what the programs need from outside, used as it is; adapters are `<service>.<backing>.ts`
 │  ├─ storage/           the database's engine (op-sqlite on the phone, wa-sqlite in memory for the tests), its
 │  │                     schema and migrations, what the stores need of an engine (`check.ts`), and the stores:
-│  │                     `ProductStore` in `products.ts`, the list, its changes and the writes, each in one
-│  │                     transaction; `DateOrderStore` in `date-order.ts`, the order of a date's digits, on how a
+│  │                     `ProductStore` in `products.ts`, the list, its changes and the writes, each all or
+│  │                     nothing; `DateOrderStore` in `date-order.ts`, the order of a date's digits, on how a
 │  │                     setting is read and written, `SettingStore`; `BarcodeCache` in `barcodes.ts`, Open Food
 │  │                     Facts' answers, cached
 │  ├─ product-lookup/    the lookup of a scanned product: the cache's rules, on the client of Open Food Facts' API

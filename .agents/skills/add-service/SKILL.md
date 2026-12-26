@@ -114,6 +114,6 @@ adds, and every change of the schema goes into it.
   such tag, none is: the tags `1.0.x` are another codebase, whose database this app never read.
 - **A device that ran the old version.** A debug build, the emulator's or a phone's, that ran a migration since
   changed keeps its schema: its queries fail. Its data is cleared (`adb shell pm clear net.gaudo.fridgy`), which
-  deletes its products. `bun run storage-check` clears its own app before each run.
+  deletes its products: on a phone, ask its owner before. `bun run storage-check` clears its own app before each run.
 
 Table and column names come from `schema.ts`.
