@@ -133,4 +133,5 @@ of its time left". "Smoked salmon 3, Fish, Expires Dec 7, in 2 days, 100% of its
 has no category read; one that never expires is its name, its category and "no expiration".
 
 Heard on the emulator on 5 December 2026 ([`product-category.md`](product-category.md), "Verified, and not"), and not since
-the pill; the headers on 6 December 2026, before they had their counts.
+the pill for a product with a date. On 26 December 2026, a product that never expires, and a header with its count ("1
+Fresh. Heading").

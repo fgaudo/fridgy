@@ -425,8 +425,8 @@ timed, and a trace taken, is in `docs/testing.md`, "Many products".
 
 ## Not yet seen
 
-- **What TalkBack says over the rows of the list**, and over the FAB while it is its icon: its focus was seen going a row
-  at a time, and its log held the FAB's description, "Add products"; its speech was not logged.
+- **What TalkBack says over the FAB while it is its icon**: its log held the description, "Add products"; its speech was
+  not logged.
 - **The feel of the motions at the real speed**, which is the owner's to judge.
 - **TalkBack over a page**: that it reaches nothing of Home was read in the accessibility tree, not heard.
 - **A snackbar, or the clock's tick, drawn while a back gesture holds the page**: only the fridge was tried.

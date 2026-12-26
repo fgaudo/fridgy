@@ -253,8 +253,7 @@ On both screens of "Supported screen sizes":
   letter typed heard (then as "replaced": "Known gaps" in `AGENTS.md`); a product's row and the date's backspace with
   their held action ("Double-tap and hold to Select", "to Clear"); the digits as they are typed, the product added, the
   snackbar's text and "Undo" as it appears; nothing under Home's open menu, and its item reached; each link of About and
-  the 48dp of a card's repository; the scanner's attribution, "From Open Food Facts", as a link of its own (not yet
-  tried: "Known gaps");
+  the 48dp of a card's repository; the scanner's attribution, "From Open Food Facts", as a link of its own;
 - with the app in Arabic (`adb shell cmd locale set-app-locales net.gaudo.fridgy --locales ar`; `--locales ""` gives the
   phone's language back), nothing is mirrored: the date's keypad reads 1 2 3, and the help under the name reads in its
   order. A product named in Arabic or Hebrew is drawn whole, its letters from right to left, at the left of its row;

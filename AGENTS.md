@@ -144,8 +144,6 @@ that closes it when there is one. It is removed when it holds.
 - TalkBack 17.0.0, the emulator image's, hears each letter typed in a name field, then the whole text "replaced" by
   itself (the `views` skill, "Screen readers"). TalkBack 17.0.1 is said to have fixed it (react/react-native#48233, 27
   July 2026; Google's issue 445102895): not checked here.
-- With TalkBack, not yet tried: the scanner's attribution, "From Open Food Facts", reached as a link of its own, and a
-  snackbar's "Undo" reached before the snackbar leaves.
 - The scanner has read a code only on the emulator, through the host's webcam, on 30 October 2026. Not yet tried: a
   phone's own camera, and a code read after an activity recreated with the scanner on.
 - The date's order changes once it is written (`docs/edit-product.md`, "The date order's setting"). Whether the key
@@ -167,6 +165,9 @@ that closes it when there is one. It is removed when it holds.
     keyboard up, or the FAB. The scanner was whole 10 times out of 10 in the `dev` build; the FAB was not tried.
   - With the animations on, it stays partly transparent, or short of its place, if a draw comes just as its motion ends
     ([#12053](https://github.com/software-mansion/react-native-reanimated/issues/12053)): not tried.
+- As the app starts, Home's first frame is drawn under the system bars, its title over the clock, and the next one in
+  its place: `SafeAreaView` learns the insets once it is in the window. One frame, 17 ms, under the splash's end, in a
+  recording of the release on API 37 (26 December 2026).
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old size
   until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, "Supported screen
   sizes"). Not fixed from here.

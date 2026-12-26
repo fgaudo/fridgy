@@ -133,12 +133,10 @@ and after the first release of each of those. Its result is written in the commi
 
 The last whole pass, or the last time each was seen, and what was not:
 
-- **The target, API 37**: the release's pass on 29 October 2026, the font at 200% with the keyboard on 31 October, and
-  the pages as they are now, on one screen, on 3 December, on the debug build and, for the sizes, on a release and on
-  the owner's phone. On 26 December, on the release, part of the pass: the flow of adding, editing and deleting, the two
-  themes, 200%, the scanner refused and allowed, a turn, a fold and a narrow window.
-- **The lowest, API 29**: the release's pass on 30 October 2026, with the scanner's permission, which API 29 asks as
-  "allow" or "deny" alone. Since then, only what a change touched, last on 26 December.
+- **The target, API 37**: the release's pass on 26 December 2026. Not repeated in it: a code read by a real camera, and a
+  change of the theme with Home scrolled.
+- **The lowest, API 29**: on 26 December 2026, on the release, adding, editing, deleting, both themes, 200%, the keyboard
+  and the scanner, refused and allowed. The whole pass: 30 October.
 - **The failure snackbars**: 26 December 2026, a failed add, save and deletion. The date order's and the failed "Undo"'s:
   31 October.
 - **The storage's check**: 26 December 2026. With `/data` full (files made by `fallocate` in `/data/local/tmp`, in a
@@ -146,8 +144,9 @@ The last whole pass, or the last time each was seen, and what was not:
   again lists every product (25 December).
 - **The daily check**: 5 December 2026, from a development machine and on a runner; with an expectation made wrong it
   failed as changed.
-- **TalkBack 17**: 4 December 2026, on Home, its menu and its selection, AddProducts, EditProduct and About. Not seen: a
-  lookup's attribution, and a snackbar's "Undo" reached in time ("Known gaps" in `AGENTS.md`).
+- **TalkBack 17**: 26 December 2026, on Home, its menu, its selection and a snackbar's "Undo", AddProducts, a lookup and
+  its attribution (the barcode from a scratch camera), EditProduct and About, down to
+  its first library.
 - **The scanner across a recreated activity**: 4 December 2026 (`open-food-facts-lookup.md`, "Verified, and not"). Not
   seen: a code read after it.
 - **The dock over the keyboard**, in every case of the skill's list: 26 December 2026, on API 37 and API 29, and on the
@@ -160,4 +159,5 @@ The last whole pass, or the last time each was seen, and what was not:
 - **The app in Arabic**: 26 December 2026, on the release: nothing is mirrored, and names in Arabic and Hebrew are drawn
   whole, or end in an ellipsis on a row too narrow.
 - **The tablet and the foldable**: 4 December 2026, every page and state of the `android-release` skill's list, on the
-  release, with 30 products.
+  release, with 30 products. On 26 December, the turns with the keyboard, a selection and the snackbar, a fold, a narrow
+  window and a split screen.
