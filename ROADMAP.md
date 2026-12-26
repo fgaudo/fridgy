@@ -8,30 +8,7 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-Asked for by the owner on 26 December 2026, after the app was read against the guide of effect-tea 0.14, whose advice it
-follows. No user is known to have met a fault, and it holds no release up.
-
-### 4. What the tests leave out
-
-**Model and effort.** Opus 5.6, `medium`: tests alone, on patterns the code and the library have.
-
-**Depends on** no other step.
-
-**Why.** The camera's failure becomes `CameraFailed` in the scanner's subscription, and no test runs it: the tests of
-the page send the message by hand. The candidates given to `dispatchViolations` are arrays, so a new message left out of
-one is not missed by the compiler (the guide, "Testing", "Keep the candidates in a record that the compiler checks").
-
-**How.**
-
-- `program.listen('scanner')` runs over a `BarcodeCamera` whose `barcodes` send a code and then fail: it sends `Scanned`
-  and ends with `CameraFailed`, as the tests beside it do for `camera-check` and the lookup.
-- Home, AddProducts, EditProduct and the date list their candidates one tag of `Message` at a time, in a record checked
-  with `satisfies`, as `examples/timer/timer.test.ts` does. A tag that no control sends has an empty list, which says
-  so. AddProducts' `LinkPressed` is accepted in every state, whatever its link: its candidate is the link shown, if any,
-  and a comment says why. About, of three messages, keeps its array.
-
-**Done when** the scanner's new test fails with the failure's message changed in `scanner.ts`; and a message added to
-one of the four programs, in a scratch edit, does not compile until its test lists it.
+Nothing: the next step is the owner's to take up, from what follows.
 
 ## Any time
 

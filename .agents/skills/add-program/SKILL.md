@@ -140,7 +140,9 @@ guide's "Testing" says:
 - `update` is total and deterministic;
 - the view sends what `update` accepts, all of it, and acts once when sent twice: `dispatchViolations(program.update, {
   state, held, candidates, repeatable, inert, withheld })`, `held` being what
-  `messagesSentBy(view, makeViewModel(state))` sends;
+  `messagesSentBy(view, makeViewModel(state))` sends, and `candidates` the values of a record checked with
+  `satisfies Candidates<Message>` (`#libs/testing/update.test_support.ts`), so that a new message must be
+  listed (an array will do for a program of few messages, as About);
 - a message the view fills is accepted whatever its value, with values fast-check draws;
 - one test per message, asserting by value the next state, the commands, the events and what the step tells; a rejection
   as `Tea.reject` itself, never as "state unchanged"; a message that cannot arrive as `toThrow(Tea.InvariantDefect)`,

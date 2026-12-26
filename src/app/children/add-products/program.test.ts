@@ -15,7 +15,7 @@ import * as SnackbarProgram from '#app/programs/snackbar/program.ts'
 import { arbitrary as category } from '#domain/category.test_arbitrary.ts'
 import type { Category } from '#domain/category.ts'
 import * as Product from '#domain/product.ts'
-import { BarcodeCamera } from '#infrastructure/barcode-camera/barcode-camera.ts'
+import { BarcodeCamera, BarcodeCameraError } from '#infrastructure/barcode-camera/barcode-camera.ts'
 import { type FoundProduct, ProductLookup, ProductLookupError } from '#infrastructure/product-lookup/product-lookup.ts'
 import * as DateOrder from '#libs/dates/date-order.ts'
 import { arbitrary as anyDay } from '#libs/dates/day.test_arbitrary.ts'
@@ -25,7 +25,7 @@ import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { held, off, takes, takesOrOff } from '#libs/tea-react/control.ts'
 import { messagesSentBy, viewsDrawnAgain } from '#libs/tea-react/view.test_support.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
-import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
+import { assertProperty, type Candidates, outcomesOf } from '#libs/testing/update.test_support.ts'
 import * as Fridge from './children/fridge/program.ts'
 import * as FridgeView from './children/fridge/view.tsx'
 import type { LookupOutcome, Name } from './name.ts'
@@ -59,7 +59,7 @@ const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8
 const typed = (value: string): Message => ({ _tag: 'NameTyped', value })
 
 /** A message of the date's view, as the page receives it. */
-const toDate = (message: Expiration.Message): Message => ({ _tag: 'Expiration', message })
+const toDate = (message: Expiration.Message) => ({ _tag: 'Expiration', message } as const)
 
 /** The page's own state of a step's, changed. */
 const withOwn = (s: Whole, change: Partial<State>): State => ({ ...s.own, ...change })
@@ -243,16 +243,23 @@ describe('AddProducts update', () => {
         : []
       // The order's key asks for the next order, and no other.
       const next = viewModel.date.order._tag === 'Known' ? [DateOrder.next(viewModel.date.order.order)] : []
-      const askable = [
-        Msg.NameCleared(),
-        Msg.ScanRequested(),
-        Msg.ScanClosed(),
-        Msg.Closed(),
-        Msg.LookupCancelled(),
+      const name = nameOf(before)
+      const askable = {
+        NameTyped: [Msg.NameTyped({ value: inputValue })],
+        NameCleared: [Msg.NameCleared()],
+        LookupCancelled: [Msg.LookupCancelled()],
+        // The link shown, if any: `update` opens any link in every state, so any other would be reported as missing.
+        LinkPressed: name._tag === 'Named'
+          ? Opt.toArray(Opt.map(name.maybeUrl, (url) => Msg.LinkPressed({ url })))
+          : [],
+        ScanRequested: [Msg.ScanRequested()],
+        ScanClosed: [Msg.ScanClosed()],
+        Closed: [Msg.Closed()],
         // The expiration shown, and any other.
-        Msg.Started({ maybeExpirationDate: Opt.none() }),
-        ...[date, ...named].map((day) => Msg.Started({ maybeExpirationDate: Opt.some(day) })),
-        ...[
+        Started: [Opt.none<Day.Day>(), ...[date, ...named].map(Opt.some)].map((maybeExpirationDate) =>
+          Msg.Started({ maybeExpirationDate })
+        ),
+        Expiration: [
           { _tag: 'DigitErased' } as const,
           { _tag: 'DateCleared' } as const,
           ...digits.map((digit) => ({ _tag: 'DigitTyped', digit } as const)),
@@ -260,11 +267,20 @@ describe('AddProducts update', () => {
           ...[date, ...named].map((day) => ({ _tag: 'DateChosen', date: day } as const)),
           ...next.map((order) => ({ _tag: 'OrderPicked', order } as const)),
         ].map(toDate),
-      ]
+        // No control sends these.
+        LookedUp: [],
+        Scanned: [],
+        CameraFailed: [],
+        CameraChecked: [],
+        TimeChanged: [],
+        Completed: [],
+        Fridge: [],
+        Snackbar: [],
+      } satisfies Candidates<Message>
       expect(dispatchViolations(program.update, {
         state: before,
         held: messagesSentBy<ViewModel, Message>(view, viewModel, inputValue),
-        candidates: askable,
+        candidates: Object.values(askable).flat(),
         repeatable: (msg) =>
           msg._tag === 'Closed' || msg._tag === 'LinkPressed'
           || (msg._tag === 'Expiration'
@@ -980,6 +996,22 @@ test('the camera\'s check ends with whether the device can read barcodes, and se
     expect(sent).toEqual([])
     expect(done).toEqual(Msg.CameraChecked({ isAvailable }))
   }
+})
+
+test('the scanner sends each code the camera reads, and ends with its failure', async () => {
+  // Typed with every service of the page, of which it reads the camera's only.
+  const scanner = program.listen('scanner') as Tea.Subscription<Message, BarcodeCamera>
+  const barcodes = Channel.succeed('8076800195057').pipe(
+    Channel.concatWith(() => Channel.fail(new BarcodeCameraError({ cause: new Error('Not allowed') }))),
+  )
+  const [sent, done] = await Effect.runPromise(
+    Effect.zip(Channel.runCollect(scanner), Channel.runDrain(scanner)).pipe(
+      Effect.provideService(BarcodeCamera, { isAvailable: Effect.succeed(true), barcodes }),
+      Effect.provideService(References.MinimumLogLevel, 'None'),
+    ),
+  )
+  expect(sent).toEqual([Msg.Scanned({ barcode: '8076800195057' })])
+  expect(done).toEqual(Msg.CameraFailed())
 })
 
 describe('the lookup', () => {

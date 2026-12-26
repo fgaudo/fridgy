@@ -21,7 +21,7 @@ import { held, off, takes } from '#libs/tea-react/control.ts'
 import { callComponent, messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { zone, zoned } from '#libs/testing/date-time.test_arbitrary.ts'
 import { tagPath } from '#libs/testing/tag-path.test_support.ts'
-import { assertProperty, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
+import { assertProperty, type Candidates, onlyChanged, outcomesOf } from '#libs/testing/update.test_support.ts'
 import type { Group, Item, ProductViewModel, RowViewModel } from './list.ts'
 import {
   clockRuns,
@@ -159,27 +159,34 @@ describe('Home update', () => {
       const withheld = (msg: Message, state: Whole) =>
         msg._tag === 'ItemSelected' && msg.by === 'Tap' && !showsSelection(state.own)
       fc.assert(fc.property(state, (before) => {
-        const askable = [
-          Msg.MenuOpened(),
-          Msg.MenuClosed(),
-          Msg.InfoRequested(),
-          Msg.AddRequested(),
-          Msg.SelectionCleared(),
-          Msg.DeleteStarted(),
+        const items = itemsOf(before.own)
+        const gestures = items.flatMap(({ id }) => (['Tap', 'LongPress'] as const).map((by) => ({ id, by })))
+        const askable = {
+          MenuOpened: [Msg.MenuOpened()],
+          MenuClosed: [Msg.MenuClosed()],
+          InfoRequested: [Msg.InfoRequested()],
+          AddRequested: [Msg.AddRequested()],
+          ItemSelected: gestures.map((gesture) => Msg.ItemSelected(gesture)),
+          ItemDeselected: gestures.map((gesture) => Msg.ItemDeselected(gesture)),
+          EditRequested: items.map(({ id }) => Msg.EditRequested({ id })),
+          SelectionCleared: [Msg.SelectionCleared()],
+          DeleteStarted: [Msg.DeleteStarted()],
           // The snackbar standing, if any, and another.
-          ...[...Opt.toArray(Opt.map(standingOf(before), ({ id }) => id)), 21].map((id) => Msg.UndoRequested({ id })),
-          ...itemsOf(before.own).flatMap((item) => [
-            ...(['Tap', 'LongPress'] as const).flatMap((by) => [
-              Msg.ItemSelected({ id: item.id, by }),
-              Msg.ItemDeselected({ id: item.id, by }),
-            ]),
-            Msg.EditRequested({ id: item.id }),
-          ]),
-        ]
+          UndoRequested: [...Opt.toArray(Opt.map(standingOf(before), ({ id }) => id)), 21].map((id) =>
+            Msg.UndoRequested({ id })
+          ),
+          // No control sends these.
+          ListChanged: [],
+          TimeChanged: [],
+          Deleted: [],
+          DeleteFailed: [],
+          RestoreFailed: [],
+          Snackbar: [],
+        } satisfies Candidates<Message>
         expect(dispatchViolations(program.update, {
           state: before,
           held: messagesSentBy<ViewModel, Message>(view, makeViewModel(before)),
-          candidates: askable,
+          candidates: Object.values(askable).flat(),
           repeatable,
           withheld,
         })).toEqual([])

@@ -19,7 +19,7 @@ import { arbitrary as maybe } from '#libs/option/option.test_arbitrary.ts'
 import { held, off, takes, takesOrOff } from '#libs/tea-react/control.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
 import { zoned } from '#libs/testing/date-time.test_arbitrary.ts'
-import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
+import { assertProperty, type Candidates, outcomesOf } from '#libs/testing/update.test_support.ts'
 import { editing, gone, loading, message, outcome, saving, state, type Whole } from './program.test_arbitrary.ts'
 import {
   type Command,
@@ -45,7 +45,7 @@ const { makeViewModel } = program
 const digits: ReadonlyArray<Digit> = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 /** A message of the date, as the page receives it. */
-const toDate = (message: Expiration.Message): Message => ({ _tag: 'Expiration', message })
+const toDate = (message: Expiration.Message) => ({ _tag: 'Expiration', message } as const)
 
 /** A message of the snackbar, as the page receives it. */
 const toSnackbar = (message: SnackbarProgram.Message): Message => ({ _tag: 'Snackbar', message })
@@ -139,25 +139,33 @@ describe('EditProduct update', () => {
       const next = viewModel._tag !== 'Loading' && viewModel.expiration.order._tag === 'Known'
         ? [DateOrder.next(viewModel.expiration.order.order)]
         : []
-      const candidates = [
-        Msg.NameTyped({ value: text }),
-        Msg.NameCleared(),
-        Msg.FieldsReset(),
+      const candidates = {
+        NameTyped: [Msg.NameTyped({ value: text })],
+        NameCleared: [Msg.NameCleared()],
+        FieldsReset: [Msg.FieldsReset()],
         // The expiration shown, and any other: the stored one is shown spelled out, with no choice.
-        ...[Opt.none<Day.Day>(), before.own.original.maybeExpirationDate, ...[date, ...shownDays].map(Opt.some)].map(
-          (maybeExpirationDate) => Msg.SaveStarted({ maybeExpirationDate }),
-        ),
-        Msg.Closed(),
-        ...digits.map((digit) => toDate(DateMsg.DigitTyped({ digit }))),
-        toDate(DateMsg.DigitErased()),
-        toDate(DateMsg.DateCleared()),
-        ...[date, ...shownDays].map((day) => toDate(DateMsg.DateChosen({ date: day }))),
-        ...next.map((order) => toDate(DateMsg.OrderPicked({ order }))),
-      ]
+        SaveStarted: [
+          Opt.none<Day.Day>(),
+          before.own.original.maybeExpirationDate,
+          ...[date, ...shownDays].map(Opt.some),
+        ].map((maybeExpirationDate) => Msg.SaveStarted({ maybeExpirationDate })),
+        Closed: [Msg.Closed()],
+        Expiration: [
+          ...digits.map((digit) => DateMsg.DigitTyped({ digit })),
+          DateMsg.DigitErased(),
+          DateMsg.DateCleared(),
+          ...[date, ...shownDays].map((day) => DateMsg.DateChosen({ date: day })),
+          ...next.map((order) => DateMsg.OrderPicked({ order })),
+        ].map(toDate),
+        // No control sends these.
+        TimeChanged: [],
+        Saved: [],
+        Snackbar: [],
+      } satisfies Candidates<Message>
       expect(dispatchViolations(program.update, {
         state: before,
         held: messagesSentBy<ViewModel, Message>(view, viewModel, text),
-        candidates,
+        candidates: Object.values(candidates).flat(),
         repeatable: (msg) =>
           msg._tag === 'Closed'
           || (msg._tag === 'Expiration'

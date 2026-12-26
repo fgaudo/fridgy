@@ -25,7 +25,7 @@ import { fromStream } from '#libs/source/source.ts'
 import type { Control } from '#libs/tea-react/control.ts'
 import type { View } from '#libs/tea-react/tea-react.ts'
 import { messagesSentBy } from '#libs/tea-react/view.test_support.ts'
-import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
+import { assertProperty, type Candidates, outcomesOf } from '#libs/testing/update.test_support.ts'
 import {
   alone,
   concludingNever,
@@ -169,18 +169,23 @@ describe('Expiration update', () => {
   // order, asks to keep the same one.
   test('the view sends what update accepts, all of it, and acts once when sent twice', () => {
     fc.assert(fc.property(state, anyDay, (before, date) => {
-      const candidates = [
-        ...digits.map((digit) => Msg.DigitTyped({ digit })),
-        Msg.DigitErased(),
-        Msg.DateCleared(),
-        ...[date, ...offeredDates(before)].map((day) => Msg.DateChosen({ date: day })),
+      const candidates = {
+        DigitTyped: digits.map((digit) => Msg.DigitTyped({ digit })),
+        DigitErased: [Msg.DigitErased()],
+        DateCleared: [Msg.DateCleared()],
+        DateChosen: [date, ...offeredDates(before)].map((day) => Msg.DateChosen({ date: day })),
         // The order's key asks for the next order, and no other.
-        ...Opt.toArray(Opt.map(before.state.maybeOrder, (order) => Msg.OrderPicked({ order: DateOrder.next(order) }))),
-      ]
+        OrderPicked: Opt.toArray(
+          Opt.map(before.state.maybeOrder, (order) => Msg.OrderPicked({ order: DateOrder.next(order) })),
+        ),
+        // No control sends these.
+        OrderChanged: [],
+        OrderNotKept: [],
+      } satisfies Candidates<Message>
       expect(dispatchViolations(alone.update, {
         state: before,
         held: messagesSentBy<ViewModel, Message>(view, makeViewModel(before)),
-        candidates,
+        candidates: Object.values(candidates).flat(),
         repeatable: (msg) => msg._tag === 'DigitTyped' || msg._tag === 'DigitErased' || msg._tag === 'OrderPicked',
       })).toEqual([])
     }))

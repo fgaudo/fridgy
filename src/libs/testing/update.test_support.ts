@@ -6,6 +6,14 @@ export type Outcome<State, Command, Event> =
   | Readonly<{ rejected: true }>
   | Readonly<{ rejected: false; after: State; commands: ReadonlyArray<Command>; events: ReadonlyArray<Event> }>
 
+/**
+ * What a user could ask of a program, by the tag of its message: the `candidates` of `dispatchViolations`. A record
+ * checked against it with `satisfies` does not compile until it lists every message, with none where no control sends it.
+ */
+export type Candidates<Message extends Readonly<{ _tag: string }>> = {
+  readonly [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, Readonly<{ _tag: Tag }>>>
+}
+
 /** What `update` does with one message, for property tests that look at every outcome. */
 export const outcomesOf = <State, Message extends Readonly<{ _tag: string }>, Command, Event>(
   update: Tea.Update<State, Message, Command, Event>,
