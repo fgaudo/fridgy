@@ -353,7 +353,12 @@ no leading zeros, which `package.json` rejects. A release:
    "What's new" text), the Data safety form (the developer collects nothing; the camera, for the scanner; a scanned
    barcode is sent to Open Food Facts), the privacy policy's URL
    (`https://github.com/fgaudo/fridgy/blob/main/PRIVACY.md`, the one About links) and no link to the old docs site
-   (`fgaudo.github.io/fridgy`, gone);
+   (`fgaudo.github.io/fridgy`, gone). The owner signs the AAB from the repository's root, since the key and its passwords never leave their hands; `jarsigner` asks for the passwords (`keytool -list -keystore <upload.keystore>` gives the alias):
+
+   ```bash
+   jarsigner -keystore <upload.keystore> -signedjar android/app/build/outputs/bundle/release/fridgy.aab android/app/build/outputs/bundle/release/app-release.aab <alias>
+   ```
+
 6. is tagged in git (`v2026.10.0`). From then on, the migrations it holds never change (the `add-service` skill,
    "Migrations").
 
