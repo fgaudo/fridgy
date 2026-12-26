@@ -1,53 +1,33 @@
-# Design: a product's category, and Home's row with it
+# Design: a product's category
 
-Decided with the owner on 5 December 2026, from mockups of Home's row at 320dp. Read [`AGENTS.md`](../AGENTS.md), the `add-service`, `add-program` and `views` skills, and
-[`open-food-facts-lookup.md`](open-food-facts-lookup.md) before building it. Every fact about Open Food Facts below
-was checked against the live server on 2026-12-05 with `curl`, and every fact about Tabler's package against its
-version 3.55.0 on the same day. Re-check what the code relies on before trusting it.
+Decided with the owner on 5 December 2026. Read [`AGENTS.md`](../AGENTS.md), the `add-service`, `add-program` and
+`views` skills and [`open-food-facts-lookup.md`](open-food-facts-lookup.md) before changing it. The facts about Open
+Food Facts were checked against the live server on 5 December 2026 with `curl`, on 52 products; those about Tabler's
+package against its version 3.55.0 on the same day.
 
-## What it does
-
-A product scanned and found on Open Food Facts takes one of nine broad categories, kept with the product. Home's
-row shows it as an icon in the product's disc. A product typed by hand, or one Open Food Facts says nothing general
-of, has no category, and its disc shows a generic icon. The row is drawn again around the icon: the icon in the
-disc, the expiration date under the name, the time left at the row's end.
-
-Out of scope: choosing or correcting a category by hand, on any page; filtering, sorting or searching by category; a
-category for what is not food; the categories' names and the time's signs in the user's language (see "Later").
+A product scanned and found on Open Food Facts takes one of nine broad categories, kept with the product and shown as an
+icon. A product typed by hand, or one Open Food Facts says nothing general of, has none, and shows a generic icon.
 
 ## Decisions
 
-1. **Nine categories, and none.** The owner asked for few, each told at a glance by its icon. A kind of product
-   with no pictogram that reads at once has no category: sauces, oils and spreads show the generic icon. Eggs are a
-   category of their own: the owner found them out of place with dairy. Alcohol is with the drinks, salty snacks
-   with the sweet ones, ice cream with both.
-2. **The category is the app's own**, a field of the product, written when the product is added. Open Food Facts is
-   asked once, at the scan. Whatever its API becomes, a stored product keeps its icon.
-3. **Only a scan gives a category.** The owner left a choice by hand out, to keep adding a product simple. So a
-   wrong category cannot be corrected on a stored product. On the page that adds products, emptying the name drops
-   it.
-4. **A category outlives an edit of the name.** Open Food Facts' names are often edited (`Coca cola can cokes LG`),
-   and an icon lost at the first key would make the feature look broken. It lasts until the name is emptied, another
-   barcode is scanned, or the product is added. The name field shows it meanwhile, so that nothing is attached
-   unseen.
-5. **Two fields of Open Food Facts, the food groups first.** `food_groups_tags` is a small taxonomy the server
-   computes, of broad groups. `categories_tags` is what contributors type: long, mixed, and wrong more often. It
-   answers only where the food groups say nothing the app can use: butter is a fat there, with oil and ketchup. Two
-   fields also mean that the loss of one leaves most categories.
-6. **A tag the app does not know is no category, never a failure.** The name comes whatever the tags are: a key
-   missing, or one that is not a list of texts, is an empty list.
-7. **The icons are Tabler's**, the outline ones. Material Symbols, the app's icon font, has no cheese, milk, carrot
-   or meat. Tabler's are drawn on the same 24dp grid with a round 2dp stroke, as Material Symbols Rounded is, so
-   the two sit together.
-8. **The icon is in the disc.** The owner chose it over an icon at the row's end. The disc is the category's alone:
-   the time left tells the urgency, in a pill, and the ring the time in the fridge (`freshness.md`). The date moves
-   under the name, and the time left becomes a column of its own, Material's trailing supporting text, centered on
-   the row (the owner, 5 December 2026). The name gives it the sign's width.
-9. **A product that never expires has neither date nor sign**: its row is its name alone, its disc on the plain
-   surface. `No expiration` told nothing more, and the owner found a `∞` in its place noise (5 December 2026). A
-   screen reader still hears "no expiration".
-10. **The live server is checked every day**, outside the tests. The app cannot tell that the API changed: it
-    sends nothing. A check that fails on GitHub tells the owner (see "The daily check").
+1. **Nine categories, and none**, each told at a glance by its icon. A kind of product with no pictogram that reads at
+   once has no category: sauces, oils and spreads. Eggs are their own: the owner found them out of place with dairy.
+   Alcohol is with the drinks, salty snacks with the sweet ones, ice cream with both. What is not food has none.
+2. **The category is the app's own**, a field of the product, written when it is added. Open Food Facts is asked once,
+   at the scan: whatever its API becomes, a stored product keeps its icon.
+3. **Only a scan gives a category.** The owner left a choice by hand out, to keep adding a product simple. So a wrong
+   category cannot be corrected on a stored product.
+4. **A category outlives an edit of the name.** Open Food Facts' names are often edited (`Coca cola can cokes LG`), and
+   an icon lost at the first key would make the feature look broken. The name field shows it meanwhile, so that nothing
+   is attached unseen.
+5. **Two fields of Open Food Facts, the food groups first.** `food_groups_tags` is a small taxonomy the server computes.
+   `categories_tags` is what contributors type: long, mixed, and wrong more often. It answers only where the food groups
+   say nothing the app can use: butter is a fat there, with oil and ketchup.
+6. **A tag the app does not know is no category, never a failure.** The name comes whatever the tags are.
+7. **The icons are Tabler's**, the outline ones: Material Symbols has no cheese, milk, carrot or meat. They are drawn on
+   the same 24dp grid with a round 2dp stroke, so the two sit together.
+8. **The live server is checked every day**, outside the tests: the app cannot tell that the API changed, since it sends
+   nothing.
 
 ## The categories
 
@@ -64,15 +44,12 @@ category for what is not food; the categories' names and the time's signs in the
 | `drinks`  | Drinks                     | water, soft drinks, juices, plant milks, beer, wine            | `bottle`          |
 | none      | nothing                    | a product typed by hand, or one with no tag below              | `tools-kitchen-2` |
 
-The category's text is what the store keeps (`dairy`).
-
 ## From Open Food Facts' tags to a category
 
-One pure function, of the two lists as the server gave them. It is the only place that knows the tags.
+One pure function, `categoryOf`, of the two lists as the server gave them: the only place that knows the tags.
 
-**First, the food groups.** The list goes from the broad group to the specific one
-(`en:fish-meat-eggs`, `en:meat`, `en:poultry`). It is read from its last tag to its first, and the first tag in this
-table decides:
+**First, the food groups.** The list goes from the broad group to the specific one (`en:fish-meat-eggs`, `en:meat`,
+`en:poultry`). It is read from its last tag to its first, and the first tag in this table decides:
 
 | Tag                                                                       | Category  |
 | ------------------------------------------------------------------------- | --------- |
@@ -86,17 +63,17 @@ table decides:
 | `en:bread`, `en:cereals`, `en:breakfast-cereals`                          | `grains`  |
 | `en:beverages`, `en:alcoholic-beverages`                                  | `drinks`  |
 
-A tag that is not in the table is passed over: `en:poultry` leaves the choice to `en:meat`, `en:cheese` to
-`en:milk-and-dairy-products`. Some are left out on purpose:
+A tag that is not in the table is passed over: `en:poultry` leaves the choice to `en:meat`. Some are left out on
+purpose:
 
 - `en:fish-meat-eggs`: alone, it does not say which of the three;
-- `en:cereals-and-potatoes` and `en:potatoes`: crisps are `en:potatoes` to the server, and would be drawn as bread
-  or as a vegetable;
+- `en:cereals-and-potatoes` and `en:potatoes`: crisps are `en:potatoes` to the server, and would be drawn as bread or as
+  a vegetable;
 - `en:fats-and-sauces` and what is under it: butter is there, with oil and ketchup;
 - `en:baby-foods-and-milks`, and the groups named `en:unknown-food-group-…`.
 
-**Then, when no food group decided, the categories.** The first entry of this list that the product's
-`categories_tags` holds decides, in this order:
+**Then, when no food group decided, the categories.** The first entry of this list that the product's `categories_tags`
+holds decides:
 
 | Tag                               | Category |
 | --------------------------------- | -------- |
@@ -109,98 +86,39 @@ A tag that is not in the table is passed over: `en:poultry` leaves the choice to
 | `en:frozen-desserts`, `en:snacks` | `snacks` |
 | `en:breads`, `en:pastas`          | `grains` |
 
-So butter and cream are `dairy`, eggs `eggs` and crisps `snacks`. Ketchup and oil have no category. The list has
-nothing for `produce`: the categories that name plants (`en:plant-based-foods-and-beverages`,
-`en:fruits-and-vegetables-based-foods`) are on ketchup, oil, crisps, pasta and juice alike.
-
-What the server says is sometimes wrong, and the app takes it: a lentil salad came as `en:salty-snacks`.
+It has nothing for `produce`: the categories that name plants (`en:plant-based-foods-and-beverages`,
+`en:fruits-and-vegetables-based-foods`) are on ketchup, oil, crisps, pasta and juice alike. What the server says is
+sometimes wrong, and the app takes it: a lentil salad came as `en:salty-snacks`.
 
 ## Home's row
 
-Material's two-line list item, 72dp at least, as today. Read from its start:
-
-- **The disc**, 40dp, with its ring and its 50dp slot as [`freshness.md`](freshness.md) has them. Its face is the
-  category's icon, 24dp, or the generic icon, in the colors `freshness.md` gives the disc. A selected row's disc is
-  the check, and stored data that is not a product has the error's icon, as today.
-- **The name**, on one line, as wide as the time left leaves it.
-- **Under it, the date**: `Expires Dec 8`, the day as `Day.format` writes it with the short month. The year is
-  added when it is not today's (`Expires Dec 8, 2027`). Once past it is `Expired Dec 4`, in `error`. A product that
-  never expires has no date.
-- **At the row's end, the time left**, Material's trailing supporting text, `labelSmall`, centered on the row as the
-  disc is, in a pill while the product is due ([`freshness.md`](freshness.md)):
-
-  | Days to the expiration day | Sign                                    |
-  | -------------------------- | --------------------------------------- |
-  | 0                          | `today`                                 |
-  | 1 to 13                    | `1d` to `13d`                           |
-  | 14 to 62                   | `2w` to `8w`, whole weeks               |
-  | 63 to 729                  | `2mo` to `24mo`, whole spans of 30 days |
-  | 730 or more                | `2y` and up, whole spans of 365 days    |
-  | past                       | the same count, then `ago`: `1d ago`    |
-  | no expiration              | none                                    |
-
-  The count is rounded down: the sign never says more time than there is. It is a rough distance, and the date
-  beside it is exact. The days are the calendar's, as [`dates.md`](dates.md) counts them.
-
-With a large font the date wraps under itself, and the row grows. The disc and the sign stay centered on it.
-
-A screen reader hears the words, never the sign: the name, the category's name, the date, the time left
-(`today`, `tomorrow`, `in 3 days`, `in 3 weeks`, `2 days ago`, `no expiration`) and, with a ring, the share of its
-time left. A product without a category has no category read.
-
-The row has one text more than today's. Its cost on a fling is measured again at 200 products
-([`testing.md`](testing.md), "Many products").
-
-The fridge of the page that adds products draws the disc that leads the row
-([`product-flight.md`](product-flight.md)): the category's icon flies in, in the colors of the days left.
+[`freshness.md`](freshness.md) tells the row. The icon is in the disc, which the owner chose over an icon at the row's
+end. A product that never expires has neither date nor sign, only its name: `No expiration` told nothing more, and the
+owner found a `∞` in its place noise. The disc that leads the row also enters the fridge of the page that adds products
+([`product-flight.md`](product-flight.md)).
 
 ## The pages that add and edit a product
 
-The category is the name's concern on the page that adds products (`name.ts`): the lookup gives both.
+On the page that adds products the category is the name's concern (`name.ts`), as the lookup gives both. A product found
+gives its category, or none. These drop it: a scan, a key that leaves the name empty, the field's clear button, and a
+product added. The invariant `update` keeps: a category is held only while the name has not been empty since the lookup
+that gave it. So a name retyped whole, without emptying the field, keeps the scanned category: the icon says so.
 
-- A product found gives its category, or none.
-- A scan drops the category held, as it empties the name.
-- A key typed keeps it, unless it leaves the name empty.
-- The field's clear button drops it.
-- A product added drops it, with the name.
-
-The invariant `update` keeps: a category is held only while the name has not been empty since the lookup that gave
-it. The product the page describes takes it (`Product.make`).
-
-The name field shows the category held as a leading icon, Material's: 24dp, 12dp from the field's edge, the text
-16dp after it. A screen reader reaches it as an image named by the category. A field with no category has no leading
-icon, as today. A name retyped whole, without emptying the field, keeps the scanned category: the icon says so, and
-the clear button drops it.
-
-The page that edits a product shows the stored category in the same place. It cannot change it: `Product.edit`
-keeps it.
+The name field shows it as its leading icon (`add-products.md`, "The name"). The page that edits a product shows the
+stored one in the same place, and `Product.edit` keeps it.
 
 ## The data
 
-- **The domain** (`src/domain/`). A category is one of the nine texts. A product has `maybeCategory`: `make` takes
-  it, `edit` keeps it, and the snapshot carries it. `fromSnapshot` reads a stored text that is no category as no
-  category: a category a later version wrote, or a damaged one, must not hide the product.
-- **The products' store.** A column `category`, text, `NULL` for none, in the first migration, which no
-  release holds yet. The list reads it, and the writes write it. The store does not know what the text means.
-- **The client** (`src/infrastructure/product-lookup/open-food-facts/`). `fields` asks for `food_groups_tags` and
-  `categories_tags` too. The product it answers carries both lists as they came. The function that maps them to a
-  category lives beside it.
-- **The cache** (`barcode_lookup`). Two columns hold the two lists as JSON arrays of the tags as they came, so
-  that the mapping may change without asking the server again. They go into the first migration too: no release
-  has cached a row without them.
-- **The lookup.** `FoundProduct` gains `maybeCategory`, from the cache's row or from the answer.
-
-The attribution on the About page says `Product names and categories from Open Food Facts`. What a scan sends is
-what it sent: the barcode, the language, the IP address.
+- **The domain**: a product has `maybeCategory`, one of the nine texts. `fromSnapshot` reads a stored text that is no
+  category as no category: one a later version wrote, or a damaged one, must not hide the product.
+- **The products' store**: a column `category`, text, `NULL` for none. The store does not know what the text means.
+- **The cache** (`barcode_lookup`) holds the two lists as JSON arrays of the tags as they came, so that the mapping may
+  change without asking the server again.
 
 ## The icons
 
-Tabler's outline icons come as a font, `@tabler/icons-webfont`. `bun run update-icons` copies its TrueType file
-into the Android project's assets, beside Material Symbols, and it is not committed either. A component of
-`src/material/` draws a category's icon. It has cases of its own, as the product's disc has: `src/material/` does
-not import the domain.
-
-Tabler's font draws an icon by its codepoint, not by its name:
+Tabler's outline icons come as a font, `@tabler/icons-webfont`, which `bun run update-icons` copies into the Android
+project's assets. It draws an icon by its codepoint, not by its name:
 
 | Icon              | Codepoint |
 | ----------------- | --------- |
@@ -215,19 +133,17 @@ Tabler's font draws an icon by its codepoint, not by its name:
 | `bottle`          | `U+EF0B`  |
 | `tools-kitchen-2` | `U+EEFF`  |
 
-Tabler promises nowhere that a codepoint stays. A test reads the installed package's CSS and compares the ten, so
-that an upgrade that moves one fails.
-
-The About page lists the licenses of the JavaScript in the bundle and of the Android libraries. A font copied into
-the assets is in neither list: Material Symbols (Apache-2.0) is not attributed today. Both fonts are listed with
-this change.
+The ten are the same from version 3.0.0 to 3.55.0, but Tabler promises nowhere that a codepoint stays: a test compares
+them with the installed package's CSS, so that an upgrade that moves one fails. The package's `package.json` has no
+`license` field; its `LICENSE` file is MIT's.
 
 ## The daily check
 
-A command, `bun run open-food-facts-check`, run every day by a workflow of its own on GitHub. It asks the live
-server through the app's own client and maps the answer with the app's own function.
+`bun run open-food-facts-check`, run every day by `.github/workflows/open-food-facts.yml`, asks the live server through
+the app's own client and maps the answer with the app's own function.
 
-- **Six products**, one request each, a few seconds apart:
+- **Six products**, one request each, a few seconds apart, each to be found, with a name that is not blank, in its
+  category. The name's text is not compared: anyone may edit it.
 
   | Barcode         | Product                | Expected | Decided by      |
   | --------------- | ---------------------- | -------- | --------------- |
@@ -238,43 +154,30 @@ server through the app's own client and maps the answer with the app's own funct
   | `3154230810131` | Le Bon Paris, a ham    | `meat`   | the food groups |
   | `3451790988677` | Le Beurre Tendre       | `dairy`  | the categories  |
 
-  Each must be found, with a name that is not blank, and map to its category. The name's text is not compared:
-  anyone may edit it.
-- **The taxonomy of the food groups**
-  (`https://static.openfoodfacts.org/data/taxonomies/food_groups.json`), after the products. Every tag of the first
-  table must be in it. Every group without a parent must be in the table or in the list left out on purpose: a new
-  broad group fails the check.
+- **The taxonomy of the food groups** (`https://static.openfoodfacts.org/data/taxonomies/food_groups.json`). Every tag
+  of the first table must be in it, and every group without a parent must be in the table or in the list left out on
+  purpose: a new broad group fails the check.
 
-One product that maps elsewhere was edited by a contributor: its expectation is corrected. All of them failing is
-the API. The check tells the two apart in what it prints.
+It fails in one of two ways, and says which. **Unreachable**: a request got no answer, a `429` or a `5xx` three times, a
+minute apart, which ends the check. GitHub's runners share their addresses, and Open Food Facts limits and bans by
+address. **Changed**: each difference has a line. One product that maps elsewhere was edited by a contributor, and its
+expectation is corrected; all of them failing is the API.
 
-A request that gets no answer, a `429` or a `5xx` is tried three times in all, a minute apart, and the first one
-that never gets an answer ends the check. GitHub's runners
-share their addresses, and Open Food Facts limits and bans by address. A check that never reached the server fails
-too, and says that it is unreachable, not changed.
-
-A failed run of a scheduled workflow is told by GitHub, by email, to whoever last changed its `cron`. GitHub turns
-a scheduled workflow off after 60 days without activity in a public repository, and tells before it does. A
-scheduled run starts from the default branch, and late when GitHub is busy.
-
-The check finds a change; it repairs nothing. A phone keeps the mapping it shipped with until the next release.
+A failed run of a scheduled workflow is told by GitHub, by email, to whoever last changed its `cron`. GitHub turns a
+scheduled workflow off after 60 days without activity in a public repository, and tells before it does. The check
+repairs nothing: a phone keeps the mapping it shipped with until the next release.
 
 ## The Open Food Facts API, as verified
 
-Beyond what [`open-food-facts-lookup.md`](open-food-facts-lookup.md) has. Verified on 2026-12-05, on 52 products.
+Beyond what [`open-food-facts-lookup.md`](open-food-facts-lookup.md) has:
 
-- `fields=food_groups_tags,categories_tags` adds two arrays of texts to `product`.
-- **`food_groups_tags`** has one to three tags, the broad group first:
-  `["en:milk-and-dairy-products","en:cheese"]`, `["en:fish-meat-eggs","en:meat","en:poultry"]`,
-  `["en:alcoholic-beverages"]`. Every product read had it.
+- **`food_groups_tags`** has one to three tags, the broad group first. Every product read had it.
 - **Its taxonomy** has 91 groups, 16 of them without a parent: `en:alcoholic-beverages`, `en:baby-foods-and-milks`,
   `en:beverages`, `en:cereals-and-potatoes`, `en:composite-foods`, `en:fats-and-sauces`, `en:fish-meat-eggs`,
-  `en:fresh-cheese`, `en:fruits-and-vegetables`, `en:milk-and-dairy-products`, `en:processed-cheese`,
-  `en:salty-snacks`, `en:sugary-snacks`, and `en:unknown-food-group-1` to `-3`. Two of them are cheeses, though
-  `en:cheese` is under `en:milk-and-dairy-products`: they are `dairy` in the first table. The soups (`en:soups`,
-  `en:fresh-soups`, `en:dehydrated-soups`) are under `en:fruits-and-vegetables`.
-- **`categories_tags`** has four to twenty tags or more, in several languages (`fr:pates-a-tartiner`,
-  `pt:bebidas cafeína`), the broad ones first.
+  `en:fresh-cheese`, `en:fruits-and-vegetables`, `en:milk-and-dairy-products`, `en:processed-cheese`, `en:salty-snacks`,
+  `en:sugary-snacks`, and `en:unknown-food-group-1` to `-3`. The soups are under `en:fruits-and-vegetables`.
+- **`categories_tags`** has four to twenty tags or more, in several languages (`fr:pates-a-tartiner`), the broad ones
+  first.
 - **What the two say of a product**, as read:
 
   | Product          | `food_groups_tags`                                | In `categories_tags`                                    |
@@ -298,40 +201,17 @@ Beyond what [`open-food-facts-lookup.md`](open-food-facts-lookup.md) has. Verifi
 
 ## Verified, and not
 
-Home's row was seen on the emulator on 2026-12-05, API 37, a release signed with the debug key, on the reference,
-with `bun run fill-storage 200`: at 100% and at 200%, in the light and the dark theme, a row selected, each
-category's icon and the generic one, expired rows and rows that never expire. At 200% the date wraps under itself,
-the disc and the time left stay centered, and a long name is cut sooner than at 100%. TalkBack 17 heard
-"Milk, Dairy, Expired Nov 30, 5 days ago", "Pesto alla genovese 6, Expires Dec 7, in 2 days, 100% of its time
-left" (no category) and "Carrots 9, Fruit and vegetables, no expiration". Its fling, on the emulator and on a
-phone, is in
-[`testing.md`](testing.md), "Many products". Not seen: a row in months or years, which `fill-storage` does not
-write; the table of signs is tested.
+Seen on the emulator on 5 December 2026 (API 37): Home's row at 100% and at 200%, in both themes, each category's icon
+and the generic one; the name field's icon after a scan, its barcode from a scratch camera, which TalkBack reaches
+before the field ("Dairy. Image"). TalkBack heard a row as [`freshness.md`](freshness.md), "A screen reader", says. Not
+seen: a row in months or years, which `fill-storage` does not write.
 
-The name field's icon was seen on the emulator on 2026-12-05, API 37, a debug build, on the reference at 100% and at
-200%. The barcodes came from a scratch adapter of the camera, the host having no webcam, and were looked up on the
-live server. After a scan of the mozzarella, the field showed the cheese, 12dp from its edge, and kept it as a name
-was typed; the page that edits the product added showed it too. At 200% the icon stays 24dp, centered on the field
-as the clear button is, which puts both a little above the text's line. TalkBack 17 heard "Dairy. Image" by touch,
-and before the field when swiping. The name the scan wrote was shown beside the icon once the field took its
-text from `value` again; a scan over a name typed replaced both, and a product added emptied the field.
+Not known: how many products have `food_groups_tags`, since the 52 were found by their category; and whether a fresh
+vegetable or fruit sold with a barcode comes as `en:fruits-and-vegetables`.
 
-Not measured: how many products have `food_groups_tags`. Every one of the 52 read had it, and they were found by
-their category, so they say little of a product entered with a name alone.
+## Later
 
-Not known: whether a fresh vegetable or a fresh fruit sold with a barcode comes as `en:fruits-and-vegetables`. The
-ones read were a compote and canned beans.
-
-Tabler's font file itself was read with fontTools on 2026-12-05, version 3.55.0: `dist/fonts/tabler-icons.ttf` maps
-the ten codepoints to the glyphs named as the icons, each 1000 units wide on an em of 1000, ascent 900, descent 100.
-Its CSS and its README draw by codepoint, and the ten codepoints are the same from version 3.0.0 to 3.55.0. Its
-`package.json` has no `license` field; its `LICENSE` file is MIT's.
-
-## Later, not in this change
-
-- Choosing or correcting a category by hand, on the pages that add and edit a product. The category is the app's
-  own field, so nothing stored changes.
+- Choosing or correcting a category by hand, on the pages that add and edit a product: nothing stored changes.
 - A category for sauces, oils and spreads, once an icon tells it at a glance.
 - Home's list filtered by category, and the search reading it ([`search-products.md`](search-products.md)).
-- The categories' names and the time's signs in the user's language, with the rest of the app's texts
-  (`ROADMAP.md`, "Design: the app in the user's language").
+- The categories' names in the user's language (`ROADMAP.md`, "Design: the app in the user's language").
