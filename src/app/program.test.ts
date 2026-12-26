@@ -714,7 +714,7 @@ describe('Navigation', () => {
       yield* user.run(isDelete)
       yield* hearList(user, [])
       expect(yield* listedNames(user)).toEqual(Opt.some([]))
-      // The snackbar's time counts from when the clock says it was told.
+      // The snackbar's timer runs once the time it was told at has been read.
       expect(yield* standing).toBe(false)
       yield* user.run((command) => tagPath(command) === 'Home › Products › Snackbar › Stamp')
       expect(yield* standing).toBe(true)

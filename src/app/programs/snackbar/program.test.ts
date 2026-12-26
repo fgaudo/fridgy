@@ -3,8 +3,8 @@ import * as Tea from '@fgaudo/effect-tea'
 import { dispatchViolations } from '@fgaudo/effect-tea/testing'
 import * as Arr from 'effect/Array'
 import * as Channel from 'effect/Channel'
+import * as Clock from 'effect/Clock'
 import * as Data from 'effect/Data'
-import * as DateTime from 'effect/DateTime'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Equal from 'effect/Equal'
@@ -13,7 +13,7 @@ import * as TestClock from 'effect/testing/TestClock'
 import * as fc from 'fast-check'
 import { TimeToAct } from '#infrastructure/time-to-act/time-to-act.ts'
 import { assertProperty, outcomesOf } from '#libs/testing/update.test_support.ts'
-import { lasting, none, standing, state as stateOf, time } from './program.test_arbitrary.ts'
+import { lasting, none, standing, state as stateOf, until } from './program.test_arbitrary.ts'
 import {
   type Command,
   type Event,
@@ -68,7 +68,7 @@ describe('Snackbar', () => {
               id: before.told,
               notice: shown,
               entrance: Opt.isSome(before.maybeStanding) ? 'AfterAnother' : 'Alone',
-              maybeTime: Opt.none(),
+              maybeUntil: Opt.none(),
             }),
           },
           commands: [Cmd.Stamp({ id: before.told, lasting: lasts })],
@@ -103,16 +103,16 @@ describe('Snackbar', () => {
   })
 
   describe('Stamped', () => {
-    test('gives the snackbar standing its time', () => {
+    test('sets when the snackbar standing leaves', () => {
       assertProperty(
-        [standing(notice), time],
-        (before, given) =>
+        [standing(notice), until],
+        (before, leaves) =>
           Opt.exists(
             before.maybeStanding,
             (shown) =>
-              Equal.equals(step(Msg.Stamped({ id: shown.id, time: given }), before), {
+              Equal.equals(step(Msg.Stamped({ id: shown.id, until: leaves }), before), {
                 rejected: false,
-                after: { ...before, maybeStanding: Opt.some({ ...shown, maybeTime: Opt.some(given) }) },
+                after: { ...before, maybeStanding: Opt.some({ ...shown, maybeUntil: Opt.some(leaves) }) },
                 commands: [],
                 events: [],
               }),
@@ -122,9 +122,9 @@ describe('Snackbar', () => {
 
     // A command cannot be cancelled: the stamp of a snackbar replaced or dismissed since arrives late.
     test('is rejected for a snackbar replaced or dismissed', () => {
-      assertProperty([state, fc.nat({ max: 30 }), time], (before, id, given) => {
+      assertProperty([state, fc.nat({ max: 30 }), until], (before, id, leaves) => {
         fc.pre(!Opt.contains(idOf(before), id))
-        return rejects(Msg.Stamped({ id, time: given }), before)
+        return rejects(Msg.Stamped({ id, until: leaves }), before)
       })
     })
   })
@@ -154,14 +154,14 @@ describe('Snackbar', () => {
     })
   })
 
-  test('times the snackbar standing once it is stamped, by its id and its time', () => {
+  test('times the snackbar standing once it is stamped, by its id and when it leaves', () => {
     assertProperty([state], (s) =>
       Equal.equals(
         Snackbar.subscriptions(s),
         Opt.match(s.maybeStanding, {
           onNone: () => [],
-          onSome: ({ id, maybeTime }) =>
-            Opt.match(maybeTime, { onNone: () => [], onSome: (given) => [KeyOf.Standing({ id, time: given })] }),
+          onSome: ({ id, maybeUntil }) =>
+            Opt.match(maybeUntil, { onNone: () => [], onSome: (leaves) => [KeyOf.Standing({ id, until: leaves })] }),
         }),
       ))
   })
@@ -194,18 +194,18 @@ describe('Snackbar', () => {
     expect(states.some((s) => Opt.isNone(s.maybeStanding))).toBe(true)
     expect(shown.some(({ entrance }) => entrance === 'Alone')).toBe(true)
     expect(shown.some(({ entrance }) => entrance === 'AfterAnother')).toBe(true)
-    expect(shown.some(({ maybeTime }) => Opt.isNone(maybeTime))).toBe(true)
-    expect(shown.some(({ maybeTime }) => Opt.isSome(maybeTime))).toBe(true)
+    expect(shown.some(({ maybeUntil }) => Opt.isNone(maybeUntil))).toBe(true)
+    expect(shown.some(({ maybeUntil }) => Opt.isSome(maybeUntil))).toBe(true)
     expect(fc.sample(none<Notice>(), 10).every((s) => Opt.isNone(s.maybeStanding))).toBe(true)
   })
 })
 
 describe('Stamp', () => {
-  /** The time the snackbar is given, read at a clock standing still, for a user who asks for `asked`. */
+  /** When the snackbar is told to leave, read at a clock standing still, for a user who asks for `asked`. */
   const stamped = (lasting: Lasting, asked: Duration.Duration) =>
     Effect.runPromise(
       Effect.gen(function*() {
-        const now = yield* DateTime.now
+        const now = yield* Clock.monotonicTimeNanos
         const message = yield* Snackbar.runCommand(Cmd.Stamp({ id: 2, lasting }))
         return { now, message }
       }).pipe(
@@ -219,16 +219,14 @@ describe('Stamp', () => {
   test('gives one with an action the longer of 10 seconds and the time the user asks for', () =>
     fc.assert(fc.asyncProperty(asked, async (asks) => {
       const { now, message } = await stamped('Long', asks)
-      const atMost = Duration.max(Duration.seconds(10), asks)
-      const given = { until: DateTime.addDuration(now, atMost), atMost }
-      expect(message).toEqual(Opt.some(Msg.Stamped({ id: 2, time: given })))
+      const stands = Duration.max(Duration.seconds(10), asks)
+      expect(message).toEqual(Opt.some(Msg.Stamped({ id: 2, until: now + Duration.toNanosUnsafe(stands) })))
     })))
 
   test('gives one without an action 4 seconds, whatever the user asks for', () =>
     fc.assert(fc.asyncProperty(asked, async (asks) => {
       const { now, message } = await stamped('Short', asks)
-      const given = { until: DateTime.add(now, { seconds: 4 }), atMost: Duration.seconds(4) }
-      expect(message).toEqual(Opt.some(Msg.Stamped({ id: 2, time: given })))
+      expect(message).toEqual(Opt.some(Msg.Stamped({ id: 2, until: now + 4_000_000_000n })))
     })))
 })
 
@@ -249,10 +247,8 @@ describe('the timer', () => {
 
   test('ends with Expired once the clock passes when the snackbar leaves, sending nothing before', () =>
     run(Effect.gen(function*() {
-      const until = DateTime.add(yield* DateTime.now, { seconds: 4 })
-      const heard = yield* listen(
-        Snackbar.listen(KeyOf.Standing({ id: 3, time: { until, atMost: Duration.seconds(4) } })),
-      )
+      const leaves = (yield* Clock.monotonicTimeNanos) + 4_000_000_000n
+      const heard = yield* listen(Snackbar.listen(KeyOf.Standing({ id: 3, until: leaves })))
       yield* TestClock.adjust('3999 millis')
       expect(Opt.isNone(heard.ended)).toBe(true)
       yield* TestClock.adjust('1 millis')
@@ -264,41 +260,55 @@ describe('the timer', () => {
   test('ends with Expired at once when the snackbar was to leave already', () =>
     run(Effect.gen(function*() {
       yield* TestClock.adjust('10 seconds')
-      const until = DateTime.subtract(yield* DateTime.now, { seconds: 2 })
-      const heard = yield* listen(
-        Snackbar.listen(KeyOf.Standing({ id: 5, time: { until, atMost: Duration.seconds(4) } })),
-      )
+      const leaves = (yield* Clock.monotonicTimeNanos) - 2_000_000_000n
+      const heard = yield* listen(Snackbar.listen(KeyOf.Standing({ id: 5, until: leaves })))
       expect(heard.sent).toEqual([])
       expect(heard.ended).toEqual(Opt.some(Msg.Expired({ id: 5 })))
     })))
 
   test('ends with Expired after only what is left when the snackbar has stood part of its time', () =>
     run(Effect.gen(function*() {
-      const until = DateTime.add(yield* DateTime.now, { seconds: 4 })
+      const leaves = (yield* Clock.monotonicTimeNanos) + 4_000_000_000n
       yield* TestClock.adjust('3 seconds')
-      const heard = yield* listen(
-        Snackbar.listen(KeyOf.Standing({ id: 4, time: { until, atMost: Duration.seconds(4) } })),
-      )
+      const heard = yield* listen(Snackbar.listen(KeyOf.Standing({ id: 4, until: leaves })))
       yield* TestClock.adjust('999 millis')
       expect(Opt.isNone(heard.ended)).toBe(true)
       yield* TestClock.adjust('1 millis')
       expect(heard.ended).toEqual(Opt.some(Msg.Expired({ id: 4 })))
     })))
 
-  // Its page hidden, the timer stops: it starts again as the page is back, by a clock put back meanwhile.
-  test('ends with Expired in the time the snackbar was given when the clock was put back while its page was hidden', () =>
-    run(Effect.gen(function*() {
-      yield* TestClock.adjust('1 hour')
-      const shown = told(Snackbar.init.state, Ext.Told({ notice: 'SaveFailed', lasting: 'Short' })).state
-      const stamped = yield* Snackbar.runCommand(Cmd.Stamp({ id: 0, lasting: 'Short' })).pipe(
-        Effect.provideService(TimeToAct, { forControls: Effect.succeed }),
-      )
-      const { after } = step(Opt.getOrThrow(stamped), shown)
-      yield* TestClock.setTime(0)
-      const heard = yield* listen(Snackbar.listen(Arr.getUnsafe(Snackbar.subscriptions(after), 0)))
-      yield* TestClock.adjust('3999 millis')
-      expect(Opt.isNone(heard.ended)).toBe(true)
-      yield* TestClock.adjust('1 millis')
-      expect(heard.ended).toEqual(Opt.some(Msg.Expired({ id: 0 })))
-    })))
+  /** The clock of the test, its time of day `hours` ahead: it was set, and as much time has gone by as before. */
+  const clockPut = (hours: number) =>
+    Effect.map(Clock.Clock, (clock): Clock.Clock => {
+      const millis = () => clock.currentTimeMillisUnsafe() + hours * 3_600_000
+      const nanos = () => clock.currentTimeNanosUnsafe() + BigInt(hours) * 3_600_000_000_000n
+      return {
+        ...clock,
+        currentTimeMillisUnsafe: millis,
+        currentTimeMillis: Effect.sync(millis),
+        currentTimeNanosUnsafe: nanos,
+        currentTimeNanos: Effect.sync(nanos),
+      }
+    })
+
+  // Its page hidden, the timer stops: it starts again as the page is back.
+  for (const [put, hours] of [['forward', 1], ['back', -1]] as const) {
+    test(`ends with Expired after only what is left when the clock was put ${put} while the snackbar's page was hidden`, () =>
+      run(Effect.gen(function*() {
+        yield* TestClock.adjust('1 day')
+        const shown = told(Snackbar.init.state, Ext.Told({ notice: 'SaveFailed', lasting: 'Short' })).state
+        const stamped = yield* Snackbar.runCommand(Cmd.Stamp({ id: 0, lasting: 'Short' })).pipe(
+          Effect.provideService(TimeToAct, { forControls: Effect.succeed }),
+        )
+        const { after } = step(Opt.getOrThrow(stamped), shown)
+        yield* TestClock.adjust('3 seconds')
+        const heard = yield* listen(Snackbar.listen(Arr.getUnsafe(Snackbar.subscriptions(after), 0))).pipe(
+          Effect.provideServiceEffect(Clock.Clock, clockPut(hours)),
+        )
+        yield* TestClock.adjust('999 millis')
+        expect(Opt.isNone(heard.ended)).toBe(true)
+        yield* TestClock.adjust('1 millis')
+        expect(heard.ended).toEqual(Opt.some(Msg.Expired({ id: 0 })))
+      })))
+  }
 })

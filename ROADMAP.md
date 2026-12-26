@@ -8,28 +8,7 @@ the documents that describe what it changed brought up to date (`AGENTS.md`, "Co
 
 ## Next, in order
 
-### A snackbar's time does not follow the phone's clock
-
-Waiting for the owner's yes: found on 26 December 2026 by the review of the upgrade to effect-tea 0.13.1.
-
-**Model and effort.** Opus 5.6, `medium`: one timer, in one program.
-
-**Depends on** no other step.
-
-**Why.** The guide of 0.13.1 ("Structuring a program") asks that a wait be no comparison with the time of day, which a
-clock that is set moves. `stand` (`src/app/programs/snackbar/program.ts`) sleeps until `until`, a time of the clock,
-each time its subscription starts, and it starts again as Home comes back from under another page. With the clock put
-forward meanwhile, the snackbar of a deletion leaves at once, and its "Undo" is lost. With the clock put back, it
-stands its whole time once more, which `atMost` allows. Reasoned, not tried.
-
-**How.** `stamp` and `stand` read `Clock.monotonicTimeNanos` in the place of `DateTime.now`, and `atMost` goes. To be
-checked first: what that time rests on under Hermes, and that it goes on while a page is over Home. It may stand still
-while the phone sleeps deep (`docs/dates.md`): a snackbar would then stand longer after the wake, with nobody to see it
-before. `TestClock.setTime` moves the monotonic time forward too, so the test of a clock put forward needs a clock of
-its own.
-
-**Done when** a test puts the clock forward, and one puts it back, while the snackbar's page is hidden, and in both the
-snackbar leaves in the time it had left.
+Nothing yet.
 
 ## Any time
 

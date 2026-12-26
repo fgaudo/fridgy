@@ -1,16 +1,11 @@
-import * as Duration from 'effect/Duration'
 import * as Opt from 'effect/Option'
 import * as fc from 'fast-check'
-import { utc } from '#libs/testing/date-time.test_arbitrary.ts'
-import type { Entrance, Lasting, State, Time } from './program.ts'
+import type { Entrance, Lasting, State } from './program.ts'
 
 export const lasting: fc.Arbitrary<Lasting> = fc.constantFrom('Short', 'Long')
 
-/** The time of a snackbar, of 4 seconds to 2 minutes. */
-export const time: fc.Arbitrary<Time> = fc.record({
-  until: utc,
-  atMost: fc.integer({ min: 4_000, max: 120_000 }).map(Duration.millis),
-})
+/** When a snackbar leaves, in nanoseconds of the monotonic time: in the first year of a phone turned on. */
+export const until: fc.Arbitrary<bigint> = fc.bigInt({ min: 0n, max: 31_536_000_000_000_000n })
 
 /**
  * A snackbar standing, of the notices `notice` makes: the last told, with the id it was given. The first one
@@ -21,7 +16,7 @@ export const standing = <Notice>(notice: fc.Arbitrary<Notice>): fc.Arbitrary<Sta
     id: fc.nat({ max: 20 }),
     notice,
     entrance: fc.constantFrom<Entrance>('Alone', 'AfterAnother'),
-    maybeTime: fc.option(time, { nil: undefined }).map(Opt.fromNullishOr),
+    maybeUntil: fc.option(until, { nil: undefined }).map(Opt.fromNullishOr),
   }).map(({ id, entrance, ...rest }): State<Notice> => ({
     told: id + 1,
     maybeStanding: Opt.some({ id, entrance: id === 0 ? 'Alone' : entrance, ...rest }),
