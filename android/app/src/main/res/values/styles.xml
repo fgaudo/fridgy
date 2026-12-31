@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The window's background is the surface's (`splash.generated.xml`): Android shows it before the first page
          is drawn, and before Android 12 it is the splash. -->
@@ -7,11 +7,19 @@
         <!-- A selection's handles and highlight, which AppCompat derives from them, are primary's. -->
         <item name="colorAccent">@color/md_primary</item>
         <item name="colorControlActivated">@color/md_primary</item>
+        <item name="android:textViewStyle">@style/AppText</item>
         <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
         <!-- The three-button bar is the page's surface, as the gesture bar is: its icons follow light_system_bars. -->
         <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+
+    <!-- React Native measures a text by its advances. From Android 15 a TextView wraps by its ink too, which may stick out
+         of them: in the box React Native gave it, "today" lost its "y" to a second line, at a density of 420.
+         React Native 0.88.2 turns the rule off by itself (react/react-native@dcdb52bc80): to be dropped with that upgrade. -->
+    <style name="AppText" parent="Widget.AppCompat.TextView">
+        <item name="android:useBoundsForWidth" tools:targetApi="35">false</item>
     </style>
 
 </resources>

@@ -171,9 +171,5 @@ that closes it when there is one. It is removed when it holds.
 - After a change of the font size with the app open, React Native lays pages out with the text measured at the old size
   until the process ends: a page scrolls a little, or cuts its last row (the `android-release` skill, "Supported screen
   sizes"). Not fixed from here.
-- At a density of 420, which many Pixels have, Home's "today" is drawn "toda" in its pill once its row has been selected,
-  and stays so after the selection is cleared and through a change of the theme, until the app restarts. Seen on the
-  release of `2026.12.0`, on the emulator (API 37, 1080x1920, 30 December 2026); not at 440 nor at 480. The cause is not
-  known. "1d ago" stayed whole when selected; the rows of the other pills were not selected, and the other pages were not looked at.
 - At a font of 200%, on the reference, the date's "No expiration" breaks inside its word ("No expir / ation"): half its
   line is too narrow. Nothing is cut, and the owner accepted it for the release of 6 December 2026.
