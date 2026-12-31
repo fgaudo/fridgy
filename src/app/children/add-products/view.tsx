@@ -67,9 +67,7 @@ const reveal = new Keyframe({
  */
 const supportingText = (supporting: Supporting, dispatch: Tea.Dispatch<Message>) => (
   <Box collapsable={false} accessibilityLiveRegion='polite' style={styles.supportingLine}>
-    {/* Keyed by what it shows: Fabric keeps a label that a reused text no longer gives. */}
     <Text
-      key={supporting._tag}
       style={styles.supporting}
       accessibilityLabel={supporting._tag === 'TypeOrScan'
         ? 'Type it, or scan its barcode with the Scan button.'

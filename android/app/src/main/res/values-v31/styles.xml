@@ -6,7 +6,6 @@
         <!-- A selection's handles and highlight, which AppCompat derives from them, are primary's. -->
         <item name="colorAccent">@color/md_primary</item>
         <item name="colorControlActivated">@color/md_primary</item>
-        <item name="android:textViewStyle">@style/AppText</item>
         <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>

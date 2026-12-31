@@ -184,7 +184,7 @@ For Home's FAB (`fabOverScroll`, `extendedFab`, `src/material/fab.tsx`).
    (0.89 is said to, react/react-native#59286: not checked here).
 4. **The way is the sign of the event's speed**, `velocity.y`, past a least speed of 0.05 dp a millisecond.
    - React Native gives it at each change of the scroll, in dp a millisecond, positive down the list
-     (`OnScrollDispatchHelper.kt`, `ScrollEvent.kt`, 0.88.1). The change of the offset between two events is not read:
+     (`OnScrollDispatchHelper.kt`, `ScrollEvent.kt`, 0.88.2). The change of the offset between two events is not read:
      it is a distance by event, which the screen's rate and the events' throttle change.
    - The least speed is Android's least fling, 50 dp a second (`ViewConfiguration`). A finger lifted from the list rolls
      it back by a dp or less, at most at 0.037 dp a millisecond (measured on the S21, 6 December 2026): with no least
@@ -340,7 +340,7 @@ A swipe slow enough to capture half way is `adb shell input swipe 2 1000 700 100
    `onBackPressed` is not called and `KEYCODE_BACK` is not dispatched
    ([Android 16's behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16)). Android 17's
    say nothing of back.
-2. **React Native 0.88.1 registers an `OnBackPressedCallback` that is always enabled**, in `ReactActivity`'s `onCreate`,
+2. **React Native 0.88.2 registers an `OnBackPressedCallback` that is always enabled**, in `ReactActivity`'s `onCreate`,
    where the device and the target are both API 36 or more. `BackHandler` has neither a way to disable it nor the
    gesture's progress. A proposal registers it disabled and gives it to the activity (the RFC
    [react-native-community/discussions-and-proposals#1036](https://github.com/react-native-community/discussions-and-proposals/pull/1036)

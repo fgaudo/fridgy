@@ -323,14 +323,11 @@ export const keypad: View<ViewModel, Message> = memoized((viewModel, dispatch) =
       <Box style={styles.keys}>
         {/* A live region: a screen reader hears what it shows as it changes, each digit typed. */}
         <Box collapsable={false} accessibilityLiveRegion='polite' style={styles.typing}>
-          {/* Keyed by what it shows: Fabric keeps a label that a reused text no longer gives. */}
           {Match.valueTags(viewModel.typing, {
             Blank: () => null,
-            Hint: ({ order }) => <Text key='hint' style={styles.typingText}>{hints[order]}</Text>,
-            Digits: ({ digits }) => (
-              <Text key='digits' accessibilityLabel={`Typed ${digits}`} style={styles.digits}>{digits}</Text>
-            ),
-            TypeToChange: () => <Text key='change' style={styles.typingText}>Type a new date to change it</Text>,
+            Hint: ({ order }) => <Text style={styles.typingText}>{hints[order]}</Text>,
+            Digits: ({ digits }) => <Text accessibilityLabel={`Typed ${digits}`} style={styles.digits}>{digits}</Text>,
+            TypeToChange: () => <Text style={styles.typingText}>Type a new date to change it</Text>,
           })}
         </Box>
         {rows.map((row) => <Box key={row.join('')} style={styles.row}>{row.map(digitKey)}</Box>)}

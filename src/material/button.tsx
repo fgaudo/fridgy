@@ -88,7 +88,6 @@ export const button = (
   return (
     <Touchable
       accessibilityRole='button'
-      // Never left out: Fabric keeps the "busy" it adds to a label once there is none.
       accessibilityLabel={busyLabel ?? accessibilityLabel ?? label}
       accessibilityState={{ disabled: press._tag !== 'Takes', busy: busyLabel !== undefined }}
       androidRipple={{ color: pressed[look.content] }}

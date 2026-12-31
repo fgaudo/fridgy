@@ -210,8 +210,8 @@ export const disallowed = (entries: ReadonlyArray<readonly [string, Entry]>): Re
  * 0.88.1 (the headers of `react-android`'s prefab, the versions of its `gradle/libs.versions.toml`), Hermes' `external/`,
  * libjpeg-turbo's version string in Fresco's `libnative-imagetranscoder.so`, op-sqlite's `sqlite3.h` and the NDK of
  * `android/build.gradle`; on 2026-10-30, from zxing-cpp 3.1.1's `core/CMakeLists.txt` (CameraX's POM names the
- * libyuv it compiles in). Read again after an upgrade of React Native, of Fresco, of op-sqlite, of the NDK or of
- * zxing-cpp.
+ * libyuv it compiles in); on 2026-12-31, from React Native 0.88.2, whose versions are the same. Read again after an
+ * upgrade of React Native, of Fresco, of op-sqlite, of the NDK or of zxing-cpp.
  */
 export const nativeEntries: ReadonlyArray<readonly [string, Entry]> = [
   ['bolts-tasks@5465bcc3b', {
