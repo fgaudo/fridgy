@@ -361,18 +361,3 @@ no leading zeros, which `package.json` rejects. A release:
 
 6. is tagged in git (`v2026.10.0`). From then on, the migrations it holds never change (the `add-service` skill,
    "Migrations").
-
-### The first release of this app
-
-It replaces 1.0.8 (August 2025, another codebase: SvelteKit, Capacitor 7, minSdkVersion 23), the one on the Play Store,
-as an update: its `versionCode` over 1.0.8's 10. Decided, and to be done before it:
-
-- **The products of 1.0.8 are not carried over** (28 October 2026). It kept them in a native SQLite database
-  (`fridgy.db`), which nothing in this app reads, with `allowBackup="false"`. The "What's new" text says that the
-  products are to be entered again.
-- `minSdkVersion` goes from 23 to 29: phones on Android 6 to 9 keep 1.0.8 and get no update, which the Play Console
-  reports.
-- **It ships on React Native**, not on the WebView the app was first written for (29 October 2026). The items of "Known
-  gaps" in `AGENTS.md` that concern the move (motion) are settled or accepted by the author before it.
-
-Remove this section once the release is out.
